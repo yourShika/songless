@@ -1285,6 +1285,62 @@ struct PlayerControllerTests {
         #expect(player.state == .playing)
     }
 
+    /// Previous passes songs that can't play backwards: the one after them would only take the listener back again.
+    @Test func backPassesSongsThatCantPlay() async {
+        let (player, provider) = make()
+        let tracks = makeTracks(5)
+        provider.engine.failingIDs = [tracks[1].id, tracks[2].id]
+        player.play(tracks, startAt: 3)
+        await player.settle()
+        player.previous()
+        await player.settle()
+        #expect(player.currentIndex == 0)
+        #expect(player.state == .playing)
+        // Forward again skips forward, as ever.
+        player.next()
+        await player.settle()
+        #expect(player.currentIndex == 3)
+        #expect(player.state == .playing)
+    }
+
+    /// Nothing before it can play: the song the listener came from plays again.
+    @Test func backWhereNothingPlaysReturns() async {
+        let (player, provider) = make()
+        let tracks = makeTracks(4)
+        provider.engine.failingIDs = [tracks[0].id, tracks[1].id]
+        player.play(tracks, startAt: 2)
+        await player.settle()
+        player.backOneEntry()
+        await player.settle()
+        #expect(player.currentIndex == 2)
+        #expect(player.state == .playing)
+    }
+
+    /// A song gone back to that played for a while and then breaks is one that broke: on to the next.
+    @Test func brokenLaterAfterBackSkipsForward() async {
+        let (player, provider) = make()
+        let tracks = makeTracks(3)
+        player.play(tracks, startAt: 2)
+        await player.settle()
+        player.previous()
+        await player.settle()
+        for second in 1...5 { scheduler.advance(by: 1); provider.engine.tick(Double(second)) }
+        provider.engine.failMidTrack()
+        await player.settle()
+        #expect(player.currentIndex == 2)
+    }
+
+    /// Offline, back goes to the downloaded song before.
+    @Test func offlineBackGoesToTheDownloadedSongBefore() async {
+        let tracks = makeTracks(5)
+        let (player, _) = makeOffline(tracks, saved: [0, 3], startAt: 3)
+        await player.settle()
+        player.previous()
+        await player.settle()
+        #expect(player.currentIndex == 0)
+        #expect(player.state == .playing)
+    }
+
     @Test func midTrackFailureSkips() async {
         let (player, provider) = make()
         let tracks = makeTracks(3)

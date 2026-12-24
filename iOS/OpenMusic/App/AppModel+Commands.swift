@@ -113,7 +113,8 @@ extension AppModel {
             return switch player.shuffleMode {
             case .off: CommandAnswer(text: String(localized: "Shuffle Off", bundle: .app), symbol: "arrow.right")
             case .on: CommandAnswer(text: String(localized: "Shuffle On", bundle: .app), symbol: "shuffle")
-            case .discover: CommandAnswer(text: String(localized: "Shuffle & Discover", bundle: .app), symbol: "sparkles")
+            case .discover: CommandAnswer(text: player.discoverRests ? String(localized: "Shuffle & Discover: rests while the playlist repeats", bundle: .app)
+                : String(localized: "Shuffle & Discover", bundle: .app), symbol: "sparkles")
             }
         case .repeating(let wanted):
             player.repeatMode = switch wanted {

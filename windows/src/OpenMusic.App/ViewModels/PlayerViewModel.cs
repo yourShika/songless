@@ -97,6 +97,8 @@ public sealed partial class PlayerViewModel : ObservableObject
     [ObservableProperty] public partial string PositionText { get; set; } = "0:00";
     [ObservableProperty] public partial string DurationText { get; set; } = "";
     [ObservableProperty] public partial ShuffleMode ShuffleMode { get; set; }
+    /// <summary>Shuffle &amp; Discover adds nothing while the playlist repeats: the shuffle button says so.</summary>
+    [ObservableProperty] public partial bool DiscoverRests { get; set; }
     [ObservableProperty] public partial bool IsRepeatOn { get; set; }
     [ObservableProperty] public partial string RepeatGlyph { get; set; } = "";
     [ObservableProperty] public partial string RepeatLabel { get; set; } = "";
@@ -249,7 +251,7 @@ public sealed partial class PlayerViewModel : ObservableObject
 
     public string ShuffleLabel => Shortcuts.Tip(ShuffleMode switch
     {
-        ShuffleMode.Discover => Strings.T("Shuffle & Discover"),
+        ShuffleMode.Discover => Strings.T(DiscoverRests ? "Shuffle & Discover: rests while the playlist repeats" : "Shuffle & Discover"),
         ShuffleMode.On => Strings.T("Shuffle: On"),
         _ => Strings.T("Shuffle: Off"),
     }, "shuffle");
@@ -302,7 +304,11 @@ public sealed partial class PlayerViewModel : ObservableObject
                 ScheduleQueueSync();
                 break;
             case nameof(PlayerController.ShuffleMode):
+                DiscoverRests = _player.DiscoverRests;
                 ShuffleMode = _player.ShuffleMode;
+                break;
+            case nameof(PlayerController.DiscoverRests):
+                DiscoverRests = _player.DiscoverRests;
                 break;
             case nameof(PlayerController.RepeatMode):
                 SyncRepeat();
@@ -321,6 +327,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         SyncState();
         SyncTime();
         SyncRepeat();
+        DiscoverRests = _player.DiscoverRests;
         ShuffleMode = _player.ShuffleMode;
         SyncQueue();
     }

@@ -439,14 +439,15 @@ public sealed partial class NowPlayingView : Panel
         }, nameof(PlayerController.State), nameof(PlayerController.IsPlaying));
 
         var shuffle = Toggle("shuffle", L.T("Shuffle"), _model.NextShuffle);
-        var repeat = Toggle("repeat", L.T("Repeat"), () => _player.RepeatMode = _player.RepeatMode switch { RepeatMode.Off => RepeatMode.All, RepeatMode.All => RepeatMode.One, _ => RepeatMode.Off });
+        var repeat = Toggle("repeat", L.T("Repeat"), _model.NextRepeat);
         var transport = Ui.Row(0, shuffle.View, Ui.Spacer(), Button("backward.fill", 34, _ => { Haptics.Impact(); _player.Previous(); }, L.T("Previous")).Frame(64, 64), Ui.Spacer(), disc, Ui.Spacer(),
             Button("forward.fill", 34, _ => { Haptics.Impact(); _player.Next(); }, L.T("Next")).Frame(64, 64), Ui.Spacer(), repeat.View);
         transport.OnPlayer(() =>
         {
             shuffle.Set(_player.Shuffle, _player.ShuffleMode == ShuffleMode.Discover ? "sparkles" : "shuffle");
+            shuffle.View.Named(_model.ShuffleName);
             repeat.Set(_player.RepeatMode != RepeatMode.Off, _player.RepeatMode == RepeatMode.One ? "repeat.1" : "repeat");
-        }, nameof(PlayerController.Shuffle), nameof(PlayerController.ShuffleMode), nameof(PlayerController.RepeatMode));
+        }, nameof(PlayerController.Shuffle), nameof(PlayerController.ShuffleMode), nameof(PlayerController.RepeatMode), nameof(PlayerController.DiscoverRests));
         return transport;
     }
 
@@ -558,7 +559,7 @@ public sealed class BigArtwork : Panel
             _beside.IsVisible = false;
             // Back by swipe is always the song before, also late in a song.
             if (next) _player.Next();
-            else if (_player.CurrentIndex is { } i && i > 0) _player.Jump(_player.Queue[i - 1].Uid);
+            else _player.BackOneEntry();
         });
     }
 

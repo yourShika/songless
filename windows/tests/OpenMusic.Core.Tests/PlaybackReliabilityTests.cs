@@ -364,6 +364,19 @@ public class PlaybackReliabilityTests
     });
 
     [Fact]
+    public void OfflineBackGoesToTheDownloadedSongBefore() => OnMain(async () =>
+    {
+        var (player, _, _, _, skipped) = MakeOffline("t0", "t3");
+        player.Play(MakeTracks(5), startAt: 3);
+        await player.SettleAsync();
+        player.Previous();
+        await player.SettleAsync();
+        Assert.Equal("t0", player.Current?.ProviderID);
+        Assert.Equal(PlaybackState.Playing, player.State);
+        Assert.Equal(["t1", "t2"], skipped);
+    });
+
+    [Fact]
     public void OfflineWithoutDownloadsThePlayerWaitsAndGoesOn() => OnMain(async () =>
     {
         var (player, provider, clock, setOnline, skipped) = MakeOffline();

@@ -38,8 +38,8 @@ shell.FollowSystemLook();
 Wait(2.5);
 await_(model.ReadyAsync());
 var you = model.Provider(ProviderId.YouTubeMusic)!;
-// songless-shots <folder> --checks: no pictures, only what AccountChecks checks.
-if (args.Contains("--checks")) Environment.Exit(AccountChecks.Run(model, shell, Wait, await_));
+// songless-shots <folder> [only these checks…] --checks: no pictures, only what AccountChecks checks.
+if (args.Contains("--checks")) Environment.Exit(AccountChecks.Run(model, shell, Wait, await_, only));
 
 void Wait(double seconds)
 {

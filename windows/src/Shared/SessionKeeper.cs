@@ -69,7 +69,7 @@ internal sealed class SessionKeeper(PlayerController player, string file, Func<T
                 var song = i == index ? track : toPlay(songs[i]);
                 if (song is null) continue;
                 if (i == index) start = entries.Count;
-                entries.Add(new QueueEntry(song));
+                entries.Add(new QueueEntry(song) { Origin = songs[i].Origin });
             }
             if (!player.Cue(entries, start, position, repeat)) return null;
         }

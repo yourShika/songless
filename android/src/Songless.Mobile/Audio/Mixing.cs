@@ -14,6 +14,8 @@ public interface IMixingEngine : IConfigurableAudioEngine, ISongAdjustingEngine,
     SilenceMeter? Silence { get; set; }
     /// <summary>The id of the audio that plays for a song (<see cref="FlowAnalyzer.Key"/>), by the stream that is open.</summary>
     string AudioOf(Track track);
+    /// <summary>The link a player (or the editor's preview) has open for the song with this id; null: none has.</summary>
+    PlayableStream? StreamOf(string songId) => null;
     /// <summary>The transition from one song into the next (null: none, the crossfade setting as ever).</summary>
     Func<string, string?, TransitionChoice?>? Transition { get; set; }
     /// <summary>What Flow Experimental is to do with a transition; null for Flow Classic
@@ -79,28 +81,47 @@ public interface ISongAudio : IDisposable
 {
     /// <summary>From <paramref name="from"/> to <paramref name="to"/> (s; null: to the end), mono at
     /// <see cref="FlowAnalyzer.Rate"/>.</summary>
-    float[] Decode(double from, double? to, CancellationToken ct);
+    /// <param name="exact">The first sample is exactly at <paramref name="from"/>, also where the format can only be entered
+    /// about there.</param>
+    float[] Decode(double from, double? to, CancellationToken ct, bool exact = false);
 
     /// <summary>The seconds of each of its segments, for a stream that comes in some and says so; null: not known.</summary>
     IReadOnlyList<double>? Segments => null;
 }
 
 /// <summary>Opens songs for measuring. A file is measured whole, a stream by its start and its end: only those parts of it
-/// are fetched, through the same link it plays from.</summary>
+/// are fetched, through the same link it plays from (of an MP3, <see cref="ExactTail"/>, also what lies between).</summary>
 public sealed class SongDecoder(IStreamResolver streams, Func<PlayableStream, CancellationToken, Task<ISongAudio?>> open) : IFlowDecoder
 {
+    /// <summary>A stream's end that begins before this (s) is met exactly. Jumped to, an MP3's was 0.14 s beside where it says it
+    /// is, and the next song came in beside its beat by as much. That costs the song's middle, two megabytes or so, once; of a
+    /// long mix it would be too much.</summary>
+    private const double ExactTail = 300;
+
     /// <summary>One song at a time: a phone has a battery.</summary>
     private static readonly SemaphoreSlim Turn = new(1);
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, PlayableStream> _opened = new();
+
+    /// <summary>The link the song with this id was measured from last: a piece around a chosen place isn't worth asking its
+    /// service for another one.</summary>
+    public PlayableStream? StreamOf(string songId) => _opened.GetValueOrDefault(songId);
 
     public async Task<T?> WithAsync<T>(Track track, Func<ISongAudio, PlayableStream, T?> measure, CancellationToken ct) where T : class
     {
         var stream = await streams.ResolveStreamAsync(track, false, ct).ConfigureAwait(false);
+        if (_opened.Count > 100) _opened.Clear();
+        _opened[track.Id] = stream;
+        return await WithAsync(stream, audio => measure(audio, stream), ct).ConfigureAwait(false);
+    }
+
+    private async Task<T?> WithAsync<T>(PlayableStream stream, Func<ISongAudio, T?> measure, CancellationToken ct) where T : class
+    {
         if (stream.MimeType?.Contains("mpegurl", StringComparison.OrdinalIgnoreCase) == true) return null;
         await Turn.WaitAsync(ct).ConfigureAwait(false);
         try
         {
             using var audio = await open(stream, ct).ConfigureAwait(false);
-            return audio is null ? null : await Task.Run(() => measure(audio, stream), ct).ConfigureAwait(false);
+            return audio is null ? null : await Task.Run(() => measure(audio), ct).ConfigureAwait(false);
         }
         finally
         {
@@ -108,12 +129,17 @@ public sealed class SongDecoder(IStreamResolver streams, Func<PlayableStream, Ca
         }
     }
 
+    /// <summary>A piece of a song from the link there is for it already: none is looked up. A song in short pieces (HLS) isn't
+    /// measured, as ever.</summary>
+    public Task<float[]?> DecodeAsync(PlayableStream stream, double from, double to, CancellationToken ct) =>
+        WithAsync(stream, audio => audio.Decode(from, to, ct, exact: true), ct);
+
     public Task<FlowAudio?> DecodeAsync(Track track, CancellationToken ct) => WithAsync<FlowAudio>(track, (audio, stream) =>
     {
         if (stream.Url.IsFile) return new FlowAudio.Whole(audio.Decode(0, null, ct)) { AudioId = stream.AudioId };
         var (introEnd, tailStart, length) = FlowAudio.PiecesOf(audio.Segments, stream.Duration ?? track.Duration);
         var intro = audio.Decode(0, introEnd, ct);
-        var tail = tailStart is { } from ? audio.Decode(from, OpenMusic.Core.Support.LoopedUploads.Shared.Pass(stream.AudioId ?? track.Id), ct) : null;
+        var tail = tailStart is { } from ? audio.Decode(from, OpenMusic.Core.Support.LoopedUploads.Shared.Pass(stream.AudioId ?? track.Id), ct, exact: from < ExactTail) : null;
         return new FlowAudio.Pieces(intro, tail, tailStart, length) { AudioId = stream.AudioId, IsRealLength = audio.Segments is { Count: > 0 } };
     }, ct);
 }

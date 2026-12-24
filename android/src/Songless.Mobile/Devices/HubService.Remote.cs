@@ -440,7 +440,7 @@ public sealed partial class HubService
             Volume = Platform.Current.MediaVolume is { } volume ? Math.Round(volume, 2) : null,
             Shuffle = _player.Shuffle,
             Repeat = _player.RepeatMode switch { RepeatMode.All => "all", RepeatMode.One => "one", _ => "off" },
-            Queue = new H.QueueSnapshot { Tracks = [.. queue.Skip(start).Take(count).Select(e => HubTracks.ToHub(e.Track))], Index = index - start, Total = queue.Count, Start = start },
+            Queue = new H.QueueSnapshot { Tracks = [.. queue.Skip(start).Take(count).Select(HubTracks.ToHub)], Index = index - start, Total = queue.Count, Start = start },
             Liked = _model.CanLike(current) ? _model.IsLiked(current) : null,
             PlayedAt = _session.PlayedAt,
         };
@@ -558,7 +558,7 @@ public sealed partial class HubService
             {
                 if ((i == at ? track : HubTracks.FromHub(queue[i])) is not { } song) continue;
                 if (i == at) index = entries.Count;
-                entries.Add(new QueueEntry { Uid = Guid.NewGuid(), Track = song });
+                entries.Add(new QueueEntry { Uid = Guid.NewGuid(), Track = song, Origin = queue[i].Origin });
             }
         }
         else entries.Add(new QueueEntry { Uid = Guid.NewGuid(), Track = track });

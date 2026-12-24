@@ -130,7 +130,7 @@ public sealed partial class NowPlayingBar : UserControl
         if (e.PropertyName is nameof(PlayerViewModel.Position) or nameof(PlayerViewModel.DurationSeconds) && !_scrubbing)
             SetScrubber(ViewModel.Position);
         if (e.PropertyName is nameof(PlayerViewModel.Service) or nameof(PlayerViewModel.ServiceName)) UpdateServiceMark();
-        if (e.PropertyName is nameof(PlayerViewModel.ShuffleMode) or nameof(PlayerViewModel.RepeatLabel)) ShowModes();
+        if (e.PropertyName is nameof(PlayerViewModel.ShuffleMode) or nameof(PlayerViewModel.DiscoverRests) or nameof(PlayerViewModel.RepeatLabel)) ShowModes();
         if (e.PropertyName is nameof(PlayerViewModel.HasTrack)) LayoutSides();
         if (e.PropertyName is nameof(PlayerViewModel.Volume) && RemoteDevice is null) SyncVolume();
     }
@@ -190,14 +190,21 @@ public sealed partial class NowPlayingBar : UserControl
         e.Handled = true;
     }
 
-    private void RepeatButton_Click(object sender, RoutedEventArgs e) => ViewModel.CycleRepeat();
+    private void RepeatButton_Click(object sender, RoutedEventArgs e)
+    {
+        ViewModel.CycleRepeat();
+        if (ViewModel.DiscoverRests) SayDiscover();
+    }
 
     private void ShuffleButton_Click(object sender, RoutedEventArgs e)
     {
         ViewModel.CycleShuffle();
-        if (ViewModel.ShuffleMode == OpenMusic.Core.ShuffleMode.Discover)
-            ShellPage.Current.ShowNotice(Strings.T("Shuffle & Discover: a new song that fits after every one or two."), InfoBarSeverity.Informational);
+        if (ViewModel.ShuffleMode == OpenMusic.Core.ShuffleMode.Discover) SayDiscover();
     }
+
+    private void SayDiscover() => ShellPage.Current.ShowNotice(Strings.T(ViewModel.DiscoverRests
+        ? "Shuffle & Discover: rests while the playlist repeats"
+        : "Shuffle & Discover: a new song that fits after every one or two."), InfoBarSeverity.Informational);
 
     /// <summary>Shuffle and repeat as they are now, with their state in the name and tooltip.</summary>
     private void ShowModes()

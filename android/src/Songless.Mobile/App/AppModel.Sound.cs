@@ -33,6 +33,8 @@ public sealed partial class AppModel
     public FlowSettings Flow => Settings.Flow;
     /// <summary>The beats measured for Flow; null where nothing can be decoded.</summary>
     public FlowAnalyzer? Beats { get; internal set; }
+    /// <summary>What they are measured with.</summary>
+    internal SongDecoder? Decoder { get; set; }
     /// <summary>A transition, Flow or a song's measurement changed.</summary>
     public event Action? FlowChanged;
     /// <summary>Karaoke in the lyrics. Without it nothing of the voice is taken out, and it starts again from nothing.</summary>
@@ -62,10 +64,12 @@ public sealed partial class AppModel
         {
             Settings.Save();
             Mixer?.FlowChanged();
+            Player.TransitionsChanged();
             FlowChanged?.Invoke();
         };
         if (Platform.Current.MakeDecoder(streams) is { } decoder)
         {
+            Decoder = decoder;
             Beats = new FlowAnalyzer(File("flow-beats.json"), decoder, Log.Info);
             Beats.Measured += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
             {
@@ -73,6 +77,8 @@ public sealed partial class AppModel
                 Mixer?.FlowChanged();
                 FlowChanged?.Invoke();
             });
+            // The beat at a chosen place is known, or can't be had: planned with it, in a pause too.
+            Beats.StretchDone += _ => Avalonia.Threading.Dispatcher.UIThread.Post(() => Mixer?.FlowChanged());
             // Shuffle lets tempos follow each other where they are known (never measured for it).
             var beats = Beats;
             Player.ShuffleTempo = track => PlayerViews.FlowLab.Info(track)?.Tempo?.Start;
@@ -84,6 +90,8 @@ public sealed partial class AppModel
             engine.Taste = Flow.TasteFor;
             // Pairs are kept under the songs as listed: a stand-in asks with its original's id.
             engine.FlowWanted = () => Flow.FlowWanted(Player.Current is { } playing ? FlowId(playing) : null, Player.CurrentContext);
+            // A long set is gone into at a chosen place, whatever spot it was left at.
+            Player.EntersAtPlace = (a, b) => engine.FlowWanted?.Invoke() == true && Flow.ResolvedTransition(FlowId(a), FlowId(b), Player.CurrentContext)?.InAt is not null;
             engine.HasOwnTransition = Flow.HasOwnTransition;
             engine.MovesAreShared = () => Hub?.SharesLibrary == true;
             engine.Sung = track => SungLine.Of(Lyrics.Cached(track), Lyrics.Offset(track));

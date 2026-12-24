@@ -139,7 +139,24 @@ public final class PlayerController {
     }
 
     public var repeatMode: RepeatMode = .off {
-        didSet { if repeatMode != oldValue { queueDidChange() } }
+        didSet {
+            guard repeatMode != oldValue, !setsRepeatQuietly else { return }
+            queueDidChange()
+            // The playlist doesn't repeat any more: Autoplay and Shuffle & Discover go on.
+            if oldValue == .all, playlistPlays {
+                extendWithRadioIfNeeded()
+                addDiscoveries()
+            }
+        }
+    }
+
+    @ObservationIgnored private var setsRepeatQuietly = false
+
+    /// Repeat that comes with another queue: that one is told about once it is all there.
+    private func setRepeatQuietly(_ mode: RepeatMode) {
+        setsRepeatQuietly = true
+        repeatMode = mode
+        setsRepeatQuietly = false
     }
 
     /// Continue with radio tracks when the queue runs out.
@@ -548,13 +565,13 @@ public final class PlayerController {
         countPick()
         shuffleEnabled = shuffle
         if !shuffle { discovers = false }
-        self.repeatMode = repeatMode
         queue = entries.map { entry in
             var e = entry
             e.track = withKnownDuration(entry.track)
             return e
         }
         currentIndex = nil
+        setRepeatQuietly(repeatMode)
         notify(.queue)
         startEntry(at: index, startAt: max(0, position), autoplay: autoplay)
     }
@@ -752,7 +769,7 @@ public final class PlayerController {
             // The new current is the first surviving entry after the old one.
             let autoplay = shouldAutoplayOnSkip
             moveCount += 1
-            let nextUID = queue[(c + 1)...].first { !doomed.contains($0.uid) }?.uid
+            let nextUID = queue[(c + 1)...].first { !doomed.contains($0.uid) }?.uid ?? afterPick(removing: doomed)
             queue.removeAll { doomed.contains($0.uid) }
             originalRank = originalRank?.filter { !doomed.contains($0.key) }
             currentIndex = nil
@@ -790,7 +807,11 @@ public final class PlayerController {
         guard !valid.isEmpty else { return }
         let destination = max(0, min(destination, queue.count))
         let currentUID = currentEntry?.uid
-        let moving = valid.map { queue[$0] }
+        let moving = valid.map { index in
+            var entry = queue[index]
+            if entry.part == .pick { entry.origin = PlaylistRepeat.listeners }
+            return entry
+        }
         var remaining = queue.enumerated().filter { !valid.contains($0.offset) }.map(\.element)
         let removedBefore = valid.filter { $0 < destination }.count
         remaining.insert(contentsOf: moving, at: min(destination - removedBefore, remaining.count))
@@ -1113,9 +1134,7 @@ public final class PlayerController {
         if currentTime > ownStart + 3 || i == 0 {
             seek(to: ownStart)
         } else {
-            moveCount += 1
-            leaveRepeatOne()
-            go(to: i - 1, autoplay: true)
+            goBack(from: i)
         }
     }
 
@@ -1123,9 +1142,34 @@ public final class PlayerController {
     /// previous song as a card, so it goes there instead of restarting this one like `previous()`.
     public func backOneEntry() {
         guard let i = currentIndex, i > 0 else { return }
+        goBack(from: i)
+    }
+
+    private func goBack(from i: Int) {
+        // Pressed again before the song it went to plays: still from where the listener set out.
+        let from = goingBack.flatMap { $0.to == queue[i].uid ? $0.from : nil } ?? queue[i].uid
         moveCount += 1
         leaveRepeatOne()
+        goingBack = (to: queue[i - 1].uid, from: from)
         go(to: i - 1, autoplay: true)
+    }
+
+    /// The listener goes back to `to`, from `from`, and it hasn't played for `playsAfterBack` yet: if it can't play, the
+    /// song before it is next. The one after it would only take the listener back to where they came from.
+    @ObservationIgnored private var goingBack: (to: UUID, from: UUID)?
+    private static let playsAfterBack: TimeInterval = 3
+
+    /// What plays when the current song can't. When none of the songs before can play either, it is the one the listener
+    /// came from.
+    private func indexAfterFailure() -> Int? {
+        let following = nextIndex(wrapping: repeatMode == .all)
+        guard let i = currentIndex, let back = goingBack, back.to == queue[i].uid else { return following }
+        if i > 0 {
+            goingBack = (to: queue[i - 1].uid, from: back.from)
+            return i - 1
+        }
+        goingBack = nil
+        return queue.firstIndex { $0.uid == back.from } ?? following
     }
 
     /// The listener chose another song: repeating one is about the song that was playing.
@@ -1284,7 +1328,7 @@ public final class PlayerController {
         if snapshot.shuffle, let order = snapshot.originalOrder {
             originalRank = Dictionary(order.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
         }
-        repeatMode = snapshot.repeatMode
+        setRepeatQuietly(snapshot.repeatMode)
         if let i = snapshot.currentIndex, queue.indices.contains(i) {
             currentIndex = i
             duration = queue[i].track.duration
@@ -1300,6 +1344,7 @@ public final class PlayerController {
         }
         lastTickTime = currentTime
         followLongSet(currentTime)
+        keepToPlaylist()
         notify(.queue)
         notify(.track)
         notify(.state)
@@ -1360,9 +1405,11 @@ public final class PlayerController {
         loadAutoplays = autoplay
         cancelLoad()
         let token = loadToken
-        syncStarts(at: index, position: startAt, plays: autoplay)
+        if keepToPlaylist() { notify(.queue) }
+        let place = currentIndex ?? index
+        syncStarts(at: place, position: startAt, plays: autoplay)
 
-        if isFromElsewhere(queue[index]) {
+        if isFromElsewhere(queue[place]) {
             // Not asked of its own service: the song before goes quiet, and the copy is looked for at once.
             if let playing = activeEngine {
                 playing.prepareNext(nil)
@@ -1463,7 +1510,7 @@ public final class PlayerController {
         notify(.state)
     }
 
-    /// Skips forward after a failed track, giving up after a few in a row (or once every entry failed),
+    /// Skips forward after a failed track (backward when the listener goes back: `goingBack`), giving up after a few in a row (or once every entry failed),
     /// so a dead network or a queue of unplayable tracks can't loop forever. A song that only failed because of the
     /// connection (`lost`) is tried again a few times first.
     private func handleLoadFailure(_ message: String, token: Int, lost: Bool = false) {
@@ -1492,7 +1539,7 @@ public final class PlayerController {
         let botCheck = message.localizedCaseInsensitiveContains("not a bot") && !YouTubeBotCheck.skipsPlayer
         // A song that got no further after its tries, and the next ones neither: it is the connection.
         let limit = botCheck ? 2 : min(lost ? ConnectionWait.maxSongs : Self.maxConsecutiveFailures, queue.count)
-        if consecutiveFailures < limit, let next = nextIndex(wrapping: repeatMode == .all) {
+        if consecutiveFailures < limit, let next = indexAfterFailure() {
             startEntry(at: next, autoplay: loadAutoplays, reason: .skip)
             return
         }
@@ -1544,11 +1591,14 @@ public final class PlayerController {
     /// Offline, and the song at `index` isn't on the device (or stopped): the next one that is plays, else the player
     /// stays on this song until the network is back.
     private func playOffline(from index: Int, position: TimeInterval, autoplay: Bool, message: String, reason: LoadReason) {
-        let next = ConnectionWait.next(after: index, count: queue.count, wrapping: repeatMode == .all) { i in
+        let plays = { [self] (i: Int) in
             if offlineFailed.contains(queue[i].uid) { return false }
             if case .unavailable? = beforeLoad?(queue[i].track) { return false }
             return true
         }
+        let before = goingBack?.to == queue[index].uid ? queue[..<index].indices.last(where: plays) : nil
+        if let before, let from = goingBack?.from { goingBack = (to: queue[before].uid, from: from) }
+        let next = before ?? ConnectionWait.next(after: index, count: queue.count, wrapping: repeatMode == .all, plays: plays)
         if reason != .again || next != nil { onLoadFailure?(queue[index].track, message) }
         if let next {
             diag("player", "offline: \(queue[index].track.title) can't play, \(queue[next].track.title) can")
@@ -1644,6 +1694,7 @@ public final class PlayerController {
             let wall = lastTickWall.map { scheduler.now.timeIntervalSince($0) }
             // In seconds of listening, whatever the song's tempo.
             listenedSeconds += Self.listenedDelta(position: (current - lastTickTime) / heardRate, wall: wall, playing: state == .playing)
+            if listenedSeconds >= Self.playsAfterBack { goingBack = nil }
             // The engine is elsewhere than was told: it started the song at its own start, or where its sound begins. The
             // lock screen counts on from the place it heard last.
             var retime = state == .playing && abs(current - lastTickTime - (wall ?? 0) * heardRate) > Self.toldDrift
@@ -1819,6 +1870,7 @@ public final class PlayerController {
             lastTickTime = 0
             lastTickWall = nil
             duration = queue[index].track.duration
+            if keepToPlaylist() { notify(.queue) }
             notify(.track)
             notify(.timing)
         } else {
@@ -1971,6 +2023,7 @@ public final class PlayerController {
     }
 
     private func queueDidChange() {
+        keepToPlaylist()
         updatePrepareNext()
         notify(.queue)
     }
@@ -2110,7 +2163,7 @@ public final class PlayerController {
 
     /// Keeps the next few discoveries in Up Next, and asks for another song's radio when they run low.
     private func addDiscoveries() {
-        guard !leavesQueueToOthers, discovers, shuffleEnabled, let index = currentIndex, queue.indices.contains(index) else { return }
+        guard !leavesQueueToOthers, discovers, shuffleEnabled, let index = currentIndex, queue.indices.contains(index), !repeatsPlaylist else { return }
         let start = upNextStartIndex
         let places = upNext.map { entry -> ShuffleDiscovery.Place in
             entry.isUserQueued ? .queued : entry.isDiscovery ? .discovery : .own
@@ -2273,8 +2326,8 @@ public final class PlayerController {
     }
 
     private func appendRadio(_ tracks: [Track], seed: Track) {
-        // Turned off while the fetch ran: its songs don't come any more.
-        guard autoplay else {
+        // Turned off while the fetch ran, or the playlist repeats by now: its songs don't come any more.
+        guard autoplay, !repeatsPlaylist else {
             if let plays = pendingRadioAdvance {
                 clearRadioAdvance()
                 if let i = currentIndex, i + 1 < queue.count { startEntry(at: i + 1, autoplay: plays) } else { endQueue() }
@@ -2513,6 +2566,7 @@ extension PlayerController {
         for engine in timedEngines { engine.inTime = false }
         adjustmentsDidChange()
         if repeatMode == .one { updatePrepareNext() }
+        if keepToPlaylist() { notify(.queue) }
         if pause {
             self.pause()
             // Silent already: the engine has nothing new to say.
@@ -2529,11 +2583,11 @@ extension PlayerController {
     }
 
     /// The group's queue, and its song at `index` made ready at `position`, silent. Entries that are there already keep
-    /// what is known of them (who queued them, from where).
-    public func syncLoad(_ tracks: [Track], at index: Int, position: TimeInterval, plays: Bool, repeatMode mode: RepeatMode) {
+    /// what is known of them (who queued them, from where); `origins` is what the device that sent them knows of each song.
+    public func syncLoad(_ tracks: [Track], at index: Int, position: TimeInterval, plays: Bool, repeatMode mode: RepeatMode, origins: [String?] = []) {
         guard tracks.indices.contains(index) else { return }
         let sleeps = sleepsBefore(position)
-        let entries = adopt(tracks)
+        let entries = adopt(tracks, origins: origins)
         let here = Set(queue.map(\.uid))
         if !entries.contains(where: { here.contains($0.uid) }) {
             keepEarlierQueue(replacedBy: entries)
@@ -2567,9 +2621,9 @@ extension PlayerController {
     }
 
     /// The group's queue around the song that stays.
-    public func syncQueue(_ tracks: [Track], at index: Int, repeatMode mode: RepeatMode) {
+    public func syncQueue(_ tracks: [Track], at index: Int, repeatMode mode: RepeatMode, origins: [String?] = []) {
         guard tracks.indices.contains(index) else { return }
-        let entries = adopt(tracks, current: index)
+        let entries = adopt(tracks, current: index, origins: origins)
         notePrivate(entries)
         queue = entries
         currentIndex = index
@@ -2682,14 +2736,15 @@ extension PlayerController {
     }
 
     /// The group's songs as this queue's entries.
-    private func adopt(_ tracks: [Track], current: Int? = nil) -> [QueueEntry] {
+    private func adopt(_ tracks: [Track], current: Int? = nil, origins: [String?]) -> [QueueEntry] {
         learnCatalogDurations(tracks)
         func key(_ track: Track) -> String { track.extra["substituteFor"] ?? track.id }
         var here: [String: [QueueEntry]] = [:]
         for entry in queue.reversed() where current == nil || entry.uid != currentEntry?.uid { here[key(entry.track), default: []].append(entry) }
         return tracks.enumerated().map { i, track in
             if i == current, let playing = currentEntry { return playing }
-            return here[key(track)]?.popLast() ?? QueueEntry(track: withKnownDuration(track))
+            return here[key(track)]?.popLast()
+                ?? QueueEntry(track: withKnownDuration(track), origin: origins.indices.contains(i) ? origins[i] : nil)
         }
     }
 
@@ -2767,5 +2822,72 @@ extension PlayerController {
         state = .failed
         notify(.state)
         gate.failed(syncError)
+    }
+}
+
+// MARK: - A playlist that repeats (PlaylistRepeat)
+
+extension QueueEntry {
+    /// What it is while a playlist repeats, and to another device (`origin`), which doesn't know where its songs come from.
+    public var part: PlaylistRepeat.Part {
+        PlaylistRepeat.part(kind: context?.kind.rawValue, id: context?.id, hasProvider: context?.provider != nil,
+                            isPick: isAutoplay || isDiscovery, isUserQueued: isUserQueued, origin: origin)
+    }
+}
+
+extension PlayerController {
+    private var playlistPlays: Bool { PlaylistRepeat.plays(queue.lazy.map(\.part)) }
+
+    /// Repeat All is on and a playlist plays: nothing else is added to it.
+    private var repeatsPlaylist: Bool { repeatMode == .all && playlistPlays }
+
+    /// Shuffle & Discover is chosen, but adds nothing while the playlist repeats.
+    public var discoverRests: Bool { shuffleMode == .discover && repeatsPlaylist }
+
+    /// While a playlist repeats, what Autoplay and Shuffle & Discover picked leaves the queue; the current song does when the
+    /// next one starts. True when the queue changed.
+    @discardableResult
+    private func keepToPlaylist() -> Bool {
+        guard !leavesQueueToOthers, let index = currentIndex, queue.indices.contains(index), repeatsPlaylist else { return false }
+        // The queue had run out and waited for Autoplay's songs: it starts over instead.
+        let waited = pendingRadioAdvance
+        if waited != nil { cancelRadio() }
+        let current = queue[index].uid
+        var kept = queue.filter { $0.uid == current || $0.part != .pick }
+        var changed = kept.count < queue.count
+        if changed, let ranks = originalRank {
+            let left = Set(kept.map(\.uid))
+            originalRank = ranks.filter { left.contains($0.key) }
+        }
+        let at = kept.firstIndex { $0.uid == current } ?? index
+        if at == kept.count - 1, mixPlayedPart(of: &kept) { changed = true }
+        if changed {
+            queue = kept
+            currentIndex = at
+        }
+        if let waited, let next = nextIndex(wrapping: true) { go(to: next, autoplay: waited) }
+        return changed
+    }
+
+    /// What follows when the current song is removed at the queue's end: after one that Autoplay or Shuffle & Discover picked,
+    /// a playlist that repeats starts over.
+    private func afterPick(removing removed: Set<UUID>) -> UUID? {
+        guard repeatsPlaylist, currentEntry?.part == .pick else { return nil }
+        return queue.first { !removed.contains($0.uid) }?.uid
+    }
+
+    /// Shuffle turned on in the middle of a playlist mixes only what follows. Before the queue starts over, the songs before
+    /// that, still in the list's order, are mixed too.
+    private func mixPlayedPart(of entries: inout [QueueEntry]) -> Bool {
+        guard shuffleEnabled, let ranks = originalRank else { return false }
+        let places = entries.indices.dropLast().filter { entries[$0].part == .playlist }
+        func inOrder() -> Int { PlaylistRepeat.leadingInOrder(places.map { ranks[entries[$0].uid] ?? -1 }) }
+        let head = places.prefix(inOrder())
+        guard !head.isEmpty else { return false }
+        // Again when chance left them in order.
+        for _ in 0..<10 where inOrder() > 0 {
+            for (place, song) in zip(head, smartShuffled(head.map { entries[$0] })) { entries[place] = song }
+        }
+        return true
     }
 }

@@ -17,6 +17,10 @@ internal sealed class TransitionEditor : Panel, IDarkSheet
 
     private readonly TransitionWork _work;
     private readonly TransitionDeck _deck;
+    private readonly SongOverview _wholeA, _wholeB;
+    private readonly TransitionSteps _steps;
+    /// <summary>How to get anywhere, or what the beat there is up to. As high whatever it says.</summary>
+    private readonly TextBlock _status = Ui.Text("", Style.Footnote, Dim, lines: Ui.TextScale > 1.15 ? 3 : 2).Centered();
     private readonly Panel _stage = new() { Height = TransitionDeck.Tall };
     private readonly Panel _play = new(), _save = new(), _headA = new(), _headB = new(), _presets = new(), _versions = new(), _about = new(), _again = new(), _why = new();
     private readonly TextBlock _failed = Ui.Text(L.T("Couldn't load the songs for the preview."), Style.Caption, Look.Red, lines: 2).Centered();
@@ -30,6 +34,10 @@ internal sealed class TransitionEditor : Panel, IDarkSheet
     private ScrollViewer? _chips;
     private FlowVersion? _shownVersion;
     private bool _wasStarting, _whyOpen;
+    /// <summary>A change is still to be heard: once the finger is off, and the beat there measured.</summary>
+    private bool _toHear;
+    /// <summary>What plays, or played last.</summary>
+    private FlowPlan? _heard;
     private Sheet? _sheet;
 
     public TransitionEditor(Track a, Track b)
@@ -38,10 +46,14 @@ internal sealed class TransitionEditor : Panel, IDarkSheet
         Background = Look.Solid(Color.FromRgb(18, 18, 18));
         _deck = new TransitionDeck(_work);
         _curves = new FlowCurves(_work);
+        (_wholeA, _wholeB, _steps) = (new SongOverview(_work, true), new SongOverview(_work, false), new TransitionSteps(_work));
+        _status.Height = Math.Ceiling(_status.LineHeight * _status.MaxLines) + 1;
+        _deck.LetGo += Hear;
         _failed.IsVisible = false;
 
         var more = Round("ellipsis", 20, L.T("More"), from => Menus.Show(from, Lines(), dark: true));
-        var bar = Ui.Row(12, Round("xmark", 18, L.T("Cancel"), _ => Sheet.CloseFrom(this)), Ui.Spacer(), _play, more, _save).Pad(18, 20, 18, 6);
+        // (large text on a small phone: Save still fits)
+        var bar = Ui.Row(Ui.TextScale > 1.15 ? 6 : 12, Round("xmark", 18, L.T("Cancel"), _ => Sheet.CloseFrom(this)), Ui.Spacer(), _play, more, _save).Pad(18, 20, 18, 6);
 
         foreach (var part in Enum.GetValues<TransitionPart>()) _cards.Add(new Card(_work, part));
         var pages = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = Between, Margin = new Thickness(22, 0) };
@@ -65,7 +77,8 @@ internal sealed class TransitionEditor : Panel, IDarkSheet
         _scroll = new ScrollViewer
         {
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden,
-            Content = Ui.Column(0, _versions.Pad(18, 8, 18, 10), _headA.Pad(18, 8, 18, 0), _stage.Pad(0, 14, 0, 14), _headB.PadX(18), _failed.Pad(18, 8, 18, 0),
+            Content = Ui.Column(0, _versions.Pad(18, 8, 18, 10), _headA.Pad(18, 8, 18, 0), _wholeA.Pad(18, 10, 18, 0), _stage.Pad(0, 8, 0, 8), _wholeB.Pad(18, 0, 18, 10), _headB.PadX(18),
+                _status.Pad(18, 16, 18, 10), _steps.PadX(18), _failed.Pad(18, 8, 18, 0),
                 _again.Pad(18, 20, 18, 0), _about.Pad(18, 22, 18, 0), _curves.Pad(18, 16, 18, 0), _why.Pad(18, 12, 18, 0),
                 _presets.Pad(0, 26, 0, 0), _pager.Pad(0, 22, 0, 0), _dotRow = dots.Center().Pad(0, 8, 0, 0), new Border { Height = 30 + (Shell.Current?.Safe.Bottom ?? 0) }),
         };
@@ -73,7 +86,7 @@ internal sealed class TransitionEditor : Panel, IDarkSheet
 
         _clock = new DispatcherTimer(TimeSpan.FromMilliseconds(33), DispatcherPriority.Render, (_, _) => Follow());
         _clock.Stop();
-        _restart = new DispatcherTimer(TimeSpan.FromMilliseconds(350), DispatcherPriority.Normal, (_, _) => { _restart!.Stop(); if (FlowLab.IsPreviewing) Preview(); });
+        _restart = new DispatcherTimer(TimeSpan.FromMilliseconds(350), DispatcherPriority.Normal, (_, _) => { _restart!.Stop(); if (_toHear) Preview(); });
         _restart.Stop();
         Write(false);
     }
@@ -84,7 +97,7 @@ internal sealed class TransitionEditor : Panel, IDarkSheet
 
     private IReadOnlyList<MenuLine> Lines()
     {
-        var lines = new List<MenuLine> { new(L.T("Reset Positions"), "arrow.uturn.backward", () => _work.Set(_work.Choice with { OutShift = 0, InShift = 0 })) };
+        var lines = new List<MenuLine> { new(L.T("Reset Positions"), "arrow.uturn.backward", _work.Reset, IsOff: !_work.CanReset) };
         if (_work.HasOwn) lines.Add(new(L.T("Back to Automatic"), "wand.and.stars", () => { _work.Forget(); Sheet.CloseFrom(this); }, Destructive: true));
         return lines;
     }
@@ -106,6 +119,9 @@ internal sealed class TransitionEditor : Panel, IDarkSheet
             };
         }
         _work.Changed += Write;
+        _work.Redrawn += Move;
+        FlowLab.Open();
+        _work.Open();
         if (_work.IsLoading) _ = _work.LoadAsync();
     }
 
@@ -113,6 +129,9 @@ internal sealed class TransitionEditor : Panel, IDarkSheet
     {
         base.OnDetachedFromVisualTree(e);
         _work.Changed -= Write;
+        _work.Redrawn -= Move;
+        _work.Close();
+        _toHear = false;
         _clock.Stop();
         _restart.Stop();
         FlowLab.Close();
@@ -179,6 +198,11 @@ internal sealed class TransitionEditor : Panel, IDarkSheet
                 : Ui.Text(L.T("These two songs can't be measured right now (offline, or the service didn't give the audio)."), Style.Footnote, Dim, lines: 4).Centered().Center().PadX(30));
         }
         _deck.Again();
+        _wholeA.Again();
+        _wholeB.Again();
+        _wholeA.IsVisible = _wholeB.IsVisible = _steps.IsVisible = _status.IsVisible = _work.Plan is not null;
+        _steps.Write();
+        Status();
         Head(_headA, _work.A);
         Head(_headB, _work.B);
         Versions();
@@ -192,11 +216,30 @@ internal sealed class TransitionEditor : Panel, IDarkSheet
         foreach (var card in _cards) card.Write();
         Dots();
         PlayButton();
-        if (!transition || !FlowLab.IsPreviewing) return;
-        // A changed transition plays again from its start, once the change has settled.
-        _restart.Stop();
-        _restart.Start();
+        _toHear |= transition;
+        Hear();
     }
+
+    /// <summary>A changed transition plays from its start once the change has settled, whether one played or not. Not under a
+    /// finger, nor while the beat there is measured: then after it.</summary>
+    private void Hear()
+    {
+        _restart.Stop();
+        if (_toHear && !_work.IsHeld && !_work.IsMeasuring && _work.Plan is not null && FlowLab.CanPreview) _restart.Start();
+    }
+
+    /// <summary>Only the places run along under the finger, or more of a song is there to be seen.</summary>
+    private void Move()
+    {
+        if (_work.IsSliding) _restart.Stop();
+        _deck.Run();
+        _wholeA.Again();
+        _wholeB.Again();
+        _steps.Places();
+        Status();
+    }
+
+    private void Status() => _status.Text = L.T(_work.IsMeasuring ? "Measuring the beat…" : _work.GoesByTime ? "No beat known here: the songs go by time." : "Tap the whole song to go to any place in it.");
 
     private void Head(Panel into, Track track)
     {
@@ -347,6 +390,7 @@ internal sealed class TransitionEditor : Panel, IDarkSheet
         var button = Round(on ? "stop.fill" : "play.fill", 18, L.T(on ? "Stop Preview" : "Preview Transition"), _ =>
         {
             _restart.Stop();
+            _toHear = false;
             if (!FlowLab.IsPreviewing) { Preview(); return; }
             FlowLab.Stop();
             Follow();
@@ -359,10 +403,13 @@ internal sealed class TransitionEditor : Panel, IDarkSheet
     {
         if (_work.Plan is not { } plan) return;
         _failed.IsVisible = false;
+        (_toHear, _heard) = (false, plan);
         var playing = FlowLab.PreviewAsync(plan, _work.A, _work.B, TransitionDeck.Around(plan));
         _clock.Start();
         PlayButton();
-        if (await playing) return;
+        var plays = await playing;
+        _work.LinksAreNew();
+        if (plays) return;
         _failed.IsVisible = true;
         Follow();
     }
@@ -379,7 +426,8 @@ internal sealed class TransitionEditor : Panel, IDarkSheet
             return;
         }
         if (_wasStarting != FlowLab.IsStarting) PlayButton();
-        _deck.Heard(FlowLab.Position);
+        // (no line where something else is shown by now)
+        _deck.Heard(_heard == _work.Plan ? FlowLab.Position : null);
     }
 
     // MARK: One page
@@ -468,8 +516,7 @@ internal sealed class TransitionEditor : Panel, IDarkSheet
             {
                 var cut = choice.Style == TransitionStyle.Cut;
                 var press = new Press { Shrink = 1, Dim = 0.6, IsEnabled = !cut, DisabledOpacity = 0.6, Child = Ui.Row(6, Ui.Text(_work.LengthLine(), Style.Body, Dim), Ui.Icon("chevron.down", 13, Dim)) };
-                press.OnTap = () => Menus.Show(press, [.. TransitionChoice.LengthOptions.Select(beats => new MenuLine(_work.LengthTitle(beats), null, () => _work.Set(_work.Choice with { Beats = beats }),
-                    Checked: beats == TransitionChoice.AutomaticBeats ? _work.Choice.IsAutomaticLength : _work.Choice.Beats == beats))], dark: true);
+                press.OnTap = () => Menus.Show(press, TransitionSteps.Lengths(_work), dark: true);
                 _length.Children.Clear();
                 _length.Children.Add(press.Named(L.T("Length")));
                 press.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right;

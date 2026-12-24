@@ -1067,18 +1067,17 @@ private struct Transport: View {
     /// The song color of the progress bar (white when that setting is off), for the loading ring.
     var accent: Color = .white
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let player = model.player
         HStack {
             // Shuffle and repeat flank the transport, so repeating one song is a tap or two away.
             ModeToggle(symbol: "shuffle", isOn: player.shuffle, sparkles: player.shuffleMode == .discover,
-                       label: player.shuffleMode == .discover ? "Shuffle & Discover" : "Shuffle") {
+                       label: player.discoverRests ? "Shuffle & Discover: rests while the playlist repeats"
+                           : player.shuffleMode == .discover ? "Shuffle & Discover" : "Shuffle") {
                 player.shuffleMode = player.shuffleMode.next
-                if player.shuffleMode == .discover {
-                    model.show(AppModel.Toast(text: String(localized: "Shuffle & Discover: a new song that fits after every one or two.", bundle: .app),
-                                              symbol: "sparkles"))
-                }
+                if player.shuffleMode == .discover { sayDiscover() }
             }
             Spacer(minLength: 0)
             Button { player.previous() } label: {
@@ -1114,7 +1113,9 @@ private struct Transport: View {
             Spacer(minLength: 0)
             ModeToggle(symbol: player.repeatMode == .one ? "repeat.1" : "repeat", isOn: player.repeatMode != .off,
                        label: repeatLabel(player.repeatMode)) {
-                player.repeatMode = player.repeatMode.next
+                // A playlist that repeats leaves Autoplay's songs behind: they go like the ones swiped away.
+                withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) { player.repeatMode = player.repeatMode.next }
+                if player.discoverRests { sayDiscover() }
             }
         }
         .buttonStyle(PressScale())
@@ -1123,6 +1124,12 @@ private struct Transport: View {
     }
 
     private var isLoading: Bool { model.player.state == .loading || model.player.state == .buffering }
+
+    private func sayDiscover() {
+        let text = model.player.discoverRests ? String(localized: "Shuffle & Discover: rests while the playlist repeats", bundle: .app)
+            : String(localized: "Shuffle & Discover: a new song that fits after every one or two.", bundle: .app)
+        model.show(AppModel.Toast(text: text, symbol: "sparkles"))
+    }
 
     private func repeatLabel(_ mode: RepeatMode) -> LocalizedStringKey {
         switch mode {

@@ -9,7 +9,8 @@ namespace Songless.Mobile.PlayerViews;
 
 /// <summary>Both songs around their transition on one time line, the ending one above: their waveforms, their beats behind
 /// them, and the stretch they play together as a box with the part's curves in it. Dragging a song moves it from beat to
-/// beat, the box's right edge sets the length, and while a part is customized its points are dragged.</summary>
+/// beat, as far as the song goes; the box's right edge sets the length, from bar to bar; and while a part is customized its
+/// points are dragged.</summary>
 internal sealed class TransitionDeck : Panel
 {
     public const double Tall = 330;
@@ -49,6 +50,13 @@ internal sealed class TransitionDeck : Panel
         Children.Add(_over);
         Children.Add(_label);
         Children.Add(_head);
+        // On to the bar it was let go beside: the plan has it there already.
+        work.Snapped += (first, later) =>
+        {
+            var slide = first ? _slideA : _slideB;
+            slide.Set(later / work.InSong(first, 1) * Scale);
+            slide.Spring(0, 0.34, 0.9);
+        };
         PointerPressed += (_, e) => Down(e);
         PointerMoved += (_, e) => Moved(e);
         PointerReleased += (_, e) => Let(e.GetPosition(this));
@@ -64,6 +72,12 @@ internal sealed class TransitionDeck : Panel
         _label.IsVisible = _length.Text.Length > 0 && _work.Version == FlowVersion.Classic;
         _wand.IsVisible = _work.Choice.IsAutomaticLength;
         foreach (var view in Children) if (view != _head && view != _label) view.InvalidateVisual();
+    }
+
+    /// <summary>The songs run along under it while a finger is on one of the whole songs.</summary>
+    public void Run()
+    {
+        foreach (var view in Children) if (view is Lane) view.InvalidateVisual();
     }
 
     /// <summary>Where the preview is, in seconds from the transition's start; null without one.</summary>
@@ -116,6 +130,7 @@ internal sealed class TransitionDeck : Panel
         var p = e.GetPosition(this);
         (_down, _moved, _steps) = (p, false, 0);
         if (_work.Editing is null) return;
+        _work.IsHeld = true;
         // Drawing curves: the finger moves the points, not the page.
         e.PreventGestureRecognition();
         e.Pointer.Capture(this);
@@ -140,7 +155,8 @@ internal sealed class TransitionDeck : Panel
             if (Math.Abs(d.X) < 6 || Math.Abs(d.X) <= Math.Abs(d.Y)) return;
             e.PreventGestureRecognition();
             e.Pointer.Capture(this);
-            _drag = new Drag(_work.Version == FlowVersion.Classic && Math.Abs(down.X - Box.Right) < 26 ? Grip.Length : down.Y < Tall / 2 ? Grip.A : Grip.B, p, Scale, plan.Length);
+            _work.IsHeld = true;
+            _drag = new Drag(plan.Style != TransitionStyle.Cut && Math.Abs(down.X - Box.Right) < 26 ? Grip.Length : down.Y < Tall / 2 ? Grip.A : Grip.B, p, Scale, plan.Length);
             _over.InvalidateVisual();
         }
         e.Handled = true;
@@ -154,17 +170,23 @@ internal sealed class TransitionDeck : Panel
                 if (drag.Index >= 0) _work.MovePoint(drag.Song, drag.Index, (p.X - Box.X) / Box.Width, Height0(p.Y, drag.Song));
                 break;
             case Grip.Length:
-                if (_work.Choice.Style == TransitionStyle.Cut) return;
-                // Automatic until the box really changes its length; then the length is the one dragged to.
-                var wanted = (drag.Length + dx / drag.Scale) / Math.Max(0.05, plan.Beat);
-                var best = TransitionChoice.BeatOptions.MinBy(n => Math.Abs(n - wanted));
-                if (best == (_work.Choice.IsAutomaticLength ? plan.Beats : _work.Choice.Beats)) return;
+                // Automatic until the box really changes its length; then the length is the one dragged to, whole bars as far
+                // as they fit.
+                var bars = (int)Math.Round((drag.Length + dx / drag.Scale) / Math.Max(0.05, plan.Beat) / 4) * 4;
+                var most = _work.Longest;
+                var best = most < 4 ? most : Math.Clamp(bars, 4, most / 4 * 4);
+                if (best == plan.Beats || Math.Abs(dx) < 4) return;
                 Haptics.Selection();
-                _work.Set(_work.Choice with { Beats = best });
+                _work.Take(best);
                 break;
             default:
-                var step = Math.Max(2, _work.Step(drag.Kind == Grip.A) * drag.Scale);
+                var first = drag.Kind == Grip.A;
+                var step = Math.Max(2, _work.Step(first) * drag.Scale);
                 var steps = (int)Math.Round(dx / step);
+                // To the right is earlier in the song. It stops where there is no place any more.
+                if (_work.Range(first) is not { } range) return;
+                var beat = _work.OwnBeat(first);
+                steps = Math.Clamp(steps, -(int)Math.Floor((range.Last - _work.Place(first)) / beat + 0.01), (int)Math.Floor((_work.Place(first) - range.First) / beat + 0.01));
                 if (steps == _steps) return;
                 _steps = steps;
                 Haptics.Selection();
@@ -173,11 +195,15 @@ internal sealed class TransitionDeck : Panel
         }
     }
 
+    /// <summary>The finger is off again, and what it did is done.</summary>
+    public event Action? LetGo;
+
     private void Let(Point? at)
     {
         _down = null;
         if (_drag is not { } drag) return;
         _drag = null;
+        _work.IsHeld = false;
         if (drag.Kind is Grip.A or Grip.B)
         {
             // The plan then draws the song where it already slid to.
@@ -193,6 +219,7 @@ internal sealed class TransitionDeck : Panel
             else if (Box.Contains(tapped)) _work.AddPoint(song, (tapped.X - Box.X) / Box.Width, Height0(tapped.Y, song));
         }
         Again();
+        LetGo?.Invoke();
     }
 
     // MARK: Drawing
@@ -214,12 +241,12 @@ internal sealed class TransitionDeck : Panel
     private sealed class Lane : Control
     {
         /// <summary>How much wider on each side, in widths of the deck.</summary>
-        private const double Beside = 0.6, Rim = 10;
+        private const double Beside = 1, Rim = 10;
 
         private readonly TransitionDeck _deck;
         private readonly bool _first;
         private RenderTargetBitmap? _picture;
-        private (FlowPlan Plan, FlowWaveforms? Waves, double Wide)? _drawn;
+        private (FlowPlan Plan, SongWaveform Wave, BeatGrid? Grid, double Wide)? _drawn;
 
         public Lane(TransitionDeck deck, bool first) => (_deck, _first, IsHitTestVisible, ClipToBounds) = (deck, first, false, false);
 
@@ -234,46 +261,53 @@ internal sealed class TransitionDeck : Panel
 
         public override void Render(DrawingContext context)
         {
-            if (_deck._work is not { Plan: { } plan, InfoA: not null, InfoB: not null } work) return;
+            if (_deck._work is not { Plan: { } plan } work) return;
             var wide = _deck.Wide;
-            var waves = _first ? work.WavesA : work.WavesB;
+            var (wave, grid) = (work.Wave(_first), work.Grid(_first));
+            // Under a finger every frame is another one: only what is seen of it.
+            if (work.IsSliding)
+            {
+                using (context.PushTransform(Matrix.CreateTranslation(0, _first ? TopA : TopB))) Draw(context, plan, work, wave, grid, wide, 0);
+                return;
+            }
             var pad = wide * Beside;
             var size = new Size(wide + 2 * pad, LaneTall + 2 * Rim);
-            if (_picture is null || _drawn != (plan, waves, wide))
+            if (_picture is null || _drawn != (plan, wave, grid, wide))
             {
                 var fine = Math.Min(Math.Min(2, TopLevel.GetTopLevel(this)?.RenderScaling ?? 1), 4000 / size.Width);
                 _picture?.Dispose();
                 _picture = new RenderTargetBitmap(new PixelSize((int)Math.Ceiling(size.Width * fine), (int)Math.Ceiling(size.Height * fine)));
                 using (var into = _picture.CreateDrawingContext())
                 using (into.PushTransform(Matrix.CreateTranslation(pad, Rim) * Matrix.CreateScale(fine, fine)))
-                    Draw(into, plan, work, waves, wide, pad);
-                _drawn = (plan, waves, wide);
+                    Draw(into, plan, work, wave, grid, wide, pad);
+                _drawn = (plan, wave, grid, wide);
             }
             context.DrawImage(_picture, new Rect(_picture.Size), new Rect(new Point(-pad, (_first ? TopA : TopB) - Rim), size));
         }
 
         /// <summary>Into the lane's own space: 0 is its upper edge.</summary>
-        private void Draw(DrawingContext context, FlowPlan plan, TransitionWork work, FlowWaveforms? waves, double wide, double pad)
+        private void Draw(DrawingContext context, FlowPlan plan, TransitionWork work, SongWaveform wave, BeatGrid? grid, double wide, double pad)
         {
             var box = _deck.Box;
             var scale = _deck.Scale;
-            var grid = _first ? work.InfoA!.Tail : work.InfoB!.Intro;
             double Place(double t) => _first ? _deck.X(t) : box.X + (t - plan.InStart) / plan.Rate * work.RateA * scale;
             double Time(double x) => _first ? plan.OutStart + (x - box.X) / scale : plan.InStart + (x - box.X) / scale * plan.Rate / work.RateA;
             // Not heard there any more, or not yet.
             bool Faint(double x) => _first ? x > box.Right : x < box.X;
             var (full, low) = _first ? (Color.FromRgb(43, 74, 242), Color.FromRgb(140, 84, 41)) : (Color.FromRgb(227, 148, 61), Color.FromRgb(140, 84, 33));
-            if (grid is not null) Beats(context, grid, Place, wide, pad);
-            if ((_first ? waves?.Tail : waves?.Intro) is { } wave) Wave(context, wave, Time, Faint, full, low, wide, pad);
+            // (only as far as the song goes)
+            var (from, to) = (Math.Max(-pad, Place(0)), work.Length(_first) is > 0 and var length ? Math.Min(wide + pad, Place(length)) : wide + pad);
+            if (grid is not null) Beats(context, grid, Place, from, to);
+            if (wave.Pieces.Count > 0) Wave(context, wave, Time, Faint, full, low, from, to);
             else if (grid is { Energy.Length: > 0 }) Bars(context, grid, Place, Faint, full, wide, pad);
         }
 
-        private static void Beats(DrawingContext context, BeatGrid grid, Func<double, double> place, double wide, double pad)
+        private static void Beats(DrawingContext context, BeatGrid grid, Func<double, double> place, double from, double to)
         {
             var start = place(grid.TimeOfBeat(0));
             var step = place(grid.TimeOfBeat(1)) - start;
             if (!double.IsFinite(step) || step < 3) return;
-            for (var k = (int)Math.Ceiling((-pad - start) / step); start + k * step <= wide + pad; k++)
+            for (var k = (int)Math.Ceiling((from - start) / step); start + k * step <= to; k++)
             {
                 var x = start + k * step;
                 var bar = ((k - grid.BarPhase) % 4 + 4) % 4 == 0;
@@ -282,23 +316,34 @@ internal sealed class TransitionDeck : Panel
         }
 
         /// <summary>The song as mirrored layers: everything in its color, the bass darker inside it, the highs as a thin
-        /// bright core.</summary>
-        private static void Wave(DrawingContext context, FlowWaveform wave, Func<double, double> time, Func<double, bool> faint, Color full, Color low, double wide, double pad)
+        /// bright core. Where it isn't known (yet), a quiet line.</summary>
+        private static void Wave(DrawingContext context, SongWaveform wave, Func<double, double> time, Func<double, bool> faint, Color full, Color low, double from, double to)
         {
             const double step = 2, half = LaneTall / 2;
             var columns = new List<(double X, double Full, double Low, double High, bool Faint)>();
-            for (var x = -pad; x <= wide + pad; x += step)
+            double? quiet = null;
+            for (var x = from; x <= to; x += step)
             {
                 var (a, b) = (time(x), time(x + step));
-                if (b < wave.Start || a > wave.End) continue;
-                columns.Add((x, wave.Peak(wave.Full, a, b), wave.Peak(wave.Low, a, b), wave.Peak(wave.High, a, b), faint(x)));
+                if (wave.Peak(p => p.Full, a, b) is { } peak)
+                {
+                    Quiet(x);
+                    columns.Add((x, peak, wave.Peak(p => p.Low, a, b) ?? 0, wave.Peak(p => p.High, a, b) ?? 0, faint(x)));
+                }
+                else quiet ??= x;
+            }
+            Quiet(to);
+            void Quiet(double until)
+            {
+                if (quiet is { } since) context.FillRectangle(Look.White(0.18), new Rect(since, half - 0.75, Math.Max(0, until - since), 1.5));
+                quiet = null;
             }
             void Layer(Func<int, double> value, Color color, double dim)
             {
                 for (var start = 0; start < columns.Count;)
                 {
                     var end = start;
-                    while (end + 1 < columns.Count && columns[end + 1].Faint == columns[start].Faint) end++;
+                    while (end + 1 < columns.Count && columns[end + 1].Faint == columns[start].Faint && columns[end + 1].X - columns[end].X < step * 1.5) end++;
                     var shape = new StreamGeometry();
                     using (var pen = shape.Open())
                     {
@@ -356,7 +401,7 @@ internal sealed class TransitionDeck : Panel
                         var r = _deck._drag is { Kind: Grip.Point } drag && drag.Song == song && drag.Index == i ? 10 : 7.5;
                         context.DrawEllipse(Brushes.White, new Pen(Look.Solid(color), 3), At(points[i].X, points[i].Y, song, box), r, r);
                     }
-            if (plan.Style != TransitionStyle.Cut && work.Editing is null && work.Version == FlowVersion.Classic)
+            if (plan.Style != TransitionStyle.Cut && work.Editing is null)
                 context.DrawRectangle(Look.White(_deck._drag?.Kind == Grip.Length ? 0.9 : 0.35), null, new RoundedRect(new Rect(box.Right - 2.5, Tall / 2 - 22, 5, 44), 2.5));
 
             // The first song's from the top down, the next one's from the bottom up; the echo is the first song's too.
