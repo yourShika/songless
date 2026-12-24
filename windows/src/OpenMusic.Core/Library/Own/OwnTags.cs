@@ -43,7 +43,7 @@ public sealed partial class OwnTags
 
     internal void SetArtists(IEnumerable<string> names)
     {
-        if (Artists.Count == 0) Artists = [.. names.Select(n => Kept(OwnField.Artist, n)).OfType<string>().DistinctBy(n => n.Normalize(NormalizationForm.FormC), StringComparer.Ordinal)];
+        if (Artists.Count == 0) Artists = [.. names.Take(100).Select(n => Kept(OwnField.Artist, n)).OfType<string>().DistinctBy(n => n.Normalize(NormalizationForm.FormC), StringComparer.Ordinal)];
     }
 
     internal void SetTrack(string text) => Track ??= Number(text);

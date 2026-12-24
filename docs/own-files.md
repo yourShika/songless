@@ -93,7 +93,7 @@ which are refused as protected without a look. In this order: protected, damaged
 
 **Limits**, so that a broken or hostile file costs nothing: a size is checked against the file (and its parent) before anything is read
 or allocated. The tags at most 32 MiB, a picture 12 MiB, lyrics 512 KiB: larger ones are left out, the rest is read. 10,000 boxes, blocks or frames
-of a tag (sound frames don't count), then the file is `damaged` when its sound wasn't found by then; boxes at most 16 deep, deeper ones are skipped. Broken tags are no tags.
+of a tag (sound frames don't count), then the file is `damaged` when its sound wasn't found by then; 100 tags at the end of an MP3, 100 artists; boxes at most 16 deep, deeper ones are skipped. Broken tags are no tags.
 
 ## Names from the file
 

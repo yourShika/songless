@@ -20,10 +20,13 @@ enum OwnID3 {
     }
 
     /// Behind all blocks from here on.
-    static func skip(_ bytes: OwnBytes, from start: Int) -> Int {
+    static func skip(_ bytes: OwnBytes, from start: Int) throws -> Int {
         var at = start
         let count = OwnCount()
-        while count.next(), let block = block(bytes, at: at) { at = block.end }
+        while let block = block(bytes, at: at) {
+            guard count.next() else { throw OwnFacts.Problem.damaged }
+            at = block.end
+        }
         return at
     }
 

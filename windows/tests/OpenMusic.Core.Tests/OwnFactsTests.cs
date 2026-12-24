@@ -78,7 +78,7 @@ public class OwnFactsTests
     public void LargeTagsAreLeftOutAsTheSharedCasesSay()
     {
         var cases = Fixture("own-tags")["large"]!.AsArray();
-        Assert.True(cases.Count >= 6);
+        Assert.True(cases.Count >= 11);
         foreach (var c in cases)
         {
             var name = (string)c!["file"]!;
@@ -91,7 +91,9 @@ public class OwnFactsTests
             else for (var i = 0; i < count; i++) piece.CopyTo(whole, at + i * piece.Length);
             file.AsSpan(at).CopyTo(whole.AsSpan(at + piece.Length * count));
             using var bytes = OwnBytes.Of(whole);
-            Check((string)c["about"]!, c["expect"]!, OwnFacts.Read(bytes, Ending(name)), bytes, isLarge: true);
+            var facts = OwnFacts.Read(bytes, Ending(name));
+            Check((string)c["about"]!, c["expect"]!, facts, bytes, isLarge: true);
+            if (c["sound"] is { } sound) Assert.True(sound.ToJsonString() == new JsonArray([.. facts.Sound.Select(s => (JsonNode)new JsonArray(s.Start, s.Length))]).ToJsonString(), (string)c["about"]!);
         }
     }
 

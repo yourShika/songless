@@ -55,7 +55,8 @@ public sealed partial record OwnFacts
             var end = bytes.Length;
             var hasOld = end - 128 >= start && bytes.Is(end - 128, "TAG"u8);
             if (hasOld) end -= 128;
-            while (BehindSound(start, end) is { } before) end = before;
+            // Counted by themselves: how far the sound goes makes the song's id.
+            for (var tags = 0; tags < 100 && BehindSound(start, end) is { } before; tags++) end = before;
             if (hasOld && !hasId3) Try(ReadId3V1);
 
             Frame? first = null;
@@ -99,7 +100,6 @@ public sealed partial record OwnFacts
         /// <summary>Where a Lyrics3 or APE tag that ends at <paramref name="end"/> begins; null: there is none.</summary>
         private long? BehindSound(long start, long end)
         {
-            if (!Counts()) return null;
             Span<byte> mark = stackalloc byte[15];
             if (end - start >= 26 && bytes.Fill(end - 15, mark) && mark[6..].SequenceEqual("LYRICS200"u8)
                 && int.TryParse(mark[..6], NumberStyles.None, CultureInfo.InvariantCulture, out var size) && end - 15 - size >= start && bytes.Is(end - 15 - size, "LYRICSBEGIN"u8)) return end - 15 - size;
@@ -180,7 +180,7 @@ public sealed partial record OwnFacts
             var (nameLength, head) = version == 2 ? (3, 6) : (4, 10);
             OwnPicture? front = null, any = null;
             string? timed = null;
-            while (IsFrame(at) && Counts())
+            for (var frames = 0; frames < MaxParts && IsFrame(at); frames++)
             {
                 var name = Encoding.ASCII.GetString(body, at, nameLength);
                 long size = version == 2 ? body[at + 3] << 16 | body[at + 4] << 8 | body[at + 5] : BinaryPrimitives.ReadUInt32BigEndian(body.AsSpan(at + 4));
@@ -197,6 +197,8 @@ public sealed partial record OwnFacts
                 if (version == 3 && (flags & 0xC0) != 0 || version == 4 && (flags & 0x0C) != 0) continue; // compressed or encrypted
                 var skip = version == 3 ? ((flags & 0x20) != 0 ? 1 : 0) : version == 4 ? ((flags & 0x40) != 0 ? 1 : 0) + ((flags & 1) != 0 ? 4 : 0) : 0;
                 if (size <= skip) continue;
+                // The largest text would still be too large.
+                if (name is not ("APIC" or "PIC") && size - skip > 4 * OwnTags.MaxText) continue;
                 var data = body.AsMemory((int)start + skip, (int)size - skip);
                 var moved = whole;
                 if (version == 4 && (all || (flags & 2) != 0))

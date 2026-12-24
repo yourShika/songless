@@ -17,7 +17,7 @@ import Testing
         struct Case: Decodable { var file: String, about: String, fileExtension: String?, expect: Expect }
         struct Large: Decodable {
             struct Insert: Decodable { var at: Int, hex: String, count: Int }
-            var about: String, file: String, insert: Insert, expect: Expect
+            var about: String, file: String, insert: Insert, expect: Expect, sound: [[Int]]?
         }
         var files: [Case], large: [Large]
     }
@@ -68,7 +68,9 @@ import Testing
             let hex = Array(c.insert.hex), piece = stride(from: 0, to: hex.count, by: 2).map { UInt8(String(hex[$0...$0 + 1]), radix: 16)! }
             data.insert(contentsOf: Array(repeatElement(piece, count: c.insert.count).joined()), at: c.insert.at)
             let bytes = OwnBytes(data)
-            try check(OwnFacts.read(bytes, fileExtension: String(c.file.split(separator: ".").last!)), c.expect, in: bytes, c.about, isLarge: true)
+            let facts = OwnFacts.read(bytes, fileExtension: String(c.file.split(separator: ".").last!))
+            try check(facts, c.expect, in: bytes, c.about, isLarge: true)
+            if let sound = c.sound { #expect(facts?.sound.map { [$0.lowerBound, $0.count] } == sound, "\(c.about)") }
         }
     }
 

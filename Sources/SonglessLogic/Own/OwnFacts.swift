@@ -51,7 +51,7 @@ public struct OwnFacts: Sendable, Equatable {
     }
 
     private static func facts(_ bytes: OwnBytes) throws -> OwnFacts {
-        let start = OwnID3.skip(bytes, from: 0), head = bytes.read(start, 12)
+        let start = try OwnID3.skip(bytes, from: 0), head = bytes.read(start, 12)
         func begins(_ text: String, at: Int = 0) -> Bool { head.part(at, text.utf8.count)?.elementsEqual(text.utf8) == true }
         if begins("fLaC") { return try flac(bytes, start) }
         // The others never stand behind an ID3 tag.

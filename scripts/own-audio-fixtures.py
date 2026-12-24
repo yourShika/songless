@@ -569,6 +569,7 @@ def build():
     add_mp3("lyrics-parts.mp3", "[Chorus] in front of the times isn't a line without one", id3([frame("USLT", b"\0deu\0[Chorus]\n[#: x]\n[00:01.00]La la")]), timedText="[Chorus]\n[#: x]\n[00:01.00]La la")
     chunked("long-info.wav", riff((b"fmt ", fmt()), (b"LIST", info((b"INAM", b"Testton 1\0\xff\xfe"), (b"IART", b"a" * 3999 + "ü".encode()))), (b"data", beeps)), "what stands behind a zero byte doesn't make a text Latin-1, nor does the place where a long one is cut", beeps, "wav", title=TITLE, artists=["a" * 500])
     packed = l16(0x11) + l16(1) + l32(8000) + l32(4000) + l16(256) + l16(4)
+    add_mp3("many-artists.mp3", "of 101 artists the first 100", id3([frame("TPE1", words("\0".join(f"Ton {n}" for n in range(101)), 3), 4)], 4), artists=[f"Ton {n}" for n in range(100)])
     add("packed.wav", riff((b"fmt ", packed), (b"data", beeps)), "a packed kind: the header's bytes a second, not its blocks", "wav", 1, 8000, 1, [(44, len(beeps))])
     add("no-block.wav", riff((b"fmt ", l16(1) + l16(1) + l32(8000) + l32(16000) + l16(0) + l16(16)), (b"data", beeps)), "a block of 0 bytes: the header's bytes a second", "wav", 0.25, 8000, 1, [(44, len(beeps))])
     add("odd-rate.aiff", riff((b"COMM", u16(1) + u32(2000) + u16(16) + u16(16383 + 12) + u64(int(8000.5 * 2 ** 51))), (b"SSND", big), form=b"AIFF", big=True), "half a sample a second", "aiff", 2000 / 8000.5, 8001, 1, [(46, len(big))])
@@ -593,8 +594,8 @@ def build():
     add("cut.wma", files["tags.wma"][:40], "cut off in the header", problem="damaged")
 
     # Too much: a small file and what goes into it
-    def more_of(about, name, at, pattern, count, **e):
-        large.append({"about": about, "file": name, "insert": {"at": at, "hex": pattern.hex(), "count": count}, "expect": e})
+    def more_of(about, name, at, pattern, count, sound=None, **e):
+        large.append({"about": about, "file": name, "insert": {"at": at, "hex": pattern.hex(), "count": count}, "expect": e} | ({"sound": [sound]} if sound else {}))
     t = frame("TIT2", words(TITLE, 0))
     rest = lambda n, picture_size: t + b"APIC" + u32(picture_size) + b"\0\0" + b"\0image/png\0\3\0" + GREEN
     fits, over = 12 * 1024 * 1024, 12 * 1024 * 1024 + 1
@@ -619,6 +620,16 @@ def build():
     m = files["front.m4a"]
     more_of("9000 empty boxes in front: read on", "front.m4a", len(FTYP), box("free"), 9000, format="m4a", seconds=0.5, tags={})
     more_of("more than 10000 boxes: given up", "front.m4a", len(FTYP), box("free"), 10001, problem="damaged")
+    n, mp3_facts = len(plain), dict(format="mp3", seconds=round(20 * 1152 / 44100, 6))
+    old = dict(title=TITLE, artists=[ARTIST], album=ALBUM, year=2026, track=3)
+    end_tag = b"APETAGEX" + l32(2000) + l32(32) + bytes(16)
+    more_of("100 tags at the end: none of them is sound", "ape.mp3", n, end_tag, 99, **mp3_facts, tags=old, sound=[0, n])
+    # The last frame has something behind it that is none, and doesn't count.
+    more_of("101 tags at the end: only 100 are looked at", "ape.mp3", n, end_tag, 100, format="mp3", seconds=round(19 * 1152 / 44100, 6), tags=old, sound=[0, n + 32])
+    block = id3([frame("TXXX", b"\0")] * 10)
+    more_of("more than 10000 frames in the blocks in front: the tag at the end still is no sound", "ape.mp3", 0, block, 1001, **mp3_facts, tags={}, sound=[1001 * len(block), n])
+    more_of("10000 blocks in front: the sound is behind them", "plain.mp3", 0, id3([]), 10000, **mp3_facts, tags={}, sound=[10000 * 10, n])
+    more_of("more than 10000 blocks in front: given up", "plain.mp3", 0, id3([]), 10001, problem="damaged")
     deep = box("moov", mvhd(22050), aac)
     nested = b""
     for _ in range(40):
@@ -634,7 +645,7 @@ def made(length):
 ABOUT_TAGS = ("OwnFacts.read(bytes, fileExtension) for the files in own-audio (docs/own-files.md, 'Reading files'). scripts/own-audio-fixtures.py makes this list and the files; change it there. "
               "'fileExtension' is given only when it isn't the file's own. Expected: 'problem' (none when it is missing; with one nothing else is looked at), 'format', 'seconds' (within 0.001), 'kbps' (bytes of sound * 8 / seconds / 1000, rounded, half up), 'sampleRate', 'channels' and 'tags'. "
               "A tag that isn't in 'tags' must be missing. 'picture' is the picture itself, with 'offset' when it stands in the file in one piece as it is. A picture without an offset must be put together (unsynchronisation, Base64, pages).")
-ABOUT_LARGE = ("Files too big to keep: 'file' with the bytes of 'hex', 'count' times in a row, put in at the offset 'at' (not the last bytes but those from there on move back). Made in memory by the test. The kbps, sample rate and channels aren't looked at here. "
+ABOUT_LARGE = ("Files too big to keep: 'file' with the bytes of 'hex', 'count' times in a row, put in at the offset 'at' (not the last bytes but those from there on move back). Made in memory by the test. The kbps, sample rate and channels aren't looked at here. 'sound' says where the sound is, as in own-prints.json, when that is what counts. "
                "The files picture-*.mp3, tag-over.mp3 and words-over.mp3 are only for this list: without the bytes they are broken.")
 ABOUT_PRINTS = ("OwnPrint.of for the files in own-audio (docs/own-files.md, 'The id'). scripts/own-audio-fixtures.py makes this list; change it there. 'sound': the pieces of the file that are its sound, [start, length], one after the other. 'print': the first 40 hex digits.")
 ABOUT_SAME = "Files with the same sound: the same print. Those in 'different' all have different ones."

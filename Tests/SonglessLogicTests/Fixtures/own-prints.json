@@ -77,6 +77,7 @@
     {"file": "half-letters.mp3", "sound": [[48, 8340]], "print": "c38ad514c0a79c5dffa218ea4f83ddcab3fd7e18"},
     {"file": "lyrics-parts.mp3", "sound": [[56, 8340]], "print": "c38ad514c0a79c5dffa218ea4f83ddcab3fd7e18"},
     {"file": "long-info.wav", "sound": [[4088, 4000]], "print": "f96460be9f44f96e00d28b770866c8f0ad906b0e"},
+    {"file": "many-artists.mp3", "sound": [[718, 8340]], "print": "c38ad514c0a79c5dffa218ea4f83ddcab3fd7e18"},
     {"file": "packed.wav", "sound": [[44, 4000]], "print": "f96460be9f44f96e00d28b770866c8f0ad906b0e"},
     {"file": "no-block.wav", "sound": [[44, 4000]], "print": "f96460be9f44f96e00d28b770866c8f0ad906b0e"},
     {"file": "odd-rate.aiff", "sound": [[46, 4008]], "print": "eb512dcd084f9405f37c557cf80e1202bd4fcdf0"},
@@ -87,7 +88,7 @@
   ],
   "aboutSame": "Files with the same sound: the same print. Those in 'different' all have different ones.",
   "same": [
-    ["plain.mp3", "id3v22.mp3", "id3v23-utf16.mp3", "id3v24-utf8.mp3", "id3v24-utf16be.mp3", "id3v23-utf16be-mark.mp3", "id3-latin1-is-utf8.mp3", "id3v24-artists.mp3", "id3v23-zero-ends.mp3", "id3-title-with-artist.mp3", "id3-placeholders.mp3", "id3-spaces.mp3", "id3v23-unsynced.mp3", "id3v24-unsynced.mp3", "id3v24-packed.mp3", "id3v24-plain-sizes.mp3", "id3v23-extended.mp3", "id3-two-blocks.mp3", "id3-front-cover.mp3", "id3-first-picture.mp3", "id3-linked-picture.mp3", "id3-lyrics.mp3", "id3-lyrics-lrc.mp3", "id3-sylt.mp3", "id3v1.mp3", "id3v1-and-v2.mp3", "ape.mp3", "lyrics3.mp3", "all-tags.mp3", "bigger-picture.mp3", "frame-larger-than-tag.mp3", "frame-size-zero.mp3", "long-title.mp3", "odd-texts.mp3", "half-letters.mp3", "lyrics-parts.mp3"],
+    ["plain.mp3", "id3v22.mp3", "id3v23-utf16.mp3", "id3v24-utf8.mp3", "id3v24-utf16be.mp3", "id3v23-utf16be-mark.mp3", "id3-latin1-is-utf8.mp3", "id3v24-artists.mp3", "id3v23-zero-ends.mp3", "id3-title-with-artist.mp3", "id3-placeholders.mp3", "id3-spaces.mp3", "id3v23-unsynced.mp3", "id3v24-unsynced.mp3", "id3v24-packed.mp3", "id3v24-plain-sizes.mp3", "id3v23-extended.mp3", "id3-two-blocks.mp3", "id3-front-cover.mp3", "id3-first-picture.mp3", "id3-linked-picture.mp3", "id3-lyrics.mp3", "id3-lyrics-lrc.mp3", "id3-sylt.mp3", "id3v1.mp3", "id3v1-and-v2.mp3", "ape.mp3", "lyrics3.mp3", "all-tags.mp3", "bigger-picture.mp3", "frame-larger-than-tag.mp3", "frame-size-zero.mp3", "long-title.mp3", "odd-texts.mp3", "half-letters.mp3", "lyrics-parts.mp3", "many-artists.mp3"],
     ["tags.m4a", "front.m4a", "long-times.m4a", "mdat-64.m4a", "artists.m4a", "alac.m4a", "size-beyond.m4a", "mdat-to-end.m4a", "fragments.m4a", "deep.m4a"],
     ["tags.flac", "plain.flac", "broken-comments.flac", "empty-info.flac"],
     ["plain.wav", "info.wav", "id3.wav", "info-and-id3.wav", "endless.wav", "long-info.wav", "packed.wav", "no-block.wav"],
