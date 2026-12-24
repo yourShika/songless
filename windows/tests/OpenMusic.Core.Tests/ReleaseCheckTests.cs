@@ -3,8 +3,8 @@ using static OpenMusic.Core.Tests.T;
 
 namespace OpenMusic.Core.Tests;
 
-/// <summary>Previous in a shuffled playlist that repeats: it leads to the song heard before, whatever the queue mixes for the
-/// next round.</summary>
+/// <summary>What the last look before a release found: Previous in a shuffled playlist that repeats, a song the engine went
+/// into without a connection, and the song that another version is looked for with.</summary>
 public class ReleaseCheckTests
 {
     private static readonly PlaybackContext List = new(PlaybackContextKind.Playlist, "Late Night", "PL1", ProviderId.YouTubeMusic);
@@ -59,5 +59,39 @@ public class ReleaseCheckTests
         Assert.True(await WaitUntil(() => ahead.Count == 2, 3), $"{ahead.Count}");
         player.Previous();
         await Playing(player, songs[8].Id);
+    });
+
+    /// <summary>Flow or gapless is in the next song already when the connection goes: it goes on.</summary>
+    [Fact]
+    public void ASongTheEngineWentIntoGoesOnWithoutAConnection() => OnMain(async () =>
+    {
+        var (player, engine, _) = Make();
+        var songs = MakeTracks(3);
+        player.Play(songs);
+        await Playing(player, songs[0].Id);
+        player.IsOnline = () => false;
+        player.StaysOffline = () => true;
+        engine.HandOff(at: 5);
+        await player.SettleAsync();
+        await Playing(player, songs[1].Id);
+        // The one after it can't be reached.
+        player.Next();
+        await player.SettleAsync();
+        Assert.NotEqual(PlaybackState.Playing, player.State);
+    });
+
+    /// <summary>Somebody's slowed upload plays: another version is looked for with the song, not with what the upload says.</summary>
+    [Fact]
+    public void AnotherVersionIsLookedForWithTheSongItself() => OnMain(async () =>
+    {
+        var (player, _, _) = Make();
+        var song = new Track { ProviderID = "s1", Provider = ProviderId.Spotify, Title = "Some Song", Artists = [new ArtistRef(null, "Artist")], Duration = 200 };
+        var slowed = MakeTracks(1)[0] with { Title = "Some Song (Slowed)", Artists = [new ArtistRef(null, "Fan Uploads")], Duration = 240 };
+        player.PlaysElsewhere = t => t.Provider == ProviderId.Spotify;
+        player.Substitute = (t, _) => Task.FromResult<Track?>(StandIns.StandIn(slowed, t));
+        player.Play([song]);
+        await Playing(player, slowed.Id);
+        Assert.Equal(("Artist", 200d), (player.SongFor(player.Current!).Artists.Single().Name, player.SongFor(player.Current!).Duration));
+        Assert.Equal(song.Id, player.SongFor(song).Id);
     });
 }

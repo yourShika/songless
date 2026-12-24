@@ -428,6 +428,39 @@ import Testing
         #expect(await round(player) == order)
     }
 
+    /// Shuffle turned on near the end, then the last song: Previous goes to the one just heard.
+    @Test func previousGoesToTheSongJustHeardWhenThePlayedPartIsMixed() async {
+        let (player, provider) = await playing(7, autoplay: false)
+        player.repeatMode = .all
+        provider.engine.finish()
+        await player.settle()
+        player.shuffleMode = .on
+        provider.engine.finish()
+        await player.settle()
+        #expect(player.current?.providerID == "t9" || player.currentIndex == 9)
+        let heard = player.queue[8].track.providerID
+        #expect(heard == "t8")
+        player.previous()
+        await player.settle()
+        #expect(player.current?.providerID == "t8")
+    }
+
+    /// Without a connection only Autoplay's song is on the device: the playlist that repeats doesn't go back to it.
+    @Test func autoplaysSongDoesntStartAgainWithoutAConnection() async {
+        let (player, provider) = await playing(9)
+        player.next()
+        await player.settle()
+        #expect(player.currentEntry?.part == .pick)
+        player.repeatMode = .all
+        player.beforeLoad = { $0.providerID.hasPrefix("new") ? .play($0) : .unavailable("offline") }
+        player.connectionChanged(online: false)
+        provider.engine.finish()
+        await player.settle()
+        #expect(player.currentEntry?.part == .playlist)
+        #expect(Self.ids(player.queue).sorted() == Self.listIDs().sorted())
+        #expect(player.isWaitingForConnection)
+    }
+
     @Test func theSavedQueueStaysAsOlderVersionsKnowIt() throws {
         let track = makeTracks(1)[0]
         func json(_ entry: QueueEntry) throws -> String { String(decoding: try JSONEncoder().encode(entry), as: UTF8.self) }
