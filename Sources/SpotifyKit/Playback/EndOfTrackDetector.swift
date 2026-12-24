@@ -68,7 +68,6 @@ public struct EndOfTrackDetector: Sendable {
 
     /// The listener went to another place in the song: going back isn't the song starting over.
     public mutating func move(to position: TimeInterval, at time: TimeInterval) {
-        if let moved, time - moved.at >= RemotePosition.patience { left = [] }
         if let last { left.append(last) }
         moved = (position, time)
         last?.position = position
@@ -82,12 +81,28 @@ public struct EndOfTrackDetector: Sendable {
     }
 
     /// Spotify's answers lag: right after the listener went elsewhere it tells the place before that once more. From the
-    /// song's first seconds to its last ones that looked like the song starting over.
+    /// song's first seconds to its last ones that looked like the song starting over. Once its answers must be newer, only
+    /// playing on from there counts: the seek is still on its way, or was refused.
     private func isWhereLeft(_ sample: RemoteSample) -> Bool {
-        guard let moved, sample.timestamp - moved.at < RemotePosition.patience else { return false }
-        return left.contains {
+        left.contains {
             let played = $0.state == .playing ? max(0, sample.timestamp - $0.timestamp) : 0
-            return sample.state == $0.state && sample.position >= $0.position - 2 && sample.position <= $0.position + played + 2
+            return sample.state == $0.state && sample.position >= $0.position + (isLate(sample) ? played : 0) - 2
+                && sample.position <= $0.position + played + 2
+        }
+    }
+
+    /// Long enough after the listener went elsewhere that Spotify no longer tells the place before that.
+    private func isLate(_ sample: RemoteSample) -> Bool {
+        guard let moved else { return true }
+        return sample.timestamp - moved.at >= RemotePosition.patience
+    }
+
+    /// The song ended where the listener left it, before Spotify got the seek.
+    private func endedBeforeMoving(_ sample: RemoteSample) -> Bool {
+        guard let moved, sample.timestamp - moved.at < 12 else { return false }
+        let window = sample.state == .playing && sample.position < Self.startWindow ? Self.startWindow : endWindow
+        return left.contains {
+            $0.state == .playing && Self.isNearEnd(last: $0, now: sample.timestamp, fallbackDuration: expectedDuration, window: window)
         }
     }
 
@@ -109,9 +124,10 @@ public struct EndOfTrackDetector: Sendable {
             return .waiting
         }
         if sample.trackURI == expectedURI {
-            if isWhereMoved(sample) {
+            if isWhereMoved(sample) || !isWhereLeft(sample) {
                 left = []
-            } else if isWhereLeft(sample) {
+            } else {
+                if isLate(sample) { self.last = sample }
                 return sample.state == .playing ? .playing : .paused
             }
         }
@@ -121,7 +137,7 @@ public struct EndOfTrackDetector: Sendable {
         let startsNearEnd = sample.state == .playing && sample.position < Self.startWindow && !isWhereMoved(sample)
             && Self.isNearEnd(last: last, now: sample.timestamp, fallbackDuration: expectedDuration, window: Self.startWindow)
         guard sample.trackURI == expectedURI else {
-            return wasNearEnd || startsNearEnd ? .finished : .replaced
+            return wasNearEnd || startsNearEnd || endedBeforeMoving(sample) ? .finished : .replaced
         }
         switch sample.state {
         case .stopped:

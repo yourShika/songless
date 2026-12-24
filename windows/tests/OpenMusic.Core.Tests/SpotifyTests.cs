@@ -115,6 +115,30 @@ public class SpotifyTests
         Assert.Equal(EndOfTrackDetector.Verdict.Playing, over.Ingest(S(RemotePlayerState.Playing, "spotify:track:a", 0.5, 2.5)));
         Assert.Equal(EndOfTrackDetector.Verdict.Finished, over.Ingest(S(RemotePlayerState.Playing, "spotify:track:a", 2.2, 4.2)));
 
+        // The seek takes longer than Spotify's answers lag, or was refused: the song goes on where it was, and is no end.
+        foreach (var state in new[] { RemotePlayerState.Playing, RemotePlayerState.Paused })
+        {
+            var same = state == RemotePlayerState.Playing ? EndOfTrackDetector.Verdict.Playing : EndOfTrackDetector.Verdict.Paused;
+            var slow = new EndOfTrackDetector("spotify:track:a", 200);
+            slow.Ingest(S(state, "spotify:track:a", 0.4, 0));
+            slow.Moved(198, 1);
+            foreach (var time in new[] { 2.0, 4.5, 6, 7 })
+                Assert.Equal(same, slow.Ingest(S(state, "spotify:track:a", state == RemotePlayerState.Playing ? 0.4 + time : 0.4, time)));
+            Assert.Equal(same, slow.Ingest(S(state, "spotify:track:a", 198.2, 8)));
+            Assert.Equal(EndOfTrackDetector.Verdict.Finished, slow.Ingest(S(RemotePlayerState.Playing, "spotify:track:b", 0.4, 10)));
+        }
+        // Going back a moment too late: Spotify is in its own next song already. Once it went back, another song is the
+        // listener's choice.
+        var late = new EndOfTrackDetector("spotify:track:a", 200);
+        late.Ingest(S(RemotePlayerState.Playing, "spotify:track:a", 199, 0));
+        late.Moved(10, 0.5);
+        Assert.Equal(EndOfTrackDetector.Verdict.Finished, late.Ingest(S(RemotePlayerState.Playing, "spotify:track:b", 0.4, 1.4)));
+        var back = new EndOfTrackDetector("spotify:track:a", 200);
+        back.Ingest(S(RemotePlayerState.Playing, "spotify:track:a", 199, 0));
+        back.Moved(10, 0.5);
+        Assert.Equal(EndOfTrackDetector.Verdict.Playing, back.Ingest(S(RemotePlayerState.Playing, "spotify:track:a", 10.4, 1)));
+        Assert.Equal(EndOfTrackDetector.Verdict.Replaced, back.Ingest(S(RemotePlayerState.Playing, "spotify:track:b", 0.4, 2)));
+
         var early = new EndOfTrackDetector("spotify:track:a", 200);
         early.Ingest(S(RemotePlayerState.Playing, "spotify:track:a", 100, 0));
         Assert.Equal(EndOfTrackDetector.Verdict.Playing, early.Ingest(S(RemotePlayerState.Playing, "spotify:track:a", 1, 3)));

@@ -120,6 +120,35 @@ import Testing
         #expect(d.ingest(s(.playing, ours, 2.2, at: 4.2)) == .finished)
     }
 
+    /// The seek takes longer than Spotify's answers lag, or was refused: the song goes on where it was, and is no end.
+    @Test func aSlowOrRefusedSeekToTheEndIsNotTheEnd() {
+        for state in [RemotePlayerState.playing, .paused] {
+            let verdict: EndOfTrackDetector.Verdict = state == .playing ? .playing : .paused
+            var d = EndOfTrackDetector(expectedURI: ours, expectedDuration: 200)
+            _ = d.ingest(s(state, ours, 0.4, at: 0))
+            d.move(to: 198, at: 1)
+            for time in [2.0, 4.5, 6, 7] {
+                #expect(d.ingest(s(state, ours, state == .playing ? 0.4 + time : 0.4, at: time)) == verdict)
+            }
+            #expect(d.ingest(s(state, ours, 198.2, at: 8)) == verdict)
+            #expect(d.ingest(s(.playing, next, 0.4, at: 10)) == .finished)
+        }
+    }
+
+    /// Asked for a moment too late: Spotify is in its own next song already.
+    @Test func goingBackRightBeforeTheEndCanComeTooLate() {
+        var d = EndOfTrackDetector(expectedURI: ours, expectedDuration: 200)
+        _ = d.ingest(s(.playing, ours, 199, at: 0))
+        d.move(to: 10, at: 0.5)
+        #expect(d.ingest(s(.playing, next, 0.4, at: 1.4)) == .finished)
+        // Once it went back, another song is the listener's choice.
+        var e = EndOfTrackDetector(expectedURI: ours, expectedDuration: 200)
+        _ = e.ingest(s(.playing, ours, 199, at: 0))
+        e.move(to: 10, at: 0.5)
+        #expect(e.ingest(s(.playing, ours, 10.4, at: 1)) == .playing)
+        #expect(e.ingest(s(.playing, next, 0.4, at: 2)) == .replaced)
+    }
+
     @Test func acceptsRelinkedTrack() {
         var d = EndOfTrackDetector(expectedURI: ours, expectedDuration: 200)
         #expect(d.ingest(s(.playing, "spotify:track:relinked", 0.5, at: 0, duration: 200.8)) == .playing)

@@ -228,7 +228,8 @@ public class SpotifySeekTests
         rig.Jump(60);
         // Told at once, not when Spotify answered.
         Assert.Contains(new PlaybackEvent.Time(60, 200), rig.Events);
-        rig.Advance(1.1);
+        // Until the next look, which tells that Spotify went there 0.9 s late.
+        rig.Advance(0.95);
         rig.AssertGoesOnFrom(60);
     });
 
@@ -331,6 +332,128 @@ public class SpotifySeekTests
         rig.Spotify.Is(at: 0, playing: false);
         rig.Advance(3);
         Assert.True(rig.Has<PlaybackEvent.Finished>());
+    });
+
+    /// <summary>Spotify takes longer than its answers lag, or refuses: the song isn't over because it still plays its first
+    /// seconds.</summary>
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public Task ASlowOrRefusedJumpToTheEndDoesNotEndTheSong(bool plays, bool refused) => Run(() =>
+    {
+        var rig = new Rig(at: 0, plays);
+        rig.Spotify.Takes = what => what.StartsWith("seek", StringComparison.Ordinal) ? 5 : 0;
+        rig.Spotify.Refuses = what => refused && what.StartsWith("seek", StringComparison.Ordinal);
+        rig.Jump(188);
+        rig.Advance(9);
+        Assert.False(rig.Has<PlaybackEvent.Finished>());
+        Assert.Equal(rig.Spotify.Now, rig.Engine.CurrentTime, 0.1);
+        Assert.Equal(plays, rig.Spotify.Plays);
+    });
+
+    /// <summary>Those overtaken while they waited don't hold the last one up.</summary>
+    [Fact]
+    public Task OnlyTheLastOfTheWaitingJumpsGoesOut() => Run(() =>
+    {
+        var rig = new Rig(at: 100);
+        rig.Spotify.Takes = what => what.StartsWith("seek", StringComparison.Ordinal) ? 1 : 0;
+        for (var place = 10; place < 80; place += 10)
+        {
+            rig.Jump(place);
+            rig.Advance(0.1);
+        }
+        rig.Jump(80);
+        rig.Advance(12);
+        rig.AssertGoesOnFrom(80, off: 1.5);
+        Assert.Equal(["seek 10", "seek 80"], rig.Spotify.Sent.Where(s => s.StartsWith("seek", StringComparison.Ordinal)));
+    });
+
+    /// <summary>Else Spotify's own next song would be heard until the look that was planned.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task TheEndRightAfterAJumpIsSeenAtOnce(bool plays) => Run(() =>
+    {
+        var rig = new Rig(at: 100, plays);
+        // Just looked.
+        rig.Advance(2.1);
+        rig.Jump(198);
+        if (!plays)
+        {
+            rig.Advance(3.1);
+            rig.Engine.Play();
+        }
+        rig.Advance(2);
+        Assert.False(rig.Has<PlaybackEvent.Finished>());
+        rig.Spotify.Is(at: 0, uri: "spotify:track:other", duration: 90);
+        rig.Advance(0.4);
+        Assert.True(rig.Has<PlaybackEvent.Finished>());
+        Assert.False(rig.Spotify.Plays);
+    });
+
+    /// <summary>A paused song moved to its very end rests there, also when Spotify lets go of it. Nor is Spotify asked all the
+    /// time meanwhile.</summary>
+    [Fact]
+    public Task APausedSongMovedToItsEndRests() => Run(() =>
+    {
+        var rig = new Rig(at: 100);
+        rig.Engine.Pause();
+        rig.Jump(200);
+        rig.Advance(4);
+        var looks = rig.Spotify.Looks.Count;
+        rig.Advance(30);
+        Assert.InRange(rig.Spotify.Looks.Count - looks, 9, 11);
+        rig.AssertGoesOnFrom(200, plays: false);
+        rig.Spotify.Is(at: 0, uri: "spotify:track:other", duration: 90);
+        rig.Advance(4);
+        Assert.False(rig.Has<PlaybackEvent.Finished>());
+        Assert.Equal(new PlaybackEvent.StateChanged(PlaybackState.Paused), rig.Events.Last(e => e is PlaybackEvent.StateChanged));
+    });
+
+    /// <summary>Spotify was in its own next song already: that one goes quiet, and the queue goes on.</summary>
+    [Fact]
+    public Task AJumpBackThatComesTooLateIsTheEnd() => Run(() =>
+    {
+        var rig = new Rig(at: 195.5);
+        rig.Spotify.Takes = what => what.StartsWith("seek", StringComparison.Ordinal) ? 2 : 0;
+        rig.Jump(10);
+        rig.Advance(0.5);
+        rig.Spotify.Is(at: 0, uri: "spotify:track:other", duration: 90);
+        rig.Advance(1.1);
+        Assert.True(rig.Has<PlaybackEvent.Finished>());
+        Assert.False(rig.Spotify.Plays);
+    });
+
+    /// <summary>On its way for long (Spotify may tell us to wait): it doesn't move the song after it.</summary>
+    [Fact]
+    public Task AJumpStillOnItsWayDoesNotReachTheNextSong() => Run(() =>
+    {
+        var rig = new Rig(at: 100);
+        rig.Spotify.Takes = what => what == "seek 60" ? 5 : 0;
+        rig.Jump(60);
+        rig.Advance(1);
+        rig.Engine.LoadAsync(Own with { ProviderID = "new" }, 0, true, CancellationToken.None).GetAwaiter().GetResult();
+        rig.Jump(30);
+        // The one before it is called off on another thread, whatever this clock says.
+        Assert.True(SpinWait.SpinUntil(() => rig.Spotify.Now == 30, TimeSpan.FromSeconds(10)));
+        rig.Advance(8);
+        Assert.Equal(38, rig.Spotify.Now, 0.1);
+        rig.AssertGoesOnFrom(30);
+    });
+
+    /// <summary>Asked again soon after a jump, but not counted as lost sooner.</summary>
+    [Fact]
+    public Task AShortOutageAfterAJumpIsNotTheEndOfIt() => Run(() =>
+    {
+        var rig = new Rig(at: 100);
+        rig.Spotify.Refuses = what => what == "/v1/me/player";
+        rig.Jump(20);
+        rig.Advance(8);
+        rig.Spotify.Refuses = _ => false;
+        rig.Advance(4);
+        Assert.False(rig.Has<PlaybackEvent.Failed>());
+        rig.AssertGoesOnFrom(20);
     });
 
     /// <summary>The answer to a jump in a song that was left belongs to nobody.</summary>

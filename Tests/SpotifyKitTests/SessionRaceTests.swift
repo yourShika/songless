@@ -319,6 +319,34 @@ private struct LateRoute: SpotifyPlaybackRoute {
     }
 }
 
+/// Plays what it is told, takes its time with seeks, and tells `position`.
+private final class SlowSeekRoute: SpotifyPlaybackRoute, @unchecked Sendable {
+    private let lock = NSLock()
+    private var _commands: [String] = []
+    private var _looks = 0
+    let seekTakes: Duration
+    let position: TimeInterval
+    init(seekTakes: Duration, position: TimeInterval = 100) { (self.seekTakes, self.position) = (seekTakes, position) }
+
+    var commands: [String] { lock.withLock { _commands } }
+    var looks: Int { lock.withLock { _looks } }
+    private func record(_ command: String) { lock.withLock { _commands.append(command) } }
+
+    var pollInterval: TimeInterval { 5 }
+    func start(uri: String, at seconds: TimeInterval) async throws { record("start") }
+    func resume() async throws { record("resume") }
+    func pause() async throws { record("pause") }
+    func seek(to seconds: TimeInterval) async throws {
+        record("seek \(Int(seconds))")
+        try await Task.sleep(for: seekTakes)
+    }
+    func setVolume(_ percent: Int) async throws {}
+    func sample() async throws -> RemoteSample {
+        lock.withLock { _looks += 1 }
+        return RemoteSample(state: .playing, trackURI: "spotify:track:abc", position: position, duration: 200, timestamp: ProcessInfo.processInfo.systemUptime)
+    }
+}
+
 /// Pause and Stop pressed while Spotify is still starting must win.
 @MainActor
 @Suite struct PlaybackIntentTests {
@@ -449,6 +477,48 @@ private struct LateRoute: SpotifyPlaybackRoute {
         try await Task.sleep(for: .seconds(1.8))
         #expect(log.places.count >= 3)
         #expect(log.places.allSatisfy { $0 >= 120 })
+        engine.stop()
+    }
+
+    /// Quick jumps on a slow Spotify: those overtaken while they waited don't hold the last one up.
+    @Test func onlyTheLastOfTheWaitingSeeksGoesOut() async throws {
+        let route = SlowSeekRoute(seekTakes: .seconds(0.3))
+        let (engine, _) = engine(route)
+        try await engine.load(track, startAt: 0, autoplay: true)
+        engine.seek(to: 20)
+        try await Task.sleep(for: .seconds(0.1))
+        for place in [30.0, 40, 50, 60] { engine.seek(to: place) }
+        await engine.waitForCommands()
+        #expect(route.commands == ["start", "seek 20", "seek 60"])
+        engine.stop()
+    }
+
+    @Test func aSeekStillOnItsWayDoesNotHoldTheNextSongUp() async throws {
+        let route = SlowSeekRoute(seekTakes: .seconds(20))
+        let (engine, _) = engine(route)
+        try await engine.load(track, startAt: 0, autoplay: true)
+        engine.seek(to: 20)
+        try await Task.sleep(for: .seconds(0.1))
+        engine.seek(to: 60)
+        let asked = ContinuousClock.now
+        try await engine.load(track, startAt: 0, autoplay: true)
+        #expect(ContinuousClock.now - asked < .seconds(5))
+        #expect(route.commands == ["start", "seek 20", "start"])
+        #expect(engine.lastError == nil)
+        engine.stop()
+    }
+
+    /// Else Spotify's own next song would be heard until the look that was planned.
+    @Test func aSeekToTheEndIsLookedAfterSoon() async throws {
+        let route = SlowSeekRoute(seekTakes: .zero)
+        let (engine, _) = engine(route)
+        try await engine.load(track, startAt: 100, autoplay: true)
+        // Past the first look; the next one would come five seconds later.
+        try await Task.sleep(for: .seconds(1.5))
+        #expect(route.looks == 1)
+        engine.seek(to: 199)
+        try await Task.sleep(for: .seconds(1.2))
+        #expect(route.looks >= 2)
         engine.stop()
     }
 
