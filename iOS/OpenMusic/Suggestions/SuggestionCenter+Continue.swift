@@ -80,7 +80,7 @@ extension SuggestionCenter {
         guard let model else { return [] }
         let player = model.player, downloads = model.downloads
         let offline = downloads.isOffline
-        func isReachable(_ song: Track) -> Bool { !offline || downloads.isDownloaded(song) }
+        func isReachable(_ song: Track) -> Bool { !offline || model.playsOffline(song) }
         var places: [(place: ContinueListening.Place, shown: ContinuePlace)] = []
 
         if let index = player.currentIndex, let now = player.currentEntry, !player.isQueuePrivate, isReachable(now.track) {
@@ -138,13 +138,16 @@ extension SuggestionCenter {
     }
 
     private static let downloadsID = "downloads"
+    /// Library › Your Files (`OwnSongsPage`).
+    static let ownFilesID = "own"
 
     /// Whether a list of the history can be opened again.
     private func canOpen(_ list: PlaybackContext, at song: Track, offline: Bool) -> Bool {
         guard let model else { return false }
         if list.id == Self.downloadsID { return model.downloads.isDownloaded(song) }
+        if list.id == Self.ownFilesID { return model.own.isHere(song) }
         if let mix = mix(of: list) {
-            return mix.tracks.contains { $0.settingsID == song.settingsID } && (!offline || model.downloads.isDownloaded(song))
+            return mix.tracks.contains { $0.settingsID == song.settingsID } && (!offline || model.playsOffline(song))
         }
         switch list.kind {
         case .likedSongs: return !offline
@@ -177,7 +180,7 @@ extension SuggestionCenter {
         case .pinned(let id):
             guard let mix = model.mixes.mix(id) else { return }
             if model.downloads.isOnline { return model.play(mix) }
-            model.play(mix.tracks.filter { $0.isPlayable && model.downloads.isDownloaded($0) }, from: mix.context)
+            model.play(mix.tracks.filter { $0.isPlayable && model.playsOffline($0) }, from: mix.context)
         }
     }
 
@@ -198,8 +201,14 @@ extension SuggestionCenter {
             if index == nil { sayMissing() }
         }
         if list.id == Self.downloadsID { return play(DownloadStore.shared.all.map(\.track), nil) }
+        if list.id == Self.ownFilesID {
+            let ticket = model.takePlayTicket()
+            let songs = await OwnListing.make(model.own.library, .all, sort: OwnSongsPage.savedSort, search: "", now: OwnCenter.now).tracks
+            if model.isCurrent(ticket) { play(songs.filter(model.playsOwn), nil) }
+            return
+        }
         if let mix = mix(of: list) {
-            return play(mix.tracks.filter { $0.isPlayable && (model.downloads.isOnline || model.downloads.isDownloaded($0)) }, mix.context)
+            return play(mix.tracks.filter { $0.isPlayable && (model.downloads.isOnline || model.playsOffline($0)) }, mix.context)
         }
         if list.kind == .likedSongs {
             let known = model.libraryProviders.flatMap { model.likedSongs.tracks($0.id) }.filter(\.isPlayable)

@@ -348,6 +348,7 @@ struct TrackMenu: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        let isOwn = model.isOwn(track)
         Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") { model.playNext(.track(track)) }
         Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward") { model.addToQueue(.track(track)) }
         RemoteQueueItems(item: .track(track))
@@ -359,18 +360,33 @@ struct TrackMenu: View {
         DownloadMenuItem(track: track)
         if removesTrim { RemoveTrimButton(track: track) }
         Divider()
-        if model.can(.radio, track.provider) {
+        if let seed = isOwn ? model.sharedMatch(of: track) : track, model.can(.radio, seed.provider) {
             Button("Start Radio", systemImage: "dot.radiowaves.left.and.right") { model.startRadio(track) }
         }
-        Button("Go to Album", systemImage: "square.stack") { model.goToAlbum(track) }
-        Button("Go to Artist", systemImage: "music.mic") { model.goToArtist(track) }
+        GoToItems(track: track)
         VersionsMenuItems(track: track)
+        if isOwn { OwnMenuItems(track: track) }
         if model.isPlayingHere(track) {
             Button("Stream Info", systemImage: "info.circle") { model.isStreamInfoPresented = true }
         }
-        ShareItems(url: track.webURL, title: track.displayTitle + (track.artists.isEmpty ? "" : " – " + track.artistLine), item: .track(track))
+        ShareItems(url: model.link(of: track), title: track.displayTitle + (track.artists.isEmpty ? "" : " – " + track.artistLine), item: .track(track))
         Button("Share as Picture…", systemImage: "photo") { model.cardTrack = track }
         BlockButton(what: .song(track))
+    }
+}
+
+/// Go to Album and Go to Artist; for one of the listener's files inside Your Files, where its file names them.
+struct GoToItems: View {
+    let track: Track
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if model.ownAlbum(of: track) != nil || !model.isOwn(track) {
+            Button("Go to Album", systemImage: "square.stack") { model.goToAlbum(track) }
+        }
+        if model.ownArtist(of: track) != nil || !model.isOwn(track) {
+            Button("Go to Artist", systemImage: "music.mic") { model.goToArtist(track) }
+        }
     }
 }
 
@@ -391,14 +407,16 @@ struct ShareItems: View {
             }
         }
         if let item, hasLinks(item) {
-            Button("Links for All Services…", systemImage: "link.badge.plus") { model.linksItem = item }
+            Button("Links for All Services…", systemImage: "link.badge.plus") { model.linksItem = model.shared(item) }
         }
     }
 
     /// A playlist without a page (Liked Songs) has none to share.
     private func hasLinks(_ item: MediaItem) -> Bool {
         switch item {
-        case .track, .album: true
+        // One of the listener's files only has its match's.
+        case .track(let track): url != nil || !model.isOwn(track)
+        case .album: true
         case .playlist: url != nil
         case .artist: false
         }
@@ -523,7 +541,12 @@ extension View {
 }
 
 private extension Route {
-    var hasSearchField: Bool { if case .library = self { true } else { false } }
+    var hasSearchField: Bool {
+        switch self {
+        case .library, .own: true
+        default: false
+        }
+    }
 }
 
 private struct RoutePage: View {
@@ -539,6 +562,7 @@ private struct RoutePage: View {
         case .mix(let id): MixPage(id: id)
         case .deletedMixes: RecentlyDeletedPage()
         case .downloads: DownloadsPage()
+        case .own(let list): OwnListPage(list: list)
         case .stats: StatsPage()
         case .yourMix: YourMixPage()
         case .finds: FindsPage()

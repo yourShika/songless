@@ -251,7 +251,7 @@ struct RemoteNowPlayingView: View {
 
     /// Lyrics and Playing Next as chosen, except where there is nothing to show them for.
     private var mode: NowPlayingMode {
-        if model.nowPlayingMode == .lyrics, !(song.map { model.can(.lyrics, $0.provider) } ?? false) { return .artwork }
+        if model.nowPlayingMode == .lyrics, !(song.map(model.hasLyricsSource) ?? false) { return .artwork }
         return model.nowPlayingMode
     }
 

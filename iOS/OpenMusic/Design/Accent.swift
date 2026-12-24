@@ -126,7 +126,7 @@ struct AccentFollower: View {
         Color.clear
             .allowsHitTesting(false)
             .accessibilityHidden(true)
-            .task(id: artwork?.url(minPixels: 64)) {
+            .task(id: artwork?.shownURLNow(minPixels: 64)) {
                 let palette = await ArtworkPalette.resolved(artwork)
                 if !Task.isCancelled { AccentStore.shared.follow(palette) }
             }

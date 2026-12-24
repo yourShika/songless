@@ -76,6 +76,9 @@ public final class PlayerController {
     @ObservationIgnored public var playsElsewhere: (@MainActor (Track) -> Bool)?
     /// Asked when a song that `playsElsewhere` has no copy there: true, it plays from its own service.
     @ObservationIgnored public var playsItself: (@MainActor (Track) -> Bool)?
+    /// The service's song one of the listener's own files is matched to, or nil (`OwnShare.shared`): the radio and Autoplay
+    /// start from it. Nothing is looked for.
+    @ObservationIgnored public var matchOf: (@MainActor (Track) -> Track?)?
     /// The entries that had no copy and play from their own service: not looked for again.
     @ObservationIgnored private var playingItself: Set<UUID> = []
     /// Counts `sourcesChanged()`.
@@ -116,6 +119,9 @@ public final class PlayerController {
     /// Told when the queue ran out and Autoplay's songs couldn't be fetched, a few seconds later neither: playback
     /// stopped there. `retryAutoplay()` asks again.
     @ObservationIgnored public var onAutoplayFailure: (@MainActor () -> Void)?
+    /// The queue ran out, and Autoplay has nothing to start from: it holds only files of the listener's that no service's song
+    /// is known for. Told once, with the last of them.
+    @ObservationIgnored public var onAutoplayWithoutMatch: (@MainActor (Track) -> Void)?
     /// Asked before a track loads. `.play` with another track plays that one in its place (a downloaded copy of a
     /// Spotify song while offline); `.unavailable` doesn't ask the service (offline, not downloaded): the next song
     /// that plays comes instead, and when none does the player waits for the connection. Nil, or `.play` with the same
@@ -343,7 +349,11 @@ public final class PlayerController {
     @ObservationIgnored public var onTemposChanged: (@MainActor (SongRecords<SongTempo>) -> Void)?
     @ObservationIgnored public var onTrimsChanged: (@MainActor (SongRecords<SongTrim>) -> Void)?
     var settingsClock: Date { scheduler.now }
-    var adjustingEngines: [any SongAdjustingEngine] { providers.values.compactMap { $0.playbackEngine as? any SongAdjustingEngine } }
+    /// Each once: the listener's own files play on a service's.
+    var adjustingEngines: [any SongAdjustingEngine] {
+        var seen: Set<ObjectIdentifier> = []
+        return providers.values.compactMap { $0.playbackEngine as? any SongAdjustingEngine }.filter { seen.insert(ObjectIdentifier($0)).inserted }
+    }
     func songSettingsChanged() {
         followHeardRate()
         notify(.timing)
@@ -619,6 +629,10 @@ public final class PlayerController {
     /// The songs of `seed`'s radio, from the service it plays from here: with `playsElsewhere` its copy's, without the copy
     /// itself, which the seed stands for in the queue. Its own service's when there is no copy (C#: `StationAsync`).
     public func station(for seed: Track) async throws -> [Track] {
+        if seed.provider == .local {
+            guard let match = stationMatch(seed) else { throw ProviderError.notSupported("A radio from a file without a match") }
+            return try await station(for: match).filter { $0.id != match.id }
+        }
         var copy: Track?
         if let ask = standInAhead, playsFromACopy(seed) {
             do {
@@ -635,6 +649,16 @@ public final class PlayerController {
         return try await provider.radio(seed: seed)
     }
 
+    private func hasStation(_ song: Track) -> Bool {
+        song.provider == .local ? stationMatch(song) != nil : providers[song.provider]?.capabilities.contains(.radio) == true
+    }
+
+    /// The match of one of the listener's files, when its service has radios here.
+    private func stationMatch(_ song: Track) -> Track? {
+        guard let match = matchOf?(song), match.provider != .local, hasStation(match) else { return nil }
+        return match
+    }
+
     /// Not a song that plays from its own service after all: its copy can't be found or played now.
     private func playsFromACopy(_ track: Track) -> Bool {
         track.extra["substituteFor"] == nil && playsElsewhere?(track) == true
@@ -644,7 +668,9 @@ public final class PlayerController {
     /// Start a radio station seeded by `seed`. The seed plays first.
     public func playRadio(seed: Track) async {
         guard providers[seed.provider] != nil else { return fail(String(localized: "\(seed.provider.displayName) isn't available.", bundle: .app)) }
-        let context = PlaybackContext.radio(title: seed.title, seedID: seed.providerID, provider: seed.provider)
+        // Another device can't do anything with a file's id.
+        let from = seed.provider == .local ? stationMatch(seed) : seed
+        let context = from.map { PlaybackContext.radio(title: seed.title, seedID: $0.providerID, provider: $0.provider) }
         let editor = editorPause.editor
         do {
             let tracks = try await station(for: seed)
@@ -1372,7 +1398,8 @@ public final class PlayerController {
             }
             state = .loading
             notify(.track)
-            let why = String(localized: "\(track.provider.displayName) only shows songs here.", bundle: .app)
+            let why = track.provider == .local ? OwnFileError.missing.localizedDescription
+                : String(localized: "\(track.provider.displayName) only shows songs here.", bundle: .app)
             return substituteOrSkip(why, error: ProviderError.unplayable(why), token: token, elsewhere: true)
         }
 
@@ -2140,9 +2167,7 @@ public final class PlayerController {
     private func askForDiscoveries(near place: Int) {
         guard discoveryTask == nil, discoveryTries < 3 else { return }
         let from = max(0, place - 1)
-        let seeds = (queue[from...] + queue[..<from]).filter { entry in
-            !entry.isDiscovery && providers[entry.track.provider]?.capabilities.contains(.radio) == true
-        }
+        let seeds = (queue[from...] + queue[..<from]).filter { !$0.isDiscovery && hasStation($0.track) }
         // The others need their copy looked for first (`station(for:)`).
         let ordered = [seeds.lazy.filter { !self.isFromElsewhere($0) }, seeds.lazy.filter { self.isFromElsewhere($0) }].joined()
         guard let seed = discovery.nextSeed(ordered.lazy.map(\.track)) else { return }
@@ -2168,9 +2193,13 @@ public final class PlayerController {
 
     private func requestRadio() {
         guard radioTask == nil else { return } // a fetch is already running; it will honor pendingRadioAdvance
-        guard autoplay, let seed = queue.last?.track, seed.id != exhaustedRadioSeed,
-              providers[seed.provider]?.capabilities.contains(.radio) == true else {
-            if pendingRadioAdvance != nil { clearRadioAdvance(); endQueue() }
+        // The last song, or the last one before the listener's files that no service's song is known for.
+        let last = queue.last { $0.track.provider != .local || hasStation($0.track) }?.track
+        guard autoplay, let seed = last, seed.id != exhaustedRadioSeed, hasStation(seed) else {
+            guard pendingRadioAdvance != nil else { return }
+            clearRadioAdvance()
+            endQueue()
+            if autoplay, last == nil, let file = queue.last?.track { onAutoplayWithoutMatch?(file) }
             return
         }
         if !online, pendingRadioAdvance != nil { return waitForRadioConnection() }

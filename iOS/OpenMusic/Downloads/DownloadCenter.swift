@@ -210,7 +210,7 @@ final class DownloadCenter {
     private func keepNew(of collection: KeptCollection, _ tracks: [Track]) {
         guard isOnline, isKept(collection) else { return }
         smart.claim(tracks)
-        let missing = tracks.filter { $0.isPlayable && !isDownloaded($0) && phase($0) == nil }
+        let missing = CollectionDownloads.downloadable(tracks).filter { $0.isPlayable && !isDownloaded($0) && phase($0) == nil }
         guard !missing.isEmpty else { return }
         diag("downloads", "kept \(collection.id): \(missing.count) new songs")
         // Like Download Liked Songs: automatic, so on cellular it waits for Wi-Fi.
@@ -418,6 +418,8 @@ final class DownloadCenter {
         var added = 0
         var resting = 0
         var lastAdded: String?
+        // Never the listener's own files, nor what stands in for one.
+        let tracks = CollectionDownloads.downloadable(tracks)
         smart.claim(tracks)
         let songs = tracks.filter(\.isPlayable).map(Self.original)
         // Hundreds may be asked for while hundreds wait: those waiting already are looked for once.

@@ -89,9 +89,10 @@ public final class SilenceAnalyzer: @unchecked Sendable {
     }
 
     /// The key a stream's measurement is kept under: the file for a downloaded song (its audio may come from another
-    /// service than the song's), the track otherwise. A kept song (`PlayedSongs`) is the same audio as its stream.
+    /// service than the song's), the track otherwise. A kept song (`PlayedSongs`) is the same audio as its stream, and the
+    /// listener's own files go by the song: two of them may both be called "01.mp3".
     public static func key(for track: Track, stream: PlayableStream) -> String {
-        stream.url.isFileURL && !PlayedSongs.shared.holds(stream.url) ? "file:" + stream.url.lastPathComponent : track.id
+        stream.isLocal && !stream.isOwnFile && !PlayedSongs.shared.holds(stream.url) ? "file:" + stream.url.lastPathComponent : track.id
     }
 
     public func cached(_ key: String) -> SilenceInfo? {
@@ -135,6 +136,7 @@ public final class SilenceAnalyzer: @unchecked Sendable {
             if let hit = results[key] { return (hit, nil) }
             if let existing = running[key] { return (nil, existing) }
             let task = Task.detached(priority: .utility) { () -> SilenceInfo? in
+                if stream.isMeasuredByPieces { return try? await Self.measureEnds(stream) }
                 if url.isFileURL { return try? await Self.measureFile(url) }
                 guard let source else { return nil }
                 return try? await Self.measure(source, expectedLength: expected)
@@ -199,6 +201,20 @@ public final class SilenceAnalyzer: @unchecked Sendable {
         return SilenceInfo(leading: first, trailing: max(0, m.total - last), soundEnd: last, length: m.total)
     }
 
+    /// The first and last seconds of a long file.
+    static func measureEnds(_ stream: PlayableStream) async throws -> SilenceInfo? {
+        let asset = stream.makeAsset()
+        let length = try await stream.measuredLength(asset)
+        func piece(_ from: TimeInterval, _ to: TimeInterval) -> CMTimeRange {
+            CMTimeRange(start: CMTime(seconds: from, preferredTimescale: 48_000), end: CMTime(seconds: to, preferredTimescale: 48_000))
+        }
+        let intro = try await measure(asset, piece(0, FlowAnalyzer.introPiece))
+        let tail = try await measure(asset, piece(length - FlowAnalyzer.tailPiece, length))
+        // Without a sound in it, at least the whole piece is quiet.
+        let trailing = tail.last.map { max(0, tail.total - $0) } ?? tail.total
+        return SilenceInfo(leading: intro.first ?? intro.total, trailing: trailing, soundEnd: tail.last == nil ? nil : length - trailing, length: length)
+    }
+
     /// The first and last seconds of a stream, fetched as two small fragmented MP4 files.
     static func measure(_ source: SilenceSource, expectedLength: TimeInterval?) async throws -> SilenceInfo? {
         let pieces = try await StreamPieces.fetch(source, intro: introPiece, tail: tailPiece)
@@ -228,8 +244,10 @@ public final class SilenceAnalyzer: @unchecked Sendable {
 
     /// Decodes `url` to PCM and finds the first and last 50 ms window above the threshold. Times come from counting
     /// samples, not from timestamps, so pieces cut from a stream's middle measure from their own start.
-    static func measure(_ url: URL) async throws -> Measurement {
-        let asset = AVURLAsset(url: url)
+    static func measure(_ url: URL) async throws -> Measurement { try await measure(AVURLAsset(url: url), nil) }
+
+    /// The same of a range of it.
+    private static func measure(_ asset: AVURLAsset, _ range: CMTimeRange?) async throws -> Measurement {
         guard let track = try await asset.loadTracks(withMediaType: .audio).first else {
             throw FragmentedMP4.Failure("no audio track")
         }
@@ -244,6 +262,7 @@ public final class SilenceAnalyzer: @unchecked Sendable {
         output.alwaysCopiesSampleData = false
         guard reader.canAdd(output) else { throw FragmentedMP4.Failure("can't read audio") }
         reader.add(output)
+        if let range { reader.timeRange = range }
         guard reader.startReading() else { throw reader.error ?? FragmentedMP4.Failure("can't read audio") }
         let threshold = pow(10, thresholdDB / 20)
         let limit = threshold * threshold  // compared with the mean square, no square root per window

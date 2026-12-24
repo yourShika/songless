@@ -77,6 +77,8 @@ targets:
             LSHandlerRank: Owner
             LSItemContentTypes: [dev.openmusic.songless-playlist]
         LSSupportsOpeningDocumentsInPlace: true
+        # The Songless folder in the Files app: music put there comes into Your Files (Own/OwnCenter.swift).
+        UIFileSharingEnabled: true
         # Sign in through the Discord app when it's installed, instead of a web page.
         LSApplicationQueriesSchemes: [discord]
         # What was played, offered to Siri Suggestions and Shortcuts (App/SiriSuggestions.swift).

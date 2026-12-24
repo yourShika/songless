@@ -307,6 +307,8 @@ private struct ProviderSettingsPage: View {
         case .youtubeMusic: "Sign In with Google"
         case .spotify: "Sign In to Spotify"
         case .soundcloud: "Sign In to SoundCloud"
+        // Nothing to sign in to.
+        case .local: ""
         }
     }
 }

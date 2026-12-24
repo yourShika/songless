@@ -84,7 +84,7 @@ nonisolated final class ArtworkPipeline: Sendable {
 
     /// Saves the cover in the size Now Playing shows, so a downloaded song has it offline.
     func pin(_ artwork: Artwork?) async {
-        guard let artwork, let url = artwork.url(minPixels: 1200), let file = Self.pinnedFile(url),
+        guard let artwork, let url = artwork.webURL(minPixels: 1200), let file = Self.pinnedFile(url),
               !FileManager.default.fileExists(atPath: file.path) else { return }
         let request = URLRequest(url: url)
         guard let (data, response) = try? await session.data(for: request),
@@ -99,13 +99,17 @@ nonisolated final class ArtworkPipeline: Sendable {
     /// Without a connection the exact size asked for is often missing while a smaller one was seen before.
     func onPhone(_ artwork: Artwork?, pixels: Int) async -> DecodedImage? {
         guard let artwork else { return nil }
-        let urls = artwork.images.sorted { ($0.width ?? 0) > ($1.width ?? 0) }.map(\.url)
+        var urls = artwork.images.sorted { ($0.width ?? 0) > ($1.width ?? 0) }.map(\.url)
+        // One of the listener's songs: the picture it has now, then its match's.
+        if urls.contains(where: { $0.scheme == OwnCover.scheme }) {
+            urls = [artwork.shownURL(minPixels: pixels)].compactMap(\.self) + urls.filter { $0.scheme != OwnCover.scheme }
+        }
         let px = Self.bucket(pixels)
         let cache = session.configuration.urlCache
         for url in urls {
             let k = key(url, px)
             if let hit = memory.object(forKey: k) { return hit.image }
-            let data = Self.pinnedFile(url).flatMap { try? Data(contentsOf: $0) }
+            let data = (url.isFileURL ? url : Self.pinnedFile(url)).flatMap { try? Data(contentsOf: $0) }
                 ?? cache?.cachedResponse(for: URLRequest(url: url))?.data
             if let data, let decoded = Self.downsample(data, pixels: px) {
                 memory.setObject(CacheEntry(decoded), forKey: key(urls[0], px), cost: decoded.cgImage.bytesPerRow * decoded.cgImage.height)
@@ -119,6 +123,7 @@ nonisolated final class ArtworkPipeline: Sendable {
         if MockArtwork.isMock(url) {
             return MockArtwork.render(url, pixels: pixels).map(DecodedImage.init)
         }
+        if url.isFileURL { return (try? Data(contentsOf: url)).flatMap { downsample($0, pixels: pixels) } }
         if let file = pinnedFile(url), let data = try? Data(contentsOf: file), let image = downsample(data, pixels: pixels, from: url) {
             return image
         }
@@ -197,7 +202,7 @@ struct ArtworkView: View {
     @State private var loaded: (url: URL, image: CGImage)?
 
     private var pixels: Int { Int(points * scale) }
-    private var url: URL? { artwork?.url(minPixels: pixels) }
+    private var url: URL? { artwork?.shownURLNow(minPixels: pixels) }
 
     var body: some View {
         let image = currentImage
@@ -331,17 +336,17 @@ nonisolated struct ArtworkPalette: Equatable, Sendable {
     @MainActor private static var sampled: [URL: ArtworkPalette] = [:]
 
     @MainActor static func cached(_ artwork: Artwork?) -> ArtworkPalette? {
-        artwork?.url(minPixels: 64).flatMap { sampled[$0] }
+        artwork?.shownURL(minPixels: 64).flatMap { sampled[$0] }
     }
 
     @MainActor static func remember(_ palette: ArtworkPalette, for artwork: Artwork?) {
-        guard let url = artwork?.url(minPixels: 64) else { return }
+        guard let url = artwork?.shownURL(minPixels: 64) else { return }
         if sampled.count >= 200 { sampled.removeAll() }
         sampled[url] = palette
     }
 
     static func load(_ artwork: Artwork?) async -> ArtworkPalette? {
-        guard let url = artwork?.url(minPixels: 64) else { return nil }
+        guard let url = artwork?.shownURL(minPixels: 64) else { return nil }
         let found: DecodedImage?
         if let exact = await ArtworkPipeline.shared.image(url, pixels: 64) {
             found = exact

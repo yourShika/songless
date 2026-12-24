@@ -53,9 +53,12 @@ final class HubLibrarySync {
             UserDefaults.standard.removeObject(forKey: defaultsPrefix + "mixes")
             UserDefaults.standard.removeObject(forKey: defaultsPrefix + "transitions")
             UserDefaults.standard.removeObject(forKey: defaultsPrefix + "transitionPlaces")
+            UserDefaults.standard.removeObject(forKey: defaultsPrefix + "own.readTo")
         } else if let data = try? Data(contentsOf: memoryURL), let saved = try? JSONDecoder().decode(Memory.self, from: data) {
             memory = saved
         }
+        let readTo = (UserDefaults.standard.object(forKey: defaultsPrefix + "own.readTo") as? NSNumber)?.int64Value
+        readsOwn = OwnPlaylists.readFrom(revision: revision, readTo: readTo) == revision
         places = PlacesCatchUp(kept: (UserDefaults.standard.object(forKey: defaultsPrefix + "transitionPlaces") as? NSNumber)?.int64Value, seen: revision)
         // Playlists that are as the hub has them, from before this was kept (or after the file was lost).
         let known = self.known
@@ -104,6 +107,7 @@ final class HubLibrarySync {
             shared.whenSaved { [weak self] in
                 guard let self, self.restart == nil else { return }
                 UserDefaults.standard.set(NSNumber(value: newValue), forKey: self.defaultsPrefix + "revision")
+                if self.readsOwn { UserDefaults.standard.set(NSNumber(value: newValue), forKey: self.defaultsPrefix + "own.readTo") }
                 self.keepPlaces()
             }
         }
@@ -121,6 +125,11 @@ final class HubLibrarySync {
     private var seenLibrary: String?
     /// The hub's library was started again: what came from it since, until the catch-up is through (`caughtUp`).
     private var restart: HubRestart?
+
+    /// Everything up to `revision` was read by a version that knows songs from the listener's own files. Else one from before
+    /// read in between and left them out (`OwnPlaylists.readFrom`): everything is read once more before playlists are sent.
+    /// Kept beside `revision` as the same number, like the transitions' places.
+    private var readsOwn = true
 
     /// Whether this iPhone's transitions from the hub came with their places (a version from before took them without).
     private var places = PlacesCatchUp(isKnown: false)
@@ -156,7 +165,8 @@ final class HubLibrarySync {
         sharedWaits = shared.adopt(hub: hubID, seen: revision)
         Task {
             do {
-                var since = revision, everything = false
+                var since = readsOwn ? revision : 0, everything = !readsOwn
+                if everything { diag("hub", "library: reading it once more for songs from the listener's files") }
                 while true {
                     let page = try await client.librarySync(since: since)
                     let other = page.library != nil && library != nil && page.library != library
@@ -164,6 +174,8 @@ final class HubLibrarySync {
                         shared.hubStartedOver()
                         restart = HubRestart()
                         memory.parts = [:]
+                        // `library` says the new one from here on: a catch-up that breaks off must begin at its start again.
+                        if other { revision = 0 }
                     }
                     library = page.library ?? library
                     // This page left out what is older in the new library.
@@ -175,6 +187,7 @@ final class HubLibrarySync {
                     places.read(since: since, upTo: page.revision)
                     since = page.revision
                     // While everything is fetched once more, what was seen before stays seen.
+                    if everything, page.more != true { readsOwn = true }
                     if !everything || page.more != true { revision = since }
                     if page.more == true { continue }
                     // A large playlist came without all of its parts (they were seen before Songless was closed, their
@@ -328,14 +341,10 @@ final class HubLibrarySync {
                                          songParts: parts.songs, coverPart: parts.cover)
             // Too large to come along: the cover here stays.
             if shared.coverApart == true { mix.cover = local?.cover }
-            switch MixMerge.arrival(of: mix, madeFrom: shared.base.map { $0 / 1000 }, own: own, local: local, known: known, unseen: unseen) {
-            case .merge:
-                let common = memory.bases[key].flatMap { $0.version == known ? $0 : nil }
-                store.mergeRemote(mix, base: MixMerge.base(common, for: mix, unseen: unseen))
+            let common = memory.bases[key].flatMap { $0.version == known ? $0 : nil }
+            if store.takeRemote(mix, gone: shared.gone ?? [], madeFrom: shared.base.map { $0 / 1000 }, own: own, known: known, common: common, unseen: unseen) {
                 diag("hub", unseen == .nothing ? "library: merged a playlist changed on two devices"
                     : "library: merged a playlist changed by a version of Songless that doesn't get all of it")
-            case .newest:
-                if !store.applyRemote(mix), known == 0, !own { store.keepEarlier(mix) }
             }
             hubHas(key, version, MixSnapshot(mix))
         }
@@ -374,7 +383,8 @@ final class HubLibrarySync {
     }
 
     private func pushMixes(_ client: HubClient) async throws {
-        guard let model else { return }
+        // Not before everything was read once: the hub's versions may have own songs that a version from before left out here.
+        guard let model, readsOwn else { return }
         let known = self.known
         model.mixes.correctDates(known: known, hubNow: client.hubNow() / 1000)
         var leftOut: [String] = []
@@ -383,7 +393,7 @@ final class HubLibrarySync {
         for mix in model.mixes.mixes {
             let id = mix.id.uuidString
             guard mix.version > (known[id] ?? 0), !inbox.incomplete.contains(id) else { continue }
-            switch try HubMixRecords.pack(HubSharedMix(mix, base: known[id]), id: id, had: memory.parts[id] ?? HubMixParts()) {
+            switch try HubMixRecords.pack(HubSharedMix(mix, base: known[id], gone: model.mixes.gone(from: mix)), id: id, had: memory.parts[id] ?? HubMixParts()) {
             case .tooLarge:
                 leftOut.append(mix.title)
             case .records(let some):
@@ -494,11 +504,13 @@ final class HubLibrarySync {
 // MARK: - Playlists and plays as the hub carries them
 
 extension HubSharedMix {
-    /// - Parameter base: the version (Unix seconds) this iPhone and the hub last had in common.
-    init(_ mix: Mix, base: Int64?) {
+    /// - Parameters:
+    ///   - base: the version (Unix seconds) this iPhone and the hub last had in common.
+    ///   - gone: the own songs a listener took out of it (`MixStore.gone`).
+    init(_ mix: Mix, base: Int64?, gone: [String]? = nil) {
         self.init(title: mix.title, tracks: mix.tracks.map(HubTrack.init), created: Int64(mix.created.timeIntervalSince1970 * 1000),
                   updated: mix.version * 1000, about: mix.about, cover: mix.cover,
-                  pinned: mix.pinned.map { Int64($0.timeIntervalSince1970 * 1000) }, base: base.map { $0 * 1000 })
+                  pinned: mix.pinned.map { Int64($0.timeIntervalSince1970 * 1000) }, base: base.map { $0 * 1000 }, gone: gone)
     }
 }
 

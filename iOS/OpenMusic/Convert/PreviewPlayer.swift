@@ -172,6 +172,11 @@ final class PreviewPlayer {
         case .spotify:
             // Spotify plays only in the Spotify app: the same song from YouTube Music stands in.
             return try await youtubeCopy(of: track)
+        case .local:
+            // The file, or its match while the file isn't here.
+            if let file = model.own.file(of: track) { return (PlayableStream(url: file.url, duration: file.seconds), file.seconds) }
+            guard let match = model.sharedMatch(of: track) else { throw ProviderError.unplayable(String(localized: "File not found.", bundle: .app)) }
+            return try await resolve(match)
         }
     }
 

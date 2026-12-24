@@ -18,6 +18,7 @@ extension ProviderID {
         case .youtubeMusic: Color(.sRGB, red: 1.0, green: 0.0, blue: 0.2)
         case .spotify: Color(.sRGB, red: 0.114, green: 0.725, blue: 0.329)
         case .soundcloud: Color(.sRGB, red: 1.0, green: 0.333, blue: 0.0)
+        case .local: .gray
         }
     }
 }
@@ -569,6 +570,12 @@ private struct ServiceCutout: View {
         case .soundcloud:
             // The Mac app doesn't offer SoundCloud yet; a cloud keeps the mark recognizable if a track shows up.
             Image(systemName: "cloud.fill")
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                .padding(size * 0.24)
+                .frame(width: size, height: size)
+        case .local:
+            Image(systemName: "music.note")
                 .resizable()
                 .aspectRatio(contentMode: .fit)
                 .padding(size * 0.24)

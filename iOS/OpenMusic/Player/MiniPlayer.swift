@@ -140,9 +140,9 @@ struct MiniPlayer: View {
                 AddToMixMenu(item: .track(track))
                 DownloadMenuItem(track: track)
                 Divider()
-                Button("Go to Album", systemImage: "square.stack") { model.goToAlbum(track) }
-                Button("Go to Artist", systemImage: "music.mic") { model.goToArtist(track) }
-                ShareItems(url: track.webURL, title: track.displayTitle + (track.artists.isEmpty ? "" : " – " + track.artistLine), item: .track(track))
+                GoToItems(track: track)
+                if model.isOwn(track) { OwnMenuItems(track: track) }
+                ShareItems(url: model.link(of: track), title: track.displayTitle + (track.artists.isEmpty ? "" : " – " + track.artistLine), item: .track(track))
             }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: player.isPlaying)

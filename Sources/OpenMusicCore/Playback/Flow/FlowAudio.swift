@@ -127,7 +127,7 @@ public final class FlowAnalyzer: @unchecked Sendable {
     }
 
     /// Whether the song can be measured at all (a file, or a stream with pieces to fetch).
-    public static func canMeasure(_ stream: PlayableStream) -> Bool { stream.url.isFileURL || stream.silenceSource != nil }
+    public static func canMeasure(_ stream: PlayableStream) -> Bool { stream.isLocal || stream.silenceSource != nil }
 
     /// `detailed`: for a transition, a measurement by an older version (`FlowInfo.isCurrent`) is made again (lists are
     /// content with it: their songs would all be fetched again). What is known is kept if that fails.
@@ -145,11 +145,12 @@ public final class FlowAnalyzer: @unchecked Sendable {
             if let at = failed[key], !unreached.contains(key), Date().timeIntervalSince(at) < Self.failedFor { return (nil, nil) }
             let task = Task.detached(priority: .utility) { () -> (info: FlowInfo?, reached: Bool) in
                 do {
-                    if stream.url.isFileURL { return (try await Self.measureFile(stream.url), true) }
+                    if stream.isMeasuredByPieces { return (try await Self.measureEnds(stream), true) }
+                    if stream.isLocal { return (try await Self.measureFile(stream.url), true) }
                     guard let source = stream.silenceSource else { return (nil, true) }
                     return (try await Self.measure(source), true)
                 } catch {
-                    diag("flow", "couldn't measure \(title): \(error.localizedDescription)")
+                    diag("flow", "couldn't measure \(title): \(stream.logged(error))")
                     return (nil, !ConnectionErrors.isConnection(error))
                 }
             }
@@ -208,7 +209,7 @@ public final class FlowAnalyzer: @unchecked Sendable {
 
     /// The song from `from` to `to` (s), the first sample exactly there. Nil: it can't be read that way.
     static func decode(_ stream: PlayableStream, from: TimeInterval, to: TimeInterval) async throws -> [Float]? {
-        if stream.url.isFileURL { return try await decode(stream.url, from: from, to: to) }
+        if stream.isLocal { return try await decode(stream.url, from: from, to: to) }
         guard let source = stream.silenceSource else { return nil }
         let piece = try await StreamPieces.fetch(source, from: max(0, from - warmUp), to: to)
         return try await withFile(piece.data) { try await decode($0, from: from, to: to, begins: piece.start) }
@@ -243,6 +244,18 @@ public final class FlowAnalyzer: @unchecked Sendable {
         let tail = BeatAnalyzer.measure(Array(samples[(samples.count - tailCount)...]), sampleRate: rate, startTime: tailStart)
         return FlowInfo(intro: intro.grid, tail: tail.grid, lead: lead(samples), length: length, loudness: loudnessOf([samples]), analyzer: BeatAnalyzer.version,
                         introBefore: intro.before, tailBefore: tail.before)
+    }
+
+    /// A long file: the same two pieces of it as of a stream.
+    static func measureEnds(_ stream: PlayableStream) async throws -> FlowInfo? {
+        let length = try await stream.measuredLength(stream.makeAsset())
+        let tailStart = max(0, length - tailPiece)
+        let introSamples = try await decode(stream.url, from: 0, to: introPiece)
+        let tailSamples = try await decode(stream.url, from: tailStart, to: length)
+        let intro = BeatAnalyzer.measure(introSamples, sampleRate: rate)
+        let tail = BeatAnalyzer.measure(tailSamples, sampleRate: rate, startTime: tailStart)
+        return FlowInfo(intro: intro.grid, tail: tail.grid, lead: lead(introSamples), length: length, loudness: loudnessOf([introSamples, tailSamples]),
+                        analyzer: BeatAnalyzer.version, introBefore: intro.before, tailBefore: tail.before)
     }
 
     /// The pieces' loudness together (`LoudnessMeter` at `rate`, mono). What lies above half the rate isn't in them, so

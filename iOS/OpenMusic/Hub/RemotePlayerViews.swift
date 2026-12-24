@@ -246,7 +246,7 @@ struct RemoteBottomBar: View {
             .accessibilityValue("Not available")
         } else {
             modeButton(.lyrics, symbol: mode == .lyrics ? "quote.bubble.fill" : "quote.bubble", label: "Lyrics")
-                .disabled(!(song.map { model.can(.lyrics, $0.provider) } ?? false))
+                .disabled(!(song.map(model.hasLyricsSource) ?? false))
         }
     }
 

@@ -183,6 +183,7 @@ enum BackupService {
         .init("suggest.releaseNotices", .bool),
         .init("services.main", .text),
         .init("services.onlyMain", .bool),
+        .init("own.lookup", .bool),
         .init("spotlight.on", .bool, only: .iPhone),
         .init("history.clearedAt", .number),
         .init("history.forgotten", .strings),
@@ -293,6 +294,7 @@ enum BackupService {
             "suggest.releaseNotices": .bool(model.suggestions.tellsReleases),
             "services.main": .text(model.mainServiceSaved),
             "services.onlyMain": .bool(model.onlyMainService),
+            "own.lookup": .bool(model.own.looksUp),
             "spotlight.on": .bool(model.systemSearch.isOn),
         ]
         settings["playback.flowDefault"] = encoded(playback.flowDefault)
@@ -430,7 +432,7 @@ enum BackupService {
                 defaults.set(list, forKey: key.name)
             } else if key.name == "playback.shownOnly" {
                 // The backup's list as it is: a service it leaves out plays from its own app again.
-                defaults.set(list.filter { ProviderID(rawValue: $0) != nil }.sorted(), forKey: key.name)
+                defaults.set(list.filter { ProviderID(service: $0) != nil }.sorted(), forKey: key.name)
             } else if key.name == "history.forgotten" {
                 var all = defaults.stringArray(forKey: key.name) ?? []
                 for id in list where !all.contains(id) { all.append(id) }
@@ -550,11 +552,13 @@ extension AppModel {
         if lockScreenLyrics != lockScreen { lockScreenLyrics = lockScreen }
         let withLyrics = defaults.object(forKey: "playback.keepScreenOnWithLyrics") as? Bool ?? true
         if keepScreenOnWithLyrics != withLyrics { keepScreenOnWithLyrics = withLyrics }
-        let shown = Set((defaults.stringArray(forKey: "playback.shownOnly") ?? []).compactMap(ProviderID.init(rawValue:)))
+        let shown = Set((defaults.stringArray(forKey: "playback.shownOnly") ?? []).compactMap(ProviderID.init(service:)))
         if shownOnly != shown { shownOnly = shown }
         let mainService = MainService.valid(defaults.string(forKey: MainService.mainKey)), onlyMain = defaults.bool(forKey: MainService.onlyKey)
         if mainServiceSaved != mainService { mainServiceSaved = mainService }
         if onlyMainService != onlyMain { onlyMainService = onlyMain }
+        let looksUp = defaults.object(forKey: OwnCenter.lookupKey) as? Bool ?? true
+        if own.looksUp != looksUp { own.looksUp = looksUp }
         // Its setter hands the limit to the store of played songs.
         let playedLimit = PlayedSongs.savedLimit
         PlayedSongs.savedLimit = playedLimit

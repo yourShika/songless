@@ -148,8 +148,10 @@ struct MixMenu: View {
             ConvertMenuButton(source: .mix(mix.id))
             ExportMenuButton(source: .mix(mix.id))
         }
-        if !mix.tracks.isEmpty {
-            let missing = mix.tracks.filter { !model.downloads.isDownloaded($0) }
+        // The listener's own files are on the iPhone already.
+        let downloadable = CollectionDownloads.downloadable(mix.tracks)
+        if !downloadable.isEmpty {
+            let missing = downloadable.filter { !model.downloads.isDownloaded($0) }
             if missing.isEmpty {
                 Label("Downloaded", systemImage: "arrow.down.circle.fill")
             } else {
@@ -169,7 +171,7 @@ struct MixMenu: View {
         }
         // Songless's own playlists have no page on the web: they share as a list of their songs with links.
         if !mix.tracks.isEmpty {
-            ShareLink(item: mix.shareText, subject: Text(mix.title), preview: SharePreview(mix.title)) {
+            ShareLink(item: mix.shareText(link: model.link(of:)), subject: Text(mix.title), preview: SharePreview(mix.title)) {
                 Label("Share…", systemImage: "square.and.arrow.up")
             }
         }
@@ -415,7 +417,7 @@ struct MixPage: View {
         let side: CGFloat = isShortScreen ? 180 : 260
         let tint = PageTint(palette: palette, scheme: scheme)
         let cover = MixArtwork.covers(mix).first
-        let services = ProviderID.allCases.filter { id in mix.tracks.contains { $0.provider == id } }
+        let services = ProviderID.everySource.filter { id in mix.tracks.contains { $0.provider == id } }
         return List {
             Section {
                 VStack(spacing: 6) {
@@ -519,7 +521,7 @@ struct MixPage: View {
         .environment(\.openPlaylist, .mix(mix.id))
         .task(id: mix.id) { await model.opened(mix.id) }
         .tint(tint.accent)
-        .task(id: cover?.url(minPixels: 64)) {
+        .task(id: cover?.shownURLNow(minPixels: 64)) {
             if palette == nil { palette = ArtworkPalette.cached(cover) }
             guard let sampled = await ArtworkPalette.resolved(cover) else { return }
             withAnimation(.easeInOut(duration: 0.7)) { palette = sampled }

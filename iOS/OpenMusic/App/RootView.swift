@@ -34,6 +34,7 @@ struct OpenMusicMobileApp: App {
                 .onChange(of: scenePhase) { _, phase in
                     model.hub?.setForeground(phase == .active, inBackground: phase == .background)
                     model.autoBackup.sceneChanged(phase, model: model)
+                    model.own.sceneChanged(isInFront: phase == .active)
                     if phase == .active {
                         // Light or dark of its own: the window is there by now (also a window made anew).
                         AppAppearance.apply(model.appearance)
@@ -123,6 +124,7 @@ struct RootView: View {
                 .mixSheets(inNowPlaying: true)
                 .streamInfoSheet(inNowPlaying: true)
                 .nowPlayingCardSheet(inNowPlaying: true)
+                .ownSheets(inNowPlaying: true)
                 // Now Playing covers the root, and its toasts (a YouTube stand-in, a skipped song) belong on top.
                 .overlay(alignment: .top) { ToastView() }
                 .navigationTransition(.zoom(sourceID: "nowplaying", in: transition))
@@ -168,6 +170,7 @@ struct RootView: View {
         .mixSheets()
         .streamInfoSheet()
         .nowPlayingCardSheet()
+        .ownSheets()
         .autoModeHost()
         .systemSearchHost()
         .overlay(alignment: .top) { ToastView() }

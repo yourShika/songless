@@ -33,6 +33,8 @@ enum Route: Hashable {
     case yearAgo
     /// A song's other versions, opened from a Songless playlist or not.
     case versions(Track, mix: UUID?)
+    /// Library › Your Files, all of it or one part.
+    case own(OwnList)
 }
 
 enum NowPlayingMode: Hashable {
@@ -60,6 +62,8 @@ final class AppModel {
     let mixes: MixStore
     /// Songs saved for offline listening.
     let downloads = DownloadCenter()
+    /// The listener's own music files (docs/own-files.md).
+    let own: OwnCenter
     /// Every play, for Stats and the yearly Recap (sample-data runs keep none).
     let playLog: PlayLog
     /// Listening histories from other services, counted in Stats and Recap.
@@ -154,7 +158,7 @@ final class AppModel {
     }
     /// Services that only show songs here: their songs always play from YouTube Music, at once and without a note
     /// (CrossService.swift). Their playlists, albums and search stay.
-    var shownOnly: Set<ProviderID> = Set((UserDefaults.standard.stringArray(forKey: "playback.shownOnly") ?? []).compactMap(ProviderID.init(rawValue:))) {
+    var shownOnly: Set<ProviderID> = Set((UserDefaults.standard.stringArray(forKey: "playback.shownOnly") ?? []).compactMap(ProviderID.init(service:))) {
         didSet { UserDefaults.standard.set(shownOnly.map(\.rawValue).sorted(), forKey: "playback.shownOnly") }
     }
     /// The Main Service (`MainService`) as it is saved: a service, or "" for All Services.
@@ -233,7 +237,10 @@ final class AppModel {
     }
     /// Settings › Language: "" follows the iPhone, else "en", "de" or "pl" (`AppLanguage`).
     var language = AppLanguage.choice {
-        didSet { AppLanguage.set(language) }
+        didSet {
+            AppLanguage.set(language)
+            ProviderID.nameOwnFiles(String(localized: "Your Files", bundle: .app))
+        }
     }
     /// The locale the views get, for the language in use (`RootView` and the sheets it presents).
     var locale: Locale {
@@ -263,6 +270,14 @@ final class AppModel {
     var cardTrack: Track?
     /// The song, album or playlist whose links for all services show (`ShareLinksHost`).
     var linksItem: MediaItem?
+    /// What Search looked for when See All opened Your Files.
+    @ObservationIgnored var ownSearch: String?
+    /// The own song whose match is being chosen (`OwnSheets`).
+    var ownMatching: Track?
+    /// Own songs whose copies are deleted once the listener said so.
+    var ownRemoval: OwnRemoval?
+    /// The album (or song) the listener was last told plays from its match.
+    @ObservationIgnored var toldNotHere: String?
     /// Bumped when sign-in state changes, so library pages reload.
     var refreshTick = 0
 
@@ -297,7 +312,7 @@ final class AppModel {
 
     /// A file that couldn't be read at launch, and what it holds.
     struct FileProblem: Identifiable {
-        enum Kind { case playlists, stats, history, downloads, shared, earlierQueues, tempos, trims, imports }
+        enum Kind { case playlists, stats, history, downloads, shared, earlierQueues, tempos, trims, imports, own }
         let id = UUID()
         let kind: Kind
         let problem: SafeJSONFile.Problem
@@ -314,6 +329,7 @@ final class AppModel {
             case .tempos: String(localized: "Tempo & Pitch", bundle: .app)
             case .trims: String(localized: "Start and End", bundle: .app)
             case .imports: String(localized: "Imported Listening History", bundle: .app)
+            case .own: String(localized: "Your Files", bundle: .app)
             }
             if problem.wasMissing {
                 return String(localized: "\(label): the file was missing. Songless went back to the last good copy.", bundle: .app)
@@ -370,11 +386,12 @@ final class AppModel {
         sharedRecords = SharedRecordStore(directory: options.mock ? nil : SharedRecordStore.defaultDirectory, files: SafeRecordFiles())
         folders = PlaylistFolders(sharedRecords)
         suggestions = SuggestionCenter(sharedRecords)
+        own = OwnCenter(isKept: !options.mock && !options.demo)
         lyricsTools = LyricsTools(directory: options.mock || options.demo ? nil : LyricsTools.defaultDirectory)
         recentSearches = options.demo ? ["Olivia Rodrigo", "Tate McRae", "the cure"] : options.mock
             ? ["Mara Vale", "Glass Harbor", "Night drive"]
             : UserDefaults.standard.stringArray(forKey: Keys.recentSearches) ?? []
-        libraryStartOver = mixes.loadProblem != nil || playLog.loadProblem != nil
+        libraryStartOver = mixes.loadProblem != nil || mixes.ownProblem != nil || playLog.loadProblem != nil
         memoryWarning = NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.dropCaches() }
         }
@@ -387,6 +404,7 @@ final class AppModel {
         }
         installSharedRecords()
         installOwnLoads()
+        installOwn()
         suggestions.attach(to: self)
         lists.install()
         // Read when Stats asks for them, not at launch.
@@ -397,6 +415,8 @@ final class AppModel {
     private func collectFileProblems(_ playerExtras: [FileProblem]) async {
         var problems: [FileProblem] = []
         if let problem = mixes.loadProblem { problems.append(FileProblem(kind: .playlists, problem: problem)) }
+        if let problem = mixes.ownProblem { problems.append(FileProblem(kind: .playlists, problem: problem)) }
+        if let problem = own.loadProblem { problems.append(FileProblem(kind: .own, problem: problem)) }
         if let problem = playLog.loadProblem { problems.append(FileProblem(kind: .stats, problem: problem)) }
         if let problem = await playback.persistence.store.loadProblem { problems.append(FileProblem(kind: .history, problem: problem)) }
         if let problem = DownloadStore.shared.loadProblem { problems.append(FileProblem(kind: .downloads, problem: problem)) }
@@ -457,11 +477,15 @@ final class AppModel {
             }
         }
         let extraProblems = await startPlayerExtras()
+        // The queue may hold own songs.
+        await own.load()
         await playback.start()
         await collectFileProblems(extraProblems)
         // The lock screen and Control Center heart follow every track change, not only Now Playing.
         _ = player.addChangeHandler { [weak self] change in
-            if change == .track { self?.currentTrackChanged() }
+            guard change == .track, let self else { return }
+            currentTrackChanged()
+            if let track = player.current { own.played(track) }
         }
         // Stats count every play from now on, starting with what History already holds.
         let log = playLog
@@ -509,6 +533,8 @@ final class AppModel {
         await refreshLibraryState(atLaunch: true)
         backfillSpotifyHistory()
         startDownloads()
+        own.checkIfDue()
+        own.resumeFetching()
         lists.start()
         replaceLyricCanvases()
         restoreFoundUpdate()
@@ -667,6 +693,7 @@ final class AppModel {
         if isStreamInfoPresented { isStreamInfoPresented = false }
         if cardTrack != nil { cardTrack = nil }
         if linksItem != nil { linksItem = nil }
+        if ownMatching != nil { ownMatching = nil }
         paths[tab, default: []].append(route)
     }
 
@@ -743,6 +770,7 @@ final class AppModel {
 
     /// "Go to Album" / "Go to Artist" for a track, filling in links the list left out.
     func goToAlbum(_ track: Track) {
+        if isOwn(track) { return openOwnAlbum(of: track) }
         Task {
             var track = track
             if track.album?.id == nil, let provider = provider(track.provider) {
@@ -758,6 +786,7 @@ final class AppModel {
     }
 
     func goToArtist(_ track: Track) {
+        if isOwn(track) { return openOwnArtist(of: track) }
         Task {
             var track = track
             if !track.artists.contains(where: { $0.id != nil }), let provider = provider(track.provider) {
@@ -795,8 +824,8 @@ final class AppModel {
             diag("links", "URL queued until launch finishes")
             return
         }
-        // A playlist file opened in Files or a messenger.
-        if url.isFileURL { return transfer.open(url, in: self) }
+        // A playlist file opened in Files or a messenger. Never music: the copy handed over is deleted after reading.
+        if url.isFileURL { return OwnScan.isMusic(url.path) ? () : transfer.open(url, in: self) }
         if let command, handle(command) { return }
         // The widget, tapped outside its buttons: the song playing, in Now Playing. What can simply go makes way for it;
         // something the listener is in the middle of stays.
@@ -1069,7 +1098,8 @@ final class AppModel {
     }
 
     func startRadio(_ track: Track) {
-        guard provider(track.provider) != nil else { return }
+        // An own song's radio is its match's.
+        guard let seed = isOwn(track) ? sharedMatch(of: track) : track, provider(seed.provider) != nil else { return }
         let ticket = takePlayTicket()
         Task {
             do {
@@ -1077,7 +1107,7 @@ final class AppModel {
                 guard isCurrent(ticket) else { return }
                 let blocks = suggestions.blocks
                 play([track] + tracks.filter { $0.id != track.id && !blocks.blocks($0) },
-                     from: .radio(title: track.title, seedID: track.providerID, provider: track.provider))
+                     from: .radio(title: track.title, seedID: seed.providerID, provider: seed.provider))
             } catch {
                 if isCurrent(ticket) { report(error) }
             }
@@ -1440,6 +1470,7 @@ final class AppModel {
 
     /// Every song behind an item. Nil when it couldn't be loaded (the listener is told), or when the work was cancelled.
     func allTracks(for item: MediaItem) async -> TrackList? {
+        if case .track(let track) = item { return TrackList(tracks: [track]) }
         guard let provider = provider(item.provider) else { return nil }
         do {
             switch item {
@@ -1824,6 +1855,7 @@ final class AppModel {
     /// among the songs listened to, and nothing stands in for them.
     func foundLyrics(for track: Track, heard: Bool = true) async throws -> LyricsLookup.Answer {
         if let hit = settledLyrics(track.id) { return .init(hit) }
+        if track.provider == .local { return noteLyrics(try await ownLyrics(for: track, renews: heard && !player.isPrivate, heard: heard), for: track) }
         // Saved with a download: works offline and needs no lookup.
         if let saved = downloads.song(track), saved.lyricsSaved {
             return noteLyrics(.init(saved.lyrics), for: track)
@@ -1870,6 +1902,16 @@ final class AppModel {
         }
     }
 
+    /// Whether lyrics can be looked for at all: at its service, or for an own song in the file and at LRCLIB.
+    func hasLyricsSource(_ track: Track) -> Bool { track.provider == .local || can(.lyrics, track.provider) }
+
+    /// What was found goes: it is looked for again when it is next needed.
+    func forgetLyrics(of track: Track) {
+        lyricsCache.removeAll { $0 == track.id }
+        lyricsStandIns.remove(track.id)
+        tracksWithoutLyrics.remove(track.id)
+    }
+
     private func noteLyrics(_ answer: LyricsLookup.Answer, for track: Track) -> LyricsLookup.Answer {
         rememberLyrics(answer, for: track.id)
         // Observed by Now Playing's lyrics button (crossed out when a song has none).
@@ -1892,7 +1934,7 @@ final class AppModel {
     /// Fetches the song's lyrics ahead of time (Now Playing calls it when it opens and when the song changes), so
     /// opening the lyrics shows them on the first frame instead of a spinner that swaps mid-transition.
     func prefetchLyrics(_ track: Track) async {
-        guard can(.lyrics, track.provider), !knowsLyrics(track) else { return }
+        guard hasLyricsSource(track), !knowsLyrics(track) else { return }
         _ = try? await lyrics(for: track)
     }
 

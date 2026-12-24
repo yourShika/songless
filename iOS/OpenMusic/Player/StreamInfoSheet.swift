@@ -29,16 +29,18 @@ extension AppModel {
         func text(_ key: String.LocalizationValue) -> String { String(localized: key, bundle: .app) }
 
         let service = PlayingService(track)
+        if isOwn(track) { add("match", "Match", ownMatchText(track)) }
         add("service", "Service", (service.standInFor ?? track.provider).displayName)
         if let chosen = service.standInFor {
             add("standin", "Stand-In", text("Playing from \(track.provider.displayName) instead of \(chosen.displayName)"))
         }
         if engine != nil {
             let saved = facts?.isFile == true ? downloads.song(track) : nil
-            add("from", "Plays From", saved.map { text("Downloaded") + " · " + DownloadsFormat.size($0.bytes) }
-                ?? facts.map { text($0.isFile ? "Downloaded" : "Streamed") })
+            // One of the listener's own files is where Service says.
+            if track.provider != .local { add("from", "Plays From", saved.map { text("Downloaded") + " · " + DownloadsFormat.size($0.bytes) }
+                ?? facts.map { text($0.isFile ? "Downloaded" : "Streamed") }) }
             add("codec", "Codec", StreamText.codec(mimeType: facts?.mimeType, fourLetters: facts?.fourLetters) ?? text("Not known"))
-            let kbps = StreamText.kbps(bitrate: facts?.bitrate, bytes: saved?.bytes, seconds: facts?.duration ?? track.duration)
+            let kbps = own.song(track)?.kbps ?? StreamText.kbps(bitrate: facts?.bitrate, bytes: saved?.bytes, seconds: facts?.duration ?? track.duration)
             add("bitrate", "Bitrate", kbps.map { text("\($0) kbps") } ?? text("Not known"))
             if let rate = facts?.sampleRate {
                 let channels = switch facts?.channels { case 1: " · " + text("Mono"); case 2: " · " + text("Stereo"); default: "" }

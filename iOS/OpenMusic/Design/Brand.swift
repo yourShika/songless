@@ -22,6 +22,7 @@ extension ProviderID {
         case .youtubeMusic: Color(red: 1, green: 0, blue: 0.2)
         case .spotify: Color(red: 0.114, green: 0.725, blue: 0.329)
         case .soundcloud: Color(red: 1, green: 0.333, blue: 0)                     // #FF5500
+        case .local: Color(red: 0.42, green: 0.45, blue: 0.5)
         }
     }
 
@@ -31,6 +32,7 @@ extension ProviderID {
         case .youtubeMusic: Color(red: 0.93, green: 0.2, blue: 0.2)
         case .spotify: Color(red: 0.11, green: 0.73, blue: 0.33)
         case .soundcloud: Color(red: 0.96, green: 0.36, blue: 0.05)
+        case .local: .secondaryText
         }
     }
 
@@ -40,6 +42,7 @@ extension ProviderID {
         case .youtubeMusic: "YouTube"
         case .spotify: "Spotify"
         case .soundcloud: "SoundCloud"
+        case .local: displayName
         }
     }
 
@@ -48,6 +51,7 @@ extension ProviderID {
         case .youtubeMusic: "play.fill"
         case .spotify: "waveform"
         case .soundcloud: "cloud.fill"
+        case .local: "folder.fill"
         }
     }
 }

@@ -182,9 +182,7 @@ public final class FlowPreview {
     }
 
     private static func item(_ stream: PlayableStream) async -> (AVPlayerItem, FlowFXControl?) {
-        var options: [String: Any] = [:]
-        if !stream.httpHeaders.isEmpty { options["AVURLAssetHTTPHeaderFieldsKey"] = stream.httpHeaders }
-        let asset = AVURLAsset(url: stream.url, options: options)
+        let asset = stream.makeAsset()
         let item = AVPlayerItem(asset: asset)
         guard VocalReduction.canTap(stream),
               let track = try? await asset.loadTracks(withMediaType: .audio).first else { return (item, nil) }

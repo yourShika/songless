@@ -187,7 +187,9 @@ struct SongRow: View {
 
     var body: some View {
         let isCurrent = model.player.current?.id == track.id
-        Button(action: tapped) {
+        let own = model.ownRow(track)
+        let services = services(own)
+        Button { tapped(own) } label: {
             HStack(spacing: 12) {
                 switch leading {
                 case .number(let n):
@@ -208,14 +210,10 @@ struct SongRow: View {
                             .lineLimit(1)
                         if track.isExplicit { ExplicitBadge() }
                     }
-                    if service != nil || !(subtitle ?? "").isEmpty {
+                    if !services.isEmpty || !(subtitle ?? "").isEmpty || own.problem != nil {
                         HStack(spacing: 5) {
-                            if let service {
-                                ServiceTag(provider: service)
-                                // The same song on other services (a search lists it once).
-                                ForEach(track.alsoOn, id: \.self) { ServiceTag(provider: $0) }
-                            }
-                            if let subtitle, !subtitle.isEmpty {
+                            ForEach(services, id: \.self) { ServiceTag(provider: $0) }
+                            if let subtitle = own.problem ?? subtitle, !subtitle.isEmpty {
                                 Text(subtitle).font(.subheadline).foregroundStyle(.secondaryText).lineLimit(1)
                             }
                         }
@@ -245,7 +243,7 @@ struct SongRow: View {
                 }
                 .accessibilityLabel(Text("More for \(track.displayTitle)"))
             }
-            .opacity(track.isPlayable ? 1 : 0.45)
+            .opacity(track.isPlayable && own.problem == nil ? 1 : 0.45)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -264,8 +262,19 @@ struct SongRow: View {
         }
     }
 
-    private func tapped() {
-        if track.isPlayable {
+    /// The marks before the artist: where it plays from, and the other services that have the song (a search lists it once).
+    private func services(_ own: AppModel.OwnRow) -> [ProviderID] {
+        if case .plays(let from) = own { return [from] }
+        guard service != nil || track.provider == .local else { return [] }
+        return [service].compactMap(\.self) + track.alsoOn.filter { $0 != service }
+    }
+
+    private func tapped(_ own: AppModel.OwnRow) {
+        if let problem = own.problem {
+            model.show(AppModel.Toast(text: model.own.song(track)?.state ?? .missing == .missing
+                                      ? String(localized: "The file isn't on this device, and it has no match.", bundle: .app) : problem,
+                                      symbol: "nosign", undo: { model.ownMatching = track }, action: String(localized: "Change Match…", bundle: .app)), seconds: 5)
+        } else if track.isPlayable {
             play()
         } else {
             model.show(AppModel.Toast(text: String(localized: "\(track.displayTitle) isn't available.", bundle: .app), symbol: "nosign"))

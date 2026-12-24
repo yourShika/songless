@@ -104,6 +104,15 @@ private struct SignedOutLibrary: View {
                 }
                 .buttonStyle(.plain)
                 .padding(.horizontal, Metrics.gutter)
+                NavigationLink(value: Route.own(.all)) {
+                    HStack {
+                        OwnRowLabel()
+                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                    }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, Metrics.gutter)
                 if !model.downloads.songs.isEmpty {
                     NavigationLink(value: Route.downloads) { DownloadsRow.label(model) }
                         .buttonStyle(.plain)
@@ -135,6 +144,8 @@ private struct LibraryHome: View {
                     }
                     .listRowBackground(Color.clear)
                 }
+                NavigationLink(value: Route.own(.all)) { OwnRowLabel() }
+                    .listRowBackground(Color.clear)
                 DownloadsRow()
             }
             MixSection()

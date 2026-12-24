@@ -107,6 +107,9 @@ public struct PlayableStream: Sendable, Hashable {
         self.mimeType = mimeType
         self.bitrate = bitrate
     }
+
+    /// It is on this device: a download, a kept song or one of the listener's own files.
+    public var isLocal: Bool { url.isFileURL }
 }
 
 /// Turns a track into a playable stream. Implemented by providers that use `AVPlaybackEngine`.

@@ -776,6 +776,8 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
                 self.preparedStream = (track.id, stream)
                 // Flow: measured now, so the transition (and its mark on the progress bar) is known long before the end.
                 self.measureAhead(track, stream: stream)
+                // Now, so that a quiet file starts as loud as it should be.
+                if stream.isOwnFile { self.measureLoudness(track, stream: stream, slot: nil) }
                 self.maybePreloadStandby()
             }
         }
@@ -818,6 +820,12 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     /// without `forceRefresh`: a recovery goes to the service, the file itself may be what failed). `hls`: not the file
     /// URL even where Reduce Vocals, Flow or the equalizer would want it (it failed even fresh; also for `hlsOnly`).
     private func resolve(_ track: Track, forceRefresh: Bool = false, allowLocal: Bool? = nil, hls: Bool = false) async throws -> PlayableStream {
+        // One of the listener's files plays from where it is or not at all, whatever is asked for: no service has it.
+        if track.provider == .local {
+            guard let own = Self.localStream(for: track) else { throw OwnFileError.missing }
+            if let seconds = own.duration { onDurationResolved?(track.id, seconds) }
+            return own
+        }
         // A downloaded song plays from the phone, online or not.
         if allowLocal ?? !forceRefresh, let local = Self.localStream(for: track) {
             if let seconds = local.duration { onDurationResolved?(track.id, seconds) }
@@ -841,15 +849,18 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         return stream
     }
 
-    /// The song's audio on this device: its download, else what was kept when it last played (`PlayedSongs`).
+    /// The song's audio on this device: the listener's own file, else its download, else what was kept when it last played
+    /// (`PlayedSongs`).
     public static func localStream(for track: Track) -> PlayableStream? {
-        DownloadStore.shared.playableStream(for: track) ?? PlayedSongs.shared.stream(of: track)
+        if track.provider == .local { return OwnFileStreams.shared.stream(for: track) }
+        return DownloadStore.shared.playableStream(for: track) ?? PlayedSongs.shared.stream(of: track)
     }
 
     /// The song as Flow measures and previews it: the downloaded file, else a stream its effects reach, else the plain
     /// one.
     public func flowStream(for track: Track) async throws -> PlayableStream {
         if let local = Self.localStream(for: track) { return local }
+        if track.provider == .local { throw OwnFileError.missing }
         if let there = await PlayedSongs.shared.streamFromElsewhere(track) { return there }
         if let direct = try? await resolver.processableStream(for: track) { return direct }
         return try await resolver.resolveStream(for: track, forceRefresh: false)
@@ -864,7 +875,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     /// length for the stream, else the catalog's), half of it is the audio's own length, to a few milliseconds. The
     /// expected one is up to 2 s off: a transition planned back from that end came a bar later than from the kept file, in
     /// the editor and on Windows. Trusted only when half of it fits nothing.
-    static func playableDuration(reported: Double?, expected: TimeInterval?) -> TimeInterval? {
+    nonisolated static func playableDuration(reported: Double?, expected: TimeInterval?) -> TimeInterval? {
         guard let reported, reported.isFinite, reported > 0 else { return nil }
         if let expected, TransitionPlaces.isReportedDouble(reported, stated: expected) { return abs(reported / 2 - expected) <= 2 ? reported / 2 : expected }
         return reported
@@ -878,13 +889,19 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     }
 
     /// A song whose service doesn't say how loud it is (SoundCloud): measured with Flow's pieces, for Sound Check. Its gain
-    /// follows when the measurement comes before the song plays (it was prepared ahead), else at its next play.
-    private func measureLoudness(_ track: Track, stream: PlayableStream, slot: Slot) {
-        guard normalizationEnabled, stream.loudnessDB == nil, !stream.url.isFileURL, FlowAnalyzer.canMeasure(stream),
-              FlowAnalyzer.shared.loudness(track, stream: stream) == nil else { return }
+    /// follows when the measurement comes before the song plays (it was prepared ahead), else at its next play. The listener's
+    /// own files are measured whole, once (`OwnFileStreams`). (A download brings its own.)
+    private func measureLoudness(_ track: Track, stream: PlayableStream, slot: Slot?) {
+        guard normalizationEnabled, stream.loudnessDB == nil else { return }
+        if stream.isOwnFile {
+            guard OwnFileStreams.shared.loudness(of: track.id) == nil else { return }
+        } else {
+            guard !stream.isLocal, FlowAnalyzer.canMeasure(stream), FlowAnalyzer.shared.loudness(track, stream: stream) == nil else { return }
+        }
         Task { [weak self, weak slot] in
-            guard let db = await FlowAnalyzer.shared.info(for: track, stream: stream, loudness: true)?.loudness,
-                  let self, let slot, slot.track?.id == track.id, slot.player.currentTime().seconds < 1 else { return }
+            let measured = stream.isOwnFile ? await OwnFileStreams.shared.measure(stream)
+                : await FlowAnalyzer.shared.info(for: track, stream: stream, loudness: true)?.loudness
+            guard let db = measured, let self, let slot, slot.track?.id == track.id, slot.player.currentTime().seconds < 1 else { return }
             slot.gain = Self.gain(forLoudnessDB: db)
             self.applyVolumes()
         }
@@ -893,12 +910,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     /// `opened`: the stream's asset, when another player has it open already.
     private func install(_ stream: PlayableStream, for track: Track, into slot: Slot, opened: AVAsset? = nil) {
         slot.detachItemObservers()
-        var options: [String: Any] = [:]
-        if !stream.httpHeaders.isEmpty {
-            options["AVURLAssetHTTPHeaderFieldsKey"] = stream.httpHeaders
-        }
-        let asset = opened ?? AVURLAsset(url: stream.url, options: options)
-        let item = AVPlayerItem(asset: asset)
+        let item = AVPlayerItem(asset: opened ?? stream.makeAsset())
         item.preferredForwardBufferDuration = 30
         slot.track = track
         slot.stream = stream
@@ -906,7 +918,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         slot.seeking = nil
         slot.cuedAt = nil
         slot.staleSound = false
-        slot.gain = Self.gain(forLoudnessDB: stream.loudnessDB ?? FlowAnalyzer.shared.loudness(track, stream: stream))
+        slot.gain = Self.gain(forLoudnessDB: stream.loudnessDB ?? OwnFileStreams.shared.loudness(of: track.id) ?? FlowAnalyzer.shared.loudness(track, stream: stream))
         measureLoudness(track, stream: stream, slot: slot)
         slot.fade = 1
         observe(item, in: slot)
@@ -2529,6 +2541,13 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
 
     /// `connection`: the connection failed, not the song (`failedForConnection`).
     private func itemFailed(_ slot: Slot, message: String, connection: Bool = false) {
+        var (message, connection) = (message, connection)
+        if let file = slot.stream, file.isOwnFile {
+            // The system's words may name the file, and say less than whether it is still there.
+            diag("player", "\(slot.track?.id ?? "?"): its file failed (\(circumstances(slot)))")
+            message = OwnFileStreams.failure(of: file.url).localizedDescription
+            connection = false
+        }
         // A kept file that doesn't play goes: the song streams again.
         if let track = slot.track, let url = slot.stream?.url, PlayedSongs.shared.drop(track, url) {
             diag("player", "\(track.title): its kept file didn't play and is gone (\(message))")
@@ -2575,8 +2594,12 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     /// `again`: opened once more from this stream, instead of asking for another one.
     private func recover(reason: String, connection: Bool = false, countsAsFailure: Bool = true, again: PlayableStream? = nil) {
         guard !isRecovering, let track = active.track else { return }
+        let ownFile = active.stream.flatMap { $0.isOwnFile ? $0.url : nil }
         if countsAsFailure {
-            guard active.recoveries < maxRecoveryAttempts else { return fail(reason, connection: connection) }
+            // One of the listener's files is opened once more, then that is it: there is no other one to ask for.
+            guard active.recoveries < (ownFile == nil ? maxRecoveryAttempts : 1) else {
+                return fail(ownFile.map { OwnFileStreams.failure(of: $0).localizedDescription } ?? reason, connection: connection && ownFile == nil)
+            }
             active.recoveries += 1
         }
         recoveryCount += 1
@@ -2611,7 +2634,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
                 }
                 guard generation == self.loadGeneration, !Task.isCancelled else { return }
                 diag("player", "\(track.title): recovering (attempt \(recoveries)) from "
-                     + (stream.url.isFileURL ? "the downloaded file" : VocalReduction.canTap(stream) ? "a fresh file URL" : "HLS"))
+                     + (stream.isOwnFile ? "the listener's file" : stream.isLocal ? "the downloaded file" : VocalReduction.canTap(stream) ? "a fresh file URL" : "HLS"))
                 self.install(stream, for: track, into: self.active)
                 self.active.recoveries = recoveries
                 // Read it now, not before the resolve: a seek during recovery wins.

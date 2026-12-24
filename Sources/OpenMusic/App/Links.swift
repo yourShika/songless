@@ -20,6 +20,8 @@ nonisolated enum WebLinks {
         case (.playlist(let p), .spotify): return URL(string: "https://open.spotify.com/playlist/\(p.providerID)")
         // SoundCloud's addresses are names, not ids: its items keep the page they came with.
         case (_, .soundcloud): return item.webURL
+        // The listener's own files have none.
+        case (_, .local): return nil
         }
     }
 

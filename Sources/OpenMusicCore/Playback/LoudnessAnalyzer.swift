@@ -6,8 +6,33 @@ import Foundation
 public enum LoudnessAnalyzer {
     /// dB above YouTube's reference, as `PlayableStream.loudnessDB`. Nil when the file can't be read or is silent.
     @concurrent public static func relativeDB(of url: URL) async -> Double? {
-        let asset = AVURLAsset(url: url)
-        guard let track = try? await asset.loadTracks(withMediaType: .audio).first, let reader = try? AVAssetReader(asset: asset) else { return nil }
+        var meter: LoudnessMeter?
+        return await read(AVURLAsset(url: url), nil, into: &meter) ? meter?.relativeDB : nil
+    }
+
+    /// The same for one of the listener's own files. A long one is measured by a few pieces spread over it.
+    @concurrent static func relativeDB(of stream: PlayableStream) async -> Double? {
+        let asset = stream.makeAsset()
+        var meter: LoudnessMeter?
+        guard stream.isMeasuredByPieces else { return await read(asset, nil, into: &meter) ? meter?.relativeDB : nil }
+        guard let length = try? await stream.measuredLength(asset) else { return nil }
+        for start in pieces(of: length) {
+            let range = CMTimeRange(start: CMTime(seconds: start, preferredTimescale: 48_000), duration: CMTime(seconds: piece, preferredTimescale: 48_000))
+            guard await read(asset, range, into: &meter) else { return nil }
+        }
+        return meter?.relativeDB
+    }
+
+    static let piece: TimeInterval = 20
+
+    /// Where the pieces of a long file begin: in the middle of each eighth of it.
+    static func pieces(of length: TimeInterval) -> [TimeInterval] {
+        (0..<8).map { max(0, length * (Double($0) + 0.5) / 8 - piece / 2) }
+    }
+
+    /// Adds the audio of `asset`, or a range of it, to `meter`. False when it can't be read.
+    private static func read(_ asset: AVURLAsset, _ range: CMTimeRange?, into meter: inout LoudnessMeter?) async -> Bool {
+        guard let track = try? await asset.loadTracks(withMediaType: .audio).first, let reader = try? AVAssetReader(asset: asset) else { return false }
         let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
             AVFormatIDKey: kAudioFormatLinearPCM,
             AVLinearPCMBitDepthKey: 32,
@@ -16,13 +41,13 @@ public enum LoudnessAnalyzer {
             AVLinearPCMIsNonInterleaved: false,
         ])
         output.alwaysCopiesSampleData = false
-        guard reader.canAdd(output) else { return nil }
+        guard reader.canAdd(output) else { return false }
         reader.add(output)
-        guard reader.startReading() else { return nil }
-        var meter: LoudnessMeter?
+        if let range { reader.timeRange = range }
+        guard reader.startReading() else { return false }
         var samples: [Float] = []
         while let buffer = output.copyNextSampleBuffer() {
-            if Task.isCancelled { return nil }
+            if Task.isCancelled { return false }
             guard let format = CMSampleBufferGetFormatDescription(buffer),
                   let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(format)?.pointee, asbd.mSampleRate > 0,
                   let block = CMSampleBufferGetDataBuffer(buffer) else { continue }
@@ -36,6 +61,6 @@ public enum LoudnessAnalyzer {
             guard copied == kCMBlockBufferNoErr else { continue }
             samples.withUnsafeBufferPointer { meter?.add(UnsafeBufferPointer(rebasing: $0[..<count])) }
         }
-        return reader.status == .failed ? nil : meter?.relativeDB
+        return reader.status != .failed
     }
 }

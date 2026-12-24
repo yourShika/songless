@@ -48,6 +48,7 @@ Open the project as above, pick an iPhone simulator and press Run. Launch argume
 | `OpenMusic/Player/` | Mini player, Now Playing (scrubber, transport, AirPlay), lyrics and their tools and translation, queue, Canvas and Sound Picture, the Flow editor, Auto Mode, tempo and own start and end, tracklists, Stream Info. |
 | `OpenMusic/Mixes/` | Songless playlists: the store, their pages, cover and details, Recently Deleted. |
 | `OpenMusic/Lists/` | Folders and pins, smart playlists, Keep Linked, Sort for Flow, Clean Up. |
+| `OpenMusic/Own/` | Your Files: the listener's own music files, copied into the app or put into its folder in Files (`docs/own-files.md`). |
 | `OpenMusic/Transfer/` | Playlists as `.songless`, M3U8 and CSV files, and from text or screenshots. |
 | `OpenMusic/Links/` | Links for All Services, Other Versions. |
 | `OpenMusic/Convert/` | Convert Playlist: matching, the review page, remembered choices. |

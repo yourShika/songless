@@ -84,8 +84,12 @@ struct LyricsCardSheet: View {
             if let start = startLine, lyrics.lines.indices.contains(start), !lyrics.lines[start].text.isEmpty {
                 chosen = [start]
             }
-            guard let url = track.artwork?.url(minPixels: 600) else { render(); return }
-            if let (data, _) = try? await URLSession.shared.data(from: url) { cover = UIImage(data: data) }
+            guard let url = track.artwork?.shownURL(minPixels: 600) else { render(); return }
+            if url.isFileURL {
+                cover = await ArtworkPipeline.shared.image(url, pixels: 600).map { UIImage(cgImage: $0.cgImage) }
+            } else if let (data, _) = try? await URLSession.shared.data(from: url) {
+                cover = UIImage(data: data)
+            }
             render()
         }
         .onChange(of: chosen) { render() }
