@@ -43,6 +43,21 @@ public class FragmentedMp4Tests
     }
 
     [Fact]
+    public void AFilesFlatViewLeavesTheFileAlone()
+    {
+        var file = Fixture();
+        using var stream = new MemoryStream(file, writable: false);
+        var layout = FragmentedMp4File.LayoutOf(stream);
+        Assert.NotNull(layout);
+        Assert.Equal(["ftyp", "moov", "mdat"], TopLevel(Flatten(file, layout)).Select(b => b.Type));
+        Assert.InRange(layout.Seconds, 5.9, 6.1);
+        // One that isn't in fragments has no other view, and neither has something that isn't an MP4.
+        Assert.Null(FragmentedMp4File.LayoutOf(new MemoryStream(Flatten(file, layout))));
+        Assert.Null(FragmentedMp4File.LayoutOf(new MemoryStream(new byte[100])));
+        Assert.Null(FragmentedMp4File.LayoutOf(new MemoryStream(file[..700])));
+    }
+
+    [Fact]
     public void HeadNeedsMoreBytesUntilTheSidxIsIn()
     {
         var file = Fixture();

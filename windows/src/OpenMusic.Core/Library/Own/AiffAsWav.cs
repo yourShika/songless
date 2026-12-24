@@ -58,7 +58,7 @@ public sealed class AiffAsWav
             }
             else if (chunk.AsSpan(0, 4).SequenceEqual("SSND"u8))
             {
-                file.ReadExactly(chunk, 0, 4);
+                if (file.ReadAtLeast(chunk.AsSpan(0, 4), 4, throwOnEndOfStream: false) < 4) return null;
                 long skip = BinaryPrimitives.ReadUInt32BigEndian(chunk);
                 data = (at + 16 + skip, Math.Min(size - 8 - skip, file.Length - at - 16 - skip));
             }
