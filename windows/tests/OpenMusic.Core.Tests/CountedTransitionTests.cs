@@ -129,6 +129,8 @@ public class CountedTransitionTests
         var at = Plan(A(Tail), B(Intro), Moved(-64, 0)).InStart;
         var early = Enumerable.Range(0, 4).Select(bar => Plan(A(Tail), B(Half(Intro, bar), Intro), Moved(-64, 0), Edges with { StartB = at })).ToList();
         Assert.All(early, p => Assert.Equal(at + Intro.Period / 2, p.InStart, 6));
+        // (One that was moved to before that start stays as far before it as it was, or comes later.)
+        Assert.All(Enumerable.Range(0, 4), bar => Assert.Equal(at + Intro.Period / 2, Plan(A(Tail), B(Half(Intro, bar), Intro), Moved(-64, 0), Edges with { StartB = at + 1 }).InStart, 6));
         for (var bar = 0; bar < 4; bar++)
         {
             var tail = Half(Tail, bar);

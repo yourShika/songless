@@ -121,16 +121,18 @@ extension FlowPlan {
         }
         // As heard, on the quicker one's beats.
         let beatA = nowA.period / rateA, beatB = nowB.period / plan.rate, beat = min(beatA, beatB)
+        // Within the songs, or no further out than it was.
+        let first = min(max(edges?.startA ?? 0, earliest ?? 0), plan.outStart), last = max(aEnd, plan.outEnd), from = min(edges?.startB ?? 0, plan.inStart)
         for out in [plan.outStart] + beats(nowA, plan.outStart, later: false, nowB, plan.inStart) {
             let end = plan.outEnd + out - plan.outStart
-            if out != plan.outStart, out < max(edges?.startA ?? 0, earliest ?? 0) || end > aEnd { continue }
+            if out < first || end > last { continue }
             for into in [plan.inStart] + beats(nowB, plan.inStart, later: true, nowA, out) {
                 // How much sooner B's beat comes than A's.
                 var apart = until(nowA, out) * beatA - until(nowB, into) * beatB
                 apart -= (apart / beat).rounded() * beat
                 // (the half beat is found to a hair only)
                 let entry = abs(apart) < 1e-5 ? into : into - apart * plan.rate
-                guard abs(apart) < beat / 8, entry >= edges?.startB ?? 0 else { continue }
+                guard abs(apart) < beat / 8, entry >= from else { continue }
                 plan.outStart = out
                 plan.outEnd = end
                 plan.inStart = entry

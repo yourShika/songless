@@ -95,10 +95,12 @@ public static class FlowTempo
         }
         // As heard, on the quicker one's beats.
         double beatA = nowA.Period / rateA, beatB = nowB.Period / plan.Rate, beat = Math.Min(beatA, beatB);
+        // Within the songs, or no further out than it was.
+        double first = Math.Min(Math.Max(edges?.StartA ?? 0, earliest ?? 0), plan.OutStart), last = Math.Max(aEnd, plan.OutEnd), from = Math.Min(edges?.StartB ?? 0, plan.InStart);
         foreach (var outStart in (double[])[plan.OutStart, .. Beats(nowA, plan.OutStart, later: false, Near(ratio, 1) ? (nowB, plan.InStart) : null)])
         {
             var outEnd = plan.OutEnd + outStart - plan.OutStart;
-            if (outStart != plan.OutStart && (outStart < Math.Max(edges?.StartA ?? 0, earliest ?? 0) || outEnd > aEnd)) continue;
+            if (outStart < first || outEnd > last) continue;
             foreach (var inStart in (double[])[plan.InStart, .. Beats(nowB, plan.InStart, later: true, Near(ratio, 1) ? (nowA, outStart) : null)])
             {
                 // How much sooner B's beat comes than A's.
@@ -106,7 +108,7 @@ public static class FlowTempo
                 apart -= Math.Round(apart / beat, MidpointRounding.AwayFromZero) * beat;
                 // (the half beat is found to a hair only)
                 var into = Math.Abs(apart) < 1e-5 ? inStart : inStart - apart * plan.Rate;
-                if (Math.Abs(apart) < beat / 8 && into >= (edges?.StartB ?? 0)) return plan with { OutStart = outStart, OutEnd = outEnd, InStart = into };
+                if (Math.Abs(apart) < beat / 8 && into >= from) return plan with { OutStart = outStart, OutEnd = outEnd, InStart = into };
             }
         }
         return plan;

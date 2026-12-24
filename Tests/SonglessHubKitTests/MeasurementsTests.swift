@@ -163,7 +163,8 @@ struct MeasurementsTests {
         func grid(_ first: Double) -> GridRecord { GridRecord(bpm: 120, firstBeat: first, barPhase: 0, confidence: 0.8, energy: [0.1, 0.2, 0.3]) }
         let record = BeatsRecord(by: Measured.windows, intro: grid(0.75), tail: nil, lead: 0.3, length: 200, analyzer: 3, introNow: grid(0.5))
         let here = try #require(record.inTime(of: BeatOffsets(intro: 0.046)))
-        #expect(abs(try #require(here.intro?.firstBeat) - 0.704) < 0.0005 && abs(try #require(here.introNow?.firstBeat) - 0.454) < 0.0005)
+        #expect(abs(try #require(here.intro?.firstBeat) - 0.704) < 0.0005)
+        #expect(abs(try #require(here.introNow?.firstBeat) - 0.454) < 0.0005)
         #expect(record.inTime(of: BeatOffsets()) == nil)
         // An app from before reads what it would have measured itself: transitions moved by beats stay where they are there.
         struct Before: Decodable { var v: Int, intro: GridRecord? }
