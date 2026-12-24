@@ -151,7 +151,7 @@ struct NowPlayingView: View {
                 .padding(.bottom, 8)
                 .containerRelativeFrame(.vertical)
                 .id("player")
-                if model.nowPlayingMode == .artwork, model.can(.lyrics, track.provider) {
+                if model.nowPlayingMode == .artwork, model.hasLyricsSource(track) {
                     LyricsCard(track: track, tint: cardTint) {
                         withAnimation(.smooth(duration: 0.4)) { model.nowPlayingMode = .lyrics }
                     }
@@ -488,7 +488,7 @@ struct NowPlayingView: View {
                 Divider()
                 TransitionMenu(track: track)
                 AdjustMenu(track: track)
-                if model.can(.lyrics, track.provider) {
+                if model.hasLyricsSource(track) {
                     Button("Choose Lyrics…", systemImage: "text.magnifyingglass") { lyricsChooser = track }
                 }
                 Button("Auto Mode", systemImage: "car") { model.openAutoMode() }
@@ -824,7 +824,7 @@ private struct CompactHeader: View {
     /// big artwork instead of a placeholder.
     static func prepare(_ track: Track, scale: CGFloat) async {
         let pixels = Int(artworkPoints * scale)
-        guard let url = track.artwork?.url(minPixels: pixels) else { return }
+        guard let url = track.artwork?.shownURL(minPixels: pixels) else { return }
         _ = await ArtworkPipeline.shared.load(url, pixels: pixels)
     }
 
@@ -1223,7 +1223,7 @@ private struct BottomBar: View {
             .accessibilityValue("Not available")
         } else {
             modeButton(.lyrics, symbol: "quote.bubble", activeSymbol: "quote.bubble.fill", label: "Lyrics")
-                .disabled(!(track.map { model.can(.lyrics, $0.provider) } ?? false))
+                .disabled(!(track.map { model.hasLyricsSource($0) } ?? false))
         }
     }
 
@@ -1406,7 +1406,7 @@ private struct LandscapePlayer: View {
 
     /// The song was looked up and has no lyrics, or its service never has any (and none were saved with a download).
     private var hasNoLyrics: Bool {
-        model.hasNoLyrics(track) || (!model.can(.lyrics, track.provider) && model.downloads.song(track)?.lyrics == nil)
+        model.hasNoLyrics(track) || (!model.hasLyricsSource(track) && model.downloads.song(track)?.lyrics == nil)
     }
 }
 

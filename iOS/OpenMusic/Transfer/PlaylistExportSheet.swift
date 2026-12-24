@@ -91,12 +91,15 @@ struct PlaylistExportSheet: View {
             return
         }
         let settings = model.playback.settings
-        let shared = SharedPlaylist(mix, flow: settings.isFlowOn(mix.context), songs: settings.transitions, pairs: settings.pairTransitions)
+        let shared = SharedPlaylist(mix, flow: settings.isFlowOn(mix.context), songs: settings.transitions, pairs: settings.pairTransitions,
+                                    match: model.sharedMatch(of:))
         do {
-            let made = try await PlaylistExport.write(shared, name: mix.title, entries: mix.tracks.map { PlaylistFileEntry($0) })
+            let made = try await PlaylistExport.write(shared, name: mix.title, entries: mix.tracks.map { PlaylistFileEntry($0, match: model.sharedMatch(of: $0)) })
             guard !Task.isCancelled else { return }
             title = mix.title
-            detail = [mix.summary, note].compactMap { $0 }.joined(separator: "\n")
+            let without = shared.notIncluded > 0 ? String(localized: "\(shared.notIncluded) of your files aren't included", bundle: .app) : nil
+            let transitions = shared.transitionsLeftOut ? String(localized: "Transitions with your files aren't included.", bundle: .app) : nil
+            detail = [mix.summary, note, without, transitions].compactMap { $0 }.joined(separator: "\n")
             files = made
             diag("transfer", "export files ready: \(mix.tracks.count) songs, \(shared.transitions.count) transitions")
         } catch {

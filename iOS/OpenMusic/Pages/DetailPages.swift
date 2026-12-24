@@ -105,7 +105,7 @@ private struct CoverColors: ViewModifier {
         content
             .background { PaletteBackground(palette: palette) }
             .onAppear { if palette == nil { palette = ArtworkPalette.cached(artwork) } }
-            .task(id: artwork?.url(minPixels: 64)) {
+            .task(id: artwork?.shownURLNow(minPixels: 64)) {
                 guard let sampled = await ArtworkPalette.resolved(artwork) else { return }
                 withAnimation(.easeInOut(duration: 0.7)) { palette = sampled }
             }

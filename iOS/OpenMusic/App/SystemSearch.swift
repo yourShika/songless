@@ -221,7 +221,7 @@ final class SystemSearch {
             attributes.artist = entry.title
         }
         attributes.keywords = keywords + [kind]
-        if attributes.thumbnailData == nil, let url = entry.artwork?.url(minPixels: 180),
+        if attributes.thumbnailData == nil, let url = entry.artwork?.shownURL(minPixels: 180),
            let cover = await ArtworkPipeline.shared.image(url, pixels: 180) {
             attributes.thumbnailData = UIImage(cgImage: cover.cgImage).jpegData(compressionQuality: 0.8)
         }

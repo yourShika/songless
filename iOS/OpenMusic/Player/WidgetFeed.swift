@@ -118,7 +118,7 @@ extension AppModel {
     /// A song's cover as the app shows it: any size already on the phone (a downloaded song's saved one), else loaded.
     nonisolated static func coverOnPhoneOrLoaded(_ track: Track, pixels: Int) async -> DecodedImage? {
         if let here = await ArtworkPipeline.shared.onPhone(track.artwork, pixels: pixels) { return here }
-        guard let url = track.artwork?.url(minPixels: pixels) else { return nil }
+        guard let url = track.artwork?.shownURL(minPixels: pixels) else { return nil }
         return await ArtworkPipeline.shared.image(url, pixels: pixels)
     }
 }

@@ -65,7 +65,7 @@ struct YourMixPage: View {
         .scrollContentBackground(.hidden)
         .background { PaletteBackground(palette: palette) }
         .tint(tint.accent)
-        .task(id: cover?.url(minPixels: 64)) {
+        .task(id: cover?.shownURLNow(minPixels: 64)) {
             if palette == nil { palette = ArtworkPalette.cached(cover) }
             guard let sampled = await ArtworkPalette.resolved(cover) else { return }
             withAnimation(.easeInOut(duration: 0.7)) { palette = sampled }

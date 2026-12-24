@@ -262,12 +262,15 @@ final class DiscordPresence {
                     return wake(at: Date().addingTimeInterval(wait + 0.05))
                 }
             }
+            // One of the listener's files goes out as the service's song it is matched to; without a match only its title and artist.
+            let isOwn = track.chosen.provider == .local, shown = isOwn ? model?.sharedMatch(of: track) ?? track : track
+            let isAlone = isOwn && shown.id == track.id
             let song = DiscordSong(
-                title: track.displayTitle,
-                artist: track.artistLine,
-                album: track.album?.title,
-                cover: track.artwork?.url(minPixels: 512)?.absoluteString,
-                link: track.webURL?.absoluteString,
+                title: shown.displayTitle,
+                artist: shown.artistLine,
+                album: isAlone ? nil : shown.album?.title,
+                cover: isAlone ? nil : shown.artwork?.webURL(minPixels: 512)?.absoluteString,
+                link: isAlone ? nil : shown.webURL?.absoluteString,
                 line: view?.text,
                 start: start,
                 end: length.map { start + $0 })

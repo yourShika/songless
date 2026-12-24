@@ -38,7 +38,7 @@ struct ListedPlaylist: Identifiable, Hashable {
 
     var mix: Mix? { if case .mix(let mix) = content { mix } else { nil } }
 
-    var cover: String? { if case .item(let item) = content { item.artwork?.url(minPixels: 300)?.absoluteString } else { nil } }
+    var cover: String? { if case .item(let item) = content { item.artwork?.webURL(minPixels: 300)?.absoluteString } else { nil } }
 }
 
 /// Folders and pins as Library shows and changes them: what `PlaylistFolders` and `MixStore` keep, put together.

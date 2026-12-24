@@ -11,6 +11,7 @@ extension AppModel {
     func installDownloads() {
         player.beforeLoad = { [weak self] track in
             guard let self else { return .play(track) }
+            if track.provider == .local { return self.loadsOwn(track) }
             let downloads = self.downloads
             if let song = DownloadStore.shared.song(DownloadCenter.songID(track)) {
                 // Its own audio: the engine plays the file. A YouTube Music copy (Spotify, SoundCloud previews) plays
@@ -113,6 +114,9 @@ extension AppModel {
             }
         case .spotify:
             break
+        case .local:
+            // Never queued (`DownloadCenter.download`).
+            throw ProviderError.notSupported(track.provider.displayName)
         }
         // Not found because YouTube couldn't be asked: that error, and the song is tried again sooner.
         guard let youtube, let match = try await youtube.findSong(track) else {
@@ -224,7 +228,8 @@ struct CollectionDownloadRow: View {
 
     var body: some View {
         let downloads = model.downloads
-        let playable = tracks.filter(\.isPlayable)
+        // The listener's own files don't count: a playlist of nothing else has no row.
+        let playable = CollectionDownloads.downloadable(tracks.filter(\.isPlayable))
         let row = CollectionDownloads(playable.map(downloads.standing), isPartial: isPartial, total: total)
         let done = row.done
         // Smart Downloads may take these away again.
@@ -353,7 +358,9 @@ struct DownloadMenuItem: View {
 
     var body: some View {
         let downloads = model.downloads
-        if downloads.isDownloaded(track) {
+        if OwnShare.isOwnOrFor(track) {
+            EmptyView()
+        } else if downloads.isDownloaded(track) {
             if downloads.smart.isSmart(track) {
                 Button("Keep Download", systemImage: "arrow.down.circle") {
                     downloads.smart.claim([track])

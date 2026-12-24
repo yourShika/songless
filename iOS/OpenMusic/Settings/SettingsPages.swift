@@ -108,7 +108,7 @@ private struct MainServiceSection: View {
         } footer: {
             Text("A song that several services have shows as this one's.")
         }
-        if let chosen = ProviderID(rawValue: model.mainServiceSaved) {
+        if let chosen = ProviderID(service: model.mainServiceSaved) {
             Section {
                 Toggle("Only This Service", isOn: $model.onlyMainService)
             } footer: {

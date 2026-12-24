@@ -163,9 +163,12 @@ struct VersionsMenuItems: View {
         if let replaceSong {
             Button("Replace in “\(replaceSong.playlist)”", systemImage: "arrow.2.squarepath") { replaceSong.run(track) }
         }
-        Button("Other Versions", systemImage: "rectangle.stack") {
-            let mix: UUID? = if case .mix(let id) = openPlaylist, model.lists.takesSongs(id) { id } else { nil }
-            model.open(.versions(track, mix: mix))
+        // Not for the listener's own files.
+        if !model.isOwn(track) {
+            Button("Other Versions", systemImage: "rectangle.stack") {
+                let mix: UUID? = if case .mix(let id) = openPlaylist, model.lists.takesSongs(id) { id } else { nil }
+                model.open(.versions(track, mix: mix))
+            }
         }
     }
 }

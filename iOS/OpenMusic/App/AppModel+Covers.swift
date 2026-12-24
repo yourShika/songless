@@ -6,14 +6,14 @@ extension AppModel {
     /// The listener is in the middle of something there: it is waited for, not closed.
     var isCoverInUse: Bool {
         firstRun != nil || signInProvider != nil || convertRequest != nil || mixPrompt != nil || mixEdit != nil
-            || addSongsTo != nil || lists.sheet != nil || songSelection != nil || partialQuestion != nil || !fileProblems.isEmpty
+            || addSongsTo != nil || lists.sheet != nil || songSelection != nil || partialQuestion != nil || ownRemoval != nil || own.question != nil || !fileProblems.isEmpty
             || (transfer.sheet != nil && transfer.holdsWork) || ToastHosts.shared.isInUse
     }
 
     /// Something is open that can simply go.
     var isCovered: Bool {
         isNowPlayingPresented || isSettingsPresented || whatsNew != nil || autoMode.isPresented || isStreamInfoPresented
-            || cardTrack != nil || linksItem != nil || (transfer.sheet != nil && !transfer.holdsWork)
+            || cardTrack != nil || linksItem != nil || ownMatching != nil || (transfer.sheet != nil && !transfer.holdsWork)
     }
 
     /// Closes what can go. True when there was something: what comes next waits until it has really gone.
@@ -27,6 +27,7 @@ extension AppModel {
         isStreamInfoPresented = false
         cardTrack = nil
         linksItem = nil
+        ownMatching = nil
         if !transfer.holdsWork { transfer.sheet = nil }
         leaveAutoMode()
         return true

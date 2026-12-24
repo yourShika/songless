@@ -200,18 +200,10 @@ private struct SearchContent: View {
                         .padding(.bottom, 10)
                 }
         } else {
-            Loader(key: model.searchKey(model.submittedQuery, scope: model.searchScope)) {
-                try await model.search(model.submittedQuery, scope: model.searchScope)
-            } content: { results in
-                if results.isEmpty {
-                    NoResults(query: model.submittedQuery)
-                } else if model.searchScope == .all {
-                    TopResults(results: results)
-                } else {
-                    ScopedResults(results: results, scope: model.searchScope)
-                }
+            // The listener's own songs stand over whatever the services say, also while they are asked and offline.
+            OwnHits(query: model.submittedQuery) { hits in
+                ServiceResults(hits: hits).id(model.searchScope)
             }
-            .id(model.searchScope)
             // The scopes stay under the field with the results, the same capsules while typing and after.
             .safeAreaBar(edge: .top) {
                 ScopeChips(selection: $model.searchScope, mine: $model.searchMine)
@@ -221,18 +213,49 @@ private struct SearchContent: View {
     }
 }
 
+private struct ServiceResults: View {
+    let hits: OwnRowsFound
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Loader(key: model.searchKey(model.submittedQuery, scope: model.searchScope), placeholder: waiting, failed: failed) {
+            try await model.search(model.submittedQuery, scope: model.searchScope)
+        } content: { (all: SearchResults) in
+            let found = hits.join(all.tracks)
+            let results = all.with(found.services)
+            if all.isEmpty {
+                NoResults(query: model.submittedQuery, own: found)
+            } else if model.searchScope == .all {
+                TopResults(results: results, own: found)
+            } else {
+                ScopedResults(results: results, scope: model.searchScope, own: found)
+            }
+        }
+    }
+
+    private var waiting: (() -> AnyView)? {
+        hits.isEmpty ? nil : { AnyView(OwnHitsPage(found: hits.join([])) { ProgressView().controlSize(.large) }) }
+    }
+
+    private var failed: ((String, @escaping () -> Void) -> AnyView)? {
+        hits.isEmpty ? nil : { message, retry in AnyView(OwnHitsPage(found: hits.join([])) { LoadFailedView(message: message, retry: retry) }) }
+    }
+}
+
 /// Nothing found on the service: the note alone in the middle, or above the songs whose kept lyrics hold the words.
 private struct NoResults: View {
     let query: String
+    let own: OwnSearch
     @Environment(AppModel.self) private var model
     @State private var found: [LyricsLibrary.Found] = []
 
     var body: some View {
         Group {
-            if found.isEmpty {
+            if found.isEmpty, own.own.isEmpty {
                 note
             } else {
                 ScrollView {
+                    OwnHitsSection(found: own).padding(.top, 16)
                     note.padding(.vertical, 40)
                     LyricsHitsList(found: found, query: query)
                 }
@@ -385,11 +408,13 @@ private struct RecentSearches: View {
 
 private struct TopResults: View {
     let results: SearchResults
+    let own: OwnSearch
     @Environment(AppModel.self) private var model
 
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 28) {
+                OwnHitsSection(found: own)
                 if let top = results.top {
                     VStack(alignment: .leading, spacing: 12) {
                         SectionHeader(title: String(localized: "Top Result", bundle: .app))
@@ -484,7 +509,7 @@ private struct TopResultCard: View {
         }
         .buttonStyle(.plain)
         .contextMenu { ItemMenu(item: item) }
-        .task(id: item.artwork?.url(minPixels: 64)) {
+        .task(id: item.artwork?.shownURLNow(minPixels: 64)) {
             if palette == nil { palette = ArtworkPalette.cached(item.artwork) }
             guard let sampled = await ArtworkPalette.resolved(item.artwork) else { return }
             withAnimation(.easeInOut(duration: 0.6)) { palette = sampled }
@@ -529,10 +554,12 @@ private struct MissingServicesNote: View {
 private struct ScopedResults: View {
     let results: SearchResults
     let scope: SearchScope
+    let own: OwnSearch
     @Environment(AppModel.self) private var model
 
     var body: some View {
         ScrollView {
+            OwnHitsSection(found: own).padding(.top, 16)
             MissingServicesNote().padding(.top, 12)
             switch scope {
             case .songs, .all:
@@ -575,6 +602,12 @@ extension Track {
 }
 
 extension SearchResults {
+    func with(_ tracks: [Track]) -> SearchResults {
+        var results = self
+        results.tracks = tracks
+        return results
+    }
+
     /// Results from more than one service: rows and cards say which.
     var isMixed: Bool {
         let services = Set(tracks.flatMap { [$0.provider] + $0.alsoOn } + albums.map(\.provider) + artists.map(\.provider) + playlists.map(\.provider))

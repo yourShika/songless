@@ -80,7 +80,7 @@ private struct ArtistContent: View {
         .tint(tint.accent)
         .refreshable { await hub.load(model, force: true) }
         .collapsingTitle(hub.originDetail?.artist.name ?? hub.origin.name, after: heroHeight - 90, clearsEdge: true)
-        .task(id: heroArtwork?.url(minPixels: 64)) {
+        .task(id: heroArtwork?.shownURLNow(minPixels: 64)) {
             guard let sampled = await ArtworkPalette.resolved(heroArtwork) else { return }
             withAnimation(.easeInOut(duration: 0.7)) { palette = sampled }
         }

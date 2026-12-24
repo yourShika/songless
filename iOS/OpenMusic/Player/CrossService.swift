@@ -67,15 +67,19 @@ extension AppModel {
         }
         // Another service is the Main Service, or its own only shows songs (Settings › Playback): the copy plays at once.
         player.playsElsewhere = { [weak self] track in
-            guard let self, self.playsFrom(track) != nil else { return false }
+            guard let self else { return false }
+            if track.provider == .local { return OwnShare.playsElsewhere(isHere: self.own.isHere(track), self.match(of: track)) }
+            guard self.playsFrom(track) != nil else { return false }
             // Its own audio is on this iPhone.
             return self.downloads.song(track).map { $0.source != nil } ?? true
         }
         player.playsItself = { [weak self] track in
             guard let self else { return true }
+            if track.provider == .local { return self.own.isHere(track) }
             return self.mainService.playsItself(track.provider, listed: self.shownOnly.contains(track.provider))
         }
         player.substitute = { [weak self] track, error in
+            if track.provider == .local { return await self?.substituteOwn(track, error) }
             // A downloaded YouTube Music copy plays at once, without a search (and offline).
             if let song = self?.downloads.song(track), let source = song.source, track.extra["substituteFor"] == nil {
                 if error is PlaysElsewhereError { return song.playableTrack }
@@ -100,6 +104,7 @@ extension AppModel {
         player.standInAhead = { [weak self] next, current in
             guard let self else { return nil }
             let elsewhere = self.player.playsElsewhere?(next) == true
+            if next.provider == .local { return elsewhere ? try await self.matchCopy(for: next, self.match(of: next)) : nil }
             guard elsewhere || (self.youtubeStandIn && next.provider == .spotify && current.extra["substituteFrom"] == ProviderID.spotify.rawValue)
             else { return nil }
             if let song = self.downloads.song(next), song.source != nil { return song.playableTrack }
@@ -142,6 +147,14 @@ extension AppModel {
         case .soundcloud?: soundCloud == nil ? nil : .soundcloud
         default: nil
         }
+    }
+
+    /// What plays an own song's match where its own service doesn't (`playsFrom`, and Spotify, which needs its app). Nil when it
+    /// plays itself.
+    func copyOfMatch(_ song: Track) async throws -> Track? {
+        if playsFrom(song) != nil { return try await copyElsewhere(of: song) }
+        guard song.provider == .spotify, youtubeStandIn, let youtube else { return nil }
+        return try await youtube.findSong(song)
     }
 
     /// The copy there; nil when it has none. Throws when the service couldn't be asked.
@@ -296,6 +309,9 @@ extension AppModel {
                 downloads.setCanvas(nil, for: track)
             }
         }
+        // Without an artist the wrong video is found easily; and nothing is looked for when Look Up Online is off.
+        if track.chosen.provider == .local, CanvasChoices.choice(for: YouTubeMusicProvider.canvasKey(track)) == nil,
+           track.artists.isEmpty || !looksUp(track.chosen) { return nil }
         guard let youtube else { return nil }
         let key = track.extra["substituteFor"] ?? track.id
         if let known = canvasCache[key], case .file(let url)? = known, FileManager.default.fileExists(atPath: url.path) { return known }

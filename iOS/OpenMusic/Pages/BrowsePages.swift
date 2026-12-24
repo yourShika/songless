@@ -185,7 +185,7 @@ struct ColorGlow: View {
         .ignoresSafeArea()
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .task(id: artwork?.url(minPixels: 60)) {
+        .task(id: artwork?.shownURLNow(minPixels: 60)) {
             guard let artwork, let sampled = await ArtworkPalette.load(artwork) else { return }
             ArtworkPalette.remember(sampled, for: artwork)
             withAnimation(.easeInOut(duration: 0.8)) { palette = sampled }
@@ -352,7 +352,7 @@ private struct ShelfContent: View {
         }
         .tint(accent(tint))
         .collapsingTitle(ShelfTitles.localized(shelf.title), after: 70)
-        .task(id: cover?.url(minPixels: 64)) {
+        .task(id: cover?.shownURLNow(minPixels: 64)) {
             guard categoryHex == nil else { return }
             if palette == nil { palette = ArtworkPalette.cached(cover) }
             guard let sampled = await ArtworkPalette.resolved(cover) else { return }

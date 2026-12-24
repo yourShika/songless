@@ -18,7 +18,7 @@ struct YourMusicResults {
     /// What may be missing from the results, and why. Nil when everything was searched.
     var missing: String? {
         func names(_ ids: Set<ProviderID>) -> String {
-            ProviderID.allCases.filter(ids.contains).map(\.displayName).formatted(.list(type: .and).locale(AppLanguage.locale))
+            ProviderID.everySource.filter(ids.contains).map(\.displayName).formatted(.list(type: .and).locale(AppLanguage.locale))
         }
         if !unanswered.isEmpty { return String(localized: "No answer from \(names(unanswered)): some of your music there may be missing here.", bundle: .app) }
         if !reading.isEmpty { return String(localized: "Your liked songs on \(names(reading)) are still being read. More may show up in a moment.", bundle: .app) }
@@ -61,8 +61,9 @@ extension AppModel {
         var results = YourMusicResults()
         results.mixes = mixes.mixes.filter { YourMusicResults.matches(words, $0.title) }
 
-        // Songs: own playlists first, then downloads, every liked song, then everything played (most played first).
+        // Songs: own playlists first, then downloads, the listener's own files, every liked song, then everything played (most played first).
         var songs = mixes.mixes.flatMap(\.tracks) + downloads.songs.map(\.track)
+        songs += await own.found(query)
         for provider in providers where provider.isSignedIn && provider.capabilities.contains(.like) {
             songs += likedSongs.tracks(provider.id)
             guard !likedSongs.isComplete(provider.id) else { continue }
@@ -215,7 +216,7 @@ struct YourMusicContent: View {
             }
         }
         // Again when more liked songs are known.
-        .task(id: "\(query)#\(model.likedSongs.revision)#\(tries)") {
+        .task(id: "\(query)#\(model.likedSongs.revision)#\(model.own.version)#\(tries)") {
             var found = await model.yourSongs(query)
             guard !Task.isCancelled else { return }
             func show() {
@@ -238,7 +239,7 @@ struct YourMusicContent: View {
 
     /// What was looked through, and what couldn't be.
     private func emptyText(_ results: YourMusicResults) -> Text {
-        let looked = String(localized: "Your Music looks through your playlists, downloads, liked songs and everything you played.", bundle: .app)
+        let looked = String(localized: "Your Music looks through your playlists, downloads, your files, liked songs and everything you played.", bundle: .app)
         return Text(verbatim: [looked, results.missing].compactMap { $0 }.joined(separator: "\n\n"))
     }
 

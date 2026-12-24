@@ -18,6 +18,9 @@ struct AddSongsSheet: View {
     @State private var tries = 0
     /// Added in this sheet: tapping the check takes them out again.
     @State private var added: Set<String> = []
+    @State private var choice: OwnChoice?
+    /// The listener's own songs, the last added first.
+    @State private var own: [Track] = []
 
     private var query: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -29,6 +32,7 @@ struct AddSongsSheet: View {
                 if query.isEmpty {
                     let recent = recent
                     let liked = liked
+                    ownFiles(inside: inside)
                     songs("Recently Played", recent, inside: inside)
                     songs("Liked Songs", liked, inside: inside)
                     if recent.isEmpty, liked.isEmpty { hint("Search for songs to add them to this playlist.") }
@@ -49,6 +53,15 @@ struct AddSongsSheet: View {
         }
         .tint(Color.songless)
         .environment(\.locale, model.locale)
+        .modifier(OwnImporter(choice: $choice, mix: mix.id))
+        .modifier(OwnSpaceQuestion(active: true))
+        .task(id: model.own.version) {
+            // While files are copied this changes several times a second.
+            if model.own.run != nil { try? await Task.sleep(for: .milliseconds(300)) }
+            guard !Task.isCancelled else { return }
+            let made = await OwnListing.make(model.own.library, .all, sort: .added, search: "", now: OwnCenter.now)
+            own = Array(made.tracks.prefix(Self.ownRows))
+        }
         .task(id: query) {
             guard !query.isEmpty else { mine = []; asked = ""; return }
             try? await Task.sleep(for: .milliseconds(250))
@@ -70,6 +83,19 @@ struct AddSongsSheet: View {
             }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: added)
+    }
+
+    private static let ownRows = 15
+
+    /// Your Files first: the files chosen here go into this playlist too.
+    private func ownFiles(inside: Set<String>) -> some View {
+        Section {
+            Button { choice = .files } label: { Label("Add Files…", systemImage: "plus") }
+            OwnRunRow()
+            ForEach(own) { row($0, inside: inside) }
+        } header: {
+            Text("Your Files")
+        }
     }
 
     /// The songs played last, newest first.
@@ -270,8 +296,12 @@ struct SelectSongsSheet: View {
             .disabled(tracks.isEmpty)
         RemoteQueueMenu(tracks: tracks) { done {} }
         Spacer()
-        Button("Download", systemImage: "arrow.down.circle") { keep(tracks) { download(tracks) } }
-            .disabled(tracks.isEmpty)
+        // The listener's own files are here already.
+        let downloadable = CollectionDownloads.downloadable(tracks)
+        if tracks.isEmpty || !downloadable.isEmpty {
+            Button("Download", systemImage: "arrow.down.circle") { keep(tracks) { download(downloadable) } }
+                .disabled(tracks.isEmpty)
+        }
         if case .mix(let id) = selection.source {
             Spacer()
             Button("Remove from This Playlist", systemImage: "trash", role: .destructive) { done { remove(tracks, from: id) } }
