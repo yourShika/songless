@@ -108,8 +108,6 @@ public sealed class MixStore
             _mixes[i] = _mixes[i] with { Tracks = songs, Updated = Later(_mixes[i].Updated) };
             any = true;
         }
-        // Deleted meanwhile by a version that doesn't know the file. (One that is only missing may come back from the hub.)
-        foreach (var id in _own.Keys.Where(id => _removed.ContainsKey(id) && Index(id) < 0).ToList()) _own.Remove(id);
         NoteOwn(byListener: false);
         return any;
     }
@@ -117,8 +115,12 @@ public sealed class MixStore
     /// <summary>What went wrong reading mixes-own.json, for the log: the playlists themselves are all there.</summary>
     public JsonFileProblem? OwnProblem => _ownFile?.Problem;
 
+    /// <summary>What is remembered of a playlist's own songs. It stays while the playlist isn't here: one that was deleted, or whose
+    /// file was damaged, may come back from a version of Songless that left them out.</summary>
+    private OwnMix OwnOf(Guid id) => _own.GetValueOrDefault(id) ?? OwnMix.Empty;
+
     /// <summary>The own songs taken out of a playlist here or on another device, with the time (Unix seconds).</summary>
-    public IReadOnlyDictionary<string, long> GoneFrom(Guid id) => _own.GetValueOrDefault(id)?.Gone ?? OwnMix.Empty.Gone;
+    public IReadOnlyDictionary<string, long> GoneFrom(Guid id) => OwnOf(id).Gone;
 
     /// <summary>The one place that says what the own songs of the playlists are now. Only what the listener did here takes one out
     /// for good; loading and other devices' versions never do.</summary>
@@ -291,7 +293,6 @@ public sealed class MixStore
         if (i < 0) return null;
         var mix = _mixes[i];
         _mixes.RemoveAt(i);
-        _own.Remove(id);
         // After its last change, so the removal wins over it everywhere and counts as newer than the version the hub has.
         _removed[id] = Later(mix.Updated);
         SaveRemoved();
@@ -308,7 +309,8 @@ public sealed class MixStore
         var updated = Later(mix.Updated);
         if (_removed.Remove(mix.Id, out var gone) && updated <= gone) updated = gone.AddSeconds(1);
         SaveRemoved();
-        _mixes.Insert(Math.Clamp(index, 0, _mixes.Count), mix with { Updated = updated });
+        // A version from before may have deleted it, and kept it without its own songs.
+        _mixes.Insert(Math.Clamp(index, 0, _mixes.Count), mix with { Tracks = OwnPlaylists.Restored(mix.Tracks, OwnOf(mix.Id)), Updated = updated });
         ForgetDeleted(mix.Id);
         Save();
     }
@@ -374,12 +376,14 @@ public sealed class MixStore
     // MARK: From another device (the hub)
 
     /// <summary>Another device's version of a playlist: taken when it is newer than this one and than its removal here.
-    /// Not a change made here (<see cref="LocalChanged"/> isn't raised). Returns whether it was taken.</summary>
+    /// Not a change made here (<see cref="LocalChanged"/> isn't raised, unless own songs it lacks went in again). Returns whether it
+    /// was taken.</summary>
     /// <param name="gone">The own songs it says a listener took out: remembered also when it isn't taken.</param>
     public bool ApplyRemote(Mix mix, IReadOnlyList<string>? gone = null)
     {
         if (_removed.TryGetValue(mix.Id, out var removed) && removed >= mix.Updated) return false;
         var i = Index(mix.Id);
+        var remote = mix;
         if (i >= 0)
         {
             if (mix.Updated <= _mixes[i].Updated)
@@ -394,12 +398,15 @@ public sealed class MixStore
         }
         else
         {
+            var songs = OwnPlaylists.Returned(mix.Tracks, OwnOf(mix.Id), gone ?? []);
+            if (!ReferenceEquals(songs, mix.Tracks)) mix = mix with { Tracks = songs, Updated = Later(mix.Updated) };
             _mixes.Add(mix);
             ForgetDeleted(mix.Id);
         }
-        Arrived(mix, mix.Tracks, gone ?? []);
+        Arrived(remote, mix.Tracks, gone ?? []);
         if (_removed.Remove(mix.Id)) SaveRemoved();
-        Save(local: false);
+        // With own songs it didn't have, it goes back to the hub.
+        Save(local: mix.Updated != remote.Updated, arrived: true);
         return true;
     }
 
@@ -417,12 +424,13 @@ public sealed class MixStore
         _own[remote.Id] = OwnPlaylists.Arrived(GoneFrom(remote.Id), gone, SharedRecords.Version(remote), result);
 
     /// <summary>Another device's version that isn't taken has own songs that were lost here (a version of Songless that doesn't know
-    /// them, a damaged file): they go in again, and the playlist goes back to the hub with them.</summary>
+    /// them, a damaged file): they go in again, and the playlist goes back to the hub with them. Without any it only goes back: the
+    /// hub has this very version without its own songs.</summary>
     /// <param name="back"><see cref="MixMerge.OwnArrival.Back"/>.</param>
     public void InsertOwn(Mix remote, IReadOnlyList<string> back)
     {
         var i = Index(remote.Id);
-        if (i < 0 || back.Count == 0) return;
+        if (i < 0) return;
         _mixes[i] = _mixes[i] with { Tracks = OwnPlaylists.Inserted(_mixes[i].Tracks, remote.Tracks, back), Updated = Later(_mixes[i].Updated) };
         Save(arrived: true);
     }
@@ -484,7 +492,6 @@ public sealed class MixStore
             Keep(KeptMix.Deleting(_mixes[i], _kept, _clock()));
             _mixes.RemoveAt(i);
         }
-        _own.Remove(id);
         if (!_removed.TryGetValue(id, out var known) || known < at) _removed[id] = at;
         SaveRemoved();
         if (i >= 0) Save(local: false);
@@ -512,6 +519,8 @@ public sealed class MixStore
             else
             {
                 _mixes.Add(restored);
+                // It wasn't here, so nobody took out what the backup's version lacks.
+                if (_own.TryGetValue(mix.Id, out var own)) _own[mix.Id] = own with { Songs = [] };
                 ForgetDeleted(mix.Id);
             }
         }
@@ -599,6 +608,7 @@ public sealed class MixStore
     private void SaveRemoved()
     {
         var cutoff = _clock() - KeepRemovals;
+        foreach (var id in _removed.Where(p => p.Value <= cutoff && Index(p.Key) < 0).Select(p => p.Key)) _own.Remove(id);
         _removed = _removed.Where(p => p.Value > cutoff).ToDictionary();
         if (_removedPath is null) return;
         try

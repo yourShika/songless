@@ -398,8 +398,8 @@ public sealed partial class LibrarySync
         else
         {
             var isTaken = _mixes.ApplyRemote(mix, taken.Gone);
-            if (arrival is { Step: MixMerge.OwnStep.Insert }) _mixes.InsertOwn(mix, arrival.Back);
             if (!isTaken && known == 0 && !own) _mixes.KeepEarlier(mix);
+            if (arrival is { Step: MixMerge.OwnStep.Insert }) _mixes.InsertOwn(mix, arrival.Back);
         }
         return HubHas(key, version, MixSnapshot.Of(mix));
     }

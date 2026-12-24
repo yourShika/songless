@@ -214,6 +214,15 @@ public sealed class OwnPlaylistsTests : IDisposable
     {
         private readonly Dictionary<(string, string), (long Revision, SharedRecord Record)> _records = [];
         public long Revision { get; private set; }
+        public string Library { get; private set; } = "library";
+
+        /// <summary>Its library is lost: it starts again, as another one.</summary>
+        public void StartAgain()
+        {
+            _records.Clear();
+            Revision = 0;
+            Library += "'";
+        }
 
         public void Put(string device, SharedRecord record)
         {
@@ -241,7 +250,7 @@ public sealed class OwnPlaylistsTests : IDisposable
                 if (_mixes is not null) return _mixes;
                 Directory.CreateDirectory(Path.Combine(folder, name));
                 _mixes = new MixStore(MixesPath, clock);
-                _sync = new LibrarySync(_mixes, new PlayLog(PathOf("play-log.json"), clock: clock), StatePath, deviceId: name);
+                _sync = new LibrarySync(_mixes, new PlayLog(PathOf("play-log.json"), clock: clock), StatePath, startOver: _mixes.Problem is not null, deviceId: name);
                 return _mixes;
             }
         }
@@ -267,11 +276,11 @@ public sealed class OwnPlaylistsTests : IDisposable
         {
             var since = Sync.Revision;
             if (Sync.NeedsEverything) Assert.Empty(Sync.PendingMixes(out _));
-            Assert.False(Sync.Answered(since, hub.Revision, "library"));
+            if (Sync.Answered(since, hub.Revision, hub.Library)) since = 0;
             Sync.Apply(hub.Since(since));
             if (Sync.NeedsEverything)
             {
-                Sync.Answered(0, hub.Revision, "library");
+                Sync.Answered(0, hub.Revision, hub.Library);
                 Sync.Apply(hub.Since(0));
             }
             Sync.SetRevision(hub.Revision);
@@ -285,6 +294,14 @@ public sealed class OwnPlaylistsTests : IDisposable
         }
 
         public Mix OnDisk => MixStore.Decode(File.ReadAllText(MixesPath)).Single(m => m.Id == Id);
+
+        /// <summary>mixes.json is damaged, and so is its .bak.</summary>
+        public void Lose()
+        {
+            Close();
+            foreach (var file in new[] { MixesPath, MixesPath + ".bak" }) File.WriteAllText(file, "[{");
+        }
+
         public void WriteMix(Mix mix) => File.WriteAllText(MixesPath, MixStore.Encode([mix]));
 
         public void State(Action<JsonObject> change)
@@ -300,7 +317,7 @@ public sealed class OwnPlaylistsTests : IDisposable
     public void DevicesAndAHubFromStartToEnd()
     {
         var number = 0;
-        foreach (var story in Cases("stories", 47))
+        foreach (var story in Cases("stories", 54))
         {
             var name = $"{story!["case"]} {story["name"]}";
             var folder = Path.Combine(_folder, $"{++number}");
@@ -322,11 +339,18 @@ public sealed class OwnPlaylistsTests : IDisposable
                     hub.Put("old", new SharedRecord(SharedRecords.MixCollection, Key, version * 1000, Data: data));
                     continue;
                 }
+                if (step["newHub"] is not null)
+                {
+                    hub.StartAgain();
+                    continue;
+                }
                 var key = (string)step["device"]!;
                 if (!devices.TryGetValue(key, out var device)) devices[key] = device = new Device(folder, key, () => now);
                 if (step["edit"] is { } edit) device.Edit(Songs(edit["songs"]), (string?)edit["title"]);
                 else if (step["sync"] is not null) device.Meet(hub);
                 else if (step["start"] is not null) _ = device.Mixes;
+                else if (step["lose"] is not null) device.Lose();
+                else if (step["delete"] is not null) device.Mixes.Delete(Id);
                 else if (step["forget"] is not null)
                 {
                     device.State(s => s.Remove("ownReadTo"));
@@ -368,7 +392,7 @@ public sealed class OwnPlaylistsTests : IDisposable
         {
             s["revision"] = hub.Revision;
             s["mixes"] = new JsonObject { [Key] = SharedRecords.Version(there) };
-            s["library"] = "library";
+            s["library"] = hub.Library;
             s["bases"] = new JsonObject();
         });
         if ((bool?)old["reads"] == true)
@@ -402,7 +426,8 @@ public sealed class OwnPlaylistsTests : IDisposable
     [Fact]
     public void WithoutOwnSongsThereIsNoFile()
     {
-        var mixes = Open();
+        var now = DateTimeOffset.UtcNow;
+        var mixes = Open(() => now);
         var id = mixes.Create("Road", [Song("a"), Song("b")]).Id;
         mixes.Remove(Song("a"), id);
         Assert.False(File.Exists(OwnFile));
@@ -417,7 +442,11 @@ public sealed class OwnPlaylistsTests : IDisposable
         Assert.False(File.Exists(OwnFile));
         mixes.Add([SongOf("local:p2")], id);
         Assert.NotEqual(written, File.ReadAllText(OwnFile));
+        // As long as the playlist can come back, so can they; then they go too.
         mixes.Delete(id);
+        Assert.Contains("p2", File.ReadAllText(OwnFile), StringComparison.Ordinal);
+        now = now.AddDays(31);
+        mixes.Delete(mixes.Create("Other").Id);
         Assert.DoesNotContain("local", File.ReadAllText(OwnFile), StringComparison.Ordinal);
     }
 
@@ -458,16 +487,29 @@ public sealed class OwnPlaylistsTests : IDisposable
     }
 
     [Fact]
-    public void ADeletedPlaylistTakesItsRemovalsAlong()
+    public void ADeletedPlaylistKeepsWhatIsKnownOfItsOwnSongs()
     {
         var mixes = Open();
         var mix = mixes.Create("Road", [Song("a"), SongOf("local:p1"), SongOf("local:p2")]);
         mixes.Remove(SongOf("local:p2"), mix.Id);
         Assert.Equal(["local:p2"], mixes.GoneFrom(mix.Id).Keys);
         var (deleted, index) = mixes.Delete(mix.Id)!.Value;
-        Assert.Empty(mixes.GoneFrom(mix.Id));
+        Assert.Equal(["local:p2"], mixes.GoneFrom(mix.Id).Keys);
         mixes.Reinsert(deleted, index);
         Assert.Equal(["a", "local:p1"], Names(Open().Get(mix.Id)!.Tracks));
+
+        // A version from before deleted it, and kept it without its own songs.
+        mixes = Open();
+        mixes.Delete(mix.Id);
+        mixes.RestoreDeleted(Assert.Single(mixes.RecentlyDeleted) with { Mix = mix with { Tracks = [Song("a")] } });
+        Assert.Equal(["a", "local:p1"], Names(mixes.Get(mix.Id)!.Tracks));
+        Assert.Equal(["local:p2"], mixes.GoneFrom(mix.Id).Keys);
+
+        // A backup's playlist is as the backup has it, and that takes no song away on the other devices.
+        mixes.Delete(mix.Id);
+        mixes.Restore([mix with { Tracks = [Song("a"), Song("b")] }]);
+        Assert.Equal(["a", "b"], Names(mixes.Get(mix.Id)!.Tracks));
+        Assert.Equal(["local:p2"], mixes.GoneFrom(mix.Id).Keys);
     }
 
     [Fact]

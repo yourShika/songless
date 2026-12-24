@@ -33,7 +33,7 @@ private func short(_ id: String) -> String { id.hasPrefix("youtubeMusic:") ? Str
             struct Edit: Decodable { var songs: [String], title: String? }
             struct OldVersion: Decodable { var songs: [String], title: String?, reads: Bool?, changed: Bool?, sends: Bool? }
             struct File: Decodable { var version: Int64, songs: [String], title: String? }
-            var at: Int64, device: String?, edit: Edit?, sync: Bool?, oldApp: Edit?, oldVersion: OldVersion?, file: File?, start: Bool?, forget: Bool?
+            var at: Int64, device: String?, edit: Edit?, sync: Bool?, oldApp: Edit?, oldVersion: OldVersion?, file: File?, start: Bool?, forget: Bool?, lose: Bool?, delete: Bool?, newHub: Bool?
         }
         struct Story: Decodable {
             struct Expect: Decodable { var title: String, songs: [String], hub: Bool, gone: [String: [String]] }
@@ -203,6 +203,12 @@ private func short(_ id: String) -> String { id.hasPrefix("youtubeMusic:") ? Str
         // Deleted here since: it stays deleted, and nothing is kept of it.
         let deleted = OwnPlaylists.arrived(remote, madeFrom: nil, own: false, local: nil, entry: .init(), known: 0, common: nil, removedAt: date(30))
         #expect(deleted.mix == nil && deleted.entry.isEmpty)
+        // What was known of it stays, for a version that is later than the removal.
+        let kept = entry([Named(song: "local:p3", after: "a")], ["local:p4": 5])
+        #expect(OwnPlaylists.arrived(remote, madeFrom: nil, own: false, local: nil, entry: kept, known: 0, common: nil, removedAt: date(30)).entry == kept)
+        let back = OwnPlaylists.arrived(remote, gone: ["local:p2"], madeFrom: nil, own: false, local: nil, entry: kept, known: 0, common: nil, removedAt: date(10), now: date(40))
+        #expect(back.mix?.tracks.map { short($0.id) } == ["a", "local:p3", "local:p1"] && back.mix?.version == 40)
+        #expect(back.entry.gone == ["local:p2": 20, "local:p4": 5])
     }
 
     /// The song as this device knows it stays when both have it: another device's copy has lost its own cover.
@@ -240,7 +246,7 @@ private func short(_ id: String) -> String { id.hasPrefix("youtubeMusic:") ? Str
     private final class Device {
         let name: String, id: UUID
         var mix: Mix?, entry = OwnPlaylists.Entry()
-        var known: Int64 = 0, base: MixSnapshot?, revision: Int64 = 0, readTo: Int64?
+        var known: Int64 = 0, base: MixSnapshot?, revision: Int64 = 0, readTo: Int64?, removedAt: Date?
 
         init(_ name: String, _ id: UUID) { (self.name, self.id) = (name, id) }
 
@@ -256,12 +262,26 @@ private func short(_ id: String) -> String { id.hasPrefix("youtubeMusic:") ? Str
             mix = next
         }
 
+        /// mixes.json is damaged, and so is its .bak: what is known of the hub starts over.
+        func lose() {
+            mix = nil
+            startOver()
+        }
+
+        func delete(at: Int64) {
+            removedAt = Mix.later(than: mix!.updated, now: date(at))
+            mix = nil
+        }
+
+        func startOver() { (known, base, revision, readTo) = (0, nil, 0, nil) }
+
         func sync(_ hub: Hub, at: Int64) {
             if let record = hub.record, record.revision > OwnPlaylists.readFrom(revision: revision, readTo: readTo) {
                 let arrived = OwnPlaylists.arrived(record.mix, gone: record.gone, madeFrom: record.base, own: record.by == name, local: mix, entry: entry,
-                                                   known: known, common: base?.version == known ? base : nil, now: date(at))
+                                                   known: known, common: base?.version == known ? base : nil, removedAt: removedAt, now: date(at))
                 mix = arrived.mix
                 entry = arrived.entry
+                if mix != nil { removedAt = nil }
                 if record.mix.version >= known { (known, base) = (record.mix.version, MixSnapshot(record.mix)) }
             }
             if let mix, mix.version > known {
@@ -295,11 +315,16 @@ private func short(_ id: String) -> String { id.hasPrefix("youtubeMusic:") ? Str
 
     @Test func oldAndNewDevicesTogether() throws {
         let stories = try cases().stories
-        #expect(stories.count >= 47)
+        #expect(stories.count >= 54)
         for story in stories {
             let hub = Hub(), id = UUID()
             var devices: [String: Device] = [:]
             for step in story.steps {
+                if step.newHub == true {
+                    (hub.record, hub.revision) = (nil, 0)
+                    devices.values.forEach { $0.startOver() }
+                    continue
+                }
                 if let old = step.oldApp {
                     let there = hub.record!.mix
                     var mix = Mix(id: id, title: old.title ?? there.title, tracks: old.songs.map(ownOr), created: date(1))
@@ -313,6 +338,8 @@ private func short(_ id: String) -> String { id.hasPrefix("youtubeMusic:") ? Str
                 if step.sync == true { device.sync(hub, at: step.at) }
                 if step.start == true { device.start(at: step.at) }
                 if step.forget == true { device.readTo = nil }
+                if step.lose == true { device.lose() }
+                if step.delete == true { device.delete(at: step.at) }
                 if let file = step.file { device.mix = device.made(file.version, file.title, file.songs) }
                 if let old = step.oldVersion { device.old(old, hub, at: step.at) }
             }

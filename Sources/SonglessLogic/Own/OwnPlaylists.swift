@@ -49,7 +49,8 @@ public enum OwnPlaylists {
         }
     }
 
-    /// What is known of the own songs of one playlist.
+    /// What is known of the own songs of one playlist. It stays when the playlist is deleted, as long as that is remembered
+    /// (`mixes-removed.json`): a version from an older Songless may bring it back without them.
     public struct Entry: Codable, Hashable, Sendable {
         /// The ones in it, in their order.
         public var songs: [Placed]
@@ -125,8 +126,8 @@ public enum OwnPlaylists {
         return Entry(songs: placed(after), gone: trimmed(gone, without: after))
     }
 
-    /// When the app starts: the playlist with the own songs that got lost (a Songless from before wrote mixes.json, an entry
-    /// couldn't be read, the `.bak` counted), as changed now. Nil: none did.
+    /// When the app starts, and when a deleted playlist is restored: the playlist with the own songs that got lost (a Songless
+    /// from before wrote mixes.json, an entry couldn't be read, the `.bak` counted), as changed now. Nil: none did.
     public static func restored(_ mix: Mix, _ entry: Entry, now: Date = Date()) -> Mix? {
         var tracks = mix.tracks
         for song in entry.songs where entry.gone[song.track.id] == nil && !tracks.contains(where: { $0.id == song.track.id }) {
@@ -175,7 +176,8 @@ public enum OwnPlaylists {
             case newest
             /// One from both, counted from `base`.
             case merge
-            /// It isn't taken, but the own songs in `back` come back here.
+            /// It isn't taken, but the own songs in `back` come back here, or the hub's lacks some of the same version: the one here
+            /// goes to the hub as changed now.
             case insert
         }
 
@@ -184,9 +186,10 @@ public enum OwnPlaylists {
         public var base: MixSnapshot?
         public var missing: [String] = []
         public var back: [String] = []
-        /// The playlist here afterwards. Nil: it isn't here (deleted later than this version).
+        /// The playlist here afterwards, newer than the arriving version when that lacked own songs. Nil: it isn't here (deleted
+        /// later than this version).
         public var mix: Mix?
-        /// Its own songs and removals afterwards.
+        /// Its own songs and removals afterwards, also of a playlist that isn't here.
         public var entry = Entry()
     }
 
@@ -201,8 +204,12 @@ public enum OwnPlaylists {
                                now: Date = Date()) -> Arrived {
         let isTaken = Mix.takes(remote, over: local, removedAt: removedAt)
         guard let local else {
-            guard isTaken else { return Arrived(kind: .newest) }
-            return Arrived(kind: .newest, mix: remote, entry: after(remote, entry, remoteGone, from: remote))
+            guard isTaken else { return Arrived(kind: .newest, entry: entry) }
+            // It was deleted here, or its file damaged: what is still remembered and not removed there goes in again.
+            var known = entry
+            known.songs.removeAll { remoteGone.contains($0.track.id) }
+            let mix = restored(remote, known, now: now) ?? remote
+            return Arrived(kind: .newest, mix: mix, entry: after(mix, entry, remoteGone, from: remote))
         }
         let missing = missing(local.tracks, remote.tracks, gone: remoteGone)
         let back = back(local.tracks, remote.tracks, gone: entry.gone.keys)
@@ -218,7 +225,8 @@ public enum OwnPlaylists {
             arrived.kind = .merge
             arrived.base = MixSnapshot(local)
             arrived.base?.songs.removeAll(where: Set(missing).contains)
-        } else if !isTaken, !back.isEmpty {
+        } else if !isTaken, !back.isEmpty || !missing.isEmpty && remote.version == local.version {
+            // Nothing in `back`: a Songless from before gave this very version to a hub that hadn't it, and nobody would send it again.
             arrived.kind = .insert
             arrived.mix = inserting(Set(back), of: remote, into: local, now: now)
         }

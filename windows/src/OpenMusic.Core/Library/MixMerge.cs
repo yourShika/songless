@@ -128,7 +128,8 @@ public static class MixMerge
         Newest,
         /// <summary>One playlist from both, counted from <see cref="OwnArrival.Base"/>.</summary>
         Merge,
-        /// <summary>The one here stays, but the own songs in <see cref="OwnArrival.Back"/> got lost here and go in again.</summary>
+        /// <summary>The one here stays, but the own songs in <see cref="OwnArrival.Back"/> got lost here and go in again, or the hub's
+        /// lacks some of the same version: it goes to the hub as changed now.</summary>
         Insert,
     }
 
@@ -160,7 +161,9 @@ public static class MixMerge
             var here = MixSnapshot.Of(local);
             return new(OwnStep.Merge, missing, back, here with { Songs = [.. here.Songs.Where(id => !missing.Contains(id))] });
         }
-        return new(back.Count > 0 ? OwnStep.Insert : OwnStep.Newest, missing, back);
+        // This very version, but an app from before gave it to a hub that hadn't it: nobody would send it again.
+        var lacksHere = missing.Count > 0 && SharedRecords.Version(remote) == SharedRecords.Version(local);
+        return new(back.Count > 0 || lacksHere ? OwnStep.Insert : OwnStep.Newest, missing, back);
     }
 
     /// <summary>The same name, description, cover and songs in the same order (pins and dates don't count).</summary>

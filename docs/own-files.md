@@ -177,10 +177,12 @@ A Songless from before leaves songs of `local` out of the playlists it reads, an
 
 **`mixes-own.json`**, next to `mixes.json`, for this device only: `{version: 1, mixes: {<playlist>: {songs: [{track, after?}], gone: {<song id>: <Unix seconds>}}}}`. `songs` are the playlist's own songs with
 the song before each (`after` missing: the front). It is written before `mixes.json`, where the playlists are saved, by comparing before and after a change made here (`OwnPlaylists.changed`): what is missing goes into
-`gone`, what is there leaves it. Loading is never a change. At most 500 a playlist, the oldest go, at the same time the first by id. When the playlist is deleted, its entry goes.
+`gone`, what is there leaves it. Loading is never a change. At most 500 a playlist, the oldest go, at the same time the first by id. When the playlist is deleted, its entry
+stays as long as the removal is remembered (30 days), because an older version can bring the playlist back without them.
 
 **When the app starts** (`OwnPlaylists.restored`), an own song that is in `songs`, not in `gone` and not in the playlist goes back behind `after` (else to the end), and the playlist counts as changed. That
-covers an older version that shortened `mixes.json`, an entry that couldn't be read, and the `.bak`.
+covers an older version that shortened `mixes.json`, an entry that couldn't be read, and the `.bak`. The same happens to a deleted playlist the listener restores. One that a backup brings back is
+as the backup has it: `songs` starts empty there, so that this is no removal.
 
 **When a version arrives**, with `own(x)` the own songs of x and `G` this device's `gone`:
 
@@ -192,7 +194,10 @@ back    = own(there)   − songs here  − G              lost here, not removed
 - *The version would be taken or merged.* `missing` empty: the rule from before decides (`MixMerge.arrival`). Else it is always merged. What the merge counts from is the common version without `missing` and without `back`,
   so the first count as added here and the others as added there. Two cases need more: without a common version it is the playlist here without `missing`; and when the arriving version would simply have been taken (it was made from
   the version here), it is also the playlist here without `missing`, so the result is the arriving version plus `missing`.
-- *It would not be taken* (as old or older). `back` empty: nothing happens. Else exactly these songs go in, each directly behind the nearest song before it there that is here (none: the front), and the playlist is changed and goes to the hub.
+- *It would not be taken* (as old or older). `back` empty: nothing happens, except when it is this very version and `missing` isn't empty: an older version gave it to a hub that
+  started again, and nobody would send it anymore, so the playlist counts as changed and goes to the hub. Else exactly these songs go in, each directly behind the nearest song before it there that is here (none: the front), and the playlist is changed and goes to the hub.
+- *The playlist isn't here* (deleted, or `mixes.json` was damaged) and the version is taken: what is in `songs`, not in `gone` and not in `gone` there goes in as when the app starts, and the
+  playlist counts as changed.
 - Afterwards `G = (G ∪ gone there) − the songs in the result`. A time that is there stays, a new one is the arriving version's.
 
 **When sending**, `gone` is `G` without the songs that are in the playlist, sorted, and left out when empty.

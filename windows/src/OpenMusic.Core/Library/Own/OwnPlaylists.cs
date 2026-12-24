@@ -77,6 +77,11 @@ public static class OwnPlaylists
         return list ?? songs;
     }
 
+    /// <summary>A playlist that isn't here comes from the hub (it was deleted, or its file damaged): its songs with the own ones that are
+    /// still remembered and that it doesn't say to be taken out. The same list when it lacks none.</summary>
+    public static IReadOnlyList<Track> Returned(IReadOnlyList<Track> remote, OwnMix own, IReadOnlyCollection<string> goneThere) =>
+        Restored(remote, own with { Songs = [.. own.Songs.Where(s => !goneThere.Contains(s.Track.Id))] });
+
     /// <summary>Own songs that are here and that a version from the hub neither has nor says to be taken out: they never got
     /// there.</summary>
     public static IReadOnlyList<string> Missing(Mix local, Mix remote, IReadOnlyCollection<string> goneThere)
