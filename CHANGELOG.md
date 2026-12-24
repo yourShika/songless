@@ -7,6 +7,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for iPhone
 
+- **1.185.00** · 2026-12-24 · New: New: transitions can be placed anywhere in both songs, with every length from 1 to 64 beats, and a player that closes with the first swipe
 - **1.184.00** · 2026-12-23 · New: Flow Experimental, transitions shown better in both Flows, a Main Service without the same song twice, and a player that stays in place
 - **1.183.00** · 2026-12-22 · New: A song or list you pick on the iPhone starts on the device that plays, such as the PC, and the iPhone shows when that device is paused
 - **1.182.00** · 2026-12-21 · New: Widget and Control Center buttons work without opening Songless, quick actions on the app icon, Flow transitions that listen and vary, a choice of which recording stands in, and many fixes
@@ -338,6 +339,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Windows
 
+- **1.177.00** · 2026-12-24 · New: New: transitions can be placed anywhere in both songs, with every length from 1 to 64 beats, and beats that meet as on the iPhone
 - **1.176.00** · 2026-12-23 · New: Flow Experimental, transitions shown better in both Flows, a Main Service without the same song twice, and a choice of the graphics card
 - **1.175.02** · 2026-12-23 · Fix: Many songs coming from another device no longer freeze the app: the Downloads page only adds the new ones instead of making its whole list again for each, and a long YouTube playlist that lists fewer songs than it counts no longer says that Songless needs an update
 - **1.175.01** · 2026-12-22 · Fix: A list started in order on another device turns Shuffle off there, and pausing while the song still loads there is no error any more

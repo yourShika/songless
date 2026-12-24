@@ -5574,5 +5574,21 @@
   "kind": "feature",
   "commit": "",
   "text": "Flow Experimental, transitions shown better in both Flows, a Main Service without the same song twice, and a choice of the graphics card"
+ },
+ {
+  "app": "windows",
+  "version": "1.177.00",
+  "date": "2026-12-24",
+  "kind": "feature",
+  "commit": "",
+  "text": "New: transitions can be placed anywhere in both songs, with every length from 1 to 64 beats, and beats that meet as on the iPhone"
+ },
+ {
+  "app": "ios",
+  "version": "1.185.00",
+  "date": "2026-12-24",
+  "kind": "feature",
+  "commit": "",
+  "text": "New: transitions can be placed anywhere in both songs, with every length from 1 to 64 beats, and a player that closes with the first swipe"
  }
 ]
