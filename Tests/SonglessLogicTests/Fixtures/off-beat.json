@@ -1,0 +1,246 @@
+{
+ "about": "Made-up pieces (30 s, 11 025 Hz) both apps make alike and must find the same beat in: what sounds on every beat from `first` s on (beat), half a beat later (half), two thirds later (late), and on every other beat (back). `turned`: the strongest onsets lie halfway, the beat is moved. `grid`: what both find. `sure`: OffBeat's sum for a made-up loudness of 24 bands.",
+ "seconds": 30,
+ "first": 0.2,
+ "cases": [
+  {
+   "name": "a kick on every beat",
+   "bpm": 136,
+   "beat": [
+    "kick"
+   ],
+   "grid": {
+    "bpm": 135.9963,
+    "firstBeat": 0.18576,
+    "barPhase": 3,
+    "confidence": 1,
+    "barSure": 0.397
+   }
+  },
+  {
+   "name": "a hat between the beats",
+   "bpm": 136,
+   "beat": [
+    "kick"
+   ],
+   "half": [
+    "hat"
+   ],
+   "grid": {
+    "bpm": 135.9963,
+    "firstBeat": 0.18576,
+    "barPhase": 3,
+    "confidence": 1,
+    "barSure": 0.429
+   }
+  },
+  {
+   "name": "a bass between the kicks, with the louder onset",
+   "bpm": 136,
+   "beat": [
+    "kick"
+   ],
+   "half": [
+    "bass"
+   ],
+   "turned": true,
+   "grid": {
+    "bpm": 135.9963,
+    "firstBeat": 0.18575,
+    "barPhase": 0,
+    "confidence": 1,
+    "barSure": 0.773
+   }
+  },
+  {
+   "name": "a bass and a hat between the kicks",
+   "bpm": 136,
+   "beat": [
+    "kick"
+   ],
+   "half": [
+    "bass",
+    "hat"
+   ],
+   "turned": true,
+   "grid": {
+    "bpm": 135.9963,
+    "firstBeat": 0.18575,
+    "barPhase": 0,
+    "confidence": 1,
+    "barSure": 0.766
+   }
+  },
+  {
+   "name": "hard dance: that, with a clap on every other beat",
+   "bpm": 138,
+   "beat": [
+    "kick"
+   ],
+   "half": [
+    "bass",
+    "hat"
+   ],
+   "back": [
+    "clap"
+   ],
+   "turned": true,
+   "grid": {
+    "bpm": 138.0091,
+    "firstBeat": 0.19129,
+    "barPhase": 3,
+    "confidence": 1,
+    "barSure": 0.649
+   }
+  },
+  {
+   "name": "an open hat between the kicks",
+   "bpm": 126,
+   "beat": [
+    "kick"
+   ],
+   "half": [
+    "openHat"
+   ],
+   "turned": true,
+   "grid": {
+    "bpm": 125.9926,
+    "firstBeat": 0.18449,
+    "barPhase": 3,
+    "confidence": 1,
+    "barSure": 0.618
+   }
+  },
+  {
+   "name": "a clap on every other beat, hats between",
+   "bpm": 100,
+   "beat": [
+    "kick"
+   ],
+   "half": [
+    "hat"
+   ],
+   "back": [
+    "clap"
+   ],
+   "grid": {
+    "bpm": 99.9953,
+    "firstBeat": 0.18528,
+    "barPhase": 1,
+    "confidence": 1,
+    "barSure": 0.561
+   },
+   "turned": true
+  },
+  {
+   "name": "swung hats",
+   "bpm": 112,
+   "beat": [
+    "kick",
+    "hat"
+   ],
+   "late": [
+    "hat"
+   ],
+   "back": [
+    "clap"
+   ],
+   "grid": {
+    "bpm": 111.994,
+    "firstBeat": 0.18576,
+    "barPhase": 1,
+    "confidence": 1,
+    "barSure": 0.5
+   }
+  },
+  {
+   "name": "no drums: chords, a softer one between",
+   "bpm": 92,
+   "beat": [
+    "chord"
+   ],
+   "half": [
+    "softChord"
+   ],
+   "grid": {
+    "bpm": 92.0026,
+    "firstBeat": 0.19389,
+    "barPhase": 0,
+    "confidence": 1,
+    "barSure": 0.532
+   }
+  }
+ ],
+ "sure": [
+  {
+   "frames": 2600,
+   "phase": 7.3,
+   "period": 38.2,
+   "onsets": 1.4,
+   "halfway": 0.5,
+   "sure": 13.192267,
+   "off": false,
+   "offByKick": false
+  },
+  {
+   "frames": 2600,
+   "phase": 7.3,
+   "period": 38.2,
+   "onsets": 1.05,
+   "halfway": 2,
+   "sure": 1.689298,
+   "off": false,
+   "offByKick": false
+  },
+  {
+   "frames": 2600,
+   "phase": 7.3,
+   "period": 38.2,
+   "onsets": 1.1,
+   "halfway": 3.2,
+   "sure": -7.459596,
+   "off": true,
+   "offByKick": true
+  },
+  {
+   "frames": 2600,
+   "phase": 7.3,
+   "period": 38.2,
+   "onsets": 1.02,
+   "halfway": 5,
+   "sure": -9.065823,
+   "off": true,
+   "offByKick": true
+  },
+  {
+   "frames": 2600,
+   "phase": 7.3,
+   "period": 38.2,
+   "onsets": 0.98,
+   "halfway": 2.35,
+   "sure": -1.678808,
+   "off": false,
+   "offByKick": true
+  },
+  {
+   "frames": 2600,
+   "phase": 30.1,
+   "period": 41.7,
+   "onsets": 1.2,
+   "halfway": 2.25,
+   "sure": -1.619158,
+   "off": false,
+   "offByKick": true
+  },
+  {
+   "frames": 500,
+   "phase": 7.3,
+   "period": 38.2,
+   "onsets": 1.1,
+   "halfway": 5,
+   "sure": 0,
+   "off": false,
+   "offByKick": false
+  }
+ ]
+}

@@ -500,7 +500,7 @@ a new kind of data is a new collection there and needs nothing from the hub. Bot
 | `speed` | song id | `{ rate, keepPitch }`: the song's own tempo, 0.5 to 2 | 5000, oldest go |
 | `canvas` | song id | the Canvas the listener chose, as in the backup's `canvas.choices.v1`: `{ "off": {} }` or `{ "video": { id, start, length, pan } }`. No record: automatic | 5000, refuses |
 | `setting` | `eq` | `{ on, preset?, gains }`: the equalizer (ten gains in dB, 32 Hz to 16 kHz), written and taken only by devices on which "Same Equalizer on All Devices" is on | 50, refuses |
-| `beats` | the audio's id, `<provider>:<track id>` | `{ v, by, intro?, tail?, lead, length? }`: Flow's beats at the song's start and end. `v` the analyzer's version (2; 1 had no `bands`, `chroma` and `barSure`), `by` the app that measured (`ios` or `windows`), `lead` and `length` in seconds, `intro`/`tail` `{ bpm, firstBeat, barPhase, confidence, energy, bands?, chroma?, barSure? }` with `energy` one byte a beat in base64: 255 times the square root of its loudness, `bands` three bytes a beat (bass, middle, top) and `chroma` 12 bytes (how much of each note is heard) in base64, `barSure` how sure the bar's first beat is | 3000, oldest go |
+| `beats` | the audio's id, `<provider>:<track id>` | `{ v, by, intro?, tail?, lead, length?, analyzer? }`: Flow's beats at the song's start and end. `v` the record's version (2; 1 had no `bands`, `chroma` and `barSure`), `analyzer` which analyzer of that version measured (3: since 2026-12-24, a beat isn't taken half a beat off any more; missing: before that), `by` the app that measured (`ios` or `windows`), `lead` and `length` in seconds, `intro`/`tail` `{ bpm, firstBeat, barPhase, confidence, energy, bands?, chroma?, barSure? }` with `energy` one byte a beat in base64: 255 times the square root of its loudness, `bands` three bytes a beat (bass, middle, top) and `chroma` 12 bytes (how much of each note is heard) in base64, `barSure` how sure the bar's first beat is | 3000, oldest go |
 | `silence` | the audio's id | `{ v, by, leading, trailing?, soundEnd?, length? }`: Skip Silence's seconds; the last two only when the whole file was measured | 4000, oldest go |
 
 A song's id is `<provider>:<trackId>` (a stand-in's is the one of the song it stands in for).
@@ -535,8 +535,9 @@ A song's id is `<provider>:<trackId>` (a stand-in's is the one of the song it st
   **Private Session**: what the apps write by themselves while music plays isn't written at all; what the listener does
   by hand is, and records of other devices still come in.
 - **`beats` and `silence`** are measurements, so a song one device measured isn't fetched and measured again on the others. A
-  device writes one only where there is none or an older `v` (for `silence` also a whole file's over a stream's two pieces),
-  uses only its own `v`, and prefers what it measured itself. They go last, at most 100 records every 10 seconds, only while
+  device writes one only where there is none, an older `v` or an older `analyzer` (for `silence` also a whole file's over a
+  stream's two pieces), uses only its own `v` (and any `analyzer`), and prefers what it measured itself unless a newer
+  analyzer measured the other. They go last, at most 100 records every 10 seconds, only while
   the hub is reached over the local network, never from a Private Session, and are in no backup. The analysis is the same on
   both apps, but their decoders may put a song's first sample some milliseconds apart. Silence measured by the other app
   therefore counts 0.05 s shorter at each end. Beats measured by the other app show the tempo at once, but are only mixed on

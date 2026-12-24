@@ -9,8 +9,10 @@ namespace OpenMusic.Core.Library;
 /// <summary>Who measured, and how.</summary>
 public static class Measured
 {
-    /// <summary>Raise these when the analyzers (BeatAnalyzer, Silence) find something else in the same song, on both apps
-    /// together: a measurement of another version isn't used, and an older one is replaced.</summary>
+    /// <summary>Raise these when a measurement can't be used beside one of the version before, on both apps together: one of
+    /// another version isn't used, and an older one is replaced. A beat that only comes out better raises
+    /// <see cref="BeatAnalyzer.Version"/> instead (<see cref="BeatsRecord.Analyzer"/>): old and new apps keep using each
+    /// other's.</summary>
     public const int BeatsVersion = 2, SilenceVersion = 1; // Beats 2 (2026-12-14): the analyzer with bass, notes and surer bars.
     public const string IPhone = "ios", Windows = "windows", Android = "android";
 }
@@ -93,18 +95,20 @@ public sealed record BeatsRecord
     public GridRecord? Tail { get; init; }
     [JsonConverter(typeof(SharedNumber))] public double? Lead { get; init; }
     [JsonConverter(typeof(SharedNumber))] public double? Length { get; init; }
+    /// <summary><see cref="FlowInfo.Analyzer"/>: a newer one replaces an older one.</summary>
+    [JsonConverter(typeof(SharedNumber))] public double? Analyzer { get; init; }
 
     public static BeatsRecord Of(FlowInfo info, string by) => new()
     {
         // Measured by the analyzer before: only for this device.
         V = info.IsDetailed ? Measured.BeatsVersion : Measured.BeatsVersion - 1, By = by, Intro = GridRecord.Of(info.Intro), Tail = GridRecord.Of(info.Tail), Lead = Math.Round(info.Lead, 4),
-        Length = info.Length is { } length ? Math.Round(length, 3) : null,
+        Length = info.Length is { } length ? Math.Round(length, 3) : null, Analyzer = info.Analyzer,
     };
 
     /// <summary>Null when it can't be used (another version of the analyzer, a beat that can't be one).</summary>
     [JsonIgnore]
     public FlowInfo? Info => V != Measured.BeatsVersion || Intro is not null && Intro.Grid is null || Tail is not null && Tail.Grid is null ? null
-        : new FlowInfo { Intro = Intro?.Grid, Tail = Tail?.Grid, Lead = Math.Max(0, Lead ?? 0), Length = Length is > 0 ? Length : null };
+        : new FlowInfo { Intro = Intro?.Grid, Tail = Tail?.Grid, Lead = Math.Max(0, Lead ?? 0), Length = Length is > 0 ? Length : null, Analyzer = Analyzer is >= 0 and < 1000 ? (int)Analyzer : null };
 
     /// <summary>The other app's measurement in this one's time, or null while a beat's offset isn't known: mixed on a beat that
     /// is off, two songs would gallop.</summary>
@@ -133,16 +137,19 @@ public readonly record struct BeatOffsets(double? Intro, double? Tail)
     public static BeatOffsets Between(IEnumerable<(BeatsRecord Other, BeatsRecord Own)> pairs)
     {
         var all = pairs.Where(p => p.Other.V == Measured.BeatsVersion && p.Own.V == Measured.BeatsVersion).ToList();
-        return new BeatOffsets(Agreed(all.Select(p => Apart(p.Other.Intro, p.Own.Intro))), Agreed(all.Select(p => Apart(p.Other.Tail, p.Own.Tail))));
+        return new BeatOffsets(Agreed(all.Select(p => Apart(p.Other.Intro, p.Own.Intro, p.Other.Analyzer == p.Own.Analyzer))),
+            Agreed(all.Select(p => Apart(p.Other.Tail, p.Own.Tail, p.Other.Analyzer == p.Own.Analyzer))));
     }
 
     /// <summary>How far the beats are apart, at most half a beat. Null when they can't be compared: no clear beat, or another
-    /// tempo was found.</summary>
-    private static double? Apart(GridRecord? other, GridRecord? own)
+    /// tempo was found. Measured by two versions (not <paramref name="alike"/>), one may be on the half beat: that isn't the
+    /// decoder's doing, so it doesn't count.</summary>
+    private static double? Apart(GridRecord? other, GridRecord? own, bool alike)
     {
         if (other is not { IsTrusted: true, Grid: { } a } || own is not { IsTrusted: true, Grid: { } b } || Math.Abs(a.Bpm - b.Bpm) > b.Bpm * 0.001) return null;
         var apart = a.FirstBeat - b.FirstBeat;
-        return apart - Math.Round(apart / b.Period, MidpointRounding.AwayFromZero) * b.Period;
+        var step = alike ? b.Period : b.Period / 2;
+        return apart - Math.Round(apart / step, MidpointRounding.AwayFromZero) * step;
     }
 
     private static double? Agreed(IEnumerable<double?> apart)
@@ -273,7 +280,7 @@ public sealed class MeasurementSharing
     }
 
     /// <summary>This PC measured the song, or plays it and measured it before (outside a Private Session then: what is written
-    /// now is what the listener plays now). Only what no device has yet is shared.</summary>
+    /// now is what the listener plays now). Only what no device has yet is shared, or has from an older analyzer.</summary>
     public void Share(string id, FlowInfo? beats, SilenceInfo? silence)
     {
         // Spotify's own audio never plays here.
@@ -282,7 +289,8 @@ public sealed class MeasurementSharing
         {
             if (beats is not null)
             {
-                if (_beats.Get(id) is { } record && record.V >= Measured.BeatsVersion)
+                if (_beats.Get(id) is { } record && record.V >= Measured.BeatsVersion
+                    && !(_givesBeats && beats.IsDetailed && record.V == Measured.BeatsVersion && (beats.Analyzer ?? 0) > (record.Analyzer ?? 0)))
                 {
                     lock (_lock)
                         if (Compare(id, record, beats)) _ready.Clear();

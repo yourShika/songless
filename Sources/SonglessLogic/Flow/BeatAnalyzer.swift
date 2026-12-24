@@ -9,12 +9,13 @@ import Foundation
 /// Port: windows/src/OpenMusic.Core/Playback/Flow/BeatAnalyzer.cs; keep the numbers the same.
 public enum BeatAnalyzer {
     public static let minConfidence = BeatGrid.minConfidence
+    /// Raise it when the same song's beat comes out elsewhere, on both apps together. What an older one measured still counts
+    /// (`FlowInfo.isCurrent`). 3 (2026-12-24): a beat isn't taken half a beat off any more (`OffBeat`).
+    public static let version = 3
     /// Onset curve resolution: 128 samples at 11 025 Hz, 11.6 ms.
     static let hop = 128
     static let minBPM = 70.0
     static let maxBPM = 180.0
-    /// Goes up when beats come out otherwise: what an older version measured isn't used beside them.
-    public static let version = 2
     static let window = 512, bands = 24, noteWindow = 4096, noteHop = 512
 
     /// How much each repeat counts for a tempo: the lag in beats and its weight.
@@ -91,7 +92,7 @@ public enum BeatAnalyzer {
                 if s > best.score { best = (period, phase, s) }
             }
         }
-        // A loud hat between the beats can take the place of the kick: with twice the kick halfway between, that is the beat.
+        // A loud hat or a bass between the beats can take the place of the kick: then the beat is halfway.
         func kick(_ phase: Double) -> Double {
             var s = 0.0, n = 0, x = phase
             while x < Double(frames) {
@@ -102,24 +103,24 @@ public enum BeatAnalyzer {
             return s / Double(max(1, n))
         }
         let between = best.phase + best.period / 2 * (best.phase < best.period / 2 ? 1 : -1)
-        if kick(between) > 2 * kick(best.phase) {
-            var moved = (phase: between, score: -Double.infinity)
-            for j in -30...30 {
-                let phase = between + Double(j) * 0.1
-                guard phase >= 0 else { continue }
-                let s = comb(best.period, phase)
-                if s > moved.score { moved = (phase, s) }
-            }
-            best = (best.period, moved.phase, moved.score)
+        var halfway = (phase: between, score: -Double.infinity)
+        for j in -30...30 {
+            let phase = between + Double(j) * 0.1
+            guard phase >= 0 else { continue }
+            let s = comb(best.period, phase)
+            if s > halfway.score { halfway = (phase, s) }
         }
+        let isOff = OffBeat.isOff(spectrum.log, frames: frames, phase: best.phase, period: best.period, onsets: best.score / max(halfway.score, mean * 0.1),
+                                  kick: kick(between) > 2 * kick(best.phase))
+        let beat = isOff ? halfway.phase : best.phase
         // How far the beats stand out from what lies between them, and how well a bar repeats: noise and beatless music stay
-        // near 0 on both.
+        // near 0 on both. Of the strongest onsets, also where the beat was found halfway between them: they are as steady.
         func clamp(_ x: Double) -> Double { max(0, min(1, x)) }
         let confidence = clamp((best.score / mean - 1.5) / 1.5) * clamp((peak(best.period * 4) - 0.04) / 0.12)
 
-        let count = Int((Double(frames) - best.phase) / best.period)
+        let count = Int((Double(frames) - beat) / best.period)
         guard count >= 8 else { return nil }
-        func frame(of beat: Int) -> Int { min(frames, Int((best.phase + Double(beat) * best.period).rounded())) }
+        func frame(of index: Int) -> Int { min(frames, Int((beat + Double(index) * best.period).rounded())) }
 
         // 3. Loudness per beat: all of it, and bass, middle and top.
         var energy = [Float](repeating: 0, count: count)
@@ -139,7 +140,7 @@ public enum BeatAnalyzer {
         // 4. Bars, and the notes.
         let notes = Notes(samples, rate: sampleRate)
         let (barPhase, barSure) = bars(spectrum, notes, frames: frames, count: count, frame: frame(of:))
-        return BeatGrid(bpm: 60 * fps / best.period, firstBeat: startTime + best.phase / fps, barPhase: barPhase, confidence: confidence,
+        return BeatGrid(bpm: 60 * fps / best.period, firstBeat: startTime + beat / fps, barPhase: barPhase, confidence: confidence,
                         energy: energy, bands: Data(levels), chroma: notes.chroma(), barSure: barSure)
     }
 

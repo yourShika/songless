@@ -171,4 +171,56 @@ public class FlowDelayTests
             File.Delete(file);
         }
     }
+
+    /// <summary>A song an older analyzer measured keeps its beat, and is measured again only while its audio is open.</summary>
+    [Fact]
+    public async Task AnOlderAnalyzersBeatIsUsedUntilTheSongIsOpen()
+    {
+        var file = Path.Combine(Path.GetTempPath(), $"songless-{Guid.NewGuid():N}.json");
+        try
+        {
+            var old = new FlowInfo { Intro = new BeatGrid { Bpm = 120, FirstBeat = 0.5, Confidence = 1, Energy = [1, 1], Bands = new byte[6] }, Length = 200 };
+            var track = new Track { Provider = ProviderId.YouTubeMusic, ProviderID = "t", Title = "T", Artists = [], Duration = 200 };
+            var unclear = track with { ProviderID = "u" };
+            await File.WriteAllTextAsync(file, System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, FlowInfo>
+            {
+                [track.Id] = old, [unclear.Id] = old with { Intro = old.Intro with { Confidence = 0.1 } },
+            }, FlowJsonContext.Default.DictionaryStringFlowInfo));
+            FlowAudio? audio = null;
+            var decoder = new Decoder(() => audio);
+            var analyzer = new FlowAnalyzer(file, decoder);
+            Assert.False(analyzer.Cached(track)!.IsCurrent);
+            Assert.False(analyzer.Wants(track, track.Id, isOpen: false));
+            Assert.True(analyzer.Wants(track, track.Id, isOpen: true));
+            Assert.False(analyzer.Wants(unclear, unclear.Id, isOpen: true));
+            Assert.True(analyzer.Wants(track with { ProviderID = "new" }, "youtubeMusic:new", isOpen: false));
+            // A list asks for nothing more.
+            Assert.Same(analyzer.Cached(track), await analyzer.InfoAsync(track));
+            Assert.Equal(0, decoder.Asked);
+            // It couldn't be measured now: the old beat stays, and it isn't tried again and again.
+            Assert.Equal(0.5, (await analyzer.InfoAsync(track, detailed: true))!.Intro!.FirstBeat);
+            Assert.Equal(1, decoder.Asked);
+            Assert.False(analyzer.Wants(track, track.Id, isOpen: true));
+            // Another device's newer one counts before this one's own, an older one doesn't.
+            var theirs = old with { Intro = old.Intro with { FirstBeat = 0.25 } };
+            analyzer.Others = _ => theirs;
+            Assert.Equal(0.5, analyzer.Cached(track)!.Intro!.FirstBeat);
+            theirs = theirs with { Analyzer = BeatAnalyzer.Version };
+            Assert.Equal(0.25, analyzer.Cached(track)!.Intro!.FirstBeat);
+            // Measured now: as this version does it, and done.
+            audio = new FlowAudio.Whole(FlowTests.Drums(124, 70));
+            var again = new FlowAnalyzer(file, decoder) { SaveDelay = TimeSpan.FromMilliseconds(10) };
+            Assert.Equal(124, (await again.InfoAsync(track, detailed: true))!.Intro!.Bpm, 0.3);
+            Assert.Equal(BeatAnalyzer.Version, again.Cached(track)!.Analyzer);
+            Assert.False(again.Wants(track, track.Id, isOpen: true));
+            await again.InfoAsync(track, detailed: true);
+            Assert.Equal(2, decoder.Asked);
+            for (var i = 0; i < 100 && new FlowAnalyzer(file, null).Cached(track)?.IsCurrent != true; i++) await Task.Delay(20);
+            Assert.True(new FlowAnalyzer(file, null).Cached(track)!.IsCurrent);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
 }

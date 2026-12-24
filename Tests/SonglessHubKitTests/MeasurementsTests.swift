@@ -35,14 +35,16 @@ struct MeasurementsTests {
                 grid?.values.map { GridRecord(bpm: $0.bpm, firstBeat: $0.firstBeat, barPhase: $0.barPhase, confidence: $0.confidence, energy: $0.energy, bands: $0.bands,
                                                chroma: $0.chroma, barSure: $0.barSure) }
             }
-            let written = BeatsRecord(by: record.by, intro: again(record.intro), tail: again(record.tail), lead: record.lead ?? 0, length: record.length)
+            let written = BeatsRecord(by: record.by, intro: again(record.intro), tail: again(record.tail), lead: record.lead ?? 0, length: record.length,
+                                      analyzer: record.analyzer)
             #expect(try HubJSON.from(written) == one.json, "\(one.name)")
         }
     }
 
     @Test func theAppsFindOutHowFarApartTheyAre() throws {
         func song(_ pair: [Double], _ at: Int, _ by: String) -> BeatsRecord {
-            BeatsRecord(by: by, intro: GridRecord(bpm: pair[at + 2], firstBeat: pair[at], barPhase: 0, confidence: pair[4], energy: []), tail: nil, lead: 0, length: nil)
+            BeatsRecord(by: by, intro: GridRecord(bpm: pair[at + 2], firstBeat: pair[at], barPhase: 0, confidence: pair[4], energy: []), tail: nil, lead: 0, length: nil,
+                        analyzer: pair.count > 5 && pair[at + 5] > 0 ? Int(pair[at + 5]) : nil)
         }
         for one in try Self.cases().offsets {
             let offsets = BeatOffsets.between(one.pairs.map { (song($0, 0, Measured.windows), song($0, 1, Measured.iPhone)) })
@@ -95,8 +97,9 @@ struct MeasurementsTests {
             _ = store.adopt(hub: "hub", seen: 0)
         }
 
-        func measure(_ id: String, _ first: Double) {
-            let record = BeatsRecord(by: kind, intro: GridRecord(bpm: 120, firstBeat: first, barPhase: 0, confidence: 0.8, energy: [0.1, 0.2]), tail: nil, lead: 0.3, length: 200)
+        func measure(_ id: String, _ first: Double, analyzer: Int? = nil) {
+            let record = BeatsRecord(by: kind, intro: GridRecord(bpm: 120, firstBeat: first, barPhase: 0, confidence: 0.8, energy: [0.1, 0.2]), tail: nil, lead: 0.3, length: 200,
+                                     analyzer: analyzer)
             own.beats[id] = record
             sharing.share(id, beats: record, silence: nil)
         }
@@ -131,6 +134,27 @@ struct MeasurementsTests {
         phone.measure("youtubeMusic:new", 0.7)
         tablet.store.apply(phone.store.pending(hubNow: Self.now, limit: .max, bulk: true))
         #expect(tablet.sharing.beats(of: "youtubeMusic:new")?.intro?.firstBeat == 0.7)
+    }
+
+    /// A beat found by a newer analyzer takes the place of an older one's, never the other way round, and until then the
+    /// older one is used.
+    @Test func aNewerAnalyzersBeatTakesTheOldOnesPlace() {
+        let (old, phone) = (Device(Measured.iPhone), Device(Measured.iPhone)), id = "youtubeMusic:a"
+        func send(_ from: Device, _ to: Device) {
+            let records = from.store.pending(hubNow: Self.now, limit: .max, bulk: true)
+            to.store.apply(records)
+            from.store.sent(records)
+        }
+        old.measure(id, 0.5)
+        send(old, phone)
+        #expect(phone.sharing.beats(of: id)?.intro?.firstBeat == 0.5)
+        phone.measure(id, 0.75, analyzer: 3)
+        #expect(phone.sharing.beats(of: id)?.analyzer == 3)
+        #expect(phone.store.hasBulk)
+        send(phone, old)
+        #expect(old.sharing.beats(of: id)?.intro?.firstBeat == 0.75)
+        old.measure(id, 0.5)
+        #expect(old.store[.beats][id]?.intro?.firstBeat == 0.75)
     }
 
     @Test func nothingIsSharedFromAPrivateSession() {

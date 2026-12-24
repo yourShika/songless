@@ -310,6 +310,9 @@ struct FlowExperimentalTests {
         #expect(round(basis) == "6")
         repeats.wentOn(from: nil, to: "s")
         #expect(round(basis) == "7")
+        // Measured by a newer analyzer since: planned once more, and kept.
+        info.analyzer = BeatAnalyzer.version
+        #expect(round(basis) == "8" && round(basis) == "8")
         // Not measured: nothing to keep.
         var empty = RepeatPlan(), tries = 0
         for _ in 0..<2 {
