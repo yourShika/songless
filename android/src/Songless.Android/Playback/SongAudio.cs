@@ -43,7 +43,9 @@ public sealed class SongAudio : ISongAudio
     public unsafe float[] Decode(double from, double? to, CancellationToken ct, bool exact = false)
     {
         using var extractor = new MediaExtractor();
-        using var source = _http is null ? null : new StreamData(_http.Clone());
+        // Not disposed here: the system closes it, from its own thread and now and then only after the extractor was let go. A
+        // call to one that is disposed ends the app.
+        var source = _http is null ? null : new StreamData(_http.Clone());
         if (source is null) extractor.SetDataSource(_stream.Url.LocalPath);
         else extractor.SetDataSource(source);
         MediaFormat? format = null;
