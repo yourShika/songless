@@ -186,7 +186,9 @@ private extension InnerTubeClient {
         } catch {
             #expect(LoadFailures.isFinal(error))
         }
-        // Not asked of a song that stands in for none, an official one, and the one the listener chose.
+        // Not asked of a song that stands in for none, an official one, the match of one of the listener's files, and the one
+        // the listener chose.
+        _ = try await resolver.resolveStream(for: upload(for: Track(providerID: "0a", provider: .local, title: "Quiet Harbour")))
         _ = try await resolver.resolveStream(for: upload(for: nil))
         _ = try await resolver.resolveStream(for: upload(for: song, kind: "MUSIC_VIDEO_TYPE_ATV"))
         StandInChoices.set(upload(for: song), for: song.id)

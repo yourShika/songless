@@ -25,7 +25,7 @@ extension AppModel {
     /// play, the same recording first.
     func standInVersions(for playing: Track) async throws -> [Track] {
         guard let youtube else { return [] }
-        let copies = try await youtube.standInVersions(for: playing)
+        let copies = try await youtube.standInVersions(for: player.song(for: playing))
         // The song itself can't play here.
         return playing.extra["substituteFor"] == nil ? copies.filter { $0.id != playing.id } : copies
     }
@@ -57,14 +57,14 @@ extension AppModel {
     func chooseStandIn(_ copy: Track?, for playing: Track) async {
         guard let song = playing.extra["substituteFor"] else { return }
         StandInChoices.set(copy, for: song)
-        let next: Track?
+        let next: Track?, own = player.song(for: playing)
         if let copy {
             next = StandInMatch.standIn(copy, for: playing)
-        } else if playsFrom(playing.chosen) != nil {
+        } else if playsFrom(own) != nil {
             // Where the setting has it play from (SoundCloud as the Main Service).
-            next = (try? await copyElsewhere(of: playing.chosen)) ?? nil
+            next = (try? await copyElsewhere(of: own)) ?? nil
         } else if let youtube {
-            next = await youtube.matchSong(playing.chosen)
+            next = await youtube.matchSong(own)
         } else {
             next = nil
         }
@@ -113,7 +113,7 @@ extension AppModel {
             if next.provider == .local { return elsewhere ? try await self.matchCopy(for: next, self.match(of: next)) : nil }
             guard elsewhere || (self.songSources.hasFallback(.spotify) && next.provider == .spotify && current.extra["substituteFrom"] == ProviderID.spotify.rawValue)
             else { return nil }
-            if let song = self.downloads.song(next), song.source != nil { return song.playableTrack }
+            if let saved = self.savedCopy(of: next) { return saved }
             guard let youtube = self.youtube else { return nil }
             if self.downloads.isOffline {
                 // Nobody could be asked: that isn't "no copy", and it is asked again.
@@ -184,7 +184,7 @@ extension AppModel {
         // One of the listener's files: its match or nothing, nobody is asked for a song like it.
         if track.provider == .local { return try await substituteOwn(track, error) }
         // A downloaded copy plays at once, without a search (and offline).
-        if let song = downloads.song(track), song.source != nil, track.extra["substituteFor"] == nil { return song.playableTrack }
+        if track.extra["substituteFor"] == nil, let saved = savedCopy(of: track) { return saved }
         // Asked for in the settings: the copy simply plays.
         if error is PlaysElsewhereError { return try await copyElsewhere(of: track) }
         // The one the listener chose for this song, whatever the settings say.
@@ -196,6 +196,21 @@ extension AppModel {
         case .spotify: return try await youtube?.findSong(track)
         case .local: return nil
         }
+    }
+
+    /// The downloaded copy that plays in place of `song`: nil when the listener picked another version since, which can be reached.
+    private func savedCopy(of song: Track) -> Track? {
+        guard let saved = downloads.song(song), saved.source != nil,
+              !saved.makesWay(for: chosenCopy(of: song), online: downloads.isOnline) else { return nil }
+        return saved.playableTrack
+    }
+
+    /// What is on this iPhone for the match of one of the listener's files: its download, or the version of it they picked since,
+    /// while that can be reached.
+    func savedMatch(_ match: Track) -> Track? {
+        guard let saved = downloads.song(match) else { return nil }
+        if saved.source != nil, let chosen = chosenCopy(of: match), saved.makesWay(for: chosen, online: downloads.isOnline) { return chosen }
+        return saved.playableTrack
     }
 
     private func chosenCopy(of song: Track) -> Track? {

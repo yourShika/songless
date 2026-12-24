@@ -11,6 +11,7 @@ public sealed partial class AppServices
     /// same recording first. In demo runs, the sample catalog's.</summary>
     public async Task<List<Track>> StandInVersionsAsync(Track playing)
     {
+        playing = Player.SongFor(playing);
         if (YouTube is { } youtube) return await youtube.StandInVersionsAsync(playing);
         var query = string.Join(' ', new[] { playing.Artists.FirstOrDefault()?.Name, playing.Title }.Where(s => !string.IsNullOrEmpty(s)));
         var results = await ProviderFor(ProviderId.YouTubeMusic).SearchAsync(query, SearchScope.Songs);
@@ -39,10 +40,11 @@ public sealed partial class AppServices
         if (!playing.Extra.TryGetValue("substituteFor", out var song)) return;
         StandInChoices.Set(copy, song);
         Track? next;
+        var own = Player.SongFor(playing);
         if (copy is not null) next = OpenMusic.Core.Library.StandIns.StandIn(copy, playing);
         // Where the setting has it play from (SoundCloud as the Main Service).
-        else if (PlaysFrom(playing.Chosen()) is { } from) next = await CopyOrNoneAsync(playing.Chosen(), from);
-        else if (YouTube is { } youtube) next = await youtube.MatchSongAsync(playing.Chosen(), refused: Player.RefusedCopies);
+        else if (PlaysFrom(own) is { } from) next = await CopyOrNoneAsync(own, from);
+        else if (YouTube is { } youtube) next = await youtube.MatchSongAsync(own, refused: Player.RefusedCopies);
         else next = (await StandInVersionsAsync(playing)).FirstOrDefault() is { } first ? OpenMusic.Core.Library.StandIns.StandIn(first, playing) : null;
         if (next is null || next.ProviderID == playing.ProviderID || Player.Current?.Id != playing.Id) return;
         var sameCut = Math.Abs((next.Duration ?? 0) - (playing.Duration ?? 0)) <= 3;

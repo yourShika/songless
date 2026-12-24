@@ -202,7 +202,7 @@ public actor YouTubeStreamResolver: StreamResolver, DownloadPlanning {
 
     /// Somebody's upload that stands in for a song may only say in the text under it that it is another recording ("8D
     /// Audio"). The player's answer holds that text, so nothing more is asked for. The song has no copy there then, unless the
-    /// listener chose this one.
+    /// listener chose this one, or it is the match of one of their files.
     private func checkText(of track: Track) async throws {
         let videoId = track.providerID
         guard StandInRules.isUserUpload(track) else { return }
@@ -213,7 +213,7 @@ public actor YouTubeStreamResolver: StreamResolver, DownloadPlanning {
             texts[videoId] = String(text.prefix(1000))
             break
         }
-        guard let song = track.extra["substituteFor"], StandInChoices.choice(for: song)?.providerID != videoId,
+        guard let song = track.extra["substituteFor"], !OwnShare.isOwnOrFor(track), StandInChoices.choice(for: song)?.providerID != videoId,
               let text = texts[videoId], StandInRules.isAnother(track, description: text) else { return }
         diag("youtube", "\(videoId) is another recording, as the text under it says")
         // Nor from the stream kept for the next launch, when the text isn't known.

@@ -87,6 +87,8 @@ import Testing
         for c in files.standIns {
             let song = try #require(library.song(c.song))
             #expect(OwnShare.standIn(song.track, song.link) == c.standIn, "\(c.song)")
+            // It has a match, not versions: Now Playing doesn't offer to look for some.
+            #expect(!StandInMatch.hasVersions(OwnShare.standIn(song.track, song.link)), "\(c.song)")
             let shared = OwnShare.shared(song.link)
             #expect(shared?.id == c.shared?.id && shared?.title == c.shared?.title && shared?.artwork?.webURL(minPixels: 600) == c.shared?.artwork, "\(c.song)")
         }

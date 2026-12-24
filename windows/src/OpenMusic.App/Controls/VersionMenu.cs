@@ -58,11 +58,11 @@ internal static class VersionMenu
             menu.Items.Add(automatic);
         }
         if (copies.Count == 0) menu.Items.Add(Line(Strings.T("No other versions found.")));
-        var number = 0;
+        var (number, own) = (0, App.Services.Player.SongFor(song));
         foreach (var copy in copies)
         {
             var length = copy.Duration is { } d ? TimeSpan.FromSeconds(Math.Round(d)).ToString(d >= 3600 ? @"h\:mm\:ss" : @"m\:ss") : null;
-            string Words(int title, int artists) => string.Join(" · ", new[] { Short(copy.Title, title), StandIns.VersionLabel(copy), length, Short(copy.ArtistLine, artists) }.Where(s => !string.IsNullOrEmpty(s)));
+            string Words(int title, int artists) => string.Join(" · ", new[] { Short(copy.Title, title), StandIns.VersionLabel(copy, own), length, Short(copy.ArtistLine, artists) }.Where(s => !string.IsNullOrEmpty(s)));
             // Which version and how long stay in sight: a menu's line doesn't wrap, and uploads have long titles.
             var (words, all) = (Words(48, 32), Words(int.MaxValue, int.MaxValue));
             var item = new ToggleMenuFlyoutItem { Text = words, IsChecked = copy.Id == chosenId };

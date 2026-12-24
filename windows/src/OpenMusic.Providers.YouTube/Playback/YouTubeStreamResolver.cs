@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using OpenMusic.Core;
+using OpenMusic.Core.Library;
 using OpenMusic.Core.Support;
 using OpenMusic.Providers.YouTube.InnerTube;
 
@@ -85,8 +86,8 @@ public sealed class YouTubeStreamResolver : IStreamResolver
     {
         var resolution = await ResolveAsync(track.ProviderID, forceRefresh, ct).ConfigureAwait(false);
         // Somebody's upload found as a stand-in may say only in its text that it is an 8D edit: another recording is no
-        // stand-in. What the listener chose plays as it is.
-        if (track.Extra.ContainsKey("substituteFor") && StandInRules.IsUpload(track) && IsChosen?.Invoke(track) != true
+        // stand-in. What the listener chose plays as it is, and so does the match of one of their files.
+        if (track.Extra.ContainsKey("substituteFor") && !OwnShare.IsOwnOrFor(track) && StandInRules.IsUpload(track) && IsChosen?.Invoke(track) != true
             && StandInRules.SaysAnother(resolution.Description, track))
             throw ProviderException.Unplayable("this upload says it is another version of the song.");
         return resolution.Stream;

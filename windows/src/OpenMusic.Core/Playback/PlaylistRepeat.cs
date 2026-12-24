@@ -120,11 +120,13 @@ public sealed partial class PlayerController
     }
 
     /// <summary>Shuffle turned on in the middle of a playlist mixes only what follows. Before the queue starts over, the
-    /// songs before that, still in the list's order, are mixed too.</summary>
+    /// songs before that, still in the list's order, are mixed too. The one right before the current one stays there:
+    /// Previous goes to the song just heard.</summary>
     private bool MixPlayedPart(List<QueueEntry> queue, int end)
     {
         if (!_shuffleEnabled || _originalRank is not { } ranks) return false;
-        var places = Enumerable.Range(0, end).Where(i => PlaylistRepeat.PartOf(queue[i]) == PlaylistRepeat.Part.Playlist).ToList();
+        var heard = queue.FindLastIndex(Math.Max(0, end - 1), Math.Max(0, end), e => !IsPassedOver(e.Uid));
+        var places = Enumerable.Range(0, end).Where(i => i != heard && PlaylistRepeat.PartOf(queue[i]) == PlaylistRepeat.Part.Playlist).ToList();
         int InOrder() => PlaylistRepeat.LeadingInOrder([.. places.Select(i => ranks.GetValueOrDefault(queue[i].Uid, -1))]);
         var count = InOrder();
         if (count == 0) return false;

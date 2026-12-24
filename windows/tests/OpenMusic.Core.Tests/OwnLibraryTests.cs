@@ -130,7 +130,10 @@ public sealed class OwnLibraryTests : IDisposable
             {
                 ["id"] = shared.Id, ["title"] = shared.Title, ["artwork"] = shared.Artwork?.WebUrl(600)?.OriginalString,
             }));
-            if (copy is not null) Assert.True(OwnShare.IsOwnOrFor(copy));
+            if (copy is null) continue;
+            Assert.True(OwnShare.IsOwnOrFor(copy));
+            // It has a match, not versions: Now Playing doesn't offer to look for some.
+            Assert.False(StandIns.HasVersions(copy));
         }
     }
 

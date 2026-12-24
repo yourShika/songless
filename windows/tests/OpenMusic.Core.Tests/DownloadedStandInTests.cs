@@ -55,6 +55,18 @@ public sealed class DownloadedStandInTests : IDisposable
         Assert.Equal(0, queue.Enqueue([StandIn with { Extra = new Dictionary<string, string> { ["substituteFor"] = "someday:1" } }]));
     }
 
+    /// <summary>Another version was picked since the copy was saved: that one plays with a connection, the saved one without. (Swift:
+    /// StandInTests.swift, the same cases.)</summary>
+    [Fact]
+    public void TheVersionPickedSincePlaysInsteadOfTheSavedOne()
+    {
+        var saved = new DownloadedSong { Track = Original, Source = StandIn, File = "a.m4a" };
+        Assert.True(saved.MakesWayFor(StandIn with { ProviderID = "yt2" }, online: true));
+        Assert.False(saved.MakesWayFor(StandIn with { ProviderID = "yt2" }, online: false));
+        Assert.False(saved.MakesWayFor(StandIn, online: true));
+        Assert.False(saved.MakesWayFor(null, online: true));
+    }
+
     [Fact]
     public void TheCopyIsStillKnownAfterARestart()
     {

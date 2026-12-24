@@ -856,6 +856,28 @@ public class StandInAheadTests
         Assert.Equal([null, null, null, song.Id, null], player.Queue.Select(e => e.PlaysFor?.Id));
     });
 
+    /// <summary>A queue saved before entries kept the song they play for: the song that gets its place back from an 8D edit
+    /// still finds its own recording, else it is passed over in every round.</summary>
+    [Fact]
+    public void ASongThatGotItsPlaceBackFindsItsCopy()
+    {
+        var saved = new Track
+        {
+            ProviderID = "wrong", Provider = ProviderId.YouTubeMusic, Title = "Made Up Song", Artists = [new ArtistRef(null, "Some Uploader")], Duration = 204,
+            Extra = new Dictionary<string, string> { ["substituteFor"] = "spotify:s2", ["substituteFrom"] = "spotify", ["substituteTitle"] = "Some Artist - Made Up Song (8D Audio)" },
+        };
+        var player = new PlayerController(new ManualScheduler());
+        var song = Assert.Single(player.WithoutWrongCopies([new QueueEntry { Track = saved }])).Track;
+        Assert.Equal("spotify:s2", song.Id);
+        var original = new Track
+        {
+            ProviderID = "right", Provider = ProviderId.YouTubeMusic, Title = "Made Up Song", Artists = [new ArtistRef(null, "Some Artist")], Duration = 201,
+            Extra = new Dictionary<string, string> { ["kind"] = "song" },
+        };
+        Assert.Equal(original, StandInRules.Best([original], song with { Artists = [new ArtistRef(null, "Some Artist")] })); // the hit itself is fine
+        Assert.Equal(original, StandInRules.Best([original], song));
+    }
+
     [Fact]
     public void ADownloadOfAnotherVersionIsntPlayed()
     {
@@ -889,8 +911,8 @@ public class StandInAheadTests
             Assert.NotNull(store.PlayableFile(wrong.Track));
 
             // Now Playing says which version a download plays.
-            Assert.Equal("8D", StandIns.VersionLabel(chosen.PlayableTrack));
-            Assert.Equal("Slowed", StandIns.VersionLabel(marked.PlayableTrack));
+            Assert.Equal("8D", StandIns.VersionLabel(chosen.PlayableTrack, chosen.Track));
+            Assert.Equal("Slowed", StandIns.VersionLabel(marked.PlayableTrack, marked.Track));
         }
         finally
         {

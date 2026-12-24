@@ -61,7 +61,7 @@ public sealed class SuggestionBlocks
     /// record's id.</summary>
     internal static string? ArtistKey(string name)
     {
-        var normal = SongMatching.Normalize(name);
+        var normal = SongMatching.SavedName(name);
         var key = normal.Length == 0 ? name.Trim().ToLowerInvariant() : normal;
         return key.Length == 0 ? null : key.Length <= 60 ? key : key[..60];
     }

@@ -54,8 +54,9 @@ extension StandInMatch {
                      isPlayable: true, extra: extra)
     }
 
-    /// The song `copy` stands in for, as far as the copy tells: its title and cover, and the artists the title names (those it
-    /// lists are the copy's own). Nil for a song that stands in for none.
+    /// The song `copy` stands in for, as far as the copy tells: its title and cover, and the artists the titles name (those it
+    /// lists are the copy's own). Its artists and length are the copy's only when that is the artist's own song of the same
+    /// kind. Nil for a song that stands in for none.
     public static func original(of copy: Track) -> Track? {
         guard copy.extra["substituteFor"] != nil else { return nil }
         var song = copy.chosen
@@ -65,22 +66,24 @@ extension StandInMatch {
             let name = SongMatching.words(SongMatching.Upload.fold(artist.name))
             return !name.isEmpty && SongMatching.contains(title, name)
         }
+        if song.artists.isEmpty, let artist = StandInRules.artist(in: copy, of: song.title) { song.artists = [ArtistRef(name: artist)] }
         song.album = nil
         song.duration = nil
-        return song
+        return StandInRules.isUpload(copy) || StandInRules.isAnotherKind(copy, song) ? song : copy.chosen
     }
 
     /// The words on Now Playing's version mark for a stand-in: the versions of the copy that plays ("Live", "Remix"), as its
     /// title, its channel or its album say; nil for none (the original recording).
-    public static func versionLabel(_ standIn: Track) -> String? {
-        let versions = StandInRules.versions(standIn)
-        guard !versions.isEmpty else { return nil }
-        return versions.sorted { $0.rawValue < $1.rawValue }.map(\.label).joined(separator: " · ")
+    /// - Parameter song: The song it plays for (`PlayerController.song(for:)`), whose own names don't count.
+    public static func versionLabel(_ standIn: Track, for song: Track) -> String? {
+        let labels = StandInRules.labels(standIn, for: song)
+        return labels.isEmpty ? nil : labels.joined(separator: " · ")
     }
 
-    /// Whether Now Playing shows the version mark: a copy from YouTube Music standing in for another service's song.
+    /// Whether Now Playing shows the version mark: a copy from YouTube Music standing in for another service's song. Not for one
+    /// of the listener's files: it has a match, and nothing like it is looked for.
     public static func hasVersions(_ track: Track?) -> Bool {
-        guard let track, track.provider == .youtubeMusic, track.extra["substituteFor"] != nil,
+        guard let track, track.provider == .youtubeMusic, track.extra["substituteFor"] != nil, !OwnShare.isOwnOrFor(track),
               let from = track.extra["substituteFrom"] else { return false }
         return from != ProviderID.youtubeMusic.rawValue
     }

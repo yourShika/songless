@@ -120,15 +120,24 @@ public sealed partial class DownloadCenter
         later.Start();
         // A song whose own service can't play it now (Spotify offline or without Connect) plays its saved copy. Not a song
         // saved from its own service: that file is what just failed.
+        // Nor when the listener picked another version since, which can be reached.
         var inner = services.Player.Substitute;
         services.Player.Substitute = async (track, error) =>
             center.Store.Get(DownloadStore.SongId(track)) is { Source: not null } song && center.LocalStream(track) is not null
+                && !song.MakesWayFor(services.StandInChoices.Choice(song.Id, services.Player.RefusedCopies), center.IsOnline)
                 ? song.PlayableTrack
                 : inner is null ? null : await inner(track, error);
     }
 
-    /// <summary>The download that plays for a song, unless its file is damaged or holds another version of it. Any thread.</summary>
-    internal DownloadedSong? Playing(Track track) => Usable(DownloadStore.SongId(track));
+    /// <summary>The download that plays for a song, unless its file is damaged or holds another version of it, or
+    /// <paramref name="track"/> is another one the listener picked since it was saved. Any thread.</summary>
+    internal DownloadedSong? Playing(Track track)
+    {
+        if (Usable(DownloadStore.SongId(track)) is not { } song) return null;
+        // (The choice is read from its file: only when a copy that isn't the saved one is asked for.)
+        if (track.Id == song.Id || track.Id == song.AudioId || !IsOnline) return song;
+        return _services.StandInChoices.Choice(song.Id) is { } chosen && chosen.Id == track.Id && song.MakesWayFor(chosen, IsOnline) ? null : song;
+    }
 
     private DownloadedSong? Usable(string songId) =>
         Store.Get(songId) is { } song && !_damaged.ContainsKey(songId) && !Store.HoldsAnotherVersion(songId) ? song : null;

@@ -835,7 +835,7 @@ public sealed partial class MediaPlaybackEngine
         run.ErrorAtStart = run.Error;
         run.OutgoingSource = _source;
         _active = run.SlotB;
-        (_standby, _cuedAt) = (null, null);
+        (_standby, _standbyFor, _cuedAt) = (null, null, null);
         _source = run.Standby.Source;
         _item = run.Standby.Item;
         var (finished, repeats) = (_track, _nextRepeats);

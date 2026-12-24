@@ -82,6 +82,8 @@ public sealed partial class AppModel
     private async Task<Track?> OwnCopyAsync(Track song, Track match)
     {
         var plays = Downloads.StandInFor(match);
+        // Another version of the match was picked since it was saved: that one, unless there is no connection.
+        if (plays is not null && !IsOffline && Choices.Choice(match.Id, Player.RefusedCopies) is { } picked && picked.Id != plays.Id) plays = StandIns.StandIn(picked, match);
         if (plays is null && !Downloads.PlaysOffline(match))
         {
             if (PlaysFrom(match) is { } from) plays = await CopyElsewhereAsync(match, from);
@@ -130,6 +132,12 @@ public sealed partial class AppModel
     private void TellOwnFailure(OpenMusic.Core.PlayerController.LoadFailure failure)
     {
         var own = OwnOf(failure.Track)!;
+        // Its match couldn't be reached: neither the file nor the match is why.
+        if (failure.IsNetwork && !YouTubeBotCheck.IsBotCheck(failure.Message) && !Own.IsLost(own))
+        {
+            Show(L.F(failure.Skipped ? "Skipped %@: %@" : "Couldn't play %@: %@", own.DisplayTitle, WhyNot(failure)), "wifi.slash");
+            return;
+        }
         // It may be the next song: which one is said.
         if (failure.Skipped) Show(L.F("Skipped %@: %@", own.DisplayTitle, Own.WhyNot(own)), "nosign", L.T("Change Match…"), () => ChangeMatch(own));
         else if (Own.IsLost(own)) TellLost(own);

@@ -1677,7 +1677,9 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         try
         {
             if (_sync is not null && (engine is not ITimedPlaybackEngine || !track.IsPlayable)) throw new NotTimedException($"{track.Provider.DisplayName()} can't play in sync.");
-            if ((KnownOffline || StaysOffline?.Invoke() == true) && !CanPlayOffline(track)) throw ProviderException.Network("No internet connection.");
+            // (The engine may be in it already: Flow and gapless go into the next song by themselves.)
+            var isIn = startAt <= 0 && engine.HandedOffTrackId == track.Id;
+            if ((KnownOffline || StaysOffline?.Invoke() == true) && !isIn && !CanPlayOffline(track)) throw ProviderException.Network("No internet connection.");
             await engine.LoadAsync(track, StartFor(engine, track, startAt), autoplay, ct);
             if (token != _loadToken) return;
             _isLoading = false;

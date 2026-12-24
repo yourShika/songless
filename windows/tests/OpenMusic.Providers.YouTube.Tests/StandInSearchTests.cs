@@ -153,6 +153,20 @@ public class StandInSearchTests : IDisposable
         Assert.Equal((1, true), (Searches(handler), YouTubeBotCheck.IsPaused));
     }
 
+    /// <summary>The version picker, opened while an 8D copy plays, searches the song, not that copy.</summary>
+    [Fact]
+    public async Task ThePickerSearchesTheSongNotTheCopyThatPlays()
+    {
+        var (provider, handler) = Make();
+        using var _ = provider;
+        var song = Song("Made Up Song", "Some Artist", 200);
+        var edit = Song("Made Up Song (8D Audio)", "Some Artist", 200, ProviderId.YouTubeMusic) with { ProviderID = "vid8" };
+        await provider.StandInVersionsAsync(StandIns.StandIn(edit, song));
+        var searched = handler.Seen.Where(r => r.Url.AbsolutePath.EndsWith("/search", StringComparison.Ordinal)).Select(r => r.Json!["query"]!.GetValue<string>()).ToList();
+        Assert.NotEmpty(searched);
+        Assert.All(searched, q => Assert.DoesNotContain("8D", q, StringComparison.OrdinalIgnoreCase));
+    }
+
     static Track Copy(string type) => Song("Made Up Song", "Some Channel", 321, ProviderId.YouTubeMusic) with
     {
         ProviderID = "vid1", Extra = new Dictionary<string, string> { ["substituteFor"] = "spotify:s1", ["substituteFrom"] = "spotify", ["substituteTitle"] = "Made Up Song", ["musicVideoType"] = type },
@@ -182,6 +196,8 @@ public class StandInSearchTests : IDisposable
         else Assert.NotNull(await resolver.ResolveStreamAsync(copy));
         // Played as itself, or chosen by the listener: it is what they want.
         Assert.NotNull(await resolver.ResolveStreamAsync(copy with { Extra = new Dictionary<string, string> { ["musicVideoType"] = type } }));
+        // The match of one of the listener's files plays as it is, too.
+        Assert.NotNull(await resolver.ResolveStreamAsync(copy with { Extra = new Dictionary<string, string>(copy.Extra) { ["substituteFor"] = "local:0a", ["substituteFrom"] = "local" } }));
         resolver.IsChosen = track => track.Id == copy.Id;
         Assert.NotNull(await resolver.ResolveStreamAsync(copy));
         // Its text came with the stream: one question in all.

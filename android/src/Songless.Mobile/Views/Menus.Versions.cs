@@ -16,10 +16,11 @@ public static partial class Menus
             var copies = (await Model.StandInVersionsAsync(song)).Where(c => c.Id != SongKey.Of(song)).ToList();
             if (Model.HasStandInChoice(song)) lines.Add(new(L.T("Automatic"), "wand.and.stars", () => _ = Model.ChooseStandInAsync(null, song)));
             if (copies.Count == 0) lines.Add(new(L.T("No other versions found."), IsHeader: true));
+            var own = Model.Player.SongFor(song);
             foreach (var copy in copies)
             {
                 var length = copy.Duration is { } d ? TimeSpan.FromSeconds(Math.Round(d)).ToString(d >= 3600 ? @"h\:mm\:ss" : @"m\:ss") : null;
-                lines.Add(new(string.Join(" · ", new[] { copy.Title, StandIns.VersionLabel(copy), length, copy.ArtistLine }.Where(s => !string.IsNullOrEmpty(s))), null,
+                lines.Add(new(string.Join(" · ", new[] { copy.Title, StandIns.VersionLabel(copy, own), length, copy.ArtistLine }.Where(s => !string.IsNullOrEmpty(s))), null,
                     () => _ = Model.ChooseStandInAsync(copy, song), Checked: copy.Id == song.Id));
             }
         }

@@ -59,8 +59,9 @@ public sealed partial class AppServices
     private void Skipped(PlayerController.LoadFailure failure)
     {
         var text = Strings.F(failure.Skipped ? "Skipped {0}: {1}" : "Couldn't play {0}: {1}", failure.Track.DisplayTitle, Reason(failure));
-        // A file has a match, not versions.
-        if (failure is { Entry: not null, Track.IsOwn: true }) Notice(text, InfoBarSeverity.Informational, Strings.T("Change Match…"), () => _ = Pages.OwnMatchDialog.ShowAsync(failure.Track));
+        // A file has a match, not versions, and without a connection another match wouldn't help.
+        if (failure is { Track.IsOwn: true, IsNetwork: true }) Notice(text, InfoBarSeverity.Informational);
+        else if (failure is { Entry: not null, Track.IsOwn: true }) Notice(text, InfoBarSeverity.Informational, Strings.T("Change Match…"), () => _ = Pages.OwnMatchDialog.ShowAsync(failure.Track));
         else if (failure.Entry is null || !CantPlay(failure.Error)) Notice(text, InfoBarSeverity.Informational);
         else Notice(text, InfoBarSeverity.Informational, Strings.T("Choose Another Version"), () => ShellPage.Current?.ChooseVersion(failure.Track));
     }

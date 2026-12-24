@@ -456,10 +456,26 @@ internal static class DownloadChecks
             back();
             for (var i = 0; i < 100 && downloads.PendingCount > 0; i++) pump(0.05);
             if (downloads.Get("spotify:sample1") is not { } song) return "it isn't saved as the song it stands in for";
-            return song.Source?.Id == copy.Id ? null : $"saved from {song.Source?.Id ?? "the song itself"}";
+            if (song.Source?.Id != copy.Id) return $"saved from {song.Source?.Id ?? "the song itself"}";
+            // It is the match of a file that isn't here: the saved copy plays, or the version of it that was picked since.
+            var file = new Track { Provider = ProviderId.Local, ProviderID = new string('0', 40), Title = "Testton", Artists = [new ArtistRef(null, "Testkünstler")], Extra = new Dictionary<string, string> { [OwnShare.LinkKey] = song.Id } };
+            string? Plays()
+            {
+                var asked = model.Player.Substitute!(file, ProviderException.Unplayable("the file is gone"));
+                for (var i = 0; i < 100 && !asked.IsCompleted; i++) pump(0.02);
+                return asked.IsCompletedSuccessfully ? asked.Result?.Id : null;
+            }
+            if (Plays() is var first && first != copy.Id) return $"a file's match plays from {first}, not from its download";
+            var picked = Songs("picked", 1)[0];
+            model.Choices.Set(picked, song.Id);
+            if (Plays() is var then && then != picked.Id) return $"a file's match plays from {then}, not the version picked for it";
+            downloads.ForceOffline(true);
+            return Plays() is var without && without == copy.Id ? null : $"without a connection a file's match plays from {without}, not from its download";
         }
         finally
         {
+            downloads.ForceOffline(null);
+            model.Choices.Set(null, "spotify:sample1");
             downloads.RemoveAll();
             downloads.Flush();
         }

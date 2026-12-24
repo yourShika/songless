@@ -5597,6 +5597,22 @@
   "date": "2026-12-24",
   "kind": "feature",
   "commit": "",
-  "text": "Flow Experimental (Beta), transitions anywhere in both songs, a Main Service so a song shows once; songs meet on the beat in more kinds of files"
+  "text": "Flow Experimental (Beta), transitions anywhere in both songs, a Main Service so a song shows once; songs meet on the beat in more kinds of files; songs that can't play no longer hold up Flow, and a repeated playlist plays only its songs"
+ },
+ {
+  "app": "windows",
+  "version": "1.177.01",
+  "date": "2026-12-24",
+  "kind": "fix",
+  "commit": "",
+  "text": "A next song that can't play is replaced or passed ahead of time, so Flow no longer hangs; no 8D or slowed copy for the original; a repeated playlist plays only its songs; no silence after a transition"
+ },
+ {
+  "app": "ios",
+  "version": "1.185.01",
+  "date": "2026-12-24",
+  "kind": "fix",
+  "commit": "",
+  "text": "A next song that can't play is replaced or passed ahead of time, so Flow no longer hangs; no 8D or slowed copy for the original; a repeated playlist plays only its songs; no silence after a transition"
  }
 ]

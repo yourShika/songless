@@ -25,6 +25,19 @@
       ],
       "versions": [
         {
+          "version": "1.185.01",
+          "buildVersion": "211",
+          "date": "2026-12-24",
+          "downloadURL": "https://github.com/yourShika/songless/releases/download/ios-v1.185.01/Songless-1.185.01.ipa",
+          "size": 13175349,
+          "minOSVersion": "26.0",
+          "localizedDescription": "Songs that can't play no longer hold up Flow, and a playlist on repeat keeps to its own songs. Goes with Songless for Windows 1.177.01 and Android 1.51.00.\n\n• Flow no longer hangs when the next song can't play: Songless finds out ahead of time and takes a copy from YouTube Music or passes the song, with a transition\n• 8D, slowed, nightcore, karaoke and cover versions are recognised far better and no longer stand in for the original\n• Repeat with a playlist plays only its songs, also when you switch Repeat or Shuffle on later\n• Previous goes back past songs that can't play\n• No more pause a few seconds after a transition\n• Choose Another Version counts even when another version is downloaded\n• Everything about songs that can't play is in one place in the settings",
+          "songlessNotes": {
+            "de": "Songs, die nicht spielen, halten Flow nicht mehr auf, und eine wiederholte Playlist bleibt bei ihren Songs. Passt zu Songless für Windows 1.177.01 und Android 1.51.00.\n\n• Flow bleibt nicht mehr hängen, wenn der nächste Song nicht spielt: Songless merkt das vorher und nimmt eine Kopie von YouTube Music oder den Song danach, mit Übergang\n• 8D-, Slowed-, Nightcore-, Karaoke- und Cover-Fassungen werden viel besser erkannt und ersetzen das Original nicht mehr\n• Wiederholen spielt bei einer Playlist nur deren Songs, auch wenn du Wiederholen oder Zufällig erst später einschaltest\n• „Zurück“ geht über Songs hinweg, die nicht spielen\n• Keine Pause mehr ein paar Sekunden nach einem Übergang\n• „Andere Fassung wählen“ gilt auch, wenn eine andere Fassung heruntergeladen ist\n• Alles zu Songs, die nicht spielen, steht in den Einstellungen an einer Stelle",
+            "pl": "Utwory, których nie da się odtworzyć, nie zatrzymują już Flow, a powtarzana playlista gra tylko swoje utwory. Pasuje do Songless dla Windows 1.177.01 i Androida 1.51.00.\n\n• Flow nie zawiesza się, gdy następny utwór nie działa: Songless wykrywa to wcześniej i bierze kopię z YouTube Music albo kolejny utwór, z przejściem\n• Wersje 8D, slowed, nightcore, karaoke i covery są znacznie lepiej rozpoznawane i nie zastępują już oryginału\n• Powtarzanie playlisty odtwarza tylko jej utwory, także gdy powtarzanie lub losowanie włączysz później\n• „Wstecz” pomija utwory, których nie da się odtworzyć\n• Koniec z pauzą kilka sekund po przejściu\n• Wybrana wersja działa także wtedy, gdy pobrana jest inna\n• Wszystko o utworach, których nie da się odtworzyć, jest w jednym miejscu w ustawieniach"
+          }
+        },
+        {
           "version": "1.185.00",
           "buildVersion": "210",
           "date": "2026-12-24",
