@@ -30,6 +30,7 @@ public final class SharedRecordStore {
         SharedSpec<EqualizerRecord>.setting,
         SharedSpec<BeatsRecord>.beats,
         SharedSpec<SilenceRecord>.silence,
+        SharedSpec<OwnLink>.own,
         // shared-collections:end
     ]
 
