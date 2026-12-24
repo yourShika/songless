@@ -522,8 +522,13 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
             Active.Volume = 0;
             Ramp(0, 1, 0.4, null);
         }
-        // Paused while it faded out: the bend it kept goes before it plays on.
-        if (resuming) EndKeptBend("paused");
+        if (resuming && _keptBend is { } kept)
+        {
+            // Played on before the pause's fade was over: it never stood, so nothing hides the way back to its own tempo.
+            if (Active.PlaybackSession.PlaybackState != MediaPlaybackState.Playing) EndKeptBend("paused");
+            else if (_track is { } song && Math.Abs(kept.Rate / RateOf(song) - 1) >= KeptBend && !ReferenceEquals(_returnsLater, _item))
+                KeepTempo(song, "played on within the pause's fade", 0);
+        }
         Active.Play();
         _ticker.Start();
         OnEvent?.Invoke(new PlaybackEvent.StateChanged(PlaybackState.Playing));

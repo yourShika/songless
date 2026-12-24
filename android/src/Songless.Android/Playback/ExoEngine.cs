@@ -199,9 +199,16 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
             Active.Player.Volume = 0;
             Ramp(0, 1, 0.4, null);
         }
+        // Played on before the pause's fade was over: it never stood, so nothing hid the way back to its own tempo.
+        var stillBent = resuming && Active.Player.PlayWhenReady && HeardRate is not null && _flowRun is null;
         Active.Player.PlayWhenReady = true;
         _ticker.Start();
         Raise(new PlaybackEvent.StateChanged(PlaybackState.Playing));
+        if (stillBent && _track is { } song)
+        {
+            _tempoFailed = 0;
+            KeepTempo(Active, song, "played on within the pause's fade");
+        }
         // It ended while paused (StateChanged): on with the next one now.
         if (Active.Player.PlaybackState == Ended) Over();
     }

@@ -44,9 +44,11 @@ public sealed partial class ExoEngine
     /// <summary>Self-test: how the last return went.</summary>
     internal string TempoReturnResult { get; private set; } = "none";
 
-    /// <summary>Where the song is over: at its end, or before at the place it is left at.</summary>
+    /// <summary>Where the song is over: at its end, or before at the place it is left at (chosen, or planned).</summary>
     private double? LeavesAt(Track track, double now) =>
-        _next is { } next && FlowTransition(track, next, _nextRepeats)?.OutAt / 1000.0 is { } place && place > now && !(place > Duration) ? place : Duration;
+        _next is { } next && FlowTransition(track, next, _nextRepeats)?.OutAt / 1000.0 is { } place && place > now && !(place > Duration) ? place
+            : _flowPlan is { } plan && plan.OutStart > now ? plan.OutStart
+            : Duration is { } length ? EndOf(length) : null;
 
     private void ReturnToOwnTempo(Deck deck, Track track)
     {
@@ -72,7 +74,9 @@ public sealed partial class ExoEngine
         bool Current() => _tempoReturn == run && !token.IsCancellationRequested && deck == Active && _track?.Id == track.Id && _wants && _opened;
         try
         {
-            await fresh.OpenAsync(stream, track, deck.Seconds + (TempoMeets[0] + 0.5) * bent, token);
+            // (Not for ever: until this is over the next song can't open on that player.)
+            var patience = Math.Clamp((LeavesAt(track, deck.Seconds) - deck.Seconds) / bent - 45 ?? 20, 8, 20);
+            await fresh.OpenAsync(stream, track, deck.Seconds + (TempoMeets[0] + 0.5) * bent, token).WaitAsync(TimeSpan.FromSeconds(patience), token);
             if (!Current()) return;
             ApplyTempo(fresh, track);
             // As loud as it is heard now: a song measured since it was opened would step to its new level with the player.

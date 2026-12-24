@@ -33,7 +33,7 @@ public sealed partial class MediaPlaybackEngine
     /// <summary>The time the two players drift towards each other before they meet (s).</summary>
     private const double TempoMeet = 1.2;
     /// <summary>The longest wait for it; started further apart, the second player starts again.</summary>
-    private const double TempoPatience = 4;
+    private const double LongestMeet = 4;
     private const double TempoSwap = 0.08;
     /// <summary>The second player's sound is held back by about as much at the end (s), and by this at most: what is held back
     /// is lost when the song is moved.</summary>
@@ -41,8 +41,17 @@ public sealed partial class MediaPlaybackEngine
     /// <summary>How long the second player takes from Play to sound, right after it was sent to its place: longer than a
     /// player that waited there (<see cref="_startLatency"/>), a stream only loads then. Learned from each start (s).</summary>
     private static double _returnLatency = 0.12;
-    /// <summary>When a way back that didn't work is tried again (s after the last try).</summary>
-    private static readonly double[] TempoRetries = [10, 20, 40];
+    /// <summary>With less than this left (s) no second start is made: the next song needs the other player.</summary>
+    private const double TempoLeaves = 40;
+
+    /// <summary>How long until the song is left: at its end, or where the next transition begins (s by the clock).</summary>
+    private double LeftToPlay()
+    {
+        if (Duration is not { } length) return double.PositiveInfinity;
+        var end = EndOf(length);
+        if (_flowPlan is { } plan && plan.OutStart < end) end = plan.OutStart;
+        return (end - Heard(_active)) / Active.PlaybackSession.PlaybackRate;
+    }
 
     /// <summary>The song whose way back is tried again soon: the soft Next's next song leaves it the other player.</summary>
     private MediaPlaybackItem? _returnsLater;
@@ -61,9 +70,9 @@ public sealed partial class MediaPlaybackEngine
         var (old, fresh) = (Active, Other);
         var item = _item;
         if (_streams[_active] is not { } playing || playing.TrackId != track.Id || _standby is not null
-            || Duration is { } length && length - old.PlaybackSession.Position.TotalSeconds < 15)
+            || LeftToPlay() < 15)
         {
-            KeepTempo(track, "no time or no stream for a second player", TempoRetries.Length);
+            KeepTempo(track, "no time or no stream for a second player", retry, tryAgain: false);
             return;
         }
         // (a return called off just now lets it fall, up to 1 % a second: the second player would miss it each time)
@@ -96,6 +105,11 @@ public sealed partial class MediaPlaybackEngine
             var latency = holds ? _returnLatency : _startLatency;
             for (var attempt = 1; attempt <= 5; attempt++)
             {
+                if (attempt > 1 && LeftToPlay() < TempoLeaves)
+                {
+                    Fail("the next song needs the player");
+                    return;
+                }
                 var off = holds
                     ? await JoinAsync(run, old, () => Sounding(1 - slot), fresh, slot, latency, Current, token)
                     : await MeetAsync(run, old, () => Sounding(1 - slot), fresh, RateOf(track), latency, attempt == 5, Current, token);
@@ -144,7 +158,7 @@ public sealed partial class MediaPlaybackEngine
     /// pause, a seek or the next song hides the change, and the way back is tried again while there is time for it: a step
     /// on the player that sounds would be silent.</summary>
     /// <param name="retry">How often it was tried again already.</param>
-    private void KeepTempo(Track track, string why, int retry)
+    private void KeepTempo(Track track, string why, int retry, bool tryAgain = true)
     {
         var slot = _active;
         var control = FlowHost.Control(slot);
@@ -162,21 +176,21 @@ public sealed partial class MediaPlaybackEngine
         var kept = (slot, track.Id, bent);
         _keptBend = kept;
         PitchHost.Set(slot, AdjustmentOf(track).Tempo);
-        var again = retry < TempoRetries.Length;
+        var again = tryAgain ? TempoPatience.Again(retry + 1, LeftToPlay()) : null;
         TempoReturnResult = FormattableString.Invariant($"not yet, kept at ×{bent:F4} ({why})");
-        Log.Info($"flow: back to the song's own tempo {TempoReturnResult}{(again ? FormattableString.Invariant($", again in {TempoRetries[retry]} s") : "")}");
-        if (again) _ = Later();
+        Log.Info($"flow: back to the song's own tempo {TempoReturnResult}{(again is { } s ? FormattableString.Invariant($", again in {s} s") : "")}");
+        if (again is { } wait) _ = Later(wait);
         else control.LetDelayFall();
 
-        async Task Later()
+        async Task Later(double seconds)
         {
             // (its sound stays as far behind as it is until then: one that catches up can't be met)
             control.StopDelayFall();
             var item = _returnsLater = _item;
-            await Task.Delay(TimeSpan.FromSeconds(TempoRetries[retry]));
+            await Task.Delay(TimeSpan.FromSeconds(seconds));
             if (ReferenceEquals(_returnsLater, item)) _returnsLater = null;
             if (_keptBend != kept || !ReferenceEquals(_item, item) || !_opened || !_wantsToPlay || InTime) return;
-            if (_flowRun is null && _fade is null && _standbyFor is null && Duration - Heard(slot) > 90 * bent) ReturnToOwnTempo(track, retry + 1);
+            if (_flowRun is null && _fade is null && _standbyFor is null) ReturnToOwnTempo(track, retry + 1);
             else control.LetDelayFall();
         }
     }
@@ -227,9 +241,9 @@ public sealed partial class MediaPlaybackEngine
         // Near enough for the ear, or on the way there.
         const double Near = 0.004;
         var meets = -apart / drift;
-        if (Math.Abs(apart) > Near && meets is < 0 or > TempoPatience) return last && Math.Abs(apart) < 0.02 ? (apart, late, "") : (null, late, "they would meet too late");
+        if (Math.Abs(apart) > Near && meets is < 0 or > LongestMeet) return last && Math.Abs(apart) < 0.02 ? (apart, late, "") : (null, late, "they would meet too late");
         var before = apart;
-        var limit = clock.Elapsed.TotalSeconds + TempoPatience + 0.5;
+        var limit = clock.Elapsed.TotalSeconds + LongestMeet + 0.5;
         while (Math.Abs(apart) > Near && Math.Sign(apart) == Math.Sign(before))
         {
             if (!current() || clock.Elapsed.TotalSeconds > limit) return (null, late, "they didn't meet");

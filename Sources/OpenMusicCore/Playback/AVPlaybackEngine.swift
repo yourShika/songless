@@ -545,8 +545,14 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             pauseRamp?.cancel()
             if active.player.rate == 0 { active.fade = 0; applyVolumes() }
             // (Still fading out at a transition's tempo, it goes on at that.)
-            if !active.keepsBend || active.player.rate == 0 { active.player.play() }
+            let stillBent = active.keepsBend && active.player.rate > 0
+            if !stillBent { active.player.play() }
             ramp(active, to: 1, over: 0.4)
+            if stillBent, heardRate != nil, tempoAgain == nil {
+                // It never stood, so nothing hid the way back to its own tempo.
+                tempoFailed = 0
+                keepTempo("played on within the pause's fade", tryAgain: standby?.track == nil)
+            }
         } else if !active.keepsBend || active.player.rate == 0 {
             active.player.play()
         }
@@ -2239,11 +2245,16 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         tryOwnTempo(from: bent)
     }
 
+    /// How long until the song is left: at its end, or where the next transition begins (s by the clock).
+    private var leftToPlay: TimeInterval {
+        (flowPlan?.outStart ?? effectiveEnd(of: active)).map { ($0 - currentTime) / active.pace } ?? .infinity
+    }
+
     private func tryOwnTempo(from bent: Double) {
         let slot = active
         let own = slot.tempo
         guard wantsToPlay, !inTime, !isLoading, !isRecovering, let spare = standby, let item = slot.item, let track = slot.track,
-              let stream = slot.stream, !Self.isExpired(stream), let end = effectiveEnd(of: slot), end - currentTime > 20 else {
+              let stream = slot.stream, !Self.isExpired(stream), effectiveEnd(of: slot) != nil, leftToPlay > 20 else {
             return keepTempo("no time or no stream for a second player", tryAgain: false)
         }
         standby = nil
@@ -2277,6 +2288,10 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
                 var late: [TimeInterval] = []
                 for (attempt, lead) in [1.5, 3, 4.5, 6].enumerated() {
                     guard current() else { break }
+                    guard attempt == 0 || (self?.leftToPlay ?? 0) > 40 else {
+                        why = "the next song needs the player"
+                        break
+                    }
                     let start = await self?.meet(slot, spare, bent: bent, own: own, lead: lead, sooner: TempoPatience.sooner(after: late), current: current)
                     if let start, start.met {
                         why = "the song changed"
@@ -2382,8 +2397,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         let slot = active, item = slot.item
         slot.keepsBend = true
         if tryAgain { tempoFailed += 1 }
-        let left = (flowPlan?.outStart ?? effectiveEnd(of: slot)).map { ($0 - currentTime) / slot.pace } ?? .infinity
-        let wait = tryAgain ? TempoPatience.again(after: tempoFailed, left: left) : nil
+        let wait = tryAgain ? TempoPatience.again(after: tempoFailed, left: leftToPlay) : nil
         diag("flow", String(format: "not back to the song's own tempo yet (%@): it keeps ×%.3f, %@", why, slot.pace,
                             wait.map { String(format: "another try in %.0f s", $0) } ?? "until a pause, a seek or the next song"))
         guard let wait else { return maybePreloadStandby() }
