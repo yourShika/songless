@@ -3,6 +3,7 @@
     "In the Middle": "Middle"
   },
   "de": {
+    "Drop music files or folders here": "Musikdateien oder Ordner hier ablegen",
     "Couldn't change your library. {0}": "Deine Mediathek konnte nicht geändert werden. {0}",
     "Couldn't move it. {0}": "Verschieben fehlgeschlagen. {0}",
     "Exit Full Screen": "Vollbild beenden",
@@ -735,6 +736,7 @@
     "Automatic leaves it to Windows. The processor draws without a graphics card, which can be slower with a Canvas or moving lyrics. It's the same setting as in Windows under Display, Graphics.": "Automatisch überlässt es Windows. Der Prozessor zeichnet ohne Grafikkarte, das kann mit Canvas oder bewegtem Songtext langsamer sein. Es ist dieselbe Einstellung wie in Windows unter Bildschirm, Grafik."
   },
   "pl": {
+    "Drop music files or folders here": "Upuść tutaj pliki muzyczne lub foldery",
     "Couldn't change your library. {0}": "Nie udało się zmienić biblioteki. {0}",
     "Couldn't move it. {0}": "Nie udało się przenieść. {0}",
     "Exit Full Screen": "Zamknij pełny ekran",

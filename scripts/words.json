@@ -42,6 +42,8 @@
   },
   "allowed": {
     "de": {
+      "Use Title and Artist from There": "the name of a song",
+      "Covers, lyrics and Canvas for your files. The services get title, artist, album and length, never the file.": "the name of a song",
       "Title": "the name of a song, as a column and a field",
       "Title and artist": "the name of a song",
       "The title comes first": "the name of a song",

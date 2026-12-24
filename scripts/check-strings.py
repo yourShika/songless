@@ -65,6 +65,11 @@ people results wishes votes tracks files folders copies lines entries backups tr
 accounts matches downloads""".split())
 # Keys no source has that stay all the same: key -> why.
 UNUSED_BUT_KEPT = {}
+# Texts that came before their pages: every key under this heading of Localizable.strings and every count under it in
+# Localizable.stringsdict, and these Windows-only ones. The apps start to use them one after the other, so used or not,
+# nothing is said about them. Empty both when Your Files is in all three apps, and what no source has shows up again.
+NOT_USED_YET = "Your Files"
+WINDOWS_NOT_USED_YET = {"Drop music files or folders here"}
 # A number in front of a word that is the same for every number it can have, or that has a text of its own for 1 (and
 # no word after the number in Polish). Keys as in Localizable.strings: key -> why it needs no forms.
 COUNT_WITHOUT_FORMS = {
@@ -320,20 +325,31 @@ def count_problems(keys, plurals):
             yield f"check-strings.py: COUNT_WITHOUT_FORMS has a key that is gone: {key!r}"
 
 
+def not_used_yet():
+    if not NOT_USED_YET:
+        return set()
+    text = (APP / "en.lproj" / "Localizable.strings").read_text(encoding="utf-8")
+    part = re.search(r"/\* " + re.escape(NOT_USED_YET) + r"\b[^*]*\*/(.*?)(?=/\*|\Z)", text, re.S)
+    counts = (APP / "en.lproj" / "Localizable.stringsdict").read_text(encoding="utf-8").partition(f"<!-- {NOT_USED_YET} -->")[2].partition("<!--")[0]
+    keys = re.findall(r'^"((?:[^"\\]|\\.)*)" = ', part.group(1), re.M) if part else []
+    return {unescape_strings(k) for k in keys} | set(re.findall(r"^\t<key>(.*)</key>", counts, re.M))
+
+
 def unused_problems(tables, extras):
     """Keys no source has, and Windows-only translations that aren't needed."""
+    waiting = not_used_yet()
     iphone, windows = stringsources.literals()
     used = iphone.keys() | windows.keys()
     for key in tables["en"]:
         if stringsources.shape(key) not in used:
-            if key not in UNUSED_BUT_KEPT:
+            if key not in UNUSED_BUT_KEPT and key not in waiting:
                 yield f"in no source: {key!r}"
         elif key in UNUSED_BUT_KEPT:
             yield f"check-strings.py: UNUSED_BUT_KEPT has a key that is used: {key!r}"
     for lang, table in extras.items():
         shapes = {stringsources.shape(k): v for k, v in tables[lang].items()}
         for key, value in table.items():
-            if stringsources.shape(key) not in windows:
+            if stringsources.shape(key) not in windows and key not in WINDOWS_NOT_USED_YET:
                 yield f"windows-strings-extra.json, {lang}: in no Windows source: {key!r}"
             elif stringsources.shape(shapes.get(stringsources.shape(key), "")) == stringsources.shape(value):
                 yield f"windows-strings-extra.json, {lang}: the iPhone already says this: {key!r}"

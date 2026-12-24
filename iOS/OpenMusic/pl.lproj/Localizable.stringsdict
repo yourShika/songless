@@ -1317,5 +1317,161 @@
 			<string>Dni z rzędu</string>
 		</dict>
 	</dict>
+	<!-- Your Files -->
+	<key>%lld songs added</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Dodano %lld utwór</string>
+			<key>few</key>
+			<string>Dodano %lld utwory</string>
+			<key>many</key>
+			<string>Dodano %lld utworów</string>
+			<key>other</key>
+			<string>Dodano %lld utworu</string>
+		</dict>
+	</dict>
+	<key>%lld files not added</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Nie dodano %lld pliku</string>
+			<key>few</key>
+			<string>Nie dodano %lld plików</string>
+			<key>many</key>
+			<string>Nie dodano %lld plików</string>
+			<key>other</key>
+			<string>Nie dodano %lld pliku</string>
+		</dict>
+	</dict>
+	<key>%lld of your files aren't included</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Nie dołączono %lld Twojego pliku</string>
+			<key>few</key>
+			<string>Nie dołączono %lld Twoich plików</string>
+			<key>many</key>
+			<string>Nie dołączono %lld Twoich plików</string>
+			<key>other</key>
+			<string>Nie dołączono %lld Twojego pliku</string>
+		</dict>
+	</dict>
+	<key>%lld files are only in the cloud</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld plik jest tylko w chmurze</string>
+			<key>few</key>
+			<string>%lld pliki są tylko w chmurze</string>
+			<key>many</key>
+			<string>%lld plików jest tylko w chmurze</string>
+			<key>other</key>
+			<string>%lld pliku jest tylko w chmurze</string>
+		</dict>
+	</dict>
+	<key>Remove %lld songs from Songless?</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Usunąć z Songless %lld utwór?</string>
+			<key>few</key>
+			<string>Usunąć z Songless %lld utwory?</string>
+			<key>many</key>
+			<string>Usunąć z Songless %lld utworów?</string>
+			<key>other</key>
+			<string>Usunąć z Songless %lld utworu?</string>
+		</dict>
+	</dict>
+	<key>%lld songs removed from Your Files</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Usunięto %lld utwór z „Własnych plików”</string>
+			<key>few</key>
+			<string>Usunięto %lld utwory z „Własnych plików”</string>
+			<key>many</key>
+			<string>Usunięto %lld utworów z „Własnych plików”</string>
+			<key>other</key>
+			<string>Usunięto %lld utworu z „Własnych plików”</string>
+		</dict>
+	</dict>
+	<key>%lld covers and %lld lyrics found</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Znaleziono %1$#@covers@ i %2$#@lyrics@</string>
+		<key>covers</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld okładkę</string>
+			<key>few</key>
+			<string>%lld okładki</string>
+			<key>many</key>
+			<string>%lld okładek</string>
+			<key>other</key>
+			<string>%lld okładki</string>
+		</dict>
+		<key>lyrics</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld tekst</string>
+			<key>few</key>
+			<string>%lld teksty</string>
+			<key>many</key>
+			<string>%lld tekstów</string>
+			<key>other</key>
+			<string>%lld tekstu</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

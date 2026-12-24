@@ -1049,5 +1049,129 @@
 			<string>Tage am Stück</string>
 		</dict>
 	</dict>
+	<!-- Your Files -->
+	<key>%lld songs added</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld Song hinzugefügt</string>
+			<key>other</key>
+			<string>%lld Songs hinzugefügt</string>
+		</dict>
+	</dict>
+	<key>%lld files not added</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld Datei nicht hinzugefügt</string>
+			<key>other</key>
+			<string>%lld Dateien nicht hinzugefügt</string>
+		</dict>
+	</dict>
+	<key>%lld of your files aren't included</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld deiner Dateien ist nicht dabei</string>
+			<key>other</key>
+			<string>%lld deiner Dateien sind nicht dabei</string>
+		</dict>
+	</dict>
+	<key>%lld files are only in the cloud</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld Datei liegt nur in der Cloud</string>
+			<key>other</key>
+			<string>%lld Dateien liegen nur in der Cloud</string>
+		</dict>
+	</dict>
+	<key>Remove %lld songs from Songless?</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld Song aus Songless entfernen?</string>
+			<key>other</key>
+			<string>%lld Songs aus Songless entfernen?</string>
+		</dict>
+	</dict>
+	<key>%lld songs removed from Your Files</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld Song aus „Eigene Dateien“ entfernt</string>
+			<key>other</key>
+			<string>%lld Songs aus „Eigene Dateien“ entfernt</string>
+		</dict>
+	</dict>
+	<key>%lld covers and %lld lyrics found</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@covers@ und %2$#@lyrics@ gefunden</string>
+		<key>covers</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld Cover</string>
+			<key>other</key>
+			<string>%lld Cover</string>
+		</dict>
+		<key>lyrics</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld Songtext</string>
+			<key>other</key>
+			<string>%lld Songtexte</string>
+		</dict>
+	</dict>
 </dict>
 </plist>
