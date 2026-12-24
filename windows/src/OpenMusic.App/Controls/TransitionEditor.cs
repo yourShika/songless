@@ -91,6 +91,8 @@ public sealed partial class TransitionEditor
     private ContentDialogResult? _forced;
     /// <summary>While the editor is open only its preview is heard; the music goes on when it closes.</summary>
     private readonly MusicRest _rest;
+    /// <summary>Another device played when the editor opened.</summary>
+    private bool _playedElsewhere;
 
     private TransitionEditor(Track a, Track b, TransitionChoice choice)
     {
@@ -123,6 +125,7 @@ public sealed partial class TransitionEditor
         {
             if (_closed.IsCancellationRequested) return;
             var plays = S.Player.IsPlaying;
+            _playedElsewhere = S.Hub.PlaysElsewhere;
             _rest.Begin();
             Log.Info($"flow: transition editor open, the music {(!plays ? "didn't play" : S.Player.IsPlaying ? "plays on (in sync)" : "rests")}");
         };
@@ -165,11 +168,18 @@ public sealed partial class TransitionEditor
         }
         finally
         {
-            ShellPage.Current.SizeChanged -= editor.Shell_SizeChanged;
-            editor.StopPreview();
-            editor.CloseSongs();
-            if (Current == editor) Current = null;
-            editor._rest.End();
+            try
+            {
+                ShellPage.Current.SizeChanged -= editor.Shell_SizeChanged;
+                editor.StopPreview();
+                editor.CloseSongs();
+            }
+            finally
+            {
+                if (Current == editor) Current = null;
+                // Whatever else went wrong. Music the listener started on another device meanwhile would be paused by this.
+                editor._rest.End(stays: S.Hub.PlaysElsewhere && !editor._playedElsewhere);
+            }
         }
     }
 

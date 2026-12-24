@@ -1316,7 +1316,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         if (!_needsLoad && !IsFindingStandIn)
         {
             _activeEngine?.Seek(target);
-            if (playsOn && !_isLoading)
+            if (playsOn && !_isLoading && !Rests())
             {
                 _activeEngine?.Play();
                 // It waited for the connection while the song went on: an engine that plays already reports nothing new.
@@ -1931,6 +1931,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         if (StopsAfterThisSong)
         {
             SleepTimer = SleepTimer.Off;
+            Commanded();
             // In sync this is an order, not just the song's end, which the first device to get there decides: with one that
             // was a moment earlier and plays on, the timer's stop would come to nothing.
             _syncAtEnd = false;
@@ -2007,7 +2008,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         // At once, unlike a load: the copy plays already, and nothing may come between it and the controller.
         try
         {
-            await engine.LoadAsync(track, 0, autoplay: true, ct);
+            await engine.LoadAsync(track, 0, autoplay: !Rests(), ct);
         }
         catch (OperationCanceledException)
         {

@@ -36,6 +36,12 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
     private bool _restarting;
     /// <summary>Seconds between two looks at the player, far from the song's end (tests ask more often).</summary>
     internal double PollInterval { get; set; } = 3;
+    /// <summary>While a song loads, whether it is to play once it is there; <see cref="_loadTold"/>: that was said meanwhile,
+    /// and Spotify may have taken a pause before the song or after it.</summary>
+    private bool _loading, _loadPlays, _loadTold;
+    private double _pausedAt = double.NegativeInfinity;
+    /// <summary>For so long (s) after a pause of ours Spotify's answers may still be from before it.</summary>
+    internal double AnswersLag { get; set; } = 2.5;
     /// <summary>Spotify was asked to stop repeating, for this song.</summary>
     private bool _repeatOff;
     /// <summary>Counts songs loaded and stops, so a slow answer doesn't touch what came after it.</summary>
@@ -69,8 +75,9 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
     public async Task LoadAsync(Track track, double startAt, bool autoplay, CancellationToken ct)
     {
         StopPolling();
-        _generation++;
+        var generation = ++_generation;
         _stopped = false;
+        _loading = false;
         _needsStart = false;
         _repeatOff = false;
         if (!_useConnect()) throw ProviderException.Unplayable("Spotify songs are set to play from YouTube Music.");
@@ -78,12 +85,16 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
         if (_recentFailure is { } failure && DateTime.UtcNow - failure.At < TimeSpan.FromMinutes(1)) throw ProviderException.Unplayable(failure.Why);
         var uri = SpotifyMapping.Uri(track);
         _duration = track.Duration;
+        // What Spotify does once it started the song.
+        var plays = true;
+        (_loading, _loadPlays, _loadTold) = (true, autoplay, false);
         try
         {
             var device = await PickDeviceAsync(uri, ct).ConfigureAwait(false);
             await StartAsync(uri, startAt, device, ct).ConfigureAwait(false);
-            if (!autoplay) await Api.SendAsync(HttpMethod.Put, "me/player/pause", ct: ct).ConfigureAwait(false);
+            await SettleAsync().ConfigureAwait(false);
             await SetVolumeAsync(ct).ConfigureAwait(false);
+            await SettleAsync().ConfigureAwait(false);
             _recentFailure = null;
         }
         catch (ProviderException e) when (e.Kind is ProviderErrorKind.Unplayable)
@@ -91,14 +102,31 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
             _recentFailure = (DateTime.UtcNow, e.Detail ?? e.Message);
             throw;
         }
+        finally
+        {
+            if (generation == _generation) _loading = false;
+        }
         _uri = uri;
         _trackDuration = track.Duration;
         _detector = new EndOfTrackDetector(uri, track.Duration);
         _detector.Moved(startAt, Now());
-        _last = new RemoteSample(autoplay ? RemotePlayerState.Playing : RemotePlayerState.Paused, uri, startAt, track.Duration, Now());
-        _playing = autoplay;
-        Emit(new PlaybackEvent.StateChanged(autoplay ? PlaybackState.Playing : PlaybackState.Paused));
+        _last = new RemoteSample(plays ? RemotePlayerState.Playing : RemotePlayerState.Paused, uri, startAt, track.Duration, Now());
+        _playing = plays;
+        if (!plays) _pausedAt = Now();
+        Emit(new PlaybackEvent.StateChanged(plays ? PlaybackState.Playing : PlaybackState.Paused));
         StartPolling();
+
+        async Task SettleAsync()
+        {
+            while (generation == _generation && (_loadTold || _loadPlays != plays))
+            {
+                _loadTold = false;
+                plays = _loadPlays;
+                try { await Api.SendAsync(HttpMethod.Put, plays ? "me/player/play" : "me/player/pause", ct: ct).ConfigureAwait(false); }
+                // It does that already.
+                catch (ProviderException e) when (e.StatusCode == 403) { }
+            }
+        }
     }
 
     /// <summary>A Connect device as <c>/me/player/devices</c> lists it.</summary>
@@ -243,7 +271,13 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
         }
     }
 
-    public void Play() => Command(async ct =>
+    public void Play()
+    {
+        if (_loading) (_loadPlays, _loadTold) = (true, true);
+        else Command(PlayAsync);
+    }
+
+    private async Task PlayAsync(CancellationToken ct)
     {
         if (_needsStart)
         {
@@ -254,7 +288,7 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
         _playing = true;
         Resample(RemotePlayerState.Playing);
         Emit(new PlaybackEvent.StateChanged(PlaybackState.Playing));
-    });
+    }
 
     /// <summary>Starts our song again where it was: something else is loaded in Spotify.</summary>
     private async Task RestartAsync(CancellationToken ct)
@@ -306,7 +340,18 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
         }
     }
 
-    public void Pause() => Command(async ct =>
+    public void Pause()
+    {
+        if (_loading)
+        {
+            (_loadPlays, _loadTold) = (false, true);
+            // What plays there until the song starts.
+            Command(ct => Api.SendAsync(HttpMethod.Put, "me/player/pause", ct: ct));
+        }
+        else Command(PauseAsync);
+    }
+
+    private async Task PauseAsync(CancellationToken ct)
     {
         if (_needsStart)
         {
@@ -316,9 +361,10 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
         }
         await Api.SendAsync(HttpMethod.Put, "me/player/pause", ct: ct).ConfigureAwait(false);
         _playing = false;
+        _pausedAt = Now();
         Resample(RemotePlayerState.Paused);
         Emit(new PlaybackEvent.StateChanged(PlaybackState.Paused));
-    });
+    }
 
     public void Stop()
     {
@@ -326,6 +372,7 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
         StopPolling();
         _generation++;
         _stopped = true;
+        _loading = false;
         _needsStart = false;
         _detector = null;
         if (wasActive && _playing) Command(ct => Api.SendAsync(HttpMethod.Put, "me/player/pause", ct: ct));
@@ -471,6 +518,7 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
             switch (verdict)
             {
                 case EndOfTrackDetector.Verdict.Playing:
+                    if (!_playing && Now() - _pausedAt < AnswersLag) break;
                     _last = sample;
                     if (!_playing)
                     {

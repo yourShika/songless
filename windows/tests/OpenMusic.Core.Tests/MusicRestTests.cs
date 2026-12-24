@@ -264,9 +264,11 @@ public class MusicRestTests
     [InlineData(false, false)]
     [InlineData(true, false)]
     [InlineData(false, true)]
+    [InlineData(true, true)]
     public void TheNextSongWaitsForTheEnd(bool handsOver, bool repeats) => OnMain(async () =>
     {
         var (player, provider, _) = Make();
+        provider.Engine.PreparesItself = true;
         player.Play(MakeTracks(3));
         await player.SettleAsync();
         if (repeats) player.RepeatMode = RepeatMode.One;
@@ -278,6 +280,76 @@ public class MusicRestTests
         Assert.Equal((repeats ? 0 : 1, PlaybackState.Paused), (player.CurrentIndex, player.State));
         Assert.Equal(0, provider.Engine.Plays);
         rest.End();
+        await player.SettleAsync();
+        Assert.Equal(PlaybackState.Playing, player.State);
+    });
+
+    /// <summary>The last song's end came in the moment of the pause, or it was taken out of the queue: it's over, and closing
+    /// the editor doesn't start the queue from its first song.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AfterTheLastSongNothingStarts(bool removed) => OnMain(async () =>
+    {
+        var (player, provider, _) = Make();
+        player.Play(MakeTracks(2), startAt: 1);
+        await player.SettleAsync();
+        var rest = new MusicRest(player, () => Assert.Fail("nothing plays"));
+        rest.Begin();
+        if (removed) player.Remove(player.CurrentEntry!.Uid);
+        else provider.Engine.Finish();
+        rest.End();
+        await player.SettleAsync();
+        Assert.Equal(PlaybackState.Ended, player.State);
+        Assert.Single(provider.Engine.Loads);
+    });
+
+    /// <summary>Unless Autoplay goes on: its songs come while the editor is open.</summary>
+    [Fact]
+    public void AutoplaysSongsWaitForTheEnd() => OnMain(async () =>
+    {
+        var (player, provider, _) = Make(autoplay: true);
+        provider.HoldRadio = true;
+        provider.RadioResult = MakeTracks(3, "r");
+        player.Play(MakeTracks(1));
+        await WaitUntil(() => provider.RadioCalls.Count == 1 && player.State == PlaybackState.Playing);
+        var rest = new MusicRest(player, () => Assert.Fail("nothing plays"));
+        rest.Begin();
+        provider.Engine.Finish();
+        // Moved in the song that is over: it goes on, but not now.
+        player.Seek(30);
+        Assert.Equal((PlaybackState.Paused, 0), (player.State, provider.Engine.Plays));
+        provider.ReleaseRadio();
+        await player.SettleAsync();
+        Assert.Equal(PlaybackState.Paused, player.State);
+        rest.End();
+        await player.SettleAsync();
+        Assert.Equal(PlaybackState.Playing, player.State);
+    });
+
+    /// <summary>The sleep timer was to stop the music at this song's end, which came in the moment of the pause.</summary>
+    [Fact]
+    public void TheSleepTimerAtTheSongsEndCounts() => OnMain(async () =>
+    {
+        var (player, provider, _, rest, _) = await Open();
+        player.SetSleepTimerEndOfTrack();
+        provider.Engine.Finish();
+        await player.SettleAsync();
+        rest.End();
+        await player.SettleAsync();
+        Assert.Equal((1, PlaybackState.Paused), (player.CurrentIndex, player.State));
+        Assert.Equal(0, provider.Engine.Plays);
+    });
+
+    /// <summary>The listener plays on another device by now: this one stays paused.</summary>
+    [Fact]
+    public void MusicThatWentElsewhereStaysThere() => OnMain(async () =>
+    {
+        var (player, provider, _, rest, _) = await Open();
+        rest.End(stays: true);
+        Assert.Equal((PlaybackState.Paused, 0), (player.State, provider.Engine.Plays));
+        // And the player is its own again.
+        player.Next();
         await player.SettleAsync();
         Assert.Equal(PlaybackState.Playing, player.State);
     });

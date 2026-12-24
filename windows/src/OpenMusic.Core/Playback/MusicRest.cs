@@ -53,15 +53,17 @@ public sealed class MusicRest(PlayerController player, Action plays)
         player.Resume();
     }
 
-    /// <summary>The music plays on from where it is, if it is still owed.</summary>
-    public void End()
+    /// <summary>The music plays on from where it is, if it is still owed and wasn't over meanwhile (Play would start the
+    /// queue again).</summary>
+    /// <param name="stays">The listener plays on another device by now: it stays paused here.</param>
+    public void End(bool stays = false)
     {
         if (_watches) player.PropertyChanged -= PlayerChanged;
         _watches = false;
         var owed = _owed || _madeRoom;
         Release();
         _madeRoom = false;
-        if (owed) player.Resume();
+        if (owed && !stays && player.State != PlaybackState.Ended) player.Resume();
     }
 
     /// <summary>Something would have started by itself.</summary>
