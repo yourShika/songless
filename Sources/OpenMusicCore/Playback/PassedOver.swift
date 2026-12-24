@@ -22,6 +22,8 @@ public struct SkippedSong: Sendable {
     public let error: any Error
     /// The words for `error` as the player knows them.
     public let message: String
+    /// `substitute` was asked and had no copy that plays. False: there was nobody to ask, or no answer.
+    public let hasNoCopy: Bool
     /// The song before it still plays.
     public let isAhead: Bool
 }

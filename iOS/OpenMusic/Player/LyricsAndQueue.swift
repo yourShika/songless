@@ -709,6 +709,8 @@ private struct ReorderableQueue: View {
 
     var body: some View {
         let player = model.player
+        // Not always the first one: a song that can't play stays in the list and is skipped.
+        let next = player.nextEntry?.uid
         ScrollViewReader { proxy in
         ScrollView {
             LazyVStack(spacing: 0) {
@@ -732,7 +734,8 @@ private struct ReorderableQueue: View {
                 ForEach(Array(entries.enumerated()), id: \.element.uid) { offset, entry in
                     let lifted = drag?.uid == entry.uid
                     let uid = entry.uid
-                    QueueRow(entry: entry, isNext: offset == 0, lifted: lifted, divider: offset < entries.count - 1 && !lifted) {
+                    let whySkipped = model.whySkipped(entry)
+                    QueueRow(entry: entry, isNext: uid == next, whySkipped: whySkipped, lifted: lifted, divider: offset < entries.count - 1 && !lifted) {
                         handle(entry, at: offset)
                     }
                     // Swipe left to remove, as in a list; the row slides out of the way and Undo brings it back.
@@ -758,8 +761,9 @@ private struct ReorderableQueue: View {
                                 player.moveUpNext(uid: uid, by: -entries.count)
                             }
                         }
+                        if whySkipped != nil { versionButton(entry) }
                         TransitionMenu(track: entry.track)
-                        if offset == 0 { FlowEditorButton() }
+                        if uid == next { FlowEditorButton() }
                         Divider()
                         Button("Remove from Queue", systemImage: "minus.circle", role: .destructive) { remove(uid) }
                     }
@@ -767,7 +771,10 @@ private struct ReorderableQueue: View {
                     .accessibilityAction(named: "Move Up") { player.moveUpNext(uid: uid, by: -1) }
                     .accessibilityAction(named: "Move Down") { player.moveUpNext(uid: uid, by: 1) }
                     .accessibilityAction(named: "Remove from Queue") { remove(uid) }
-                    .accessibilityActions { if offset == 0 { FlowEditorButton() } }
+                    .accessibilityActions {
+                        if whySkipped != nil { versionButton(entry) }
+                        if uid == next { FlowEditorButton() }
+                    }
                 }
             }
             .padding(.bottom, 24)
@@ -804,6 +811,11 @@ private struct ReorderableQueue: View {
             }
         }
         }
+    }
+
+    /// For a song that will be skipped: another recording of it may play in its place.
+    private func versionButton(_ entry: QueueEntry) -> some View {
+        Button("Choose Another Version", systemImage: "arrow.triangle.swap") { model.chooseVersion(for: entry.playsFor ?? entry.track) }
     }
 
     /// Takes the song out of the queue and offers Undo.
@@ -952,22 +964,37 @@ private struct QueueRow<Handle: Gesture>: View {
     let entry: QueueEntry
     /// The song that comes next: Flow's way into it stands under its artist.
     var isNext = false
+    /// It can't play and is skipped at its turn: why. The row stays as tall and where it is.
+    var whySkipped: String?
     var lifted = false
     var divider = true
     let handle: () -> Handle
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var isSkipped: Bool { whySkipped != nil }
 
     var body: some View {
         HStack(spacing: 12) {
             ArtworkView(artwork: entry.track.artwork, points: 44)
                 .frame(width: 44, height: 44)
                 .clipShape(.rect(cornerRadius: 6))
+                .opacity(isSkipped ? 0.45 : 1)
             VStack(alignment: .leading, spacing: 1) {
                 Text(entry.track.displayTitle).foregroundStyle(.white).lineLimit(1)
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    // Shuffle & Discover put this song in, it isn't from the playlist.
-                    if entry.isDiscovery { DiscoveryBadge().foregroundStyle(.white.opacity(0.85)) }
-                    WishBadge(entry: entry.uid)
-                    Text(entry.track.artistLine).font(.subheadline).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
+                    .opacity(isSkipped ? 0.45 : 1)
+                ZStack(alignment: .leading) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        // Shuffle & Discover put this song in, it isn't from the playlist.
+                        if entry.isDiscovery { DiscoveryBadge().foregroundStyle(.white.opacity(0.85)) }
+                        WishBadge(entry: entry.uid)
+                        Text(entry.track.artistLine).font(.subheadline).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
+                    }
+                    .opacity(isSkipped ? 0 : 1)
+                    if let whySkipped {
+                        Text("Will be skipped").font(.subheadline).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
+                            .accessibilityLabel(Text("Will be skipped: \(whySkipped)"))
+                            .transition(.opacity)
+                    }
                 }
                 FlowQueueLine(next: isNext ? entry.track : nil)
             }
@@ -985,6 +1012,7 @@ private struct QueueRow<Handle: Gesture>: View {
                 .accessibilityHidden(true)
         }
         // The lifted card reaches 10 pt past the row on each side, so the row's content doesn't move when lifted.
+        .animation(.easeInOut(duration: reduceMotion ? 0.2 : 0.35), value: isSkipped)
         .padding(.horizontal, 10)
         .background {
             if lifted {

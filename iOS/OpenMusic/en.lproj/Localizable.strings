@@ -402,6 +402,7 @@
 
 /* SoundCloudKit: SoundCloudSignIn.swift, SoundCloudProvider.swift, SoundCloudClient.swift, SoundCloudStreamResolver.swift */
 "SoundCloud works without an account: search, playlists, artists and playback. Sign in to see your likes, playlists and the songs and artists you follow, and to like songs. Songs SoundCloud only previews without Go+ play from YouTube Music instead when Play from YouTube Music Instead is on (Settings › Playback); otherwise they're skipped." = "SoundCloud works without an account: search, playlists, artists and playback. Sign in to see your likes, playlists and the songs and artists you follow, and to like songs. Songs SoundCloud only previews without Go+ play from YouTube Music instead when Play from YouTube Music Instead is on (Settings › Playback); otherwise they're skipped.";
+"SoundCloud works without an account: search, playlists, artists and playback. Sign in to see your likes, playlists and the songs and artists you follow, and to like songs." = "SoundCloud works without an account: search, playlists, artists and playback. Sign in to see your likes, playlists and the songs and artists you follow, and to like songs.";
 "SoundCloud didn't accept this sign-in. Sign in again." = "SoundCloud didn't accept this sign-in. Sign in again.";
 "SoundCloud didn't answer." = "SoundCloud didn't answer.";
 "Saving SoundCloud's own mixes" = "Saving SoundCloud's own mixes";

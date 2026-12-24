@@ -1573,7 +1573,7 @@ public final class PlayerController {
     /// Skips forward after a failed track (backward when the listener goes back: `goingBack`), giving up after a few in a row (or once every entry failed),
     /// so a dead network or a queue of unplayable tracks can't loop forever. A song that only failed because of the
     /// connection (`lost`) is tried again a few times first.
-    private func handleLoadFailure(_ message: String, error: (any Error)? = nil, token: Int, lost: Bool = false) {
+    private func handleLoadFailure(_ message: String, error: (any Error)? = nil, token: Int, lost: Bool = false, hasNoCopy: Bool = false) {
         guard token == loadToken else { return }
         if let syncGate { return syncFailed(syncGate, message) }
         if lost, let i = currentIndex {
@@ -1590,7 +1590,7 @@ public final class PlayerController {
         }
         lastError = message
         diag("player", "skipped \(currentEntry?.track.title ?? "?"): \(message)")
-        if let entry = currentEntry { tellSkipped(entry, message: message, error: error, isAhead: false) }
+        if let entry = currentEntry { tellSkipped(entry, message: message, error: error, hasNoCopy: hasNoCopy && !lost, isAhead: false) }
         consecutiveFailures += 1
         // "Confirm you're not a bot": YouTube refuses this network for a while, every song would fail the same way
         // and each try makes it worse. Stop after the second one instead of walking through the queue. While stand-ins
@@ -1795,13 +1795,15 @@ public final class PlayerController {
         }
     }
 
-    /// Plays `track` in place of the current song (another copy of a stand-in, chosen in Now Playing) from `position`,
-    /// on when it was playing (C#: `ReplaceCurrent`).
+    /// Plays `track` in place of the current song (another copy of a stand-in, chosen in Now Playing, or one chosen for a song the
+    /// player stopped at) from `position`, on when it was playing (C#: `ReplaceCurrent`).
     public func replaceCurrent(with track: Track, at position: TimeInterval) {
         guard let i = currentIndex, queue.indices.contains(i), providers[track.provider] != nil else { return }
         let plays = state == .playing || state == .loading || state == .buffering
         brokenCopies[queue[i].uid] = nil
-        queue[i].track = track
+        let isCopy = track.extra["substituteFor"] != nil
+        let own = queue[i].playsFor ?? (queue[i].track.extra["substituteFor"] == nil ? queue[i].track : nil)
+        setTrack(i, track, playsFor: isCopy ? own : nil)
         notify(.queue)
         ordered { startEntry(at: i, startAt: max(0, position), autoplay: plays) }
     }
@@ -1830,13 +1832,13 @@ public final class PlayerController {
             // Or another copy, once.
             let own = ownFailures[uid]
             guard substitute != nil, syncGate == nil, let error, LoadFailures.isFinal(error), queue[i].playsFor != nil else {
-                return handleLoadFailure(own?.localizedDescription ?? message, error: own ?? error, token: token)
+                return handleLoadFailure(own?.localizedDescription ?? message, error: own ?? error, token: token, hasNoCopy: true)
             }
             let mayAskAgain = leavesCopy(i), elsewhere = own == nil && isFromElsewhere(queue[i])
             notify(.queue)
             let why = elsewhere ? Self.noCopyElsewhere : own?.localizedDescription ?? message
             if mayAskAgain { return findCopy(why, error: own ?? error, token: token, elsewhere: elsewhere) }
-            return handleLoadFailure(why, error: elsewhere ? PlaysElsewhereError(message: why) : own ?? error, token: token)
+            return handleLoadFailure(why, error: elsewhere ? PlaysElsewhereError(message: why) : own ?? error, token: token, hasNoCopy: true)
         }
         guard substitute != nil, queue[i].track.extra["substituteFor"] == nil, !lost || connectionTries == 0 else {
             return handleLoadFailure(message, error: error, token: token, lost: lost)
@@ -1873,7 +1875,9 @@ public final class PlayerController {
                     self.playingItself.insert(entry.uid)
                     return self.ordered { self.startEntry(at: at, startAt: position, autoplay: autoplay) }
                 }
-                self.handleLoadFailure(message, error: reason, token: token, lost: lost)
+                var isAnswered = true
+                if case .notAsked = answer { isAnswered = false }
+                self.handleLoadFailure(message, error: reason, token: token, lost: lost, hasNoCopy: isAnswered)
             }
         }
     }
@@ -2014,17 +2018,18 @@ public final class PlayerController {
         if let own = queue[i].playsFor { setTrack(i, own, playsFor: nil) }
         skips[uid] = PassedOver(error: error, at: scheduler.now)
         diag("player", "\(queue[i].track.title) is passed over: \(error.localizedDescription)")
-        tellSkipped(queue[i], message: error.localizedDescription, error: error, isAhead: true)
+        tellSkipped(queue[i], message: error.localizedDescription, error: error, hasNoCopy: substitute != nil, isAhead: true)
         queueDidChange()
         extendWithRadioIfNeeded()
     }
 
     /// One notice for an entry, either now or at its turn.
-    private func tellSkipped(_ entry: QueueEntry, message: String, error: (any Error)?, isAhead: Bool) {
+    private func tellSkipped(_ entry: QueueEntry, message: String, error: (any Error)?, hasNoCopy: Bool, isAhead: Bool) {
         guard toldSkipped.insert(entry.uid).inserted else { return }
         let song = entry.playsFor ?? entry.track
         if let onSkipped {
-            onSkipped(SkippedSong(uid: entry.uid, track: song, error: error ?? ProviderError.unplayable(message), message: message, isAhead: isAhead))
+            onSkipped(SkippedSong(uid: entry.uid, track: song, error: error ?? ProviderError.unplayable(message), message: message,
+                                  hasNoCopy: hasNoCopy, isAhead: isAhead))
         } else {
             onLoadFailure?(song, message)
         }

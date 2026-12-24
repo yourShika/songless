@@ -2820,6 +2820,10 @@
     <value>Gäste in deinem WLAN scannen einen Code, wünschen sich Songs und stimmen ab.</value>
     <comment>Guests in your Wi-Fi scan a code, wish for songs and vote.</comment>
   </data>
+  <data name="T_3EE9F90A" xml:space="preserve">
+    <value>SoundCloud funktioniert ohne Konto: Suche, Playlists, Künstler und Wiedergabe. Melde dich an, um deine Likes, Playlists und die Künstler, denen du folgst, zu sehen und Songs zu liken.</value>
+    <comment>SoundCloud works without an account: search, playlists, artists and playback. Sign in to see your likes, playlists and the songs and artists you follow, and to like songs.</comment>
+  </data>
   <data name="T_3EF0147F" xml:space="preserve">
     <value>Spielt einen Song, Künstler, ein Album oder eine Playlist nach Namen. Bleibt das Feld leer, fragt Siri, was du hören möchtest.</value>
     <comment>Plays a song, an artist, an album or a playlist by name. Left empty, Siri asks what you want to hear.</comment>

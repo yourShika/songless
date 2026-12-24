@@ -82,7 +82,7 @@ extension AppModel {
 
     /// The one into the next song, where the listener picked one or Flow is on; nil when the crossfade setting applies.
     private func transition(after track: Track) -> TransitionChoice? {
-        playback.settings.resolvedTransition(from: DownloadCenter.songID(track), to: player.upNext.first.map { DownloadCenter.songID($0.track) },
+        playback.settings.resolvedTransition(from: DownloadCenter.songID(track), to: player.nextEntry.map { DownloadCenter.songID($0.track) },
                                              in: player.currentContext)
     }
 

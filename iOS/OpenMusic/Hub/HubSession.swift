@@ -784,7 +784,7 @@ final class HubSession {
             return .failure(HubCommandFailure.providerUnavailable,
                             String(localized: "Songless on this iPhone doesn't have \(track.provider.displayName).", bundle: .app))
         }
-        if track.provider == .spotify, !provider.isSignedIn, !model.youtubeStandIn {
+        if track.provider == .spotify, !provider.isSignedIn, !model.songSources.mayStandIn(for: .spotify) {
             return .failure(HubCommandFailure.providerUnavailable, String(localized: "Spotify isn't signed in on this iPhone.", bundle: .app))
         }
         return nil

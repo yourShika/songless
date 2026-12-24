@@ -123,6 +123,7 @@ enum BackupService {
         .init("playback.outputDeviceUID", .text, only: .windows),
         .init("playback.youtubeStandIn", .bool),
         .init("playback.soundCloudStandIn", .bool),
+        .init("playback.soundCloudFallback", .bool),
         .init("playback.keepScreenOn", .number),
         .init("playback.keepScreenOnWithLyrics", .bool, only: .iPhone),
         .init("playback.shownOnly", .strings),
@@ -242,8 +243,9 @@ enum BackupService {
             "playback.skipSilence": .bool(playback.skipSilence),
             "playback.softNext": .bool(playback.softNext),
             "playback.sleepTimerMinutes": .number(Double(playback.sleepTimerMinutes)),
-            "playback.youtubeStandIn": .bool(model.youtubeStandIn),
-            "playback.soundCloudStandIn": .bool(model.soundCloudStandIn),
+            "playback.youtubeStandIn": .bool(model.songSources.hasFallback(.spotify)),
+            "playback.soundCloudStandIn": .bool(model.songSources.hasFallback(.youtubeMusic)),
+            "playback.soundCloudFallback": .bool(model.songSources.hasFallback(.soundcloud)),
             "playback.keepScreenOn": .number(Double(model.keepScreenOnMinutes)),
             "playback.keepScreenOnWithLyrics": .bool(model.keepScreenOnWithLyrics),
             "playback.playedSongsLimit": .number(Double(PlayedSongs.savedLimit)),
@@ -299,7 +301,7 @@ enum BackupService {
         settings["playback.transitions"] = encoded(playback.transitions)
         settings["playback.pairTransitions"] = encoded(playback.pairTransitions)
         settings["playback.flowPlaylists"] = encoded(playback.flowPlaylists.sorted())
-        settings["playback.shownOnly"] = encoded(model.shownOnly.map(\.rawValue).sorted())
+        settings["playback.shownOnly"] = encoded(model.songSources.shownOnly.map(\.rawValue).sorted())
         settings["eq.gains"] = encoded(eq.gains)
         let canvases = CanvasChoices.saved
         if !canvases.isEmpty { settings["canvas.choices.v1"] = encoded(canvases) }
@@ -532,10 +534,7 @@ extension AppModel {
     func reloadSettings(_ defaults: UserDefaults = .standard) {
         playback.settings.reload()
         Equalizer.shared.reload()
-        let youtube = defaults.object(forKey: "playback.youtubeStandIn") as? Bool ?? true
-        if youtubeStandIn != youtube { youtubeStandIn = youtube }
-        let soundCloud = defaults.object(forKey: "playback.soundCloudStandIn") as? Bool ?? true
-        if soundCloudStandIn != soundCloud { soundCloudStandIn = soundCloud }
+        songSources = SongSources(saved: defaults)
         let screen = defaults.integer(forKey: "playback.keepScreenOn")
         if keepScreenOnMinutes != screen { keepScreenOnMinutes = screen }
         let canvas = defaults.object(forKey: "playback.canvas") as? Bool ?? true
@@ -550,8 +549,6 @@ extension AppModel {
         if lockScreenLyrics != lockScreen { lockScreenLyrics = lockScreen }
         let withLyrics = defaults.object(forKey: "playback.keepScreenOnWithLyrics") as? Bool ?? true
         if keepScreenOnWithLyrics != withLyrics { keepScreenOnWithLyrics = withLyrics }
-        let shown = Set((defaults.stringArray(forKey: "playback.shownOnly") ?? []).compactMap(ProviderID.init(rawValue:)))
-        if shownOnly != shown { shownOnly = shown }
         let mainService = MainService.valid(defaults.string(forKey: MainService.mainKey)), onlyMain = defaults.bool(forKey: MainService.onlyKey)
         if mainServiceSaved != mainService { mainServiceSaved = mainService }
         if onlyMainService != onlyMain { onlyMainService = onlyMain }

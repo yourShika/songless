@@ -3,7 +3,7 @@ import OpenMusicCore
 
 /// Why SoundCloud can't play a song on this iPhone at all (not a network hiccup). Remembered a week per track (a day when it is
 /// gone), so the next play goes straight to the song's YouTube Music copy without asking SoundCloud again.
-public struct SoundCloudUnavailable: LocalizedError, FinalLoadFailure, Sendable, Equatable {
+public struct SoundCloudUnavailable: LocalizedError, TellsNoCopy, Sendable, Equatable {
     public enum Reason: String, Sendable {
         /// Only DRM-encrypted streams (label uploads, `cbc-`/`ctr-encrypted-hls`): SoundCloud's own apps hold the keys.
         case protected

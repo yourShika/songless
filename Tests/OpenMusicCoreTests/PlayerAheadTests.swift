@@ -70,7 +70,7 @@ import Testing
         #expect(player.queue.count == 3)
         // One notice, now, with the reason of its own service.
         let told = try #require(log.skipped.first)
-        #expect(log.skipped.count == 1 && told.isAhead && told.track.id == songs[1].id && told.uid == player.queue[1].uid)
+        #expect(log.skipped.count == 1 && told.isAhead && told.hasNoCopy && told.track.id == songs[1].id && told.uid == player.queue[1].uid)
         #expect((told.error as? ProviderError) == .notFound)
         #expect(player.state == .playing && player.lastError == nil)
 
@@ -95,7 +95,7 @@ import Testing
         let (player, engine, log, songs) = await playing("c", 3, broken: [1: ProviderError.unplayable("gone")]) { player, _, _ in player.substitute = nil }
         #expect(passed(player) == [1])
         #expect(engine.lastPrepared == songs[2].id)
-        #expect(log.skipped.count == 1)
+        #expect(log.skipped.map(\.hasNoCopy) == [false])
     }
 
     @Test func itsCopyTakesItsPlaceAndIsReady() async {
@@ -401,6 +401,20 @@ import Testing
         // Chosen as a copy, and back to the song itself.
         player.chooseCopy(nil, for: player.queue[1].track)
         #expect(player.queue[1].track.id == songs[1].id && player.queue[1].playsFor == nil)
+    }
+
+    /// Nothing else is left to play, so the player stands at the song: the version chosen for it plays there.
+    @Test func aChosenVersionPlaysWhereThePlayerStopped() async {
+        let own = makeTracks(1, prefix: "zz")[0], chosen = copy("zz-chosen", of: own)
+        let (player, engine, log, _) = await playing("zz", 1, broken: [0: ProviderError.notFound])
+        #expect(player.state == .failed && log.skipped.count == 1 && log.skipped.first?.isAhead == false)
+        player.chooseCopy(chosen, for: own)
+        player.replaceCurrent(with: chosen, at: 0)
+        player.resume()
+        await player.settle()
+        #expect(player.state == .playing && engine.loads.last?.trackID == chosen.id)
+        // The entry still knows its own song.
+        #expect(player.currentEntry?.playsFor?.id == own.id)
     }
 
     // MARK: Autoplay and the sleep timer
