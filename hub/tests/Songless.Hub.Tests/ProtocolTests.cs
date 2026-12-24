@@ -128,7 +128,8 @@ public class ProtocolTests
         byte[] spki = [.. Convert.FromHexString("3059301306072a8648ce3d020106082a8648ce3d030107034200"), .. raw];
         Assert.Equal(certificate.PublicKey.ExportSubjectPublicKeyInfo(), spki);
         Assert.Equal(Songless.Hub.Hosting.TlsCertificates.Pin(certificate), Convert.ToBase64String(System.Security.Cryptography.SHA256.HashData(spki)));
-        Assert.True(certificate.NotAfter - certificate.NotBefore <= TimeSpan.FromDays(826));
+        // In UTC: both are local times, and a clock change between them would count as an hour.
+        Assert.True(certificate.NotAfter.ToUniversalTime() - certificate.NotBefore.ToUniversalTime() <= TimeSpan.FromDays(826));
         Assert.True(certificate.HasPrivateKey);
     }
 

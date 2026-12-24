@@ -292,6 +292,37 @@ struct AVPlaybackEngineTests {
         engine.stop()
     }
 
+    /// The song after this one can't be found: told at once, not when its turn comes, and no transition into it is shown.
+    @Test func aNextSongThatDoesntOpenIsToldAtOnce() async throws {
+        let (transition, wanted) = (AVPlaybackEngine.transition, AVPlaybackEngine.flowWantedCheck)
+        defer { (AVPlaybackEngine.transition, AVPlaybackEngine.flowWantedCheck) = (transition, wanted) }
+        AVPlaybackEngine.transition = { _, _ in TransitionChoice(style: .fade) }
+        AVPlaybackEngine.flowWantedCheck = { true }
+        let resolver = FakeResolver([.success(PlayableStream(url: try AudioFixture.tone(seconds: 6))), .failure(.notFound)])
+        let engine = AVPlaybackEngine(resolver: resolver)
+        engine.volume = 0
+        var failed: [String] = []
+        engine.onPrepareFailed = { id, error in
+            failed.append(id)
+            #expect(LoadFailures.isFinal(error))
+        }
+        try await engine.load(track, startAt: 0, autoplay: true)
+        engine.prepareNext(nextTrack)
+        #expect(await waitUntil { failed == [nextTrack.id] })
+        #expect(await waitUntil { engine.currentTime > 2 })
+        // It doesn't try again by itself.
+        #expect(resolver.calls == 2 && failed.count == 1 && FlowMarker.shared.mark == nil)
+        engine.prepareNext(nextTrack)
+        #expect(await waitUntil { failed.count == 2 })
+        // Not about one that isn't next any more.
+        resolver.delay = 0.3
+        engine.prepareNext(Track(providerID: "other", provider: .youtubeMusic, title: "Other"))
+        engine.prepareNext(nil)
+        try await Task.sleep(for: .seconds(0.6))
+        #expect(failed.count == 2)
+        engine.stop()
+    }
+
     @Test func crossfadeOverlapsTracks() async throws {
         let a = try AudioFixture.tone(seconds: 4, frequency: 440)
         let b = try AudioFixture.tone(seconds: 4, frequency: 880)
@@ -345,7 +376,9 @@ struct AVPlaybackEngineTests {
         defer { (AVPlaybackEngine.transition, AVPlaybackEngine.flowWantedCheck) = (transition, wanted) }
         AVPlaybackEngine.transition = { _, _ in TransitionChoice() }
         AVPlaybackEngine.flowWantedCheck = { true }
+        // Shown once the next song is open.
         engine.flowChanged()
+        #expect(await waitUntil { FlowMarker.shared.mark != nil })
         let mark = FlowMarker.shared.mark
         #expect(mark?.trackID == track.id && mark?.nextID == nextTrack.id && mark?.begun == false)
         // Moved past it: planned from there, or none, never left behind the place.

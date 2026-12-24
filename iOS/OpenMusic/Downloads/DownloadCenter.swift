@@ -84,9 +84,11 @@ final class DownloadCenter {
         _ = savedShown
         return saved
     }
+    /// The songs that play from here: not those whose file holds another version of them (`DownloadStore.holdsAnotherVersion`),
+    /// which count as not downloaded until they are downloaded again.
     var downloadedIDs: Set<String> {
         _ = savedShown
-        return savedIDs
+        return playableIDs
     }
 
     // Songs from another device may come several a second, and every 5 % of each is progress: a list, a playlist's row and
@@ -95,7 +97,9 @@ final class DownloadCenter {
     private var savedShown = 0
     private var lineShown = 0
     @ObservationIgnored private var saved: [DownloadedSong] = [] { didSet { changed(&isSavedNew) } }
+    /// Every saved song, and those that play from here (`downloadedIDs`).
     @ObservationIgnored private var savedIDs: Set<String> = []
+    @ObservationIgnored private var playableIDs: Set<String> = []
     /// Read through `phase(_:)`.
     @ObservationIgnored private var phases: [String: Phase] = [:] { didSet { changed(&isLineNew) } }
     @ObservationIgnored private var isSavedNew = false
@@ -309,7 +313,7 @@ final class DownloadCenter {
             store.adopt(missed)
             if !missed.isEmpty { refresh() }
             // One that was saving itself only goes on when its audio was being fetched already.
-            jobs = left.filter { !savedIDs.contains($0.id) && ($0.smart != true || $0.plan != nil) }.map(asOnDisk)
+            jobs = left.filter { !playableIDs.contains($0.id) && ($0.smart != true || $0.plan != nil) }.map(asOnDisk)
             for job in jobs { phases[job.id] = .queued }
             removeUnsaved()
             // Not `saveJobs`: there may be no UIApplication to ask yet.
@@ -382,6 +386,12 @@ final class DownloadCenter {
         return phases[Self.songID(track)]
     }
 
+    /// Its file is here but holds another version of the song: it isn't played, and downloading the song again replaces it.
+    func holdsAnotherVersion(_ song: DownloadedSong) -> Bool {
+        _ = savedShown
+        return !playableIDs.contains(song.id)
+    }
+
     func song(_ track: Track) -> DownloadedSong? { isDownloaded(track) ? store.song(Self.songID(track)) : nil }
 
     /// Only downloaded songs play: no network at all.
@@ -443,7 +453,7 @@ final class DownloadCenter {
         var place = jobs.firstIndex { $0.liked && !running.contains($0.id) } ?? jobs.endIndex
         let restingIDs = liked ? rests.ids : []
         for (song, source) in songs {
-            guard !savedIDs.contains(song.id), !queued.contains(song.id) else { continue }
+            guard !playableIDs.contains(song.id), !queued.contains(song.id) else { continue }
             // Liked songs that can't be saved wait before the next try; asked for by hand they always go.
             if liked, source.map({ rests.isResting(song.id, version: $0.id) }) ?? restingIDs.contains(song.id) { resting += 1; continue }
             if !liked {
@@ -505,7 +515,7 @@ final class DownloadCenter {
     var smartJob: Job? { line.first { $0.smart == true } }
 
     func startSmart(_ track: Track) {
-        guard track.isPlayable, !savedIDs.contains(track.id), !jobs.contains(where: { $0.id == track.id }) else { return }
+        guard track.isPlayable, !playableIDs.contains(track.id), !jobs.contains(where: { $0.id == track.id }) else { return }
         jobs.append(Job(track: track, liked: true, token: UUID().uuidString, smart: true))
         phases[track.id] = .queued
         saveJobs()
@@ -535,12 +545,14 @@ final class DownloadCenter {
         defer { if isNamed { saveJobs(atOnce: true) } }
         store.remove(Array(gone))
         savedIDs.subtract(gone)
+        playableIDs.subtract(gone)
         saved.removeAll { gone.contains($0.id) }
     }
 
     /// A song that was saved, or changed, in the list as it is: that isn't read and sorted again for each one.
     private func putSaved(_ song: DownloadedSong) {
         store.save(song)
+        playableIDs.insert(song.id)
         if savedIDs.insert(song.id).inserted {
             saved.insert(song, at: saved.firstIndex { $0.date <= song.date } ?? saved.endIndex)
         } else if let at = saved.firstIndex(where: { $0.id == song.id }) {
@@ -579,7 +591,7 @@ final class DownloadCenter {
     /// parts are gone; a new token keeps late parts and plans of the stopped ones apart.
     func putBack(_ stopped: [Job]) {
         let queued = Set(jobs.map(\.id))
-        let back = stopped.filter { !savedIDs.contains($0.id) && !queued.contains($0.id) }.map { job in
+        let back = stopped.filter { !playableIDs.contains($0.id) && !queued.contains($0.id) }.map { job in
             var job = job
             job.token = UUID().uuidString
             job.done = []
@@ -913,6 +925,7 @@ final class DownloadCenter {
             if (try? FileManager.default.copyItem(at: clip, to: target)) != nil { canvasFile = name }
         }
         await ArtworkPipeline.shared.pin(job.track.artwork)
+        SilenceAnalyzer.shared.forget("file:" + file)
         await SilenceAnalyzer.shared.measureDownloaded(destination, audioID: (job.source ?? job.track).id)
         // Another device may not know how loud YouTube says the song is: measured then, or Sound Check would leave it louder
         // than its neighbours for good.
@@ -936,7 +949,12 @@ final class DownloadCenter {
         if jobs.contains(where: { $0.id == job.id && $0.smart == true }) { smart.finished(job.id) }
         song.fromDevice = job.fromDevice
         rests.forget(job.id)
+        let before = store.song(job.id)
         putSaved(song)
+        // The file with another version that it replaces, under another ending.
+        for name in [before?.file, before?.canvasFile].compactMap(\.self) where name != song.file && name != song.canvasFile {
+            try? FileManager.default.removeItem(at: store.fileURL(name))
+        }
         // Cancelled and put back meanwhile: that download isn't needed any more.
         if let again = jobs.first(where: { $0.id == job.id }), again.token != job.token {
             cancelTasks([again.token])
@@ -1070,6 +1088,7 @@ final class DownloadCenter {
     private func refresh() {
         saved = store.all
         savedIDs = Set(saved.map(\.id))
+        playableIDs = savedIDs.filter { !store.holdsAnotherVersion($0) }
     }
 
     /// Changes close together are one write, off the main thread; what the listener asked for or stopped isn't held back.

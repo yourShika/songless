@@ -116,6 +116,7 @@
     "playback.skipSilence" : { "bool" : { "_0" : false } },
     "playback.softNext" : { "bool" : { "_0" : true } },
     "playback.sleepTimerMinutes" : { "number" : { "_0" : 45 } },
+    "playback.soundCloudFallback" : { "bool" : { "_0" : false } },
     "playback.soundCloudStandIn" : { "bool" : { "_0" : false } },
     "playback.transitions" : { "text" : { "_0" : "{\"youtubeMusic:yt1\":{\"style\":\"echo\",\"beats\":4,\"outShift\":-2}}" } },
     "playback.youtubeStandIn" : { "bool" : { "_0" : false } }

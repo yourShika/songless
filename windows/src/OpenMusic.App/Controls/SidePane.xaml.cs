@@ -38,7 +38,7 @@ public sealed partial class SidePane : UserControl
         ShowMoreButton.Content = Strings.T("Show More");
         ToolTipService.SetToolTip(ClearButton, Strings.T("Clear Queue"));
         AutomationProperties.SetName(UpNextList, Strings.T("Playing Next"));
-        EmptyText.Text = Strings.T("Nothing queued. Autoplay adds similar songs when the queue runs out.");
+        ShowEmptyText();
         AutoplayTitle.Text = Strings.T("Autoplay");
         AutoplayNote.Text = Strings.T("Keep playing similar songs");
         AutomationProperties.SetName(AutoplaySwitch, Strings.T("Autoplay"));
@@ -74,6 +74,7 @@ public sealed partial class SidePane : UserControl
             player.PropertyChanged += Player_PropertyChanged;
             Player.PropertyChanged += ViewModel_PropertyChanged;
             PlaceHeading();
+            ShowEmptyText();
             ScrollToCurrent();
         };
         Unloaded += (_, _) =>
@@ -87,7 +88,11 @@ public sealed partial class SidePane : UserControl
     {
         if (e.PropertyName is nameof(ViewModels.PlayerViewModel.OneList) or nameof(ViewModels.PlayerViewModel.HasTrack)) PlaceHeading();
         if (e.PropertyName is nameof(ViewModels.PlayerViewModel.CurrentUid)) ScrollToCurrent();
+        if (e.PropertyName is nameof(ViewModels.PlayerViewModel.RepeatsPlaylist)) ShowEmptyText();
     }
+
+    private void ShowEmptyText() => EmptyText.Text = Strings.T(Player.RepeatsPlaylist
+        ? "The playlist starts over after this song." : "Nothing queued. Autoplay adds similar songs when the queue runs out.");
 
     /// <summary>One list: the current song near the top, a few before it above in view and the rest in reach by
     /// scrolling back. When the pane opens and when another song plays; a queue that only changed stays where it is.</summary>
@@ -206,6 +211,14 @@ public sealed partial class SidePane : UserControl
     }
 
     /// <summary>The song's usual menu, with Remove from Up Next after its play actions.</summary>
+#if DEBUG
+    /// <summary>Self-test: the menu of the queue's row <paramref name="index"/>, as a right click opens it.</summary>
+    internal void TestMenu(int index)
+    {
+        if (UpNextList.ContainerFromIndex(index) is FrameworkElement at && UpNextList.Items[index] is QueueRow row) ListHelpers.ShowMenu(UpNextMenu(row), at, null);
+    }
+#endif
+
     private MenuFlyout UpNextMenu(QueueRow row)
     {
         var menu = Services.MediaMenus.ForTrack(row.Entry.Track);
@@ -239,6 +252,13 @@ public sealed partial class SidePane : UserControl
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(remove, "MenuRemoveFromQueue");
             remove.Click += (_, _) => Remove(row);
             menu.Items.Insert(Math.Min(3, menu.Items.Count), remove);
+            // It can't play and has no copy: another recording, if the listener wants one.
+            // (A file of the listener's has Change Match in its menu.)
+            if (!row.IsSkipped || (row.Entry.PlaysFor ?? row.Entry.Track).IsOwn) return;
+            var version = new MenuFlyoutItem { Text = Strings.T("Choose Another Version"), Icon = new FontIcon { Glyph = MediaMenus.VersionsGlyph } };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(version, "MenuChooseVersion");
+            version.Click += (_, _) => ShellPage.Current.ChooseVersion(row.Entry.PlaysFor ?? row.Entry.Track, UpNextList.ContainerFromItem(row) as FrameworkElement);
+            menu.Items.Insert(1, version);
         };
         return menu;
     }

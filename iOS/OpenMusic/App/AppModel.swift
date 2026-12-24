@@ -152,14 +152,18 @@ final class AppModel {
     /// The provider whose sign-in sheet is up.
     var signInProvider: ProviderID?
     var toast: Toast?
-    /// A Spotify song that Spotify can't play right now (no Connect device) plays from YouTube Music instead.
-    var youtubeStandIn = UserDefaults.standard.object(forKey: "playback.youtubeStandIn") as? Bool ?? true {
-        didSet { UserDefaults.standard.set(youtubeStandIn, forKey: "playback.youtubeStandIn") }
-    }
-    /// Services that only show songs here: their songs always play from YouTube Music, at once and without a note
-    /// (CrossService.swift). Their playlists, albums and search stay.
-    var shownOnly: Set<ProviderID> = Set((UserDefaults.standard.stringArray(forKey: "playback.shownOnly") ?? []).compactMap(ProviderID.init(service:))) {
-        didSet { UserDefaults.standard.set(shownOnly.map(\.rawValue).sorted(), forKey: "playback.shownOnly") }
+    /// The song whose version is to be chosen (`chooseVersion`): the view in front takes it and shows the sheet (`ToastView`).
+    var versionRequest: Track?
+    /// Settings › Playback › When a Song Can't Play: whether another service plays a service's songs, only when it can't or
+    /// always (then at once and without a note; its playlists, albums and search stay). See CrossService.swift.
+    var songSources = SongSources(saved: .standard) {
+        didSet {
+            guard songSources != oldValue else { return }
+            songSources.save(to: .standard)
+            YouTubeBotCheck.standInsPlay = songSources.hasFallback(.youtubeMusic)
+            // What waits in the queue is looked for again at once, also a song that was going to be skipped.
+            player.sourcesChanged()
+        }
     }
     /// The Main Service (`MainService`) as it is saved: a service, or "" for All Services.
     var mainServiceSaved = MainService.valid(UserDefaults.standard.string(forKey: MainService.mainKey)) {
@@ -178,13 +182,6 @@ final class AppModel {
     /// The choice in effect.
     var mainService: MainService {
         .of(mainServiceSaved, only: onlyMainService) { id in provider(id).map { $0.isSignedIn || Self.worksSignedOut(id) } ?? false }
-    }
-    /// A YouTube Music song YouTube refuses (age-restricted, removed, the bot check) plays from SoundCloud instead.
-    var soundCloudStandIn = UserDefaults.standard.object(forKey: "playback.soundCloudStandIn") as? Bool ?? true {
-        didSet {
-            UserDefaults.standard.set(soundCloudStandIn, forKey: "playback.soundCloudStandIn")
-            YouTubeBotCheck.standInsPlay = soundCloudStandIn
-        }
     }
     /// A short muted loop of the song's music video behind Now Playing, like Spotify's Canvas.
     /// Minutes the screen stays on while playing (then dims, then Auto-Lock); 0 is off. See `ScreenKeeper`.
@@ -278,6 +275,8 @@ final class AppModel {
     var ownRemoval: OwnRemoval?
     /// The album (or song) the listener was last told plays from its match.
     @ObservationIgnored var toldNotHere: String?
+    /// Own songs of the queue that will be skipped, by entry (AppModel+Own.swift).
+    @ObservationIgnored var ownSkips: [UUID: OwnState] = [:]
     /// Bumped when sign-in state changes, so library pages reload.
     var refreshTick = 0
 

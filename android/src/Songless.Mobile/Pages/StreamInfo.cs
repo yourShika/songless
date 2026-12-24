@@ -62,7 +62,7 @@ public sealed partial class SettingsSheet
         var eq = Model.Settings.Equalizer;
         lines.Add((L.T("Equalizer"), !here || !eq.IsOn ? L.T("Off") : eq.CurrentPreset is { } preset ? FlowText.Preset(preset) : L.T("Custom")));
         // The one into the next song, where one was picked or Flow is on; else the crossfade.
-        var into = Model.Flow.ResolvedTransition(AppModel.FlowId(track), Model.Player.UpNext.FirstOrDefault() is { } next ? AppModel.FlowId(next.Track) : null, Model.Player.CurrentContext);
+        var into = Model.Flow.ResolvedTransition(AppModel.FlowId(track), Model.Following is { } next ? AppModel.FlowId(next.Track) : null, Model.Player.CurrentContext);
         lines.Add((L.T("Transitions"), into is not null ? FlowText.Line(into) : Model.Player.CrossfadeDuration is > 0 and var seconds ? L.F("Crossfade · %lld s", (int)Math.Round(seconds)) : L.T("Off")));
         var trim = Model.Player.CurrentTrim;
         lines.Add((L.T("Skip Silence"), here ? Silent(track, trim) : L.T("Off")));

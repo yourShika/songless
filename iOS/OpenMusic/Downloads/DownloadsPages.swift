@@ -125,7 +125,13 @@ struct DownloadsPage: View {
                     ForEach(Array(songs.enumerated()), id: \.element.id) { index, song in
                         VStack(alignment: .leading, spacing: 2) {
                             SongRow(track: song.track, subtitle: song.track.artistLine, service: song.track.provider) { play(songs, from: index) }
-                            if let source = song.source {
+                            if downloads.holdsAnotherVersion(song) {
+                                // It isn't played. Download in the song's menu, or a swipe, gets the song itself.
+                                Label("This download holds another version of the song.", systemImage: "exclamationmark.triangle")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondaryText)
+                                    .padding(.leading, 58)
+                            } else if let source = song.source {
                                 Label(DownloadedSong.sourceLabel(source), systemImage: "arrow.triangle.swap")
                                     .font(.caption)
                                     .foregroundStyle(.secondaryText)
@@ -147,6 +153,9 @@ struct DownloadsPage: View {
                         .listRowBackground(Color.clear)
                         .swipeActions {
                             Button("Remove", systemImage: "trash", role: .destructive) { downloads.remove(song.track) }
+                            if downloads.holdsAnotherVersion(song), downloads.standing(song.track) != .waiting {
+                                Button("Download", systemImage: "arrow.down.circle") { downloads.download([song.track]) }.tint(.green)
+                            }
                         }
                     }
                 }

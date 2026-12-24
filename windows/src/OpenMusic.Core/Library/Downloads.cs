@@ -57,6 +57,11 @@ public sealed record DownloadedSong
         return ReferenceEquals(song, Track) ? this : this with { Track = song, Source = Source ?? copy };
     }
 
+    /// <summary>Whether the file holds another recording than the song: an 8D edit saved for it by an older version. A copy
+    /// whose own title wasn't kept counts as the right one.</summary>
+    internal bool IsAnotherVersion => Source is { } copy && (copy.Extra.ContainsKey("substituteTitle") || copy.Title != Track.Title)
+        && !StandInRules.IsSameRecording(copy, Track);
+
     /// <summary>The track that plays it: the song itself, or its YouTube Music copy marked as standing in for it.</summary>
     public Track PlayableTrack
     {
@@ -69,6 +74,8 @@ public sealed record DownloadedSong
                 ["substituteFrom"] = Track.Provider.RawValue(),
                 ["downloaded"] = "1",
             });
+            // Now Playing's version mark reads the copy's own title. The song's own there: older versions didn't keep it.
+            if (stand.Title != Track.Title) extra.TryAdd("substituteTitle", stand.Title);
             return stand with { Title = Track.Title, Artwork = Track.Artwork ?? stand.Artwork, Extra = extra };
         }
     }
@@ -103,6 +110,9 @@ public sealed class DownloadStore
     /// Downloads didn't find them and saved them again.</summary>
     public IReadOnlyList<string> Repaired => _repaired;
     private readonly List<string> _repaired = [];
+    /// <summary>The songs whose file holds another version, found when the index was read.</summary>
+    private readonly HashSet<string> _anotherVersion = [];
+    private readonly Func<string, Track?>? _chosen;
 
     private readonly JsonFileStore<List<DownloadedSong>> _file;
 
@@ -118,9 +128,12 @@ public sealed class DownloadStore
     /// <param name="gathers">Many songs may come at once, and the whole index is written each time: with this it is written
     /// once for all changes of that time, off the caller's thread. Whoever sets it calls <see cref="Flush"/> before the app
     /// closes.</param>
-    public DownloadStore(string folder, TimeSpan? gathers = null)
+    /// <param name="chosen">The copy the listener chose for a song, by the song's id (<see cref="StandInChoices.Choice"/>): a
+    /// file with it holds what was asked for, whatever version it is.</param>
+    public DownloadStore(string folder, TimeSpan? gathers = null, Func<string, Track?>? chosen = null)
     {
         Folder = folder;
+        _chosen = chosen;
         _gathers = gathers;
         _index = Path.Combine(folder, IndexFileName);
         _file = JsonFileStore<List<DownloadedSong>>.Lenient(_index, bytes =>
@@ -137,6 +150,7 @@ public sealed class DownloadStore
             if (_songs.GetValueOrDefault(song.Id) is { } other && other.Date > song.Date) continue;
             _songs[song.Id] = song;
         }
+        foreach (var song in _songs.Values) Check(song);
         _listed.Wrote(_songs.Values);
         // Partly read: what was read is written back at once (the index as it was is kept aside), so the next start reads
         // a clean file instead of copying it aside and telling again. Songs under another id are written back, too.
@@ -185,12 +199,29 @@ public sealed class DownloadStore
         lock (_lock) return _songs.GetValueOrDefault(songId);
     }
 
-    public bool IsDownloaded(Track track) => Get(SongId(track)) is not null;
+    /// <summary>Whether a saved song's file holds another version of it. It isn't played and doesn't count as downloaded, and
+    /// it stays until the song is downloaded again (<see cref="Save"/>) or removed.</summary>
+    public bool HoldsAnotherVersion(string songId)
+    {
+        lock (_lock) return _anotherVersion.Contains(songId);
+    }
+
+    private void Check(DownloadedSong song)
+    {
+        if (song.IsAnotherVersion && _chosen?.Invoke(song.Id)?.Id != song.AudioId) _anotherVersion.Add(song.Id);
+    }
+
+    private DownloadedSong? Playable(Track track)
+    {
+        lock (_lock) return SongId(track) is var id && !_anotherVersion.Contains(id) ? _songs.GetValueOrDefault(id) : null;
+    }
+
+    public bool IsDownloaded(Track track) => Playable(track) is not null;
 
     /// <summary>The saved file that plays <paramref name="track"/> (the song, or a stand-in for it), if it's still there.</summary>
     public string? PlayableFile(Track track)
     {
-        if (Get(SongId(track)) is not { } song) return null;
+        if (Playable(track) is not { } song) return null;
         var path = PathOf(song);
         return System.IO.File.Exists(path) ? path : null;
     }
@@ -219,6 +250,7 @@ public sealed class DownloadStore
         lock (_lock)
         {
             _songs[song.Id] = song;
+            _anotherVersion.Remove(song.Id);
             KeepLocked();
         }
         Changed?.Invoke();
@@ -242,6 +274,7 @@ public sealed class DownloadStore
             {
                 if (_songs.ContainsKey(song.Id) || new FileInfo(PathOf(song)) is not { Exists: true, Length: > 0 and var bytes } || bytes != song.Bytes) continue;
                 _songs[song.Id] = song;
+                Check(song);
                 any = true;
             }
             if (any) KeepLocked();
@@ -272,6 +305,7 @@ public sealed class DownloadStore
         lock (_lock)
         {
             if (!_songs.Remove(songId, out song)) return false;
+            _anotherVersion.Remove(songId);
             KeepLocked();
         }
         TryDelete(PathOf(song));
@@ -287,6 +321,7 @@ public sealed class DownloadStore
         {
             songs = [.. _songs.Values];
             _songs.Clear();
+            _anotherVersion.Clear();
             KeepLocked();
         }
         foreach (var song in songs)

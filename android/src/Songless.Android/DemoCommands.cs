@@ -97,7 +97,7 @@ internal static class DemoCommands
                     break;
                 // "place 90.5 30.2 14 blend": this song is left there, the next one comes in there; 0 beats: automatic. "place off".
                 case "place":
-                    if (player.Current is { } left && player.UpNext.FirstOrDefault()?.Track is { } entered)
+                    if (player.Current is { } left && model.Following?.Track is { } entered)
                         model.Flow.SetTransition(!on ? null : new TransitionChoice
                         {
                             Style = TransitionStyles.Parse(Word(4)) ?? TransitionStyle.Auto, Beats = (int)Number(3), Version = model.Flow.Version,
@@ -169,13 +169,23 @@ internal static class DemoCommands
                 case "insert": player.PlayNext([model.Mixes.All.SelectMany(m => m.Tracks).Last(t => t.Provider == ProviderId.YouTubeMusic)]); break;
                 case "clear": player.ClearUpNext(null, includingAutoplay: true); break;
                 case "late": DemoAudio.Late = Number(1); KeepsPlayed(); break;
-                case "fails": DemoAudio.Fails = on; KeepsPlayed(); break;
+                case "fails": (DemoAudio.Fails, DemoAudio.Passing) = (on, Word(1) == "passing"); KeepsPlayed(); break;
                 case "server": DemoAudio.Server = on ? Word(1) : null; KeepsPlayed(); break;
+                // The n-th song to come is one of SoundCloud's that can't play: "broken 1 copy" has the same song on YouTube
+                // Music, "broken 1" has none. "broken off": all play.
+                case "broken" when !on: DemoAudio.Broken.Clear(); break;
+                case "broken":
+                    if (player.CurrentIndex is not { } here || here + (int)Number(1) is var place && place >= player.Queue.Count) break;
+                    var list = player.Queue.Select(e => e.Track).ToList();
+                    list[place] = list[place] with { Provider = ProviderId.SoundCloud, ProviderID = "broken-" + list[place].ProviderID, Title = Word(2) == "copy" ? list[place].Title : "Nowhere Else " + place };
+                    DemoAudio.Broken[list[place].Id] = true;
+                    player.Play(list, here, false);
+                    break;
                 case "nobeats": DemoAudio.NoBeats = on; break;
                 // The connection gone: the app is told, and no stream comes ("saved": all the songs are on the phone).
                 case "offline": DemoAudio.Offline = on && Word(1) != "saved"; KeepsPlayed(); player.PlaysOffline = track => Word(1) == "saved" || model.PlaysOffline(track) || model.Played.Has(track); model.Downloads.ForceOffline(on ? true : null); break;
                 case "lyrics":
-                    foreach (var sung in new[] { player.Current, player.UpNext.FirstOrDefault()?.Track }.OfType<Track>())
+                    foreach (var sung in new[] { player.Current, model.Following?.Track }.OfType<Track>())
                     {
                         await model.Lyrics.LoadAsync(sung);
                         Log.Info($"do: {SungLine.Of(model.Lyrics.Cached(sung), model.Lyrics.Offset(sung))?.Count ?? 0} timed lines of {sung.Title}");
@@ -195,11 +205,11 @@ internal static class DemoCommands
                 case "shuffle": model.NextShuffle(); break;
                 case "auto": if (on) model.Auto.Open(); else Shell.Current.CloseOverlays(); break;
                 case "sheet":
-                    if (Word(1) == "editor" && player.Current is { } first && player.UpNext.FirstOrDefault()?.Track is { } second) model.ShowSheet(new Songless.Mobile.PlayerViews.TransitionEditor(first, second));
+                    if (Word(1) == "editor" && player.Current is { } first && model.Following?.Track is { } second) model.ShowSheet(new Songless.Mobile.PlayerViews.TransitionEditor(first, second));
                     else Shell.Current.CloseOverlays();
                     break;
                 case "state":
-                    Log.Info(string.Create(CultureInfo.InvariantCulture, $"do: “{player.Current?.Title}” at {player.CurrentTime:F2} of {player.Duration:F2}, {player.State}, next “{player.UpNext.FirstOrDefault()?.Track.Title}”, tempo {player.Rate}, trim {player.CurrentTrim}, mark {(Songless.Mobile.Audio.FlowMarker.Mark is { } mark ? $"{mark.Start:F1}–{mark.End:F1} into {mark.NextId}" : "none")}"));
+                    Log.Info(string.Create(CultureInfo.InvariantCulture, $"do: “{player.Current?.Title}” at {player.CurrentTime:F2} of {player.Duration:F2}, {player.State}, next “{model.Following?.Track.Title}”, tempo {player.Rate}, trim {player.CurrentTrim}, mark {(Songless.Mobile.Audio.FlowMarker.Mark is { } mark ? $"{mark.Start:F1}–{mark.End:F1} into {mark.NextId}" : "none")}, skips {player.UpNext.Count(e => player.IsPassedOver(e.Uid))}"));
                     break;
             }
         }

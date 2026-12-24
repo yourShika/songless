@@ -11,11 +11,12 @@ public static partial class Menus
 {
     private static AppModel Model => AppModel.Current;
 
-    public static void Show(Control from, MediaItem item, Action? remove = null, string removeText = "Remove from This Playlist", bool dark = false, MenuLine? more = null)
+    public static void Show(Control from, MediaItem item, Action? remove = null, string removeText = "Remove from This Playlist", bool dark = false, MenuLine? second = null, params MenuLine?[] more)
     {
         var lines = For(item, remove, removeText);
+        if (second is not null) lines = [lines[0], second, .. lines.Skip(1)];
         // Before what takes the song out.
-        if (more is not null) lines = remove is null ? [.. lines, MenuLine.Gap, more] : [.. lines.SkipLast(2), MenuLine.Gap, more, .. lines.TakeLast(2)];
+        if (more.OfType<MenuLine>().ToList() is { Count: > 0 } extra) lines = remove is null ? [.. lines, MenuLine.Gap, .. extra] : [.. lines.SkipLast(2), MenuLine.Gap, .. extra, .. lines.TakeLast(2)];
         Show(from, lines, Header(item, dark), dark);
     }
 
@@ -26,6 +27,19 @@ public static partial class Menus
 
     public static void Show(Control from, IReadOnlyList<MenuLine> lines, Control? header = null, bool dark = false) =>
         Shell.Current.Present(new GlassMenu(from, lines, header, dark));
+
+    /// <summary>A menu whose lines are still being found: it opens at once when that takes a while, and they come in.</summary>
+    public static async Task ShowAsync(Control from, Task<IReadOnlyList<MenuLine>> lines, Control? header = null, bool dark = false)
+    {
+        if (await Task.WhenAny(lines, Task.Delay(GlassMenu.Patience)) == lines)
+        {
+            Show(from, await lines, header, dark);
+            return;
+        }
+        var menu = new GlassMenu(from, [new MenuLine(L.T("Loading"), IsHeader: true)], header, dark);
+        Shell.Current.Present(menu);
+        menu.Follow(lines, [], header);
+    }
 
     public static IReadOnlyList<MenuLine> For(MediaItem item, Action? remove = null, string removeText = "Remove from This Playlist")
     {

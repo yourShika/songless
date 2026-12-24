@@ -6,6 +6,8 @@ import YouTubeMusicKit
 enum SettingsRoute: Hashable {
     case provider(ProviderID)
     case diagnostics
+    /// Playback, at When a Song Can't Play (the services' pages).
+    case cantPlay
     case playback, crossfade, nowPlaying, about, backup, language, downloads, lyricsStyle, shortcuts, equalizer, accent, autoMode, suggestions
     /// What each version changed (About, or the update's "Show All Changes").
     case whatsNew
@@ -128,6 +130,7 @@ struct SettingsView: View {
                 case .provider(let id): ProviderSettingsPage(id: id, signIn: { signingIn = id })
                 case .diagnostics: DiagnosticsPage()
                 case .playback: PlaybackSettingsPage()
+                case .cantPlay: PlaybackSettingsPage(opensCantPlay: true)
                 case .crossfade: CrossfadeSettingsPage()
                 case .nowPlaying: NowPlayingSettingsPage()
                 case .about: AboutSettingsPage()
@@ -283,6 +286,9 @@ private struct ProviderSettingsPage: View {
                     }
                 }
                 provider.makeSettingsView()
+                Section {
+                    NavigationLink("When a Song Can't Play", value: SettingsRoute.cantPlay)
+                }
                 // Last and on its own, so it isn't tapped by accident; it asks first.
                 if provider.isSignedIn {
                     Section {

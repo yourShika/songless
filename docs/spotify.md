@@ -32,7 +32,7 @@ On every app the sign-in is OAuth with PKCE. The tokens stay on the device: in t
 Songless doesn't play Spotify's audio itself. It keeps the queue and plays each Spotify song through **Spotify Connect**: in the Spotify app on a device signed in to the same account. That needs Premium.
 
 - **Spotify is closed:** Songless opens it with the song. On the iPhone Spotify comes to the front for a moment and hands back (this needs your own Client ID with `openmusic://spotify-callback`); on Windows Songless starts the Spotify app on this PC.
-- **Spotify can't play** (no Premium, no device, offline): the same song plays from YouTube Music, matched by title, artist and length. Settings › Playback sets this. On Windows it has three choices: Spotify Connect, then YouTube Music; Spotify Connect only; always YouTube Music.
+- **Spotify can't play** (no Premium, no device, offline): the same song plays from YouTube Music, matched by title, artist and length. Settings › Playback › When a Song Can't Play › Spotify Songs sets this: Spotify, then YouTube Music; Spotify only; always YouTube Music.
 - Crossfade, Flow, the Equalizer, Skip Silence and downloads work on songs Songless plays itself. They don't touch a song the Spotify app plays, but do apply when it plays from YouTube Music.
 
 More in [Troubleshooting](troubleshooting.md#spotify). The macOS app's extra way, playing through the Mac's Spotify app with Apple Events, is in [upstream/mac-app.md](upstream/mac-app.md#spotify-on-the-mac).

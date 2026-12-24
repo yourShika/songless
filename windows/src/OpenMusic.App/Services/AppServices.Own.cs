@@ -8,6 +8,8 @@ public sealed partial class AppServices
 {
     public OwnFiles Own { get; }
 
+    private OwnSkips OwnSkips { get; set; } = null!;
+
     private OwnFiles StartOwnFiles()
     {
         var own = new OwnFiles(this, SharedRecords);
@@ -21,6 +23,8 @@ public sealed partial class AppServices
             Lyrics.MatchChanged(id);
             Services.CanvasVideos.MatchChanged(id);
         };
+        OwnSkips = new OwnSkips(Player, own.IsHere, own.MatchOf);
+        own.Changed += OwnSkips.LookAgain;
         if (!Options.IsSnapshot) own.Start();
         return own;
     }

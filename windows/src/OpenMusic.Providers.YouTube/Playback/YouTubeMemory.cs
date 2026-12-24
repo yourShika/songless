@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using OpenMusic.Core;
+using OpenMusic.Core.Support;
 using OpenMusic.Providers.YouTube.InnerTube;
 
 namespace OpenMusic.Providers.YouTube.Playback;
@@ -83,7 +84,8 @@ internal sealed class YouTubeMemory
 
     internal void Save()
     {
-        var streams = _resolver.Known().Select(k => new RememberedStream(k.Id, k.Resolution.Stream.Url.AbsoluteUri, new(k.Resolution.Stream.HttpHeaders),
+        // An upload whose text names a version is asked about again: the text isn't kept, and it decides whether the upload may stand in.
+        var streams = _resolver.Known().Where(k => StandInRules.SaidBy(k.Resolution.Description).Count == 0).Select(k => new RememberedStream(k.Id, k.Resolution.Stream.Url.AbsoluteUri, new(k.Resolution.Stream.HttpHeaders),
             k.Resolution.Stream.ExpiresAt!.Value, k.Resolution.Stream.LoudnessDb, k.Resolution.Stream.MimeType, k.Resolution.Stream.Bitrate,
             k.Resolution.Stream.Duration, k.Resolution.Client, k.Resolution.Itag)).OrderByDescending(s => s.Expires).Take(MaxStreams).ToList();
         var content = new RememberedYouTube(Current, _client.VisitorData, YouTubeBotCheck.State, streams);

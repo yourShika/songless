@@ -51,8 +51,11 @@ public sealed class GlassMenu : Panel, IOverlay
     private void Fill(IReadOnlyList<MenuLine> lines, Control? header)
     {
         var column = new Stack();
+        _page++;
         if (header is not null)
         {
+            // (Back from a line's own lines: it is still in the page before.)
+            (header.Parent as Panel)?.Children.Remove(header);
             column.Children.Add(header);
             column.Children.Add(new Border { Height = 0.5, Background = _dark ? Look.White(0.16) : Look.Separator, Margin = new Thickness(20, 6) });
         }
@@ -64,22 +67,22 @@ public sealed class GlassMenu : Panel, IOverlay
                 if (column.Children.Count > 0) column.Children.Add(new Border { Height = 0.5, Background = _dark ? Look.White(0.16) : Look.Separator, Margin = new Thickness(20, 6) });
                 continue;
             }
-            if (line.IsHeader) { column.Children.Add(Ui.Text(line.Text, Style.Footnote, _dark ? Look.White(0.6) : Look.Secondary, Avalonia.Media.FontWeight.SemiBold).Pad(20, 8, 20, 4)); continue; }
+            if (line.IsHeader) { column.Children.Add(Ui.Text(line.Text, Style.Footnote, _dark ? Look.White(0.6) : Look.Secondary, Avalonia.Media.FontWeight.SemiBold, lines: 4).Pad(20, 8, 20, 4)); continue; }
             var color = line.IsOff ? _dark ? Look.White(0.35) : Look.Tertiary : line.Destructive ? Look.Red : label;
             var row = Ui.Row(12, new Panel { Width = 24, Children = { Ui.Icon(line.Checked ? "checkmark" : line.Symbol ?? "", 20, color).Center() } },
-                Ui.Text(line.Text, Style.Body, color, lines: 2).Grow(),
+                Ui.Text(line.Text, Style.Body, color, lines: 3).Grow(),
                 line.More is null ? null : Ui.Icon("chevron.right", 14, _dark ? Look.White(0.5) : Look.Tertiary)).Pad(18, 0, 18, 0);
             row.MinHeight = 44;
             row.Children[1].Margin = new Thickness(0, 5);
             column.Children.Add(new RowPress
             {
-                Child = row, IsEnabled = !line.IsOff, DisabledOpacity = 1,
-                OnTap = async () =>
+                Child = row, IsEnabled = !line.IsOff, DisabledOpacity = 1, IsChecked = line.Checked ? true : null,
+                OnTap = () =>
                 {
                     if (line.More is { } more)
                     {
                         Haptics.Selection();
-                        Fill([new MenuLine(line.Text, "chevron.left", () => Fill(lines, header)), MenuLine.Gap, .. await more()], null);
+                        Follow(more(), [new MenuLine(line.Text, "chevron.left", () => Fill(lines, header)), MenuLine.Gap], null);
                         return;
                     }
                     if (line.Symbol == "chevron.left") { line.Act?.Invoke(); return; }
@@ -92,6 +95,24 @@ public sealed class GlassMenu : Panel, IOverlay
         _content.Children.Clear();
         _content.Children.Add(new ScrollViewer { Content = column, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden });
         InvalidateMeasure();
+    }
+
+    /// <summary>Lines that take a moment to find are seen to be under way after this long.</summary>
+    internal static readonly TimeSpan Patience = TimeSpan.FromMilliseconds(250);
+    private int _page;
+
+    /// <summary>Puts <paramref name="lines"/> below <paramref name="before"/> once they are found, unless the menu shows
+    /// something else by then.</summary>
+    internal async void Follow(Task<IReadOnlyList<MenuLine>> lines, IReadOnlyList<MenuLine> before, Control? header)
+    {
+        var page = ++_page;
+        if (await Task.WhenAny(lines, Task.Delay(Patience)) != lines && page == _page && before.Count > 0)
+        {
+            Fill([.. before, new MenuLine(L.T("Loading"), IsHeader: true)], header);
+            page = _page;
+        }
+        var found = await lines;
+        if (page == _page && !_closing) Fill([.. before, .. found], header);
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -465,7 +486,10 @@ public sealed class ToastHost : Panel
         }
         Children.Add(_shown);
         _gone.Stop();
-        _gone.Interval = TimeSpan.FromSeconds(toast.Undo is null && toast.Text.Length < 60 ? 2.4 : 4.5);
+        // Time to read it, and to reach its button; as on the iPhone.
+        var seconds = Math.Max(toast.Undo is null && toast.Text.Length < 60 ? 2.4 : 4.5, Math.Min(8, toast.Text.Length / 15.0));
+        _gone.Interval = TimeSpan.FromSeconds(Platform.Current.NoticeSeconds(seconds, toast.Undo is not null));
+        Platform.Current.Say(toast.Text);
         _gone.Start();
         _motion.Set(0);
         _motion.Spring(1, 0.4, 0.78);

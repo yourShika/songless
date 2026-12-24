@@ -46,7 +46,7 @@ extension AppModel {
 
     /// A song of the transition: the one that plays, the one after it (with Repeat All the first again) or the one before.
     func flowSong(_ id: String) -> Track? {
-        let near = [player.currentEntry, player.upNext.first, player.previousEntries.last, player.queue.first]
+        let near = [player.currentEntry, player.nextEntry, player.entryBefore, player.queue.first]
         return near.lazy.compactMap { $0?.track }.first { $0.id == id } ?? player.queue.first { $0.track.id == id }?.track
     }
 
@@ -500,7 +500,7 @@ struct FlowEditorButton: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        if let mark = FlowMarker.shared.mark, !mark.begun, mark.nextID == model.player.upNext.first?.track.id {
+        if let mark = FlowMarker.shared.mark, !mark.begun, mark.nextID == model.player.nextEntry?.track.id {
             Button("Edit Transition", systemImage: flowSymbol) { model.editFlow(mark) }
         }
     }

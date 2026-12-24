@@ -160,7 +160,7 @@ internal static class FlowChecks
             pump(1);
             shell.NowPlaying.ShowAtOnce(PlayerMode.Queue);
             pump(1);
-            var (from, to) = (player.Current!, player.UpNext[0].Track);
+            var (from, to) = (player.Current!, model.Following!.Track);
             var row = shell.NowPlaying.GetVisualDescendants().OfType<FlowQueueLine>().Single().FindAncestorOfType<Press>()!;
             var peer = ControlAutomationPeer.CreatePeerForElement(row);
             if (peer.GetName() != to.DisplayTitle || peer.GetChildren().Count != 0) return $"without a transition the row is \"{peer.GetName()}\" with {peer.GetChildren().Count} buttons";

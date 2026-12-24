@@ -147,6 +147,7 @@ final class OwnCenter {
         OwnPictures.shared.use(library)
         shownCount = library.songs.all.count { !$0.places.isEmpty && !library.songs.isHidden($0.id) }
         version += 1
+        model?.lookAtOwnSkips()
     }
 
     private func saveSoon() {

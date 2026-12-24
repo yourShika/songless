@@ -56,6 +56,7 @@ public sealed partial class ExoEngine
             NoteOwnEnd(CurrentTime);
             // A transition that waits for its beat is planned anew; one that runs keeps its tempo until it is over.
             CancelFlowStart();
+            _fadeSet = null;
             // Its tempo only when that is what changed: this comes for another song's settings too, and a song that keeps a
             // transition's tempo would lose its sound for a moment.
             if (AdjustmentOf(track).Tempo is var tempo && tempo != Active.Own)

@@ -69,7 +69,8 @@ public sealed partial class DownloadCenter
     private DownloadCenter(AppServices services)
     {
         _services = services;
-        Store = new DownloadStore(Path.Combine(AppPaths.Root, services.IsDemo ? "Downloads-demo" : "Downloads"), gathers: TimeSpan.FromMilliseconds(500));
+        Store = new DownloadStore(Path.Combine(AppPaths.Root, services.IsDemo ? "Downloads-demo" : "Downloads"), gathers: TimeSpan.FromMilliseconds(500),
+            chosen: services.StandInChoices.Choice);
         Store.WriteFailed += DiskSaid;
         services.ReportFileProblem("Downloads", Store.Problem);
         Rests = new DownloadRestStore(Store.Folder, services.StandInChoices.All, log: Log.Info);
@@ -126,8 +127,11 @@ public sealed partial class DownloadCenter
                 : inner is null ? null : await inner(track, error);
     }
 
-    /// <summary>The download that plays for a song, unless its file is damaged. Any thread.</summary>
-    internal DownloadedSong? Playing(Track track) => Store.Get(DownloadStore.SongId(track)) is { } song && !_damaged.ContainsKey(song.Id) ? song : null;
+    /// <summary>The download that plays for a song, unless its file is damaged or holds another version of it. Any thread.</summary>
+    internal DownloadedSong? Playing(Track track) => Usable(DownloadStore.SongId(track));
+
+    private DownloadedSong? Usable(string songId) =>
+        Store.Get(songId) is { } song && !_damaged.ContainsKey(songId) && !Store.HoldsAnotherVersion(songId) ? song : null;
 
     private PlayableStream? LocalStream(Track track)
     {
@@ -159,7 +163,7 @@ public sealed partial class DownloadCenter
     {
         var id = DownloadStore.SongId(track);
         progress = 0;
-        if (Store.Get(id) is not null && !_damaged.ContainsKey(id)) return Status.Downloaded;
+        if (Usable(id) is not null) return Status.Downloaded;
         if (_active.TryGetValue(id, out var a))
         {
             progress = a.Progress;
@@ -358,7 +362,7 @@ public sealed partial class DownloadCenter
             }
             catch (Exception e) when (e is not OperationCanceledException && target.Provider == ProviderId.YouTubeMusic)
             {
-                // Age-restricted or removed on YouTube: the SoundCloud copy is saved (Play from SoundCloud Instead).
+                // Age-restricted or removed on YouTube: the SoundCloud copy is saved (YouTube Music, Then SoundCloud).
                 Track? copy = null;
                 try { copy = await _services.SoundCloudCopyAsync(target, e, forDownload: true); }
                 catch (Exception unasked) when (unasked is ProviderException or HttpRequestException or OperationCanceledException) { isSure = false; }
@@ -492,7 +496,7 @@ public sealed partial class DownloadCenter
         // Spotify's own audio is DRM-protected and never saved: its YouTube Music copy is.
         if (track.Provider != ProviderId.Spotify) return (track, null);
         Track? match;
-        if (_services.YouTube is { } youtube) match = await youtube.MatchSongAsync(track, ct, throwFailed: true);
+        if (_services.YouTube is { } youtube) match = await youtube.MatchSongAsync(track, ct, throwFailed: true, refused: _services.Player.RefusedCopies);
         else
         {
             var mock = _services.ProviderFor(ProviderId.YouTubeMusic);

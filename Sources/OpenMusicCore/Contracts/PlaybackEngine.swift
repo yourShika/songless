@@ -78,6 +78,16 @@ public extension RestartingEngine {
     func dropRepeat() {}
 }
 
+/// Optional engine feature: telling that the song made ready as the next one can't be opened, as soon as that is known, so that
+/// its copy (or another song) is there before the current one ends. C#: `IPrepareReportingEngine`.
+@MainActor
+public protocol PrepareReportingEngine: PlaybackEngine {
+    /// Set by `PlayerController`: the song with this `Track.id` failed to open. Told each time it gave up on it, and never about a song
+    /// that isn't the prepared one any more. After an error that is final (`LoadFailures.isFinal`) the engine doesn't try
+    /// again by itself, only after another `prepareNext`.
+    var onPrepareFailed: (@MainActor (_ trackID: String, _ error: any Error) -> Void)? { get set }
+}
+
 /// A resolved, directly playable stream.
 public struct PlayableStream: Sendable, Hashable {
     public var url: URL

@@ -29,6 +29,7 @@ internal static class OwnChecks
         ("own-lyrics", () => In(model, shell, pump, wait, Words)),
         ("own-lookup", () => In(model, shell, pump, wait, Lookup)),
         ("own-stand-in", () => In(model, shell, pump, wait, StandIn)),
+        ("own-skipped", () => In(model, shell, pump, wait, Skipped)),
         ("own-elsewhere", () => In(model, shell, pump, wait, Elsewhere)),
         ("own-search", () => In(model, shell, pump, wait, Search)),
         ("own-many", () => In(model, shell, pump, wait, Many)),
@@ -459,6 +460,59 @@ internal static class OwnChecks
         }
         finally { t.Model.Downloads.ForceOffline(null); }
         return null;
+    }
+
+    /// <summary>The next song's file is gone: it will be skipped and the note says which and why, until the file is there again
+    /// or it has a match.</summary>
+    private static string? Skipped(Test t)
+    {
+        for (var i = 1; i <= 3; i++) Wav(t.Folder, $"{i}.wav", i, $"Testton {i}", "Testkünstler", "Testalbum");
+        t.Add();
+        var (gone, last, player) = (t.Song("Testton 2"), t.Song("Testton 3"), t.Model.Player);
+        var (file, aside) = (Path.Combine(t.Folder, "2.wav"), Path.Combine(t.Folder, "2.weg"));
+        var toasts = new List<Toast>();
+        t.Model.ToastShown += toasts.Add;
+        var autoplay = player.Autoplay;
+        player.Autoplay = false;
+        try
+        {
+            void Lose()
+            {
+                File.Move(file, aside);
+                ReportingEngine.Broken[gone.Id] = ProviderException.Unplayable("File not found.");
+                t.Check();
+            }
+            string? Next() => player.UpNext.FirstOrDefault(e => !player.IsPassedOver(e.Uid))?.Track.Id;
+            Lose();
+            toasts.Clear();
+            t.Model.Play([t.Song("Testton 1").Track, gone.Track, last.Track], null, 0);
+            if (!t.Until(() => player.UpNext.Count == 2 && Next() == last.Id)) return $"{Next()} is next, not the song after the file that is gone";
+            // (These files are over after a moment.)
+            player.Pause();
+            t.Pump(0.6);
+            var text = L.F("Skipped %@: %@", gone.Title, L.T("File not found."));
+            if (toasts.Count(n => n.Text == text) != 1) return "it said " + string.Join(" | ", toasts.Select(n => n.Text));
+            if (toasts.First(n => n.Text == text).Action != L.T("Change Match…")) return "the note has no way to a match";
+            toasts.Clear();
+            File.Move(aside, file);
+            ReportingEngine.Broken.Clear();
+            t.Check();
+            if (!t.Until(() => Next() == gone.Id)) return "its file is there again, and it is still skipped";
+            Lose();
+            player.SourcesChanged();
+            if (!t.Until(() => Next() == last.Id)) return "it isn't skipped once more";
+            t.Own.Links.Choose(gone.Id, t.Model.Providers.OfType<MockProvider>().First(p => p.Id == ProviderId.YouTubeMusic).SampleTracks(1)[0]);
+            if (!t.Until(() => player.UpNext[0].Track is { IsOwn: false } copy && SongKey.Of(copy) == gone.Id && !player.IsPassedOver(player.UpNext[0].Uid))) return "it has a match, and is still skipped";
+            // The match is taken away: the entry doesn't keep it.
+            t.Own.Links.Choose(gone.Id, null);
+            return t.Until(() => player.UpNext[0].Track.Id == gone.Id) ? null : "Remove Match left the match in the queue";
+        }
+        finally
+        {
+            t.Model.ToastShown -= toasts.Add;
+            ReportingEngine.Broken.Clear();
+            player.Autoplay = autoplay;
+        }
     }
 
     /// <summary>What other devices, menus and shared lists get of a file.</summary>

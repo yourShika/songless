@@ -162,18 +162,46 @@ public class ParityTests
             var memory = new SoundCloudStandIn.Memory(path, () => now);
             Assert.Null(memory.Remembered("youtubeMusic:a"));
             memory.Remember(Song("A", "B", provider: ProviderId.SoundCloud, id: "9"), "youtubeMusic:a");
-            memory.Remember(null, "youtubeMusic:none");
             // A new instance reads the file.
             var again = new SoundCloudStandIn.Memory(path, () => now.AddDays(6));
             Assert.Equal("9", again.Remembered("youtubeMusic:a")!.Track!.ProviderID);
-            Assert.NotNull(again.Remembered("youtubeMusic:none"));
-            Assert.Null(again.Remembered("youtubeMusic:none")!.Track);
             var later = new SoundCloudStandIn.Memory(path, () => now.AddDays(7.1));
             Assert.Null(later.Remembered("youtubeMusic:a"));
         }
         finally
         {
             File.Delete(path);
+        }
+    }
+
+    /// <summary>"No copy" holds half an hour and isn't written down: a song looked for at the wrong moment isn't lost for a
+    /// week.</summary>
+    [Fact]
+    public void NoStandInIsForgottenSoon()
+    {
+        var folder = Directory.CreateTempSubdirectory("songless-standin-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(folder, "soundcloud-standins-2.json"), "{}");
+            SoundCloudStandIn.MemoryIn(folder).Remember(Song("A", "B", provider: ProviderId.SoundCloud, id: "9"), "youtubeMusic:a");
+            Assert.Equal([SoundCloudStandIn.MemoryFile], Directory.GetFiles(folder).Select(Path.GetFileName));
+
+            var now = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
+            var memory = new SoundCloudStandIn.Memory(Path.Combine(folder, SoundCloudStandIn.MemoryFile), () => now);
+            memory.Remember(null, "youtubeMusic:none");
+            memory.Remember(null, "youtubeMusic:other");
+            now = now.AddMinutes(29);
+            Assert.Null(memory.Remembered("youtubeMusic:none")!.Track);
+            memory.ForgetNone("youtubeMusic:none");
+            Assert.Null(memory.Remembered("youtubeMusic:none"));
+            Assert.NotNull(memory.Remembered("youtubeMusic:other"));
+            now = now.AddMinutes(1);
+            Assert.Null(memory.Remembered("youtubeMusic:other"));
+            Assert.DoesNotContain("other", File.ReadAllText(Path.Combine(folder, SoundCloudStandIn.MemoryFile)), StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
         }
     }
 

@@ -21,7 +21,8 @@ public enum SoundCloudStandIn {
     static func variants(of song: Track) -> [Track] {
         var out = [song]
         let parts = song.title.components(separatedBy: " - ")
-        if parts.count >= 2 {
+        // (What follows in "Song - Sped Up" is a version, not a song.)
+        if parts.count >= 2, SongMatching.namesASong(parts.dropFirst().joined(separator: " - ")) {
             let artist = bareTitle(parts[0]).trimmingCharacters(in: .whitespaces)
             let title = cleanUploadTitle(parts.dropFirst().joined(separator: " - "))
             if !artist.isEmpty, !title.isEmpty {
@@ -85,7 +86,7 @@ public enum SoundCloudStandIn {
 
     /// How surely `candidate` is `song`, or nil when it isn't (or can't play in full).
     static func score(_ candidate: Track, for song: Track) -> Match? {
-        guard unplayable(candidate) == nil else { return nil }
+        guard unplayable(candidate) == nil, !StandInMemory.isBroken(candidate.id) else { return nil }
         if let a = candidate.duration, let b = song.duration, a > 0, b > 0, abs(a - b) > maxLengthDifference { return nil }
         var bare = song
         bare.title = bareTitle(song.title)
@@ -117,7 +118,7 @@ public enum SoundCloudStandIn {
             return abs(a - b)
         }
         let variants = variants(of: song)
-        return candidates.compactMap { candidate in
+        return candidates.filter { StandInRules.isSameRecording($0, song) }.compactMap { candidate in
             variants.compactMap { score(candidate, for: $0) }.max { $0.score < $1.score }
         }
         .max { $0.score != $1.score ? $0.score < $1.score : gap($0) > gap($1) }
@@ -129,6 +130,7 @@ public enum SoundCloudStandIn {
         var extra = hit.extra
         extra["substituteFor"] = song.id
         extra["substituteFrom"] = song.provider.rawValue
+        extra["substituteTitle"] = hit.title
         // Copy Link and Share pass on the original.
         extra[WebLink.key] = song.webURL?.absoluteString
         let uploader = hit.artists.last { $0.id != nil }
@@ -148,28 +150,37 @@ public enum SoundCloudStandIn {
 
     // MARK: Memory
 
-    /// Song id → its SoundCloud copy or none, a week each, so playing it again doesn't search again.
+    /// Song id → its SoundCloud copy, for a week, so playing it again doesn't search again. That there is none is kept for
+    /// half an hour only (`StandInMemory`).
     private struct Entry: Codable {
-        var track: Track?
+        var track: Track
         var date: Date
     }
 
-    /// v2: searches without the artist too, so the old "none" answers are asked again.
-    private static let key = "soundcloud.standIns.v2"
+    /// v3: only the same recording (`StandInRules`); what was kept before may be an 8D edit.
+    static let key = "soundcloud.standIns.v3"
+    /// What was kept before, dropped at the first look.
+    private static let dropsOld: Void = UserDefaults.standard.removeObject(forKey: "soundcloud.standIns.v2")
     static let lifetime: TimeInterval = 7 * 24 * 3600
     private static let lock = NSLock()
 
-    /// `.some(nil)`: known to have no copy. Nil: not looked up lately (or the copy stopped playing since).
-    static func remembered(_ songID: String, now: Date = Date()) -> Track?? {
+    /// Nil: not looked up lately, or the copy stopped playing since.
+    static func remembered(_ songID: String, now: Date = Date()) -> Track? {
         lock.lock(); defer { lock.unlock() }
+        _ = dropsOld
         guard let data = (UserDefaults.standard.dictionary(forKey: key) as? [String: Data])?[songID],
               let entry = try? JSONDecoder().decode(Entry.self, from: data),
               now.timeIntervalSince(entry.date) < lifetime else { return nil }
-        if let track = entry.track, SoundCloudUnavailable.known(for: track) != nil { return nil }
-        return .some(entry.track)
+        return SoundCloudUnavailable.known(for: entry.track) == nil && !StandInMemory.isBroken(entry.track.id) ? entry.track : nil
     }
 
-    static func remember(_ track: Track?, for songID: String, now: Date = Date()) {
+    static func forget(_ songID: String) {
+        lock.lock(); defer { lock.unlock() }
+        guard var all = UserDefaults.standard.dictionary(forKey: key) as? [String: Data], all.removeValue(forKey: songID) != nil else { return }
+        UserDefaults.standard.set(all, forKey: key)
+    }
+
+    static func remember(_ track: Track, for songID: String, now: Date = Date()) {
         lock.lock(); defer { lock.unlock() }
         var all = (UserDefaults.standard.dictionary(forKey: key) as? [String: Data]) ?? [:]
         guard let data = try? JSONEncoder().encode(Entry(track: track, date: now)) else { return }
@@ -186,7 +197,7 @@ public enum SoundCloudStandIn {
 
 extension SoundCloudProvider {
     /// SoundCloud's copy of `song` (from another service), marked as standing in for it; nil when SoundCloud has none
-    /// that plays in full, or the search failed. A found copy and "none" are remembered a week (a failed search isn't).
+    /// that plays in full, or the search failed. A found copy is remembered a week, "none" half an hour (a failed search isn't).
     public func standIn(for song: Track) async -> Track? {
         (try? await findStandIn(for: song)) ?? nil
     }
@@ -195,9 +206,10 @@ extension SoundCloudProvider {
     /// (Windows: `throwFailed`).
     public func findStandIn(for song: Track) async throws -> Track? {
         if let known = SoundCloudStandIn.remembered(song.id) {
-            diag("soundcloud", "stand-in for \(song.title) – \(song.artistLine): \(known.map { "remembered \($0.providerID)" } ?? "none, remembered")")
-            return known.map { SoundCloudStandIn.mark($0, for: song) }
+            diag("soundcloud", "stand-in for \(song.title) – \(song.artistLine): remembered \(known.providerID)")
+            return SoundCloudStandIn.mark(known, for: song)
         }
+        if StandInMemory.hasNone(song.id, on: .soundcloud) { return nil }
         // Search by search until one finds it: with the artist first, then without (uploads often name another one).
         var failure: (any Error)?
         var seen = 0
@@ -219,7 +231,7 @@ extension SoundCloudProvider {
             }
         }
         // "None" is remembered only when every search went through.
-        if failure == nil { SoundCloudStandIn.remember(nil, for: song.id) }
+        if failure == nil { StandInMemory.noteNone(song.id, on: .soundcloud) }
         diag("soundcloud", "no stand-in for \(song.title) – \(song.artistLine) after \(queries.count) searches (\(queries.joined(separator: " / "))), \(seen) results")
         if let failure { throw failure }
         return nil

@@ -17,9 +17,10 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <controls:ArtworkView Width="40" Height="40" CornerRadius="{StaticResource SmallArtworkCornerRadius}" Source="{x:Bind Artwork}" Pixels="64" />
+                <controls:ArtworkView Width="40" Height="40" CornerRadius="{StaticResource SmallArtworkCornerRadius}" Source="{x:Bind Artwork}" Pixels="64"
+                                      controls:Fade.To="{x:Bind SongOpacity, Mode=OneWay}" />
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                    <TextBlock Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                    <TextBlock Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" MaxLines="1" controls:Fade.To="{x:Bind SongOpacity, Mode=OneWay}" />
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
@@ -33,7 +34,11 @@
                         </Border>
                         <!-- "Shuffle +": Shuffle & Discover put this song in, it isn't from the playlist. -->
                         <controls:DiscoveryBadge Margin="0,0,6,0" Visibility="{x:Bind DiscoveryVisibility}" />
-                        <TextBlock Grid.Column="1" Text="{x:Bind Artist}" Style="{StaticResource CardSubtitleTextStyle}" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="{x:Bind Artist}" Style="{StaticResource CardSubtitleTextStyle}" VerticalAlignment="Center"
+                                   controls:Fade.To="{x:Bind ArtistOpacity, Mode=OneWay}" />
+                        <!-- It can't play and has no copy: said in the artist's place. (The row's name says why.) -->
+                        <TextBlock Grid.Column="1" Text="{x:Bind vm:QueueRow.SkippedText}" Style="{StaticResource CardSubtitleTextStyle}" VerticalAlignment="Center"
+                                   Opacity="0" controls:Fade.To="{x:Bind SkippedOpacity, Mode=OneWay}" AutomationProperties.AccessibilityView="Raw" />
                     </Grid>
                     <!-- Only the next song: how Flow brings it in. A click opens the transition editor. -->
                     <HyperlinkButton Margin="-6,-1,0,-2" Padding="6,3,6,4" MinHeight="24" Visibility="{x:Bind FlowVisibility, Mode=OneWay}" Click="Flow_Click"

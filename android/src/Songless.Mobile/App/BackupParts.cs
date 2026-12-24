@@ -1,4 +1,5 @@
 using System.Text.Json;
+using OpenMusic.Core;
 using OpenMusic.Core.Library;
 using OpenMusic.Core.Support;
 
@@ -46,6 +47,7 @@ public static class BackupParts
         ("playback.fadeOnPause", (m, s) => s.FadeOnPause = m.Settings.FadeOnPause, (m, s) => m.Settings.FadeOnPause = s.FadeOnPause),
         ("playback.skipSilence", (m, s) => s.SkipSilence = m.Settings.SkipSilence, (m, s) => m.Settings.SkipSilence = s.SkipSilence),
         ("playback.softNext", (m, s) => s.SoftNext = m.Settings.SoftNext, (m, s) => m.Settings.SoftNext = s.SoftNext),
+        ("playback.soundCloudFallback", (m, s) => s.SoundCloudFallback = m.Settings.SoundCloudFallsBack, (m, s) => m.Settings.SoundCloudFallback = s.SoundCloudFallback),
         ("playback.soundCloudStandIn", (m, s) => s.SoundCloudStandIn = m.Settings.SoundCloudStandIn, (m, s) => m.Settings.SoundCloudStandIn = s.SoundCloudStandIn),
         ("playback.sleepTimerMinutes", (m, s) => s.SleepTimerMinutes = (int)Math.Round(m.Settings.SleepMinutes), (m, s) => m.Settings.SleepMinutes = s.SleepTimerMinutes),
         ("playback.keepScreenOn", (m, s) => s.KeepScreenOnMinutes = m.Settings.KeepScreenOnMinutes, (m, s) => m.Settings.KeepScreenOnMinutes = s.KeepScreenOnMinutes),
@@ -121,8 +123,11 @@ public static class BackupParts
         var state = State(model);
         foreach (var key in BackupSettings.Read(settings, state)) Log.Info($"backup: {key} unreadable, kept");
         var main = (model.Settings.MainService, model.Settings.OnlyMainService);
+        List<SongSource> Sources() => [.. new[] { ProviderId.Spotify, ProviderId.SoundCloud, ProviderId.YouTubeMusic }.Select(model.SourceOf)];
+        var sources = Sources();
         foreach (var part in Own) part.Take(model, state);
         if (main != (model.Settings.MainService, model.Settings.OnlyMainService)) model.UseMainService();
+        else if (!sources.SequenceEqual(Sources())) model.Player.SourcesChanged();
         // What joins (Flow's transitions, forgotten history) has joined what an earlier backup left.
         var windows = BackupKeys.All.Where(k => k.Only == BackupPlatform.Windows).Select(k => k.Name).ToHashSet();
         var carried = new Dictionary<string, JsonElement>();

@@ -60,6 +60,7 @@ public class BackupTests
         Assert.False(state.Autoplay);
         Assert.False(state.SkipSilence); // on here before: the iPhone's off comes over
         Assert.True(state.SoftNext);
+        Assert.False(state.SoundCloudFallback);
         Assert.Equal("gentle", state.CrossfadeCurve);
         Assert.Equal(45, state.SleepTimerMinutes);
         Assert.Equal(10, state.KeepScreenOnMinutes);
@@ -188,6 +189,12 @@ public class BackupTests
         Assert.Equal(true, written["playback.skipSilence"]);
         Assert.Equal("wave", written["nowPlaying.lyricsStyle"]);
         Assert.Equal("pl", written["app.language"]);
+        // A file from before the choice for SoundCloud's songs: the device's stays, and without one nothing is made up.
+        var older = settings.Where(p => p.Key != "playback.soundCloudFallback").ToDictionary(p => p.Key, p => p.Value);
+        var here = new BackupState { SoundCloudFallback = true };
+        Assert.Empty(BackupSettings.Read(older, here));
+        Assert.Equal(true, BackupSettings.Write(here)["playback.soundCloudFallback"]);
+        Assert.False(BackupSettings.Write(new BackupState()).ContainsKey("playback.soundCloudFallback"));
         Assert.Equal("bassBoost", written["eq.preset"]);
         Assert.Equal("[6,5.5,4.5,2.5,1,0,0,0,0,0]", written["eq.gains"]);
         Assert.Contains("\"cut\"", (string)written["playback.flowDefault"]);

@@ -29,18 +29,15 @@ struct StandInVersionMark: View {
         .accessibilityLabel(Text(String(localized: "Version: \(label)", bundle: .app)))
         .accessibilityHint(Text(String(localized: "Choose Another Version", bundle: .app)))
         .sheet(isPresented: $choosing) {
-            StandInVersionSheet(playing: track)
-                .environment(model)
-                .environment(\.locale, model.locale)
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
+            StandInVersionSheet(playing: track).versionSheet(model)
         }
     }
 }
 
 /// The versions on YouTube Music that may play for the song: the one found by itself, then each copy found, the one
-/// playing ticked.
-private struct StandInVersionSheet: View {
+/// playing or chosen ticked. All of them, also remixes and 8D edits: the listener may.
+struct StandInVersionSheet: View {
+    /// The copy that plays, or the song itself when it can't play or was skipped (`AppModel.chooseVersion`).
     let playing: Track
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -57,14 +54,14 @@ private struct StandInVersionSheet: View {
                 case .loaded(let copies):
                     List {
                         Section {
-                            if let song = playing.extra["substituteFor"], StandInChoices.choice(for: song) != nil {
+                            if StandInChoices.choice(for: playing.chosenID) != nil {
                                 Button { choose(nil) } label: {
                                     Text(String(localized: "Automatic", bundle: .app)).foregroundStyle(.primary)
                                 }
                             }
                             ForEach(copies, id: \.id) { copy in
                                 Button { choose(copy) } label: { row(copy) }
-                                    .accessibilityAddTraits(copy.providerID == playing.providerID ? .isSelected : [])
+                                    .accessibilityAddTraits(isChosen(copy) ? .isSelected : [])
                             }
                         } footer: {
                             Text(copies.isEmpty ? String(localized: "No other versions found.", bundle: .app)
@@ -84,17 +81,24 @@ private struct StandInVersionSheet: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: copy.title).foregroundStyle(.primary).lineLimit(2)
-                Text(verbatim: [copy.artistLine, copy.duration.map(clock)].compactMap { $0 }.joined(separator: " · "))
+                // Which version and how long first: many artists cut the end off.
+                Text(verbatim: [StandInMatch.versionLabel(copy), copy.duration.map(clock), copy.artistLine].compactMap { $0 }.joined(separator: " · "))
                     .font(.footnote)
                     .foregroundStyle(.secondaryText)
                     .lineLimit(1)
             }
             Spacer(minLength: 8)
-            if copy.providerID == playing.providerID {
+            if isChosen(copy) {
                 Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(.tint).accessibilityHidden(true)
             }
         }
         .contentShape(.rect)
+    }
+
+    private var isCopy: Bool { playing.extra["substituteFor"] != nil }
+
+    private func isChosen(_ copy: Track) -> Bool {
+        isCopy ? copy.providerID == playing.providerID : copy.id == StandInChoices.choice(for: playing.id)?.id
     }
 
     private func clock(_ seconds: TimeInterval) -> String { Duration.seconds(seconds).formatted(.time(pattern: .minuteSecond)) }
@@ -111,6 +115,18 @@ private struct StandInVersionSheet: View {
 
     private func choose(_ copy: Track?) {
         dismiss()
+        guard isCopy else { return model.chooseCopy(copy, for: playing) }
         Task { await model.chooseStandIn(copy, for: playing) }
+    }
+}
+
+extension StandInVersionSheet {
+    /// As a sheet of its own, half the screen first.
+    func versionSheet(_ model: AppModel) -> some View {
+        sheetToasts()
+            .environment(model)
+            .environment(\.locale, model.locale)
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
     }
 }

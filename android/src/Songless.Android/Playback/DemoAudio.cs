@@ -16,10 +16,14 @@ public sealed class DemoAudio(string folder, bool measures = false) : IStreamRes
     // beat can't be measured.
     public static double Late { get; set; }
     public static bool Fails { get; set; }
+    /// <summary>What fails is only the server for a moment, not the song.</summary>
+    public static bool Passing { get; set; }
     public static bool Offline { get; set; }
     public static bool NoBeats { get; set; }
     /// <summary>A server on the PC that has the same songs (adb reverse): the player gets them from there, as from a service.</summary>
     public static string? Server { get; set; }
+    /// <summary>Songs their service has no sound of, by their id.</summary>
+    public static System.Collections.Concurrent.ConcurrentDictionary<string, bool> Broken { get; } = new(StringComparer.Ordinal);
 
     public async Task<PlayableStream> ResolveStreamAsync(Track track, bool forceRefresh, CancellationToken ct)
     {
@@ -28,6 +32,8 @@ public sealed class DemoAudio(string folder, bool measures = false) : IStreamRes
         {
             if (Late > 0) await Task.Delay(TimeSpan.FromSeconds(Late), ct);
             if (Offline) throw ProviderException.Network("demo: offline");
+            if (Broken.ContainsKey(track.Id)) throw new OpenMusic.Providers.SoundCloud.SoundCloudUnavailable(OpenMusic.Providers.SoundCloud.SoundCloudUnavailableReason.Missing);
+            if (Fails && Passing) throw ProviderException.Server(503, "demo: the server has a moment");
             if (Fails) throw ProviderException.Unplayable("demo: this stream fails");
         }
         var seconds = Math.Clamp(track.Duration ?? 200, 5, 900);

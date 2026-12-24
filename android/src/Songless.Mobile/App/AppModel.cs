@@ -54,8 +54,11 @@ public sealed partial class AppModel
         L.Apply(Settings.Language);
         TitleNoise.Enabled = Settings.CleanTitles;
         var streams = Streams;
+        // The demo's go with it.
+        Choices = new OpenMusic.Core.Library.StandInChoices(Path.Combine(data, demo ? "stand-in-choices-demo.json" : "stand-in-choices.json"));
         if (demo)
         {
+            if (File.Exists(Choices.Path)) File.Delete(Choices.Path);
             Engine = platform.MakeEngine(streams);
             var youtube = new MockProvider(ProviderId.YouTubeMusic, dataset: dataset, engine: Engine);
             var spotify = new MockProvider(ProviderId.Spotify, dataset: dataset, engine: Engine);
@@ -77,13 +80,14 @@ public sealed partial class AppModel
             });
             Engine = engine!;
             YouTube.Log = Log.Info;
-            YouTube.StandInChoices = new OpenMusic.Core.Library.StandInChoices(Path.Combine(data, "stand-in-choices.json"));
+            YouTube.StandInChoices = Choices;
             SoundCloud = new SoundCloudProvider(new SoundCloudProviderOptions
             {
                 Store = secrets is null ? null : new SoundCloudSecrets(secrets),
                 PlaybackEngineFactory = resolver => { streams.With(ProviderId.SoundCloud, resolver); return Engine; },
                 ClearWebSignIn = () => platform.ClearWebSignInAsync(ProviderId.SoundCloud),
                 Log = Log.Info,
+                UnavailablePath = Path.Combine(data, "soundcloud-unavailable.json"),
             });
             Spotify = new SpotifyProvider(new SpotifyProviderOptions
             {
@@ -107,12 +111,7 @@ public sealed partial class AppModel
         // Another service is the Main Service, or its own only shows songs (Settings › Playback): the copy plays at once.
         Player.PlaysElsewhere = PlaysElsewhere;
         Player.PlaysItself = song => song.IsOwn ? Own.IsHere(song) : MainService.PlaysItself(song.Provider, ShownOnly(song));
-        Player.OnLoadFailure = failure =>
-        {
-            if (OwnShare.IsOwnOrFor(failure.Track)) { TellOwnFailure(failure.Track); return; }
-            Log.Info($"couldn't play a song from {failure.Track.Provider.RawValue()}: {failure.Message}");
-            Show(L.F("%@ isn't available.", failure.Track.DisplayTitle), "nosign");
-        };
+        FollowFailures();
         Player.Autoplay = Settings.Autoplay;
         Player.NormalizationEnabled = Settings.Normalize;
         StartSound(data, streams);

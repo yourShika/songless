@@ -126,7 +126,7 @@ struct RootView: View {
                 .nowPlayingCardSheet(inNowPlaying: true)
                 .ownSheets(inNowPlaying: true)
                 // Now Playing covers the root, and its toasts (a YouTube stand-in, a skipped song) belong on top.
-                .overlay(alignment: .top) { ToastView() }
+                .overlay(alignment: .top) { ToastView(cover: .nowPlaying) }
                 .navigationTransition(.zoom(sourceID: "nowplaying", in: transition))
                 .environment(\.locale, model.locale)
         }
@@ -186,14 +186,29 @@ struct RootView: View {
 struct ToastView: View {
     /// The sheet this one is on (`sheetToasts`); nil on the main page and in Now Playing.
     var sheet: UUID?
+    /// What this one is on, without a sheet.
+    var cover = Cover.main
     @Environment(AppModel.self) private var model
+    /// Choose Another Version, asked for while this one is in front.
+    @State private var versionsOf: Track?
+
+    enum Cover { case main, nowPlaying, autoMode }
 
     private var inFront: Bool { ToastHosts.shared.isInFront(sheet) }
+
+    /// Whether a sheet can come up from here: the main page's can't over Now Playing or Auto Mode.
+    private var presents: Bool {
+        guard inFront else { return false }
+        return sheet != nil || cover == (model.autoMode.isPresented ? .autoMode : model.isNowPlayingPresented ? .nowPlaying : .main)
+    }
 
     var body: some View {
         ZStack {
             if let toast = model.toast, inFront {
-                HStack(spacing: 14) {
+                // A long notice with a long button (Choose Another Version): the button under it, or both would be narrow columns.
+                let stacks = toast.undo != nil && toast.text.count + (toast.action?.count ?? 0) > 60
+                let layout = stacks ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 14))
+                layout {
                     // Four lines, as on Android: the advice at the end of a long notice (YouTube blocking this network) is
                     // read too, in German and Polish as well (audit 2026-12-20, UX-06).
                     Label(toast.text, systemImage: toast.symbol)
@@ -204,14 +219,17 @@ struct ToastView: View {
                             // What it did may say something itself.
                             if model.toast?.id == toast.id { model.toast = nil }
                         } label: {
-                            if let action = toast.action { Text(verbatim: action) } else { Text("Undo") }
+                            Group { if let action = toast.action { Text(verbatim: action) } else { Text("Undo") } }
+                                .frame(minHeight: stacks ? 44 : nil)
+                                .contentShape(.rect)
                         }
                         .foregroundStyle(.tint)
                     }
                 }
                     .font(.subheadline.weight(.semibold))
                     .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
+                    .padding(.top, 10)
+                    .padding(.bottom, stacks ? 0 : 10)
                     // A fixed corner, not a capsule: a capsule around four lines would be half circles at the ends.
                     .glassEffect(.regular, in: .rect(cornerRadius: 22))
                     .padding(.horizontal, 24)
@@ -221,6 +239,12 @@ struct ToastView: View {
             }
         }
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: model.toast)
+        .onChange(of: model.versionRequest) { _, song in
+            guard let song, presents else { return }
+            model.versionRequest = nil
+            versionsOf = song
+        }
+        .sheet(item: $versionsOf) { StandInVersionSheet(playing: $0).versionSheet(model) }
         .sensoryFeedback(.success, trigger: model.toast) { _, new in inFront && new != nil && new?.symbol != "exclamationmark.triangle.fill" && new?.symbol != "wifi.slash" && new?.symbol != "hourglass" }
         .sensoryFeedback(.error, trigger: model.toast) { _, new in inFront && new?.symbol == "exclamationmark.triangle.fill" }
     }

@@ -11,6 +11,8 @@ public sealed record PaletteItem(string Title, string Detail, string Kind, strin
     public string Also { get; init; } = "";
     /// <summary>What is on a page of Settings, in English: the one that fits what is typed stands under the page's name.</summary>
     public IReadOnlyList<string> Parts { get; init; } = [];
+    /// <summary>Opens a page of Settings where one of its <see cref="Parts"/> is.</summary>
+    public Action<string>? RunAt { get; init; }
     /// <summary>The shortcut that does the same, as people read it ("Strg+L").</summary>
     public string Keys { get; init; } = "";
     public Uri? Artwork { get; init; }
@@ -57,8 +59,8 @@ public static class PaletteItems
     private static PaletteItem Named(PaletteItem item, string typed)
     {
         if (item.Parts.Count == 0 || FuzzyMatch.Score(typed, item.Title, "") is not null) return item;
-        var best = item.Parts.Select(p => (Name: T(p), Score: Math.Max(FuzzyMatch.Score(typed, T(p), "") ?? -1, FuzzyMatch.Score(typed, p, "") ?? -1))).MaxBy(p => p.Score);
-        return best.Score < 0 ? item : item with { Detail = best.Name };
+        var best = item.Parts.Select(p => (Part: p, Score: Math.Max(FuzzyMatch.Score(typed, T(p), "") ?? -1, FuzzyMatch.Score(typed, p, "") ?? -1))).MaxBy(p => p.Score);
+        return best.Score < 0 ? item : item with { Detail = T(best.Part), Run = item.RunAt is { } at ? () => at(best.Part) : item.Run };
     }
 
     private static PaletteItem Page(string english, string glyph, string tag, string? shortcut = null) =>
@@ -158,7 +160,8 @@ public static class PaletteItems
     };
 
     private static IEnumerable<PaletteItem> Settings() =>
-        OpenMusic.App.Pages.SettingsPage.Sections().Select(s => new PaletteItem(s.Title, s.Caption, T("Settings"), s.Glyph, () => Shell.Navigate("settings", s.Key)) { Also = string.Join(' ', s.Also.SelectMany(p => new[] { T(p), p }).Prepend(s.Key).Distinct()), Parts = s.Also, Bonus = 4 });
+        OpenMusic.App.Pages.SettingsPage.Sections().Select(s => new PaletteItem(s.Title, s.Caption, T("Settings"), s.Glyph, () => Shell.Navigate("settings", s.Key)) { Also = string.Join(' ', s.Also.SelectMany(p => new[] { T(p), p }).Prepend(s.Key).Distinct()), Parts = s.Also, Bonus = 4,
+            RunAt = part => Shell.Navigate("settings", OpenMusic.App.Pages.SettingsPage.PlaceOf(s.Key, part)) });
 
     private static IEnumerable<PaletteItem> Playlists()
     {

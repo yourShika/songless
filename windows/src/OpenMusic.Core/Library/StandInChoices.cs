@@ -21,6 +21,10 @@ public sealed class StandInChoices(string path)
         lock (_gate) return Read()?.GetValueOrDefault(song);
     }
 
+    /// <summary>The same, null when that copy is one of <paramref name="refused"/>: it didn't play, so another one is looked
+    /// for (<see cref="PlayerController.RefusedCopies"/>).</summary>
+    public Track? Choice(string song, IReadOnlySet<string>? refused) => Choice(song) is { } copy && refused?.Contains(copy.Id) != true ? copy : null;
+
     /// <summary>Every choice, read once: for whoever asks about many songs.</summary>
     public IReadOnlyDictionary<string, Track> All()
     {
@@ -111,11 +115,32 @@ public static class StandIns
     }
 
     /// <summary>The words on Now Playing's version mark for a stand-in: the versions of the copy that plays ("Live",
-    /// "Remix"), null for none (the original recording).</summary>
+    /// "Remix"; its channel and its album may say so, too), null for none (the original recording).</summary>
     public static string? VersionLabel(Track standIn)
     {
-        var versions = SongMatching.Parts(standIn.Extra.GetValueOrDefault("substituteTitle") ?? standIn.Title).Versions;
+        var versions = StandInRules.Versions(standIn);
         return versions.Count == 0 ? null : string.Join(" · ", versions.OrderBy(v => v.RawValue(), StringComparer.Ordinal).Select(v => v.Label()));
+    }
+
+    /// <summary>The song a stand-in plays for, as far as the copy tells: its id, title and cover. Its artist and length are
+    /// taken from the copy only when that is the artist's own song of the same kind, else from the title. Null when
+    /// <paramref name="standIn"/> isn't a copy.</summary>
+    public static Track? SongOf(Track standIn)
+    {
+        var chosen = SmartDownloads.Chosen(standIn);
+        if (chosen.Id == standIn.Id) return null;
+        var artist = SongMatching.Cut(chosen.Title) is var (before, after) && !SongMatching.IsNote(after) ? before.Trim() : "";
+        var bare = chosen with { Artists = artist.Length > 0 ? [new ArtistRef(null, artist)] : [], Album = null, Duration = null };
+        return StandInRules.IsSameKind(standIn, bare) && !StandInRules.IsUpload(standIn) ? chosen : bare;
+    }
+
+    /// <summary>Whether a saved copy is another recording than its song. When it can't be told, as the copy's own title isn't
+    /// known, it isn't.</summary>
+    /// <param name="song">The song in full, when that was saved too.</param>
+    public static bool HoldsAnother(Track standIn, Track? song)
+    {
+        if (!standIn.Extra.ContainsKey("substituteFor") || !standIn.Extra.ContainsKey("substituteTitle")) return false;
+        return song is not null ? !StandInRules.IsSameRecording(standIn, song) : SongOf(standIn) is { } known && !StandInRules.IsSameKind(standIn, known);
     }
 
     /// <summary>Whether Now Playing shows the version mark: a copy from YouTube Music standing in for another service's

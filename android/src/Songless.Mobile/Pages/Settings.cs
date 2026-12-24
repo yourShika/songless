@@ -212,8 +212,7 @@ public sealed partial class SettingsSheet : Panel, IPages
         Section(into, null, L.T("When the queue ends, keep playing similar music."), Switch(L.T("Autoplay"), Model.Player.Autoplay, on => { Model.Player.Autoplay = s.Autoplay = on; Keep(); }));
         Section(into, null, L.T("Plays songs at a similar volume."), Switch(L.T("Sound Check"), Model.Player.NormalizationEnabled, on => { Model.Player.NormalizationEnabled = s.Normalize = on; Keep(); }));
         MainServiceRows(into);
-        Section(into, L.T("When a Song Can't Play"), L.T("When Spotify can't play a song, or SoundCloud can't play it in full (a Go+ preview, protected or blocked here), plays the same song from YouTube Music instead."),
-            Switch(L.T("Play from YouTube Music Instead"), s.YouTubeStandIn, on => { s.YouTubeStandIn = on; Keep(); }));
+        CantPlay(into);
         PlaybackMore(into);
         Section(into, null, L.T("Hides tags such as (Official Video) or [Lyrics] in song titles. The songs themselves stay the same."), Switch(L.T("Clean Up Song Titles"), s.CleanTitles, on => { s.CleanTitles = TitleNoise.Enabled = on; Keep(); }));
     }

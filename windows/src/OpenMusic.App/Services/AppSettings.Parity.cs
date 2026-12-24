@@ -4,7 +4,7 @@ using OpenMusic.Core.Library;
 
 namespace OpenMusic.App.Services;
 
-/// <summary>The iPhone features ported for parity: Play from SoundCloud Instead, Keep Screen On, Download Liked Songs,
+/// <summary>The iPhone features ported for parity: a SoundCloud copy for YouTube Music songs, Keep Screen On, Download Liked Songs,
 /// Keep Downloaded, History's forgotten Spotify plays, the iPhone-only settings a backup carries.</summary>
 public sealed partial class AppSettings
 {

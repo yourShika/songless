@@ -8,8 +8,11 @@ namespace Songless.Mobile.App;
 /// <summary>The version a stand-in plays (Now Playing's version mark; iOS CrossService.swift, <c>chooseStandIn</c>).</summary>
 public sealed partial class AppModel
 {
-    /// <summary>The copies on YouTube Music that may stand in for the song <paramref name="playing"/> stands in for, the
-    /// same recording first. In the demo, the sample catalog's.</summary>
+    /// <summary>The copies the listener chose for songs, by the song's id.</summary>
+    public StandInChoices Choices { get; }
+
+    /// <summary>The copies on YouTube Music that may stand in for the song <paramref name="playing"/> is or stands in for,
+    /// the same recording first. In the demo, the sample catalog's.</summary>
     public async Task<List<Track>> StandInVersionsAsync(Track playing)
     {
         if (YouTube is { } youtube) return await youtube.StandInVersionsAsync(playing);
@@ -18,22 +21,36 @@ public sealed partial class AppModel
         return SongMatcher.Choices((await mock.SearchAsync(query, SearchScope.Songs)).Tracks, playing);
     }
 
-    /// <summary>Keeps <paramref name="copy"/> as the stand-in for the song <paramref name="playing"/> stands in for and plays
-    /// it now; null goes back to the copy found by itself. Another cut starts from the beginning, the same one goes on.</summary>
-    public async Task ChooseStandInAsync(Track? copy, Track playing)
+    /// <summary>Keeps <paramref name="copy"/> as what plays for <paramref name="song"/> (the song, or a copy that stands in for
+    /// it); null goes back to the one found by itself. Its places in the queue take it, also one that was to be skipped, and
+    /// it is prepared when it is next. Where it plays now it changes at once: another cut from the beginning, the same one
+    /// goes on. Another song that plays isn't interrupted.</summary>
+    public async Task ChooseStandInAsync(Track? copy, Track song)
     {
-        if (!playing.Extra.TryGetValue("substituteFor", out var song)) return;
-        YouTube?.StandInChoices?.Set(copy, song);
-        Track? next = copy is not null ? StandIns.StandIn(copy, playing)
-            // Where the setting has it play from (SoundCloud as the Main Service).
-            : PlaysFrom(playing.Chosen()) is { } from ? await CopyOrNoneAsync(playing.Chosen(), from)
-            : YouTube is { } youtube ? await youtube.MatchSongAsync(playing.Chosen()) : null;
-        if (next is null || next.ProviderID == playing.ProviderID || Player.Current?.Id != playing.Id) return;
+        var id = SongKey.Of(song);
+        Choices.Set(copy, id);
+        var stands = copy is null ? null : StandIns.StandIn(copy, song);
+        Player.ChooseCopy(stands, song);
+        if (Player.Current is not { } playing || SongKey.Of(playing) != id) return;
+        // The last song of the queue, which couldn't play: with the version picked it does.
+        var stopped = Player.State == PlaybackState.Failed;
+        if (!stopped && !playing.Extra.ContainsKey("substituteFor")) return;
+        var own = playing.Chosen();
+        var next = stands ?? (PlaysFrom(own) is { } from ? await CopyOrNoneAsync(own, from) : own.Provider == ProviderId.YouTubeMusic ? null : await CopyOrNoneAsync(own, ProviderId.YouTubeMusic));
+        if (next is null || next.Id == playing.Id || Player.Current?.Id != playing.Id) return;
         var sameCut = Math.Abs((next.Duration ?? 0) - (playing.Duration ?? 0)) <= 3;
+        // Before it: what was playing or loading goes on playing with the other copy.
+        if (stopped) Player.Resume();
         Player.ReplaceCurrent(next, sameCut ? Player.CurrentTime : 0);
     }
 
-    /// <summary>Whether a choice is kept for the song a stand-in stands for (the menu offers Automatic then).</summary>
-    public bool HasStandInChoice(Track playing) =>
-        playing.Extra.TryGetValue("substituteFor", out var song) && YouTube?.StandInChoices?.Choice(song) is not null;
+    /// <summary>Whether a choice is kept for the song (the menu offers Automatic then).</summary>
+    public bool HasStandInChoice(Track song) => Choices.Choice(SongKey.Of(song)) is not null;
+
+    /// <summary>The versions of a song that was skipped, in a menu of their own (the note's button).</summary>
+    private static void ChooseVersion(Track song)
+    {
+        var dark = Shell.Current.NowPlaying.IsShown;
+        _ = Menus.ShowAsync(Shell.Current, Menus.VersionsAsync(song), Menus.Header(MediaItem.Of(song), dark), dark);
+    }
 }

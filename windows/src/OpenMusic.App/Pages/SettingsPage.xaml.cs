@@ -25,6 +25,8 @@ public sealed partial class SettingsPage : Page
     private readonly StackPanel YouTubeSection = new() { Spacing = 4 };
     private bool _rebuildPending;
     private string _page = "";
+    /// <summary>The part of the page to open at ("playback#cant-play"), or empty for its top.</summary>
+    private string _section = "";
 
     private static AppServices S => App.Services;
 
@@ -47,7 +49,9 @@ public sealed partial class SettingsPage : Page
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         // "account" was the old Sync Server page; Devices is the one place for your other devices now.
-        _page = e.Parameter as string is "account" ? "devices" : e.Parameter as string ?? "";
+        var (page, section) = (e.Parameter as string ?? "").Split('#') is [var p, var at] ? (p, at) : (e.Parameter as string ?? "", "");
+        _page = page is "account" ? "devices" : page;
+        _section = section;
         Show(_page);
     }
 
@@ -71,16 +75,19 @@ public sealed partial class SettingsPage : Page
         public string[] Also { get; init; } = [];
     }
 
+    /// <summary>What opens the page where <paramref name="part"/>, one of its <see cref="Category.Also"/>, is.</summary>
+    internal static string PlaceOf(string key, string? part) => part is not null && key == "playback" && CantPlayParts.Contains(part) ? CantPlaySection : key;
+
     private static IEnumerable<Category> Categories()
     {
         yield return new("general", "\uE770", T("General"), GeneralSummary()) { Also = ["Tray", "Notifications", "Overlay at a Song Change", "Game Mode", "Start with Windows", "Go On Playing", "Graphics", "Graphics Card or CPU", "Processor (CPU)", "Global Hotkeys"] };
-        yield return new("services", "", T("Services"), T("YouTube Music and SoundCloud work without an account. Sign in to see your library and like songs.")) { Also = ["YouTube Music", "Spotify", "SoundCloud"] };
-        yield return new("playback", "", T("Playback"), $"{T("Autoplay")}, {T("Sound Check")}, {T("When a Song Can't Play")}, {T("Sleep Timer")}") { Also = ["Main Service", "Only This Service", "Spotify Songs", "SoundCloud Previews", "Output Device", "When Someone Speaks"] };
+        yield return new("services", "", T("Services"), T("YouTube Music and SoundCloud work without an account. Sign in to see your library and like songs.")) { Also = ["YouTube Music", "Spotify", "SoundCloud", "Stream Format"] };
+        yield return new("playback", "", T("Playback"), $"{T("Autoplay")}, {T("Sound Check")}, {T("When a Song Can't Play")}, {T("Sleep Timer")}") { Also = ["Main Service", "Only This Service", "Where Songs Come From", .. CantPlayParts, "Output Device", "When Someone Speaks"] };
         yield return new("crossfade", "", T("Transitions"), CrossfadeSummary()) { Also = ["Crossfade", "Flow", "Curve", "Gapless Albums", "Fade on Play & Pause", "Skip Silence", "Soft Next", "Show Transitions on the Progress Bar", "Flow Version", "Character", "Effect Intensity", "Smart Bass Handover", "Protect Vocals", "Mind the Harmony", "Even Out Loudness", "Prefer Natural Endings"] };
         yield return new("equalizer", "\uE9E9", T("Equalizer"), EqualizerSummary()) { Also = ["Same Equalizer on All Devices"] }; // win-eq
         yield return new("nowplaying", "", T("Now Playing"), $"{T("Canvas")}, {T("Song-Colored Progress Bar")}, {T("Keep Screen On")}") { Also = ["Clean Up Song Titles", "Sound Picture"] };
         yield return new("suggestions", "\uE82F", T("Suggestions"), SuggestionsSummary()) { Also = ["Notify About New Releases", "Not Suggested"] };
-        yield return new("downloads", "\uE896", T("Downloads"), DownloadsSummary()) { Also = ["Keep Downloaded", "Smart Downloads"] };
+        yield return new("downloads", "\uE896", T("Downloads"), DownloadsSummary()) { Also = ["Saved Only", "Keep Downloaded", "Smart Downloads"] };
         yield return new("devices", "", T("Devices & Hub"), DevicesSummary()) { Also = ["Run the Hub on This PC", "Locking This PC", "Get What’s Saved From Your Devices"] };
         yield return new("discord", "", T("Discord Status"), S.Discord.Enabled || !S.Overtone.IsConnected ? S.Discord.StatusText : S.Overtone.StatusText);
         yield return new("appearance", "", T("Appearance"), T("Light, dark, or follow Windows")) { Also = ["Theme", "Color Scheme", "Accent Color", "Lyrics Size", "Lyrics Alignment", "Cover in Full-Screen Lyrics", "Translate Lyrics", "Translate into", "Keep Lyrics on This PC"] };
@@ -184,18 +191,19 @@ public sealed partial class SettingsPage : Page
         if (typed.Length == 0) list.Children.Add(PrivateSessionCard()); // win-n-data
         var found = Categories().Select((c, order) =>
         {
-            if (typed.Length == 0) return (c, Caption: c.Caption, Score: 0.0, order);
-            var names = c.Also.Select(p => (Name: (string?)T(p), Score: Math.Max(FuzzyMatch.Score(typed, T(p)) ?? -1, FuzzyMatch.Score(typed, p) ?? -1))).ToList();
+            if (typed.Length == 0) return (c, Caption: c.Caption, Part: (string?)null, Score: 0.0, order);
+            var names = c.Also.Select(p => (Name: (string?)p, Score: Math.Max(FuzzyMatch.Score(typed, T(p)) ?? -1, FuzzyMatch.Score(typed, p) ?? -1))).ToList();
             var title = FuzzyMatch.Score(typed, c.Title, $"{c.Caption} {c.Key}");
             var part = names.Count == 0 ? (Name: null, Score: -1.0) : names.MaxBy(n => n.Score);
             var best = Math.Max(title ?? -1, part.Score);
-            return (c, Caption: title is null || part.Score > title ? part.Name ?? c.Caption : c.Caption, Score: best, order);
+            var found = title is null || part.Score > title ? part.Name : null;
+            return (c, Caption: found is null ? c.Caption : T(found), Part: found, Score: best, order);
         }).Where(x => x.Score >= 0).OrderByDescending(x => x.Score).ThenBy(x => x.order).ToList();
         Action? first = null;
-        foreach (var (category, caption, _, _) in found)
+        foreach (var (category, caption, part, _, _) in found)
         {
             var key = category.Key;
-            void Open() => ShellPage.Current.Navigate("settings", key);
+            void Open() => ShellPage.Current.Navigate("settings", PlaceOf(key, part));
             first ??= Open;
             var row = NavCard(category.Glyph, category.Title, caption, Open);
             AutomationProperties.SetAutomationId(row, "SettingsCategory-" + key);
@@ -241,6 +249,7 @@ public sealed partial class SettingsPage : Page
         // BUG-23: its toggle is read as "Advanced", not left without a name.
         AutomationProperties.SetName(expander, T("Advanced"));
         expander.Loaded += (_, _) => AccessibleNames.NamePart(expander, "ExpanderHeader", T("Advanced"));
+        Body.Children.Add(CantPlayRow(ProviderId.YouTubeMusic));
         Body.Children.Add(expander);
         BuildOtherServices();
     }
@@ -262,31 +271,7 @@ public sealed partial class SettingsPage : Page
         AutomationProperties.SetAutomationId(transitions, "PlaybackTransitions");
         Body.Children.Add(transitions);
 
-        foreach (var card in MainServiceCards()) Body.Children.Add(card);
-        // One place for what happens when a service can't play a song (it was split between here and Settings › Spotify).
-        Body.Children.Add(Header(T("When a Song Can't Play")));
-        var spotify = Combo(
-            [
-                ("fallback", T("Spotify Connect, Then YouTube Music")),
-                ("connect", T("Spotify Connect Only")),
-                ("youtube", T("Always YouTube Music")),
-            ],
-            values.SpotifyPlayback == "youtube" ? "youtube" : values.SpotifyFallback ? "fallback" : "connect",
-            tag =>
-            {
-                values.SpotifyPlayback = tag == "youtube" ? "youtube" : "connect";
-                if (tag != "youtube") values.SpotifyFallback = tag == "fallback";
-                S.Settings.Save();
-            },
-            "SpotifyPlaybackRoute");
-        Body.Children.Add(Card("", T("Spotify Songs"),
-            T("Spotify Connect plays them in the Spotify app on this PC (Premium, Spotify open). YouTube Music plays each song's match there instead, matched by title, artist and length."),
-            spotify));
-        Body.Children.Add(Card("", T("SoundCloud Previews"), T("When SoundCloud only plays a preview (Go+), play the full song from YouTube Music."),
-            Toggle(values.SoundCloudPreviewFallback ?? values.SpotifyFallback, on => { values.SoundCloudPreviewFallback = on; S.Settings.Save(); }, "SoundCloudFallbackSwitch")));
-        Body.Children.Add(SoundCloudAlwaysYouTubeCard());
-        Body.Children.Add(SoundCloudStandInCard());
-        Body.Children.Add(PlayedSongsCard());
+        BuildSources();
         BuildDucking(values);
     }
 
@@ -849,10 +834,34 @@ public sealed partial class SettingsPage : Page
             AccessibleNames.Name(right, title);
             Grid.SetColumn(right, 2);
             grid.Children.Add(right);
+            var wide = 0.0;
+            grid.SizeChanged += (_, _) => MakeRoom(grid, right, ref wide);
         }
         if (id is not null) AutomationProperties.SetAutomationId(grid, id);
         AutomationProperties.SetName(grid, title);
         return grid;
+    }
+
+    /// <summary>The words of a card keep room to be read: in a narrow window, or with large text, what is chosen stands below
+    /// them.</summary>
+    /// <param name="wide">How wide <paramref name="right"/> is beside them.</param>
+    private static void MakeRoom(Grid card, FrameworkElement right, ref double wide)
+    {
+        const double least = 190;
+        var isBelow = Grid.GetRow(right) == 1;
+        if (!isBelow) wide = right.DesiredSize.Width;
+        var room = card.ActualWidth - card.Padding.Left - card.Padding.Right - card.ColumnDefinitions[0].ActualWidth - 2 * card.ColumnSpacing - wide;
+        if (room < least == isBelow) return;
+        card.RowDefinitions.Clear();
+        if (!isBelow)
+        {
+            card.RowDefinitions.Add(new RowDefinition());
+            card.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        }
+        card.RowSpacing = isBelow ? 0 : 10;
+        Grid.SetRow(right, isBelow ? 0 : 1);
+        Grid.SetColumn(right, isBelow ? 2 : 1);
+        right.HorizontalAlignment = isBelow ? HorizontalAlignment.Right : HorizontalAlignment.Left;
     }
 
     private static Button Plain(string text, string id, Func<Task> run)

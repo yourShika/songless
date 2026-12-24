@@ -233,7 +233,7 @@ struct NowPlayingView: View {
                 if let length = player.duration, length > 0, length - player.currentTime <= 30 { break }
                 try? await Task.sleep(for: .seconds(2))
             }
-            if !Task.isCancelled, let next = player.upNext.first?.track {
+            if !Task.isCancelled, let next = player.nextEntry?.track {
                 // Its own task: a skip (which ends this one) mustn't cut the lookup short and leave the song without.
                 Task { _ = await model.canvas(for: next) }
             }
@@ -289,16 +289,16 @@ struct NowPlayingView: View {
     }
 
     /// The covers a swipe can reach: the song before and after this one in the queue (the first one again after the last
-    /// with Repeat All). Each card is its queue entry, so the one that slides in stays the same view once it is current.
+    /// with Repeat All), past those that are skipped because they can't play. Each card is its queue entry, so the one that
+    /// slides in stays the same view once it is current.
     private var coverCards: [CoverCard] {
         let player = model.player
         guard let current = player.currentEntry else { return [] }
         var cards = [CoverCard(id: current.uid, role: 0, track: current.track)]
-        if let previous = player.previousEntries.last, previous.uid != current.uid {
+        if let previous = player.entryBefore, previous.uid != current.uid {
             cards.append(CoverCard(id: previous.uid, role: -1, track: previous.track))
         }
-        if let next = player.upNext.first ?? (player.repeatMode == .all ? player.queue.first : nil),
-           !cards.contains(where: { $0.id == next.uid }) {
+        if let next = player.nextEntry, !cards.contains(where: { $0.id == next.uid }) {
             cards.append(CoverCard(id: next.uid, role: 1, track: next.track))
         }
         return cards

@@ -102,6 +102,33 @@ internal static class SelfTestFlow
                 services.Player.Play(songs, startAt: index, context: PlaybackContext.ForPlaylist(_playlist!));
                 return true;
             }
+            case "next-fails":
+            {
+                // "next-fails protected|blocked|missing|age|late <s> [nocopy] [after <s>] [now]": the test playlist's first song, then its
+                // second one as its service has it that can't play there (age: YouTube Music, the others: SoundCloud) or that
+                // opens late, then the third. nocopy: a song no service has another copy of; after: its service says no that
+                // much later; now: that song is started itself.
+                await PickPlaylistAsync(4);
+                var from = words[0] is "age" or "late" ? ProviderId.YouTubeMusic : ProviderId.SoundCloud;
+                var odd = _tracks[1] with { Provider = from, ProviderID = "selftest-" + words[0], Title = words.Contains("nocopy") ? "Qxv Zzk Wjf" : _tracks[1].Title };
+                if (words.Contains("nocopy")) odd = odd with { Artists = [new ArtistRef(null, "Vbq Hhx")] };
+                if (words[0] == "late") MockAudioResolver.Late[odd.Id] = TimeSpan.FromSeconds(double.Parse(words[1], CultureInfo.InvariantCulture));
+                else
+                    MockAudioResolver.Refused[odd.Id] = words[0] switch
+                    {
+                        "age" => () => ProviderException.Unplayable("Sign in to confirm your age"),
+                        "protected" => () => new OpenMusic.Providers.SoundCloud.SoundCloudUnavailable(OpenMusic.Providers.SoundCloud.SoundCloudUnavailableReason.Protected),
+                        "blocked" => () => new OpenMusic.Providers.SoundCloud.SoundCloudUnavailable(OpenMusic.Providers.SoundCloud.SoundCloudUnavailableReason.Blocked),
+                        _ => () => new OpenMusic.Providers.SoundCloud.SoundCloudUnavailable(OpenMusic.Providers.SoundCloud.SoundCloudUnavailableReason.Missing),
+                    };
+                if (Array.IndexOf(words, "after") is > 0 and var after) MockAudioResolver.Late[odd.Id] = TimeSpan.FromSeconds(double.Parse(words[after + 1], CultureInfo.InvariantCulture));
+                services.Player.Play([_tracks[0], odd, _tracks[2], _tracks[3]], startAt: words.Contains("now") ? 1 : 0);
+                return true;
+            }
+            case "flow-count":
+                // "flow-count <s>": for so long, what the player's Flow line says, each time it changes, and the queue's rows.
+                _ = CountAsync(double.Parse(arg, CultureInfo.InvariantCulture));
+                return true;
             case "flow-file":
             {
                 await PickPlaylistAsync(2);
@@ -290,6 +317,20 @@ internal static class SelfTestFlow
     }
 
     /// <summary>The demo's first playlist with enough songs (the same one every run).</summary>
+    private static async Task CountAsync(double seconds)
+    {
+        var (player, clock, last, rows) = (App.Services.Player, System.Diagnostics.Stopwatch.StartNew(), "", "");
+        while (clock.Elapsed.TotalSeconds < seconds)
+        {
+            var (moment, left, _) = FlowMarker.Mark?.At(player.Current?.Id, player.CurrentTime) ?? (FlowMoment.None, 0, 0);
+            var says = moment == FlowMoment.None ? "nothing" : FormattableString.Invariant($"{moment} {(int)Math.Ceiling(left)} s");
+            if (says != last) Log.Info(FormattableString.Invariant($"selftest: count {player.CurrentTime:F1}: {last = says}"));
+            var list = string.Join(" | ", App.Services.PlayerViewModel.UpNext.Take(4).Select(r => $"{r}{(r.FlowLine is { Length: > 0 } line ? $" [{line}]" : "")}"));
+            if (list != rows) Log.Info(FormattableString.Invariant($"selftest: rows {player.CurrentTime:F1}: {rows = list}"));
+            await Task.Delay(100);
+        }
+    }
+
     private static async Task PickPlaylistAsync(int count)
     {
         if (_playlist is not null && _tracks.Count >= count) return;

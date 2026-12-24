@@ -133,7 +133,7 @@ private final class Slot {
 /// - The periodic time observer is attached only while the active player is playing or buffering,
 ///   so a paused or idle engine schedules no work at all.
 @MainActor
-public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, ConfigurableAudioEngine, DurationReportingEngine, SongAdjustingEngine, TimedPlaybackEngine {
+public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, ConfigurableAudioEngine, DurationReportingEngine, SongAdjustingEngine, TimedPlaybackEngine, PrepareReportingEngine {
     /// Curve, gapless albums and play/pause fades. One for the app; `PlaybackSystem` keeps it in step with settings.
     public static var style = CrossfadeStyle()
     /// Flow: the transition after a song (nil: the crossfade setting as before). Set by `PlaybackSystem`.
@@ -175,6 +175,8 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     /// A planned start that was missed (a seek past it, getting the next song ready took too long, the playing song
     /// stalled): the transition starts no sooner than this, on a later bar or as a short fade.
     private var flowEarliest: TimeInterval?
+    /// When the short fade begins that is left when nothing else can be planned.
+    private var flowFallback = FlowFallback()
     /// Where the standby was put for the plan (its `inStart`), so the start itself doesn't have to seek.
     private var flowCuedAt: TimeInterval?
     /// The next song measured ahead (as soon as its stream is resolved), and the one resolved again for Flow.
@@ -229,6 +231,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     private var pausing = false
     public var onEvent: (@MainActor (PlaybackEvent) -> Void)?
     public var onDurationResolved: (@MainActor (_ trackID: String, _ seconds: TimeInterval) -> Void)?
+    public var onPrepareFailed: (@MainActor (_ trackID: String, _ error: any Error) -> Void)?
 
     /// A command a caller gave the engine, as opposed to AVPlayer pausing on its own (an interruption, a stall).
     enum TransportCommand: Equatable { case play, pause, stop, cue }
@@ -630,6 +633,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         finishFade()
         // A start missed before the seek may be on time again (seeking back); one seeked past is re-planned.
         flowEarliest = nil
+        flowFallback.reset()
         let target = max(0, seconds)
         active.lastGoodTime = target
         active.staleSound = false
@@ -783,20 +787,44 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             guard let self else { return }
             // Looked up ahead, in the background: it never takes YouTube's one try during a bot-check pause (the song's
             // own load asks when it's due).
-            let stream = try? await YouTubeBotCheck.$background.withValue(true) {
-                try await self.resolve(track, forceRefresh: refresh != nil, allowLocal: refresh?.local ?? true)
+            let result: Result<PlayableStream, any Error>
+            do {
+                result = .success(try await YouTubeBotCheck.$background.withValue(true) {
+                    try await self.resolve(track, forceRefresh: refresh != nil, allowLocal: refresh?.local ?? true)
+                })
+            } catch {
+                result = .failure(error)
             }
             guard !Task.isCancelled, self.nextTrack?.id == track.id else { return }
             self.prepareTask = nil
-            if let stream {
+            switch result {
+            case .success(let stream):
                 self.preparedStream = (track.id, stream)
                 // Flow: measured now, so the transition (and its mark on the progress bar) is known long before the end.
                 self.measureAhead(track, stream: stream)
                 // Now, so that a quiet file starts as loud as it should be.
                 if stream.isOwnFile { self.measureLoudness(track, stream: stream, slot: nil) }
                 self.maybePreloadStandby()
+            case .failure(let error):
+                self.nextCantOpen(track, error)
             }
         }
+    }
+
+    /// The next song didn't open: no transition can go into it, so none is marked, and whoever queued it is told.
+    private func nextCantOpen(_ track: Track, _ error: any Error) {
+        guard !(error is CancellationError) else { return }
+        diag("player", "\(track.title) didn't open ahead: \(error.localizedDescription)")
+        if flowRunning == nil, flowStarting == nil { clearFlowPlanKeepingPair() }
+        // Playing in sync, the group decides what becomes of it, at its turn.
+        guard !inTime else { return }
+        onPrepareFailed?(track.id, error)
+    }
+
+    /// The error of a next song that was found but whose sound didn't open.
+    private struct StreamDidNotOpen: LocalizedError {
+        let message: String
+        var errorDescription: String? { message }
     }
 
     // MARK: Loudness
@@ -1210,7 +1238,11 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
                     guard let self, let slot, let current = slot.item, ObjectIdentifier(current) == itemID else { return }
                     if status == .failed { self.itemFailed(slot, message: message, connection: connection) }
                     if status == .readyToPlay { self.applyOwnEnd(to: slot); self.clampEnd(of: slot); self.tellLength(of: slot) }
-                    if status == .readyToPlay, slot === self.standby { self.applyVolumes() }
+                    if status == .readyToPlay, slot === self.standby {
+                        self.applyVolumes()
+                        // (In a pause no tick shows the transition that can come now.)
+                        self.flowChanged()
+                    }
                 }
             }
         }
@@ -1635,6 +1667,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         let held = places.held(pair, choice, edges, now: now, need: 0.3 * active.pace, pausing: pausing)
         if !pausing, places.changed {
             flowEarliest = nil
+            flowFallback.reset()
             flowRetries = 0
         }
         return held
@@ -1643,9 +1676,10 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     /// The transition from the playing song into `next` as far as it can be known now, and whether it may start (the
     /// next song's beat known, or no time left to wait for it). Nil: nothing to show yet, or no time left at all.
     /// `choice`: with the places that hold now. `around`: what is known of the two songs around them, for `measurePlaces`.
+    /// `isFallback`: nothing else could be planned than a short fade at the end.
     private func makeFlowPlan(into next: Track, nextSlot: Slot?, nextStream: PlayableStream?, choice: TransitionChoice, edges: FlowEdges,
-                              now: TimeInterval, around: inout (a: FlowPlace, b: FlowPlace)?) -> (plan: FlowPlan, ready: Bool)? {
-        guard let a = active.track else { return nil }
+                              now: TimeInterval, around: inout (a: FlowPlace, b: FlowPlace)?) -> (plan: FlowPlan, ready: Bool, isFallback: Bool)? {
+        guard let a = active.track, !flowFallback.isOver else { return nil }
         let aEnd = edges.endA
         // By the recordings that are open: a download that came since may hold others.
         let audioA = FlowAnalyzer.key(for: a, stream: active.stream), audioB = FlowAnalyzer.key(for: next, stream: nextStream)
@@ -1680,8 +1714,9 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         // The next song where it starts without a beat to come in on (its own start; Skip Silence: its first sound).
         let plainIn = startB ?? (Self.style.skipSilence ? (nextSlot?.silence?.introSkip ?? 0) : 0)
         let fallback = {
-            FlowPlanner.fallbackFade(aEnd: aEnd, earliest: max(self.flowEarliest ?? 0, now + 0.3), inStart: choice.inAt.map { Double($0) / 1000 } ?? plainIn,
-                                     rateA: rateA, rateB: rateB)
+            self.flowFallback.earliest(max(self.flowEarliest ?? 0, now + 0.3), isNextOpen: self.isOpen(nextSlot)).flatMap {
+                FlowPlanner.fallbackFade(aEnd: aEnd, earliest: $0, inStart: choice.inAt.map { Double($0) / 1000 } ?? plainIn, rateA: rateA, rateB: rateB)
+            }
         }
         // (Also the same song twice in the queue, which for all else is a next song like any other: `isItself`.)
         let repeating = RepeatTransition.isRepeat(a.id, next.id), taste = Self.taste(choice)
@@ -1692,7 +1727,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
                              taste: taste, recentBlends: FlowVariety.shared.blends(for: choice, repeating: repeating), edges: edges)
         }
         // Its beat couldn't be met twice: a fade. (At a chosen place or not at all: `PlaceWatch`.)
-        if flowRetries >= 2, choice.outAt == nil { return fallback().map { (plan: $0, ready: true) } }
+        if flowRetries >= 2, choice.outAt == nil { return fallback().map { (plan: $0, ready: true, isFallback: true) } }
         var infoB: FlowInfo
         let isMeasuredB: Bool, waitsForB: Bool
         switch flowBeat(of: next, slot: nextSlot, stream: nextStream) {
@@ -1716,11 +1751,28 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         } else {
             plan = made(startingB)
         }
+        let isFallback = plan == nil
+        if !isFallback { flowFallback.isNotNeeded() }
         guard let plan = plan ?? fallback() else { return nil }
         // Too close to wait for a beat any longer: it goes ahead with what is known. At a chosen place the beat there counts, by
         // time without it.
         let isMeasured = !waitsForA && !waitsForB && placeA.isReady && placeB.isReady
-        return (plan: plan, ready: isMeasured || (plan.outStart - now) / rateA <= 3.5)
+        return (plan: plan, ready: isMeasured || (plan.outStart - now) / rateA <= 3.5, isFallback: isFallback)
+    }
+
+    /// The next song could begin now.
+    private func isOpen(_ slot: Slot?) -> Bool {
+        slot.map { $0.item?.status == .readyToPlay && $0.player.status == .readyToPlay } ?? false
+    }
+
+    /// The stream the next song waits with, or will be opened from. One that ran out meanwhile isn't opened any more.
+    private func comingStream(of next: Track, in slot: Slot?) -> PlayableStream? {
+        slot?.stream ?? preparedStream.flatMap { $0.trackID == next.id && !Self.isExpired($0.stream) ? $0.stream : nil }
+    }
+
+    /// Whether a transition planned like this is shown (`FlowFallback.isShown`). Its next song is on its way.
+    private func isShown(_ made: (plan: FlowPlan, ready: Bool, isFallback: Bool), nextSlot: Slot?, now: TimeInterval) -> Bool {
+        FlowFallback.isShown(startsIn: (made.plan.outStart - now) / active.pace, isNextComing: true, isNextOpen: isOpen(nextSlot), isFallback: made.isFallback)
     }
 
     /// Measures the beat around the chosen places where it isn't known, from the streams that are open: nothing is looked up for
@@ -1759,6 +1811,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         flowPlanFor = nil
         flowPlanFinal = false
         flowEarliest = nil
+        flowFallback.reset()
         flowCuedAt = nil
         flowRetries = 0
         FlowMarker.shared.clear()
@@ -1802,11 +1855,11 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         ensureFlowPrepared(active)
         let nextSlot = standby.flatMap { $0.track?.id == next.id ? $0 : nil }
         if let nextSlot { ensureFlowPrepared(nextSlot) }
-        if let stream = nextSlot?.stream ?? (preparedStream?.trackID == next.id ? preparedStream?.stream : nil) {
+        if let stream = comingStream(of: next, in: nextSlot) {
             measureAhead(next, stream: stream)
             if reresolveForFlow(next, stream: stream) { return }
         }
-        let nextStream = nextSlot?.stream ?? (preparedStream?.trackID == next.id ? preparedStream?.stream : nil)
+        let nextStream = comingStream(of: next, in: nextSlot)
         // Nothing of the next song is on its way (its stream couldn't be resolved, or its standby failed too often): no
         // transition can happen, so none is marked; it follows at the end.
         guard nextSlot != nil || nextStream != nil || prepareTask != nil else {
@@ -1819,12 +1872,18 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         var around: (a: FlowPlace, b: FlowPlace)?
         var made = makeFlowPlan(into: next, nextSlot: nextSlot, nextStream: nextStream, choice: held, edges: edges, now: now, around: &around)
         if let around { measurePlaces(around, held, from: a, into: next, nextSlot: nextSlot, nextStream: nextStream) }
-        if let missed = made?.plan, missed.outStart - now <= -0.25 {
+        if let fade = made, fade.isFallback, fade.plan.outStart - now <= -FlowFallback.missedAfter {
+            // Nothing is left after the short fade: the next song follows at the end.
+            flowFallback.miss()
+            diag("flow", String(format: "%@ → %@: the fade at %.2f s was missed (now %.2f s), no transition", a.title, incoming(next), fade.plan.outStart, now))
+            return clearFlowPlanKeepingPair()
+        }
+        if let missed = made?.plan, missed.outStart - now <= -FlowFallback.missedAfter {
             // Missed (a seek past it, the next song measured or ready too late, a start called off): a later bar from
             // here, or a short fade over what is left, never a mark the song has already passed. A miss because the
             // next song wasn't ready to play goes straight to the fade at the end (a later bar would likely be missed
             // the same way, and the mark would hop along the bar); missed again for that, there is no transition.
-            let nextReady = nextSlot.map { $0.item?.status == .readyToPlay && $0.player.status == .readyToPlay } ?? false
+            let nextReady = isOpen(nextSlot)
             if nextReady {
                 flowEarliest = now + 1.5 * active.pace
             } else {
@@ -1844,6 +1903,10 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             if flowPlan != nil { diag("flow", "\(a.title) → \(incoming(next)): no transition") }
             clearFlowPlanKeepingPair()
             return
+        }
+        guard isShown(chosen, nextSlot: nextSlot, now: now) else {
+            if flowPlan != nil { diag("flow", "\(a.title) → \(incoming(next)): the next song isn't open yet, nothing is shown") }
+            return clearFlowPlanKeepingPair()
         }
         let plan = chosen.plan, ready = chosen.ready
         take(plan, ready: ready, from: a, into: next, placed: held.hasPlace, choice: held, aEnd: edges.end(for: held), nextStream: nextStream)
@@ -1908,21 +1971,25 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         guard !isLoading, !isRecovering, let aEnd = effectiveEnd(of: active) else { return }
         planFor(a, next)
         let nextSlot = standby.flatMap { $0.track?.id == next.id ? $0 : nil }
-        let nextStream = nextSlot?.stream ?? (preparedStream?.trackID == next.id ? preparedStream?.stream : nil)
+        let nextStream = comingStream(of: next, in: nextSlot)
         guard nextSlot != nil || nextStream != nil || prepareTask != nil else { return clearFlowPlanKeepingPair() }
         let now = currentTime, edges = edges(a, next, nextSlot, nextStream, aEnd: aEnd)
         let held = held(choice, edges, now: now, pausing: true)
         var around: (a: FlowPlace, b: FlowPlace)?
-        func make() -> (plan: FlowPlan, ready: Bool)? {
+        func make() -> (plan: FlowPlan, ready: Bool, isFallback: Bool)? {
             makeFlowPlan(into: next, nextSlot: nextSlot, nextStream: nextStream, choice: held, edges: edges, now: now, around: &around)
         }
         var made = make()
-        if let passed = made?.plan, passed.outStart - now <= -0.25 {
+        if let passed = made, passed.plan.outStart - now <= -FlowFallback.missedAfter {
+            if passed.isFallback {
+                flowFallback.miss()
+                return clearFlowPlanKeepingPair()
+            }
             // The song waits past where it would begin: a later bar, as the first tick of Play will have it.
             flowEarliest = now + 1.5 * active.pace
             made = make()
         }
-        guard let chosen = made else { return clearFlowPlanKeepingPair() }
+        guard let chosen = made, isShown(chosen, nextSlot: nextSlot, now: now) else { return clearFlowPlanKeepingPair() }
         take(chosen.plan, ready: chosen.ready, from: a, into: next, placed: held.hasPlace, choice: held, aEnd: edges.end(for: held), nextStream: nextStream)
     }
 
@@ -2566,6 +2633,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             // another start or end.
             let hasNewTempo = new.tempo != slot.adjustment.tempo
             cancelFlowStart(keepingTempoReturn: slot !== active || !hasNewTempo)
+            flowFallback.reset()
             slot.adjustment = new
             if slot === active { tempoSlot?.adjustment = new }
             if hasNewTempo { applyTempo(to: slot) }
@@ -2646,7 +2714,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
                     // `nextTrack` stays: at the end the controller loads it (and a recovery deals with it there).
                     diag("player", "the next song's stream failed again (\(message)): it loads when its turn comes")
                     standbyFailures = (next.id, count, true)
-                    return
+                    return nextCantOpen(next, connection ? ProviderError.network(message) : StreamDidNotOpen(message: message))
                 }
                 standbyFailures = (next.id, count, false)
                 nextTrack = nil

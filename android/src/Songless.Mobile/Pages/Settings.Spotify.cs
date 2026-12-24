@@ -9,24 +9,10 @@ public sealed partial class SettingsSheet
 {
     private static List<SpotifyConnectEngine.Device>? _spotifyDevices;
 
-    /// <summary>Where Spotify's songs play: from YouTube Music, or by the Spotify app through Spotify Connect, on this phone
-    /// or another device.</summary>
-    private void SpotifySongs(Stack into)
+    /// <summary>Where the Spotify app plays Spotify's songs through Spotify Connect: on this phone or another device.</summary>
+    private void SpotifyDevices(Stack into)
     {
         var s = Model.Settings;
-        void Play(string from)
-        {
-            if (s.SpotifyPlayback == from) return;
-            s.SpotifyPlayback = from;
-            Keep();
-        }
-        Section(into, L.T("Spotify Songs"), L.T(Model.SpotifyPlaysItself
-                ? "Needs Spotify Premium. Songless starts each song in the Spotify app and shows it here; equalizer and transitions don't reach it. When Spotify can't play, YouTube Music steps in if that is on under Playback."
-                : "Each song's match on YouTube Music plays, by title, artist and length. Equalizer and transitions work with it."),
-            Choice(L.T("YouTube Music"), !Model.SpotifyPlaysItself, () => Play("youtube")),
-            Choice(L.T("Spotify App"), Model.SpotifyPlaysItself, () => Play("connect")));
-        if (!Model.SpotifyPlaysItself) return;
-
         var devices = _spotifyDevices ?? [];
         var rows = new List<Control?>
         {

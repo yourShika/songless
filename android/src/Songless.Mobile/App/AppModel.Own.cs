@@ -10,6 +10,7 @@ namespace Songless.Mobile.App;
 public sealed partial class AppModel
 {
     public OwnFiles Own { get; private set; } = null!;
+    private OwnSkips OwnSkips { get; set; } = null!;
 
     /// <summary>Before the parts that hold own songs (the queue, the hub) come.</summary>
     private void StartOwnFiles(string data, Streams streams)
@@ -27,7 +28,11 @@ public sealed partial class AppModel
         {
             Lyrics.MatchChanged(id);
             Canvases.MatchChanged(id);
+            // Entries of the queue that hold the match before.
+            if (Player.UpNext.FirstOrDefault(e => SongKey.Of(e.Track) == id) is { } entry) Player.ChooseCopy(null, OwnOf(entry.PlaysFor ?? entry.Track)!);
         };
+        OwnSkips = new OwnSkips(Player, Own.IsHere, Own.MatchOf);
+        Own.Changed += OwnSkips.LookAgain;
         if (Mixes.OwnProblem is { } problem) Log.Info("own songs in playlists: " + problem.Error);
         if (Beats is { } beats) beats.Measured += (id, info) => Avalonia.Threading.Dispatcher.UIThread.Post(() => Own.Heard(id, info.Loudness));
     }
@@ -61,12 +66,15 @@ public sealed partial class AppModel
     {
         if (Own.MatchOf(song) is not { } match) return null;
         var copy = await OwnCopyAsync(song, match);
-        if (copy is not null && tells && !Own.IsHere(song) && DateTime.UtcNow - _toldNotHere > TimeSpan.FromMinutes(10))
-        {
-            _toldNotHere = DateTime.UtcNow;
-            Show(L.F("The file isn't on this device. Playing from %@.", copy.Provider.DisplayName()), "arrow.triangle.swap");
-        }
+        if (copy is not null && tells) TellNotHere(song, copy);
         return copy;
+    }
+
+    private void TellNotHere(Track song, Track copy)
+    {
+        if (Own.IsHere(song) || DateTime.UtcNow - _toldNotHere < TimeSpan.FromMinutes(10)) return;
+        _toldNotHere = DateTime.UtcNow;
+        Show(L.F("The file isn't on this device. Playing from %@.", copy.Provider.DisplayName()), "arrow.triangle.swap");
     }
 
     /// <summary>The match with the listener's title and cover. One that its service can't play here goes the way every such song
@@ -119,11 +127,12 @@ public sealed partial class AppModel
             "questionmark.circle", L.T("Change Match…"), () => ChangeMatch(track));
 
     /// <summary>What a note says about a song of the listener's that failed.</summary>
-    private void TellOwnFailure(Track track)
+    private void TellOwnFailure(OpenMusic.Core.PlayerController.LoadFailure failure)
     {
-        Log.Info("a file of the listener's couldn't be played");
-        var own = OwnOf(track)!;
-        if (Own.IsLost(own)) TellLost(own);
+        var own = OwnOf(failure.Track)!;
+        // It may be the next song: which one is said.
+        if (failure.Skipped) Show(L.F("Skipped %@: %@", own.DisplayTitle, Own.WhyNot(own)), "nosign", L.T("Change Match…"), () => ChangeMatch(own));
+        else if (Own.IsLost(own)) TellLost(own);
         else Show(Own.WhyNot(own), "exclamationmark.triangle");
     }
 

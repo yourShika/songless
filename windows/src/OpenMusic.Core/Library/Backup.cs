@@ -209,6 +209,7 @@ public static class BackupKeys
         new("playback.outputDeviceUID", BackupValueKind.Text, BackupPlatform.Windows),
         new("playback.youtubeStandIn", BackupValueKind.Bool),
         new("playback.soundCloudStandIn", BackupValueKind.Bool),
+        new("playback.soundCloudFallback", BackupValueKind.Bool),
         new("playback.keepScreenOn", BackupValueKind.Number),
         new("playback.keepScreenOnWithLyrics", BackupValueKind.Bool, BackupPlatform.IPhone),
         new("playback.shownOnly", BackupValueKind.Strings),
@@ -301,6 +302,9 @@ public sealed class BackupState
     public string? OutputDevice { get; set; }
     public bool YouTubeStandIn { get; set; } = true;
     public bool SoundCloudStandIn { get; set; } = true;
+    /// <summary>A SoundCloud song that can't play comes from YouTube Music. Whoever writes a backup sets what applies now;
+    /// null: not told, and left out. A file without it leaves the device's as it is.</summary>
+    public bool? SoundCloudFallback { get; set; }
     /// <summary>The iPhone's minutes: 0 off, -1 always.</summary>
     public int KeepScreenOnMinutes { get; set; }
     public bool Canvas { get; set; } = true;
@@ -444,6 +448,7 @@ public static class BackupSettings
             ["app.language"] = state.Language,
         };
         if (state.OutputDevice is { Length: > 0 } device) d["playback.outputDeviceUID"] = device;
+        if (state.SoundCloudFallback is { } fallback) d["playback.soundCloudFallback"] = fallback;
         if (state.CanvasChoices.Count > 0)
         {
             var choices = new JsonObject();
@@ -525,6 +530,7 @@ public static class BackupSettings
                     break;
                 case "playback.youtubeStandIn": ok = Bool(value, v => state.YouTubeStandIn = v); break;
                 case "playback.soundCloudStandIn": ok = Bool(value, v => state.SoundCloudStandIn = v); break;
+                case "playback.soundCloudFallback": ok = Bool(value, v => state.SoundCloudFallback = v); break;
                 case "playback.keepScreenOn": ok = Number(value, v => state.KeepScreenOnMinutes = (int)Math.Clamp(v, -1, 600)); break;
                 case "playback.canvas": ok = Bool(value, v => state.Canvas = v); break;
                 case "canvas.choices.v1":

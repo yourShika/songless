@@ -143,8 +143,6 @@
 "A large cover and very large buttons, to see and reach at a glance. Also in the menu of the playing song and with songless://auto." = "Ein großes Cover und sehr große Tasten, auf einen Blick zu sehen und zu treffen. Auch im Menü des laufenden Songs und mit songless://auto.";
 "Android doesn't let an app open itself from the background. With Songless closed or in the background, Auto Mode is there the next time you open Songless, as long as the car is connected. An automation app can open it with songless://auto." = "Android lässt eine App sich nicht aus dem Hintergrund selbst öffnen. Ist Songless zu oder im Hintergrund, erscheint der Auto-Modus, wenn du Songless das nächste Mal öffnest, solange das Auto verbunden ist. Eine Automatisierungs-App kann ihn mit songless://auto öffnen.";
 "Songless on Android signs in to Spotify with your own free Client ID. Spotify songs play from YouTube Music, or with Premium in the Spotify app." = "Songless meldet sich auf Android mit deiner eigenen, kostenlosen Client-ID bei Spotify an. Spotify-Songs spielen über YouTube Music oder mit Premium in der Spotify-App.";
-"Spotify Songs" = "Spotify-Songs";
-"Spotify App" = "Spotify-App";
 "Needs Spotify Premium. Songless starts each song in the Spotify app and shows it here; equalizer and transitions don't reach it. When Spotify can't play, YouTube Music steps in if that is on under Playback." = "Braucht Spotify Premium. Songless startet jeden Song in der Spotify-App und zeigt ihn hier. Equalizer und Übergänge wirken dort nicht. Kann Spotify nicht abspielen, springt YouTube Music ein, wenn das unter „Wiedergabe“ an ist.";
 "Each song's match on YouTube Music plays, by title, artist and length. Equalizer and transitions work with it." = "Es spielt der passende Song von YouTube Music, gefunden nach Titel, Künstler und Länge. Equalizer und Übergänge funktionieren damit.";
 "Play On" = "Abspielen auf";
@@ -167,3 +165,4 @@
 "Hue" = "Farbton";
 "Saturation" = "Sättigung";
 "Your own color is used when you let go of a slider." = "Deine eigene Farbe wird übernommen, sobald du einen Regler loslässt.";
+"SoundCloud works without an account: search, playlists, artists and playback. Sign in to see your likes, playlists and the songs and artists you follow, and to like songs." = "SoundCloud funktioniert ohne Konto: Suche, Playlists, Künstler und Wiedergabe. Melde dich an, um deine Likes, Playlists und die Künstler, denen du folgst, zu sehen und Songs zu liken.";

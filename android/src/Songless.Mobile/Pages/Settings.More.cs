@@ -16,21 +16,51 @@ public sealed partial class SettingsSheet
     /// <summary>A row with its value on the right; a tap opens the choices as a menu.</summary>
     private sealed class ValueRow : Panel
     {
-        private readonly TextBlock _value = Ui.Text("", Style.Body, Look.Secondary);
+        private readonly string _title;
         private readonly Func<string> _read;
+        private readonly bool _below;
+        private readonly RowPress _row;
+        private TextBlock? _value;
+        private bool _isBelow;
 
-        public ValueRow(string title, Func<string> value, Func<IReadOnlyList<MenuLine>> lines)
+        /// <param name="below">The value always stands under the title, not only when there is no room beside it.</param>
+        public ValueRow(string title, Func<string> value, Func<IReadOnlyList<MenuLine>> lines, bool below = false)
         {
-            _read = value;
-            Children.Add(new RowPress
-            {
-                Height = 54, Child = Ui.Row(12, Ui.Text(title).Grow(), _value, Ui.Icon("chevron.up.chevron.down", 14, Look.Tertiary)).PadX(16),
-                OnTap = () => Menus.Show(this, [.. lines().Select(l => l.Act is { } act ? l with { Act = () => { act(); Read(); } } : l)]),
-            }.Named(title));
+            (_title, _read, _below) = (title, value, below);
+            Children.Add(_row = new RowPress { OnTap = () => Menus.Show(this, [.. lines().Select(l => l.Act is { } act ? l with { Act = () => { act(); Read(); } } : l)]) });
             Read();
         }
 
-        public void Read() => _value.Text = _read();
+        public void Read()
+        {
+            var value = _read();
+            var below = _below || !FitsBeside(value);
+            if (_value is null || below != _isBelow)
+            {
+                _isBelow = below;
+                _value = Ui.Text("", below ? Style.Subheadline : Style.Body, Look.Secondary);
+                var chevron = Ui.Icon("chevron.up.chevron.down", 14, Look.Tertiary);
+                _row.Height = below ? 64 : 54;
+                _row.Child = (below ? Ui.Row(12, Ui.Column(1, Ui.Text(_title), _value).Grow(), chevron) : Ui.Row(12, Ui.Text(_title).Grow(), _value, chevron)).PadX(16);
+            }
+            _value.Text = value;
+            _row.Named($"{_title}, {value}");
+        }
+
+        /// <summary>Large text or a long name: then the title isn't cut off for the value.</summary>
+        private bool FitsBeside(string value)
+        {
+            // The screen less the card's edges, the row's, the arrows and what is between them.
+            var room = (Shell.Current?.Bounds.Width ?? 0) - 32 - 32 - 14 - 24;
+            return room <= 0 || Wide(_title) + Wide(value) <= room;
+
+            static double Wide(string text)
+            {
+                var words = Ui.Text(text);
+                words.Measure(Avalonia.Size.Infinity);
+                return words.DesiredSize.Width;
+            }
+        }
     }
 
     private static string Clock(DateTimeOffset at) => at.LocalDateTime.ToString("t", L.Culture);
@@ -55,12 +85,6 @@ public sealed partial class SettingsSheet
 
     private static void PlaybackMore(Stack into)
     {
-        var s = Model.Settings;
-        Section(into, null, L.T("When YouTube can't play a song (age-restricted, blocked or removed), Songless plays the SoundCloud copy if there is one."),
-            Switch(L.T("Play from SoundCloud Instead"), s.SoundCloudStandIn, on => { s.SoundCloudStandIn = on; Keep(); }));
-        Section(into, null, L.T("Songs from these services always play from YouTube Music, at once and without a note. Their playlists, albums and search stay."),
-            Switch(L.T("SoundCloud: Always Play from YouTube Music"), s.SoundCloudAlwaysYouTube, on => { s.SoundCloudAlwaysYouTube = on; Keep(); }));
-        PlayedSongsRows(into);
         var sleep = Value(L.T("Sleep Timer"), () => Model.Player.SleepTimer switch
         {
             { Kind: SleepTimerKind.EndOfTrack } => L.T("End of Song"), { Kind: SleepTimerKind.EndOfList } => L.T("End of Playlist or Album"),
@@ -70,16 +94,19 @@ public sealed partial class SettingsSheet
     }
 
     /// <summary>Main Service and Only This Service.</summary>
-    private static void MainServiceRows(Stack into)
+    private void MainServiceRows(Stack into)
     {
         var s = Model.Settings;
-        // The switch belongs to a chosen service: it comes and goes with it.
-        var more = new Stack();
-        Section(into, null, L.T("A song that several services have shows as this one's."),
+        Section(into, L.T("Where Songs Come From"), L.T("A song that several services have shows as this one's."),
             Value(L.T("Main Service"), () => ProviderIdExtensions.Parse(s.MainService)?.DisplayName() ?? L.T("All Services"),
                 () => [Line("", L.T("All Services")), .. Model.Providers.Select(p => Line(p.Id.RawValue(), p.Id.DisplayName()))]));
-        into.Children.Add(more);
-        Only();
+        // The switch belongs to a chosen service: it comes and goes with it.
+        if (ProviderIdExtensions.Parse(s.MainService) is not { } main) return;
+        var plays = main != ProviderId.Spotify ? L.T("Songs from other services play from here when it has them, otherwise from their own service.")
+            : !Model.SpotifyPlaysItself ? L.T("Every song plays from where it does now: Spotify's from YouTube Music, the others from their own service.")
+            : L.T("Songs from YouTube Music and SoundCloud still play from there. Spotify needs Premium, and Flow, Crossfade and the equalizer don't reach it.");
+        Section(into, null, L.T("Home, New, search and suggestions show only this service. Your playlists, library, history and downloads stay.") + "\n" + plays,
+            Switch(L.T("Only This Service"), s.OnlyMainService, on => { s.OnlyMainService = on; Keep(); Model.UseMainService(); FollowOnly(); }));
 
         MenuLine Line(string id, string name) => new(name, null, () =>
         {
@@ -87,19 +114,8 @@ public sealed partial class SettingsSheet
             s.MainService = id;
             Keep();
             Model.UseMainService();
-            Only();
+            Write();
         }, Checked: s.MainService == id);
-
-        void Only()
-        {
-            more.Children.Clear();
-            if (ProviderIdExtensions.Parse(s.MainService) is not { } main) return;
-            var plays = main != ProviderId.Spotify ? L.T("Songs from other services play from here when it has them, otherwise from their own service.")
-                : !Model.SpotifyPlaysItself ? L.T("Every song plays from where it does now: Spotify's from YouTube Music, the others from their own service.")
-                : L.T("Songs from YouTube Music and SoundCloud still play from there. Spotify needs Premium, and Flow, Crossfade and the equalizer don't reach it.");
-            Section(more, null, L.T("Home, New, search and suggestions show only this service. Your playlists, library, history and downloads stay.") + "\n" + plays,
-                Switch(L.T("Only This Service"), s.OnlyMainService, on => { s.OnlyMainService = on; Keep(); Model.UseMainService(); }));
-        }
     }
 
     /// <summary>Keep Played Songs: how much of what was played stays on the phone, and emptying it.</summary>
@@ -159,6 +175,7 @@ public sealed partial class SettingsSheet
     /// <summary>What an account is for, and YouTube's when it needs a look.</summary>
     private void AccountMore(Stack into, ProviderId id)
     {
+        CantPlayLink(into);
         if (id == ProviderId.YouTubeMusic)
         {
             if (Model.YouTube is { SignInNeedsCheck: true } youtube)
@@ -172,10 +189,10 @@ public sealed partial class SettingsSheet
         }
         else if (id == ProviderId.SoundCloud)
         {
-            into.Children.Add(Ui.Text(L.T("SoundCloud works without an account: search, playlists, artists and playback. Sign in to see your likes, playlists and the songs and artists you follow, and to like songs. Songs SoundCloud only previews without Go+ play from YouTube Music instead when Play from YouTube Music Instead is on (Settings › Playback); otherwise they're skipped."),
+            into.Children.Add(Ui.Text(L.T("SoundCloud works without an account: search, playlists, artists and playback. Sign in to see your likes, playlists and the songs and artists you follow, and to like songs."),
                 Style.Footnote, Look.Secondary, lines: 14).Pad(16, 0, 16, 28));
         }
-        else if (Model.Provider(id)?.IsSignedIn == true) SpotifySongs(into);
+        else if (Model.Provider(id)?.IsSignedIn == true && Model.SpotifyPlaysItself) SpotifyDevices(into);
     }
 
     /// <summary>For those whose sign-in page doesn't work: the cookie of a browser that is signed in.</summary>

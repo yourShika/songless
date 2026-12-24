@@ -26,28 +26,23 @@ public sealed partial class AppModel
         _privateEnd.Start();
     }
 
-    // MARK: Play from SoundCloud Instead (SoundCloudFallback.swift)
+    // MARK: A SoundCloud copy for YouTube Music songs (SoundCloudFallback.swift)
 
     private SoundCloudStandIn.Memory? _standIns;
     private SoundCloudStandIn.Memory SoundCloudStandIns =>
-        _standIns ??= new SoundCloudStandIn.Memory(IsDemo ? null : Path.Combine(Platform.Current.DataDirectory, "soundcloud-standins-2.json"));
+        _standIns ??= IsDemo ? new SoundCloudStandIn.Memory(null) : SoundCloudStandIn.MemoryIn(Platform.Current.DataDirectory);
 
     /// <summary>The SoundCloud copy of a song YouTube refused (age-restricted, removed, blocked here, or its check for bots
-    /// on this network), and why in a toast. Null when that is off, it failed otherwise, or there is no copy that plays in
-    /// full.</summary>
+    /// on this network). Null when that is off, it failed otherwise, or there is no copy that plays in full; throws when
+    /// SoundCloud couldn't be asked.</summary>
     private async Task<Track?> SoundCloudCopyAsync(Track track, Exception error)
     {
+        var refusal = Refusal(error);
+        if (refusal is null && !LoadFailures.IsFinal(error)) return null;
+        // The version the listener chose for it. It is YouTube's too: no use while YouTube blocks this network.
+        if (refusal != YouTubeRefusal.BotCheck && Choices.Choice(track.Id, Player.RefusedCopies) is { } chosen) return StandIns.StandIn(chosen, track);
         if (!Settings.SoundCloudStandIn || Provider(ProviderId.SoundCloud) is not { } soundCloud) return null;
-        var message = error is ProviderException { Detail: { Length: > 0 } detail } ? $"{error.Message} {detail}" : error.Message;
-        if (YouTubeRefusals.From(message) is not { } refusal) return null;
-        if (await SoundCloudStandIn.FindAsync(soundCloud, track, SoundCloudStandIns, Log.Info) is not { } copy) return null;
-        Dispatcher.UIThread.Post(() => Show(L.T(refusal switch
-        {
-            YouTubeRefusal.AgeRestricted => "From SoundCloud. Age-restricted on YouTube.",
-            YouTubeRefusal.BotCheck => "From SoundCloud. YouTube is blocking this network right now.",
-            _ => "From SoundCloud. Not available on YouTube.",
-        }), "arrow.triangle.2.circlepath"));
-        return copy;
+        return await SoundCloudStandIn.FindAsync(soundCloud, track, SoundCloudStandIns, Log.Info, throwFailed: true, refused: Player.RefusedCopies);
     }
 
     // MARK: Shortcuts on the app's icon

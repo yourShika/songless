@@ -114,6 +114,7 @@ public sealed partial class YouTubeMusicProvider : IMusicProvider, IDisposable
         _clearWebSignIn = options.ClearWebSignIn;
         Client = new InnerTubeClient(handler: _handler, time: options.Time) { CredentialsRotated = SaveRotation };
         StreamResolver = new YouTubeStreamResolver(Client, options.StreamPreference, time: options.Time);
+        StreamResolver.IsChosen = track => track.Extra.GetValueOrDefault("substituteFor") is { } song && StandInChoices?.Choice(song)?.Id == track.Id;
         if (options.MemoryFile is { } memory) _ = new YouTubeMemory(memory, Client, StreamResolver, options.Time);
         PlaybackEngine = options.PlaybackEngineFactory?.Invoke(StreamResolver) ?? new StreamOnlyPlaybackEngine(StreamResolver);
         _context = SynchronizationContext.Current;

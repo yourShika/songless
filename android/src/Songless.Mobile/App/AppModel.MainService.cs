@@ -58,8 +58,8 @@ public sealed partial class AppModel
         if (service == ProviderId.SoundCloud)
         {
             // The copy the listener chose for this song comes first.
-            if (YouTube?.StandInChoices?.Choice(song.Id) is { } chosen) return StandIns.StandIn(chosen, song);
-            if (await SoundCloudStandIn.FindAsync(Provider(service)!, song, SoundCloudStandIns, Log.Info, throwFailed: !ShownOnly(song)) is { } copy) return copy;
+            if (Choices.Choice(song.Id, Player.RefusedCopies) is { } chosen) return StandIns.StandIn(chosen, song);
+            if (await SoundCloudStandIn.FindAsync(Provider(service)!, song, SoundCloudStandIns, Log.Info, throwFailed: !ShownOnly(song), refused: Player.RefusedCopies) is { } copy) return copy;
             // SoundCloud has none, and its own service only shows songs here.
             if (!ShownOnly(song)) return null;
         }

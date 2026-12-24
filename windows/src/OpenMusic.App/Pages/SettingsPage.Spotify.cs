@@ -65,8 +65,7 @@ public sealed partial class SettingsPage
         else section.Children.Add(SignInCard(provider, status, mark));
 
         // How Spotify songs play is chosen with the other stand-ins, in Settings › Playback.
-        section.Children.Add(NavCard("\uE768", T("When a Song Can't Play"), T("Spotify Connect or YouTube Music: Settings › Playback"),
-            () => ShellPage.Current.Navigate("settings", "playback")));
+        section.Children.Add(CantPlayRow(ProviderId.Spotify));
     }
 
     /// <summary>Spotify has no sign-in for apps like this one: each listener makes a free Spotify app and pastes its Client

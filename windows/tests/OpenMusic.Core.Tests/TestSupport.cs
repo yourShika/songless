@@ -62,7 +62,7 @@ internal sealed class ManualScheduler : IPlaybackScheduler
 }
 
 /// <summary>Scriptable engine: records commands, can hold or fail loads, and emits events on demand.</summary>
-internal class FakeEngine : IDurationReportingEngine
+internal class FakeEngine : IDurationReportingEngine, IPrepareReportingEngine
 {
     public Action<PlaybackEvent>? OnEvent { get; set; }
     public Action<string, double>? OnDurationResolved { get; set; }
@@ -176,6 +176,19 @@ internal class FakeEngine : IDurationReportingEngine
     {
         Prepared.Add(track?.Id);
         PreparedRepeating.Add(repeating);
+        if (track is not null && UnpreparableIds.Contains(track.Id)) RefuseSoon(track.Id);
+    }
+
+    public Action<string, Exception>? OnPrepareFailed { get; set; }
+    /// <summary>Songs that can't be opened while they are the next one, and with what.</summary>
+    public HashSet<string> UnpreparableIds { get; set; } = [];
+    public Exception PrepareError { get; set; } = ProviderException.Unplayable("gone");
+
+    /// <summary>As the real engines: a moment later, and never for a song that isn't the prepared one any more.</summary>
+    private async void RefuseSoon(string id)
+    {
+        await Task.Yield();
+        if (LastPrepared.Id == id) OnPrepareFailed?.Invoke(id, PrepareError);
     }
 
     /// <summary>Each <see cref="DropRepeat"/> call, with the song handed over at the time.</summary>

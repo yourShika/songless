@@ -103,6 +103,8 @@ extension AppModel {
         canvasCache[track.id] = nil
         canvasMisses[track.id] = nil
         canvasRevision += 1
+        // Entries of the queue that hold the match before.
+        if player.upNext.contains(where: { $0.track.chosenID == track.id }) { player.chooseCopy(nil, for: track) }
     }
 
     /// Whether covers, lyrics and Canvas may be looked for for an own song without being asked. Not after Remove Match: what
@@ -197,17 +199,49 @@ extension AppModel {
     }
 
     /// The player asks for something else to play than an own song: its file is gone or damaged, or was never here.
-    func substituteOwn(_ track: Track, _ error: any Error) async -> Track? {
-        if !(error is PlaysElsewhereError) { await own.noteFailure(track) }
+    /// Throws when the service of its match couldn't be asked: that isn't "no copy".
+    func substituteOwn(_ track: Track, _ error: any Error) async throws -> Track? {
+        let playsElsewhere = error is PlaysElsewhereError
+        if !playsElsewhere { await own.noteFailure(track) }
         let match = match(of: track)
-        guard OwnShare.shared(match) != nil, let stand = (try? await matchCopy(for: track, match)) ?? nil else { return nil }
-        // Told once a song, not for each of an album whose files aren't here.
-        if toldNotHere != track.album?.title ?? track.id {
-            toldNotHere = track.album?.title ?? track.id
-            show(Toast(text: String(localized: "The file isn't on this device. Playing from \(stand.provider.displayName).", bundle: .app),
-                       symbol: "arrow.triangle.swap"), seconds: 4)
-        }
+        guard OwnShare.shared(match) != nil, let stand = try await matchCopy(for: track, match) else { return nil }
+        // (A file that failed ahead: told when the match is heard, `tellCopy`.)
+        if playsElsewhere { tellNotHere(track, from: stand.provider) }
         return stand
+    }
+
+    /// Told once a song, not for each of an album whose files aren't here.
+    func tellNotHere(_ track: Track, from service: ProviderID) {
+        guard toldNotHere != track.album?.title ?? track.id else { return }
+        toldNotHere = track.album?.title ?? track.id
+        show(Toast(text: String(localized: "The file isn't on this device. Playing from \(service.displayName).", bundle: .app),
+                   symbol: "arrow.triangle.swap"), seconds: 4)
+    }
+
+    // MARK: Own songs that will be skipped
+
+    /// Whether an own song's file is here, and its match.
+    struct OwnState { var isHere: Bool, match: String? }
+
+    private func ownState(_ song: Track) -> OwnState { OwnState(isHere: own.isHere(song), match: sharedMatch(of: song)?.id) }
+
+    func noteSkipped(_ skipped: SkippedSong) {
+        if skipped.isAhead { ownSkips[skipped.uid] = ownState(skipped.track) }
+    }
+
+    /// Files or matches changed. An own song of the queue that was going to be skipped is tried again before its turn once its
+    /// file is there again or it has a match. C#: `OwnSkips`.
+    func lookAtOwnSkips() {
+        for (uid, was) in ownSkips {
+            guard player.passedOver(uid) != nil, let entry = player.queue.first(where: { $0.uid == uid }) else {
+                ownSkips[uid] = nil
+                continue
+            }
+            let song = entry.playsFor ?? entry.track, now = ownState(song)
+            ownSkips[uid] = now
+            // Only for something new to play: a broken file is told once, not with every change.
+            if now.isHere && !was.isHere || now.match != nil && now.match != was.match { player.chooseCopy(nil, for: song) }
+        }
     }
 
     /// What the player does with an own song before it loads (`PlayerController.beforeLoad`).
