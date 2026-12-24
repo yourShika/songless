@@ -91,6 +91,13 @@ public struct TransitionChoice: Codable, Sendable, Hashable {
         return choice
     }
 
+    /// What an app that doesn't know places and exact lengths has of it, and sends on.
+    var forOlderApps: TransitionChoice {
+        var choice = withoutPlaces()
+        choice.beats = knownBeats
+        return choice
+    }
+
     /// What counts of it as Flow's default: no places, and a length Settings offers (any other is automatic).
     public func asDefault() -> TransitionChoice {
         var choice = withoutPlaces()

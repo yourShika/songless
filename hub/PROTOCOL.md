@@ -470,7 +470,8 @@ LibraryRecord = { collection: string(1–32), id: string(1–256), updatedAt: un
   played by this rule. Places already written down stay where they are, whatever beat is found.
   An app from before skips these fields and plays its own transition in the length `beats` says. Once it is updated it reads
   the library from revision 0 one more time (its state for the hub has no `transitionPlaces` yet), since it took such
-  records without them. The hub knows nothing of this.
+  records without them. Installing an app from before again for a while makes it read once more too. The hub knows nothing
+  of this.
   `updatedAt` is when the transition last changed on the device that sends it. A transition set back to the default
   (no transition of its own) is a removal (`deleted: true`), so the other devices reset it too.
   - Each app keeps, per transition, when it last changed there and which ones were reset (the iPhone in UserDefaults
@@ -479,6 +480,9 @@ LibraryRecord = { collection: string(1–32), id: string(1–256), updatedAt: un
   - Taking a record follows the hub's rule: a later `updatedAt` replaces the transition there; on a tie a removal wins,
     and otherwise the hub's copy (the one it sends) is taken. A record taken from the hub isn't sent back, and a change
     made later on the device keeps a later time than any record it took (a clock that runs behind still wins).
+    One exception on a tie: a copy that is what an app from before has left of the transition here (no `outAt`, `inAt`,
+    `exactBeats` and `recipe`, all else equal; a library started again got it from there first) isn't taken. The one
+    here gets the time plus 1 ms and is sent.
   - Transitions saved before this existed get `updatedAt` 1000 (just after 1970): they go to the hub once but lose to
     any change made anywhere since. The apps' caps (2000 songs, 5000 pairs) push out the oldest only to make room for
     one that comes in; that is not a reset and isn't sent. A reset never pushes one out, so it is sent as one even while

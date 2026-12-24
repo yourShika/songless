@@ -56,7 +56,7 @@ final class HubLibrarySync {
         } else if let data = try? Data(contentsOf: memoryURL), let saved = try? JSONDecoder().decode(Memory.self, from: data) {
             memory = saved
         }
-        places = PlacesCatchUp(isKnown: UserDefaults.standard.bool(forKey: defaultsPrefix + "transitionPlaces"))
+        places = PlacesCatchUp(kept: (UserDefaults.standard.object(forKey: defaultsPrefix + "transitionPlaces") as? NSNumber)?.int64Value, seen: revision)
         // Playlists that are as the hub has them, from before this was kept (or after the file was lost).
         let known = self.known
         for mix in model.mixes.mixes where known[mix.id.uuidString] == mix.version && memory.bases[mix.id.uuidString]?.version != mix.version {
@@ -104,6 +104,7 @@ final class HubLibrarySync {
             shared.whenSaved { [weak self] in
                 guard let self, self.restart == nil else { return }
                 UserDefaults.standard.set(NSNumber(value: newValue), forKey: self.defaultsPrefix + "revision")
+                self.keepPlaces()
             }
         }
     }
@@ -123,6 +124,12 @@ final class HubLibrarySync {
 
     /// Whether this iPhone's transitions from the hub came with their places (a version from before took them without).
     private var places = PlacesCatchUp(isKnown: false)
+
+    /// Kept beside `revision`, as the same number: a version from before moves only that one on (`PlacesCatchUp.init(kept:seen:)`).
+    private func keepPlaces() {
+        guard places.isKnown else { return }
+        UserDefaults.standard.set(UserDefaults.standard.object(forKey: defaultsPrefix + "revision"), forKey: defaultsPrefix + "transitionPlaces")
+    }
 
     /// The version (seconds) of each playlist the hub has from here or sent here: a playlist newer than that is sent.
     private var known: [String: Int64] {
@@ -199,7 +206,7 @@ final class HubLibrarySync {
     /// Everything the hub has is here. After its library was started again, the playlists, plays and transitions that
     /// didn't come from it are sent once more; it drops what it has already, so nothing is there twice.
     private func caughtUp() {
-        if transitions != nil, places.caughtUp() { UserDefaults.standard.set(true, forKey: defaultsPrefix + "transitionPlaces") }
+        if transitions != nil, places.caughtUp() { shared.whenSaved { [weak self] in self?.keepPlaces() } }
         guard let restart else { return }
         self.restart = nil
         diag("hub", "library: the hub started over; sending what it doesn't have")

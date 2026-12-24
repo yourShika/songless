@@ -483,4 +483,35 @@ struct TransitionPlacesTests {
         #expect(ledger.receive(id: "pair:a>b", updatedAt: 1000, deleted: false, choice: placed)?.choice == placed)
         #expect(ledger.receive(id: "pair:c>d", updatedAt: 1001, deleted: false, choice: placed) == nil)
     }
+
+    /// The library was started again (or it is another hub), and an app that doesn't know places was there first: its copy has
+    /// the same time.
+    @Test func anOlderAppsCopyDoesntCostThePlaces() {
+        let placed = TransitionChoice(beats: 14, version: .classic, outAt: 90_100, inAt: 60_397, recipe: .wash)
+        let reduced = TransitionChoice(beats: 16, version: .classic)
+        var ledger = TransitionLedger(changes: ["pair:a>b": 1000]), pairs = ["a>b": placed]
+        ledger.observe(songs: [:], pairs: pairs, now: 5000)
+        #expect(ledger.receive(id: "pair:a>b", updatedAt: 1000, deleted: false, choice: reduced) == nil)
+        // It goes out whole, just newer, and the others take it; once.
+        let again = ledger.pending(known: ["pair:a>b": 1000], songs: [:], pairs: pairs)
+        #expect(again == [TransitionLedger.Record(id: "pair:a>b", updatedAt: 1001, choice: placed)])
+        #expect(ledger.receive(id: "pair:a>b", updatedAt: 1001, deleted: false, choice: placed)?.choice == placed)
+        #expect(ledger.changes["pair:a>b"] == 1001)
+        // A change made there is one.
+        #expect(ledger.receive(id: "pair:a>b", updatedAt: 1002, deleted: false, choice: reduced)?.choice == reduced)
+        // An exact length alone is kept too; another choice of the same moment is the hub's.
+        pairs["a>b"] = TransitionChoice(beats: 14)
+        ledger.observe(songs: [:], pairs: pairs, now: 5000)
+        #expect(ledger.receive(id: "pair:a>b", updatedAt: 5000, deleted: false, choice: TransitionChoice(beats: 16)) == nil)
+        #expect(ledger.receive(id: "pair:a>b", updatedAt: 5001, deleted: false, choice: TransitionChoice(beats: 8)) != nil)
+        #expect(ledger.receive(id: "pair:a>b", updatedAt: 5001, deleted: false, choice: TransitionChoice(beats: 4)) != nil)
+    }
+
+    /// An app from before was installed again for a while: it moved only the hub's revision on.
+    @Test func afterGoingBackAVersionThePlacesAreReadAgain() {
+        #expect(PlacesCatchUp(kept: 7, seen: 7).isKnown)
+        #expect(PlacesCatchUp(kept: 7, seen: 9).needsEverything(seen: 9))
+        #expect(PlacesCatchUp(kept: nil, seen: 9).needsEverything(seen: 9))
+        #expect(!PlacesCatchUp(kept: nil, seen: 0).isKnown)
+    }
 }

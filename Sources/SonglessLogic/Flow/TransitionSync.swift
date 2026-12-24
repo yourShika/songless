@@ -190,6 +190,12 @@ public struct TransitionLedger: Sendable, Equatable {
     public mutating func receive(id: String, updatedAt: Int64, deleted: Bool, choice: TransitionChoice?) -> Outcome? {
         guard let (kind, key) = Self.parse(id), updatedAt > 0, deleted || choice != nil,
               Self.takes(updatedAt: updatedAt, deleted: deleted, changed: changes[id], removed: removals[id]) else { return nil }
+        // The same change as it came back from an app that dropped its places or exact length (to a hub that was started
+        // again, or to another one): what is here stays, just newer, so the others get it whole again.
+        if !deleted, updatedAt == changes[id], let mine = (kind == .song ? seenSongs : seenPairs)?[key], mine != choice, mine.forOlderApps == choice {
+            changes[id] = updatedAt + 1
+            return nil
+        }
         if deleted {
             changes[id] = nil
             removals[id] = updatedAt
@@ -243,6 +249,12 @@ public struct PlacesCatchUp: Sendable, Equatable {
     private var readUpTo: Int64 = 0
 
     public init(isKnown: Bool) { self.isKnown = isKnown }
+
+    /// - Parameters:
+    ///   - kept: what was seen of the hub when this was last saved. An app from before goes on without it, and leaves out the
+    ///     places of what comes meanwhile and of what it saves: once it is updated again, everything is read again.
+    ///   - revision: what is seen of the hub.
+    public init(kept: Int64?, seen revision: Int64) { self.init(isKnown: kept == revision) }
 
     /// A page came: asked for what is newer than `since`, it goes up to `revision`.
     public mutating func read(since: Int64, upTo revision: Int64) {

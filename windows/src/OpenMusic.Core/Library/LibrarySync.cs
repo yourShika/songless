@@ -544,7 +544,7 @@ public sealed partial class LibrarySync
             if (JsonNode.Parse(File.ReadAllText(_statePath)) is not JsonObject root) return;
             if (root["revision"] is JsonValue r && r.TryGetValue<long>(out var revision)) Revision = _keptRevision = revision;
             _libraryId = _keptLibraryId = SharedRecords.String(root["library"]);
-            _hasPlaces = root["transitionPlaces"] is JsonValue p0 && p0.TryGetValue<bool>(out var places) && places;
+            _hasPlaces = root["transitionPlaces"] is JsonValue p0 && p0.TryGetValue<bool>(out var places) && places && _transitions?.State.HasPlaces == true;
             if (root["mixes"] is JsonObject mixes)
                 foreach (var (key, value) in mixes)
                     if (value is JsonValue v && v.TryGetValue<long>(out var version)) _known[key.ToUpperInvariant()] = version;

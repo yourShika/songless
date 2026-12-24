@@ -90,6 +90,9 @@ final class HubTransitions {
             }
         }
         save(since: before)
+        // One came back without its places: it is sent once more, whole (`TransitionLedger.receive`).
+        let send = records.contains { (ledger.changes[$0.id] ?? 0) > $0.updatedAt && ledger.changes[$0.id] != before.changes[$0.id] }
+        defer { if send { onLocalChange?() } }
         guard !songs.isEmpty || !pairs.isEmpty else { return }
         settings.setTransitions(songs: songs, pairs: pairs)
         // What the caps pushed out only loses its time here.
