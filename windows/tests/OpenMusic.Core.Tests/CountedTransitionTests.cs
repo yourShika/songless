@@ -144,6 +144,34 @@ public class CountedTransitionTests
     }
 
     [Fact]
+    public void OverExactlyWhenTheSongIs()
+    {
+        // Counted from the length the service said, over with the song: an end a rounding later isn't outside of it.
+        var over = 0;
+        var tail = TransitionPlacesTests.Song(120, 120.1, (119, 0.3, 0.25, 0.1));
+        for (var end = 178.5; end < 179.4; end = Math.Round(end + 0.007, 3))
+        {
+            var edges = Edges with { EndA = end };
+            var plan = Plan(A(tail), B(Half(Intro, 1), Intro), Moved(3, 7, beats: 16), edges);
+            if (plan.OutEnd == end) over++;
+            Assert.True(plan.OutEnd <= end);
+            Assert.InRange(Apart(plan, tail, Half(Intro, 1)), 0, 1e-6);
+        }
+        Assert.True(over > 50, $"{over}");
+    }
+
+    [Fact]
+    public void TheQuickerSongsBeatsCountForBoth()
+    {
+        // A tenth of a slow beat is a fifth of the other song's: heard, so it goes.
+        foreach (var by in new[] { -0.1, 0.1 })
+        {
+            var now = Slow with { FirstBeat = Slow.FirstBeat + by * Slow.Period };
+            Assert.InRange(Apart(Plan(A(Tail), B(now, Slow), Moved(-32, 4, beats: 16)), Tail, now), 0, 1e-6);
+        }
+    }
+
+    [Fact]
     public void ATwiceAsSlowSongAndACutOrEcho()
     {
         var was = Plan(A(Tail), B(Slow), Moved(-32, 4, beats: 16));

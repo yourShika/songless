@@ -100,15 +100,18 @@ extension FlowPlan {
             }
         }
 
+        // As heard, on the quicker one's beats.
+        let beatA = nowA.period / rateA, beatB = nowB.period / plan.rate, beat = min(beatA, beatB)
         // How much of a beat it is from a time to the next beat, 0 on one.
         func until(_ grid: BeatGrid, _ at: TimeInterval) -> Double {
             let x = (at - grid.firstBeat) / grid.period
             return (x - 1e-6).rounded(.up) - x
         }
         // The beats a time may go to, the better one first; none when it lies on one.
-        func beats(_ grid: BeatGrid, _ at: TimeInterval, later: Bool, _ other: BeatGrid, _ otherAt: TimeInterval) -> [TimeInterval] {
+        func beats(_ grid: BeatGrid, _ heard: Double, _ at: TimeInterval, later: Bool, _ other: BeatGrid, _ otherAt: TimeInterval) -> [TimeInterval] {
             let x = (at - grid.firstBeat) / grid.period, before = Int(x.rounded(.down)), past = x - Double(before)
-            guard past >= 0.125, past <= 0.875 else { return [] }
+            let on = beat / heard / 8
+            guard past >= on, past <= 1 - on else { return [] }
             guard past >= 0.4, past <= 0.6 else { return [grid.time(ofBeat: past < 0.5 ? before : before + 1)] }
             func bar(_ grid: BeatGrid, _ beat: Int) -> Int { ((beat - grid.barPhase) % 4 + 4) % 4 }
             var later = later
@@ -119,14 +122,13 @@ extension FlowPlan {
             let both = [grid.time(ofBeat: before), grid.time(ofBeat: before + 1)]
             return later ? both.reversed() : both
         }
-        // As heard, on the quicker one's beats.
-        let beatA = nowA.period / rateA, beatB = nowB.period / plan.rate, beat = min(beatA, beatB)
         // Within the songs, or no further out than it was.
         let first = min(max(edges?.startA ?? 0, earliest ?? 0), plan.outStart), last = max(aEnd, plan.outEnd), from = min(edges?.startB ?? 0, plan.inStart)
-        for out in [plan.outStart] + beats(nowA, plan.outStart, later: false, nowB, plan.inStart) {
+        for out in [plan.outStart] + beats(nowA, beatA, plan.outStart, later: false, nowB, plan.inStart) {
             let end = plan.outEnd + out - plan.outStart
-            if out < first || end > last { continue }
-            for into in [plan.inStart] + beats(nowB, plan.inStart, later: true, nowA, out) {
+            // (over when the song is, it may come out a rounding later)
+            if out < first || end > last + 1e-6 { continue }
+            for into in [plan.inStart] + beats(nowB, beatB, plan.inStart, later: true, nowA, out) {
                 // How much sooner B's beat comes than A's.
                 var apart = until(nowA, out) * beatA - until(nowB, into) * beatB
                 apart -= (apart / beat).rounded() * beat
@@ -134,7 +136,7 @@ extension FlowPlan {
                 let entry = abs(apart) < 1e-5 ? into : into - apart * plan.rate
                 guard abs(apart) < beat / 8, entry >= from else { continue }
                 plan.outStart = out
-                plan.outEnd = end
+                plan.outEnd = min(end, last)
                 plan.inStart = entry
                 return plan
             }

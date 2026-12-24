@@ -207,6 +207,8 @@ public class FlowDelayTests
             Assert.Equal(0.5, analyzer.Cached(track)!.Intro!.FirstBeat);
             theirs = theirs with { Analyzer = BeatAnalyzer.Version };
             Assert.Equal(0.25, analyzer.Cached(track)!.Intro!.FirstBeat);
+            // Moves by beats go on being counted from the beat they were made on here.
+            Assert.Equal(0.5, analyzer.Cached(track)!.IntroBefore?.FirstBeat);
             // Measured now: as this version does it, and done.
             audio = new FlowAudio.Whole(FlowTests.Drums(124, 70));
             var again = new FlowAnalyzer(file, decoder) { SaveDelay = TimeSpan.FromMilliseconds(10) };

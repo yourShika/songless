@@ -248,6 +248,10 @@ public sealed record FlowInfo
     /// <summary>How good it is, to pick between two: roughly measured, detailed, or as this version would.</summary>
     [JsonIgnore] internal int Grade => IsCurrent ? 2 : IsDetailed ? 1 : 0;
 
+    /// <summary>What this device measured, or another device's when that is better. Moves by beats go on being counted from the
+    /// beat known here.</summary>
+    public FlowInfo Or(FlowInfo? other) => other?.Grade > Grade ? other.Remembering(this) : this;
+
     /// <summary>The tempo to show for the song: its start's, and its end's when that differs by a beat a minute or
     /// more (trusted beats only; null without any).</summary>
     [JsonIgnore]

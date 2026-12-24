@@ -59,6 +59,47 @@ struct CountedTransitionTests {
         BeatGrid(bpm: 120, firstBeat: first, barPhase: bar, confidence: confidence, energy: [Float](repeating: 0.3, count: 60), bands: Data(count: 180))
     }
 
+    /// How far the two songs' beats are apart where the next one comes in, in the quicker one's beats.
+    private static func apart(_ plan: FlowPlan, _ a: BeatGrid, _ b: BeatGrid) -> Double {
+        let periodB = b.period / plan.rate
+        let x = ((a.firstBeat - plan.outStart) - (b.firstBeat - plan.inStart) / plan.rate) / min(a.period, periodB)
+        return abs(x - x.rounded())
+    }
+
+    @Test func overExactlyWhenTheSongIs() throws {
+        // Counted from the length the service said, over with the song: an end a rounding later isn't outside of it.
+        var over = 0
+        var tail = Self.grid(140.1)
+        tail.energy = [Float](repeating: 0.3, count: 79)
+        tail.bands = Data(count: 237)
+        let before = Self.grid(0.2), now = Self.grid(0.45, bar: 1)
+        let a = FlowInfo(intro: nil, tail: tail, lead: 0, length: 179, analyzer: 3)
+        let b = FlowInfo(intro: now, tail: nil, lead: 0, length: 200, analyzer: 3, introBefore: before)
+        for i in 0..<120 {
+            let end = ((178.5 + Double(i) * 0.007) * 1000).rounded() / 1000
+            let edges = FlowEdges(startA: 0, endA: end, startB: 0, endB: 200, repeats: false, movedFrom: 180)
+            let plan = try #require(FlowPlanner.plan(a: a, b: b, aEnd: end, choice: TransitionChoice(style: .blend, beats: 16, outShift: 3, inShift: 7), rateA: 1, rateB: 1, edges: edges))
+            if plan.outEnd == end { over += 1 }
+            #expect(plan.outEnd <= end && Self.apart(plan, tail, now) < 1e-6, "\(end): \(plan.outStart), \(plan.inStart)")
+        }
+        #expect(over > 50)
+    }
+
+    @Test func theQuickerSongsBeatsCountForBoth() throws {
+        // A tenth of a slow beat is a fifth of the other song's: heard, so it goes.
+        let tail = Self.grid(140.1)
+        var before = Self.grid(0.3)
+        before.bpm = 60
+        for by in [-0.1, 0.1] {
+            var now = before
+            now.firstBeat += by
+            let a = FlowInfo(intro: nil, tail: tail, lead: 0, length: 180, analyzer: 3)
+            let b = FlowInfo(intro: now, tail: nil, lead: 0, length: 200, analyzer: 3, introBefore: before)
+            let plan = try #require(FlowPlanner.plan(a: a, b: b, aEnd: 180, choice: TransitionChoice(style: .blend, beats: 16, outShift: -16, inShift: 4), rateA: 1, rateB: 1))
+            #expect(plan.rate == 1 && Self.apart(plan, tail, now) < 1e-6)
+        }
+    }
+
     @Test func aSongMeasuredAgainRemembersTheFirstBeat() throws {
         let old = FlowInfo(intro: Self.grid(0.2), tail: Self.grid(140.1), lead: 0, length: 180)
         func again(_ intro: BeatGrid, _ tail: BeatGrid) -> FlowInfo { FlowInfo(intro: intro, tail: tail, lead: 0, length: 180, analyzer: 3) }
@@ -77,6 +118,9 @@ struct CountedTransitionTests {
         rough.intro?.bands = nil
         rough.intro?.firstBeat = 0.3
         #expect(own.remembering(nil) == own && own.remembering(rough) == own)
+        // Measured better on another device: counted from the beat known here all the same.
+        #expect(old.or(again(Self.grid(4.2), Self.grid(140.1))).introBefore == old.intro)
+        #expect(old.or(nil) == old && once.or(old) == once && rough.or(old) == old)
         // Kept in the file.
         let json = try JSONEncoder().encode(once)
         #expect(try JSONDecoder().decode(FlowInfo.self, from: json) == once && !String(decoding: json, as: UTF8.self).contains("introBefore"))

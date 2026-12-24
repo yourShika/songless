@@ -97,18 +97,19 @@ public static class FlowTempo
         double beatA = nowA.Period / rateA, beatB = nowB.Period / plan.Rate, beat = Math.Min(beatA, beatB);
         // Within the songs, or no further out than it was.
         double first = Math.Min(Math.Max(edges?.StartA ?? 0, earliest ?? 0), plan.OutStart), last = Math.Max(aEnd, plan.OutEnd), from = Math.Min(edges?.StartB ?? 0, plan.InStart);
-        foreach (var outStart in (double[])[plan.OutStart, .. Beats(nowA, plan.OutStart, later: false, Near(ratio, 1) ? (nowB, plan.InStart) : null)])
+        foreach (var outStart in (double[])[plan.OutStart, .. Beats(nowA, beatA, plan.OutStart, later: false, Near(ratio, 1) ? (nowB, plan.InStart) : null)])
         {
             var outEnd = plan.OutEnd + outStart - plan.OutStart;
-            if (outStart < first || outEnd > last) continue;
-            foreach (var inStart in (double[])[plan.InStart, .. Beats(nowB, plan.InStart, later: true, Near(ratio, 1) ? (nowA, outStart) : null)])
+            // (over when the song is, it may come out a rounding later)
+            if (outStart < first || outEnd > last + 1e-6) continue;
+            foreach (var inStart in (double[])[plan.InStart, .. Beats(nowB, beatB, plan.InStart, later: true, Near(ratio, 1) ? (nowA, outStart) : null)])
             {
                 // How much sooner B's beat comes than A's.
                 var apart = Until(nowA, outStart) * beatA - Until(nowB, inStart) * beatB;
                 apart -= Math.Round(apart / beat, MidpointRounding.AwayFromZero) * beat;
                 // (the half beat is found to a hair only)
                 var into = Math.Abs(apart) < 1e-5 ? inStart : inStart - apart * plan.Rate;
-                if (Math.Abs(apart) < beat / 8 && into >= from) return plan with { OutStart = outStart, OutEnd = outEnd, InStart = into };
+                if (Math.Abs(apart) < beat / 8 && into >= from) return plan with { OutStart = outStart, OutEnd = Math.Min(outEnd, last), InStart = into };
             }
         }
         return plan;
@@ -119,12 +120,13 @@ public static class FlowTempo
         static double Until(BeatGrid grid, double at) => Math.Ceiling((at - grid.FirstBeat) / grid.Period - 1e-6) - (at - grid.FirstBeat) / grid.Period;
 
         // The beats a time may go to, the better one first; none when it lies on one.
-        static double[] Beats(BeatGrid grid, double at, bool later, (BeatGrid Grid, double At)? other)
+        double[] Beats(BeatGrid grid, double heard, double at, bool later, (BeatGrid Grid, double At)? other)
         {
             var x = (at - grid.FirstBeat) / grid.Period;
             var before = (int)Math.Floor(x);
             var past = x - before;
-            if (past is < 0.125 or > 0.875) return [];
+            var on = beat / heard / 8;
+            if (past < on || past > 1 - on) return [];
             if (past is < 0.4 or > 0.6) return [grid.TimeOfBeat(past < 0.5 ? before : before + 1)];
             static int Bar(BeatGrid g, int beat) => ((beat - g.BarPhase) % 4 + 4) % 4;
             if (other is { } o && Bar(o.Grid, FlowPin.Nearest(o.Grid, o.At)) is var bar)

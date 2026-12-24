@@ -66,7 +66,7 @@ public final class FlowAnalyzer: @unchecked Sendable {
         if let own, own.isCurrent { return own }
         let other = hooks?.others(id)
         guard let own else { return other }
-        return (other?.grade ?? 0) > own.grade ? other : own
+        return own.or(other)
     }
 
     /// What is known by the id of the audio (`key(for:)`), also from another device, for lists.

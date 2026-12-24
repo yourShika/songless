@@ -121,7 +121,7 @@ public sealed partial class FlowAnalyzer
     public FlowInfo? Cached(string audioId)
     {
         if (Own(audioId) is not { } own) return Others?.Invoke(audioId);
-        return own.IsCurrent || Others?.Invoke(audioId) is not { } other || other.Grade <= own.Grade ? own : other;
+        return own.IsCurrent ? own : own.Or(Others?.Invoke(audioId));
     }
 
     /// <summary>Whether a player should have the song measured for a transition now: nothing good enough is known, and it isn't

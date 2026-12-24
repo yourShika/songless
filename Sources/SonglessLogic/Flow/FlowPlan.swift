@@ -229,6 +229,13 @@ public struct FlowInfo: Codable, Sendable, Hashable {
     /// How good it is, to pick between two: roughly measured, detailed, or as this version would.
     public var grade: Int { isCurrent ? 2 : isDetailed ? 1 : 0 }
 
+    /// What this device measured, or another device's when that is better. Moves by beats go on being counted from the beat
+    /// known here.
+    public func or(_ other: FlowInfo?) -> FlowInfo {
+        guard let other, other.grade > grade else { return self }
+        return other.remembering(self)
+    }
+
     public init(intro: BeatGrid?, tail: BeatGrid?, lead: TimeInterval, length: TimeInterval?, loudness: Double? = nil, analyzer: Int? = nil,
                 introBefore: BeatGrid? = nil, tailBefore: BeatGrid? = nil) {
         self.intro = intro
