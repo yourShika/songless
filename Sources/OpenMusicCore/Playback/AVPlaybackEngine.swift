@@ -1099,6 +1099,13 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         return d
     }
 
+    /// The transition editor plans with the end this player plans with. (Not a file that holds the song several times.)
+    private func tellLength(of slot: Slot) {
+        guard let track = slot.track, let length = duration(of: slot) else { return }
+        let id = FlowAnalyzer.key(for: track, stream: slot.stream)
+        if LoopedUploads.shared.pass(of: id) == nil { FlowAnalyzer.shared.lasts(id, length) }
+    }
+
     private func observe(_ item: AVPlayerItem, in slot: Slot) {
         let center = NotificationCenter.default
         slot.itemObservers = [
@@ -1135,7 +1142,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
                 MainActor.assumeIsolated {
                     guard let self, let slot, let current = slot.item, ObjectIdentifier(current) == itemID else { return }
                     if status == .failed { self.itemFailed(slot, message: message, connection: connection) }
-                    if status == .readyToPlay { self.applyOwnEnd(to: slot); self.clampEnd(of: slot) }
+                    if status == .readyToPlay { self.applyOwnEnd(to: slot); self.clampEnd(of: slot); self.tellLength(of: slot) }
                     if status == .readyToPlay, slot === self.standby { self.applyVolumes() }
                 }
             }

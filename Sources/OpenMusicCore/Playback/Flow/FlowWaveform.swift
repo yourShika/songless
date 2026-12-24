@@ -81,6 +81,7 @@ extension FlowAnalyzer {
                 }
                 guard let source = stream.silenceSource else { return nil }
                 let pieces = try await StreamPieces.fetch(source, intro: Self.introPiece, tail: Self.tailPiece)
+                self.lasts(key, pieces.length)
                 let folder = FileManager.default.temporaryDirectory.appendingPathComponent("wave-\(UUID().uuidString)", isDirectory: true)
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 defer { try? FileManager.default.removeItem(at: folder) }

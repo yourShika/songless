@@ -117,7 +117,8 @@ final class FlowLab {
 
     /// For the editor: as a transition needs it (`FlowAnalyzer.info`).
     func measure(_ track: Track, model: AppModel) async -> FlowInfo? {
-        guard case .measured(let info) = await tryMeasuring(track, model: model, detailed: true) else { return nil }
+        guard case .measured(let found) = await tryMeasuring(track, model: model, detailed: true) else { return nil }
+        let info = FlowAnalyzer.shared.sized(found, id: audioID(of: track))
         infos[track.id] = info
         return info
     }
@@ -893,6 +894,14 @@ struct TransitionEditor: View {
         async let wa = lab.waveforms(a, model: model)
         async let wb = lab.waveforms(b, model: model)
         let (fa, fb) = await (wa, wb)
+        // Fetched for the picture, the first song told how long it really is; from now on it is planned with the end the
+        // player will find.
+        if let real = measuredA.flatMap({ FlowAnalyzer.shared.sized($0, id: lab.audioID(of: a)).length }), real != infoA?.length {
+            let sung = infoA?.sung
+            infoA = measuredA.map { FlowAnalyzer.shared.sized($0, id: lab.audioID(of: a)) }?.ending(at: model.player.trim(of: a).fitted(to: real).end
+                ?? LoopedUploads.shared.pass(of: lab.audioID(of: a)))
+            infoA?.sung = sung
+        }
         withAnimation(.easeOut(duration: 0.35)) { wavesA = fa; wavesB = fb }
     }
 
