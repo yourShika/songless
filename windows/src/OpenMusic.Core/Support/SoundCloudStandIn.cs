@@ -25,7 +25,8 @@ public static partial class SoundCloudStandIn
     {
         var output = new List<Track> { song };
         var parts = song.Title.Split(" - ");
-        if (parts.Length >= 2)
+        // "Song - Sped Up" is no song by "Song".
+        if (parts.Length >= 2 && !SongMatching.IsNote(string.Join(" - ", parts.Skip(1))))
         {
             var artist = BareTitle(parts[0]).Trim();
             var title = CleanUploadTitle(string.Join(" - ", parts.Skip(1)));
@@ -89,7 +90,7 @@ public static partial class SoundCloudStandIn
     public static Match? ScoreOf(Track candidate, Track song)
     {
         if (Unplayable(candidate) is not null) return null;
-        if (candidate.Duration is { } a && song.Duration is { } b && a > 0 && b > 0 && Math.Abs(a - b) > MaxLengthDifference) return null;
+        if (!StandInRules.IsSameRecording(candidate, song)) return null;
         var bare = song with { Title = BareTitle(song.Title) };
         var upload = new SongMatching.Upload(candidate);
         if (!upload.Versions.SetEquals(new SongMatching.Upload(bare).Versions)) return null;
@@ -126,6 +127,7 @@ public static partial class SoundCloudStandIn
         {
             ["substituteFor"] = song.Id,
             ["substituteFrom"] = song.Provider.RawValue(),
+            ["substituteTitle"] = hit.Title,
         });
         // Where older versions of the app look for it.
         if (extra.TryGetValue("webURL", out var page)) extra["url"] = page;
@@ -144,10 +146,13 @@ public static partial class SoundCloudStandIn
     public static string OwnName(string s) => new(SongMatching.Fold(s).Where(char.IsLetterOrDigit).ToArray());
 
     /// <summary>SoundCloud's copy of <paramref name="song"/>, marked as standing in for it; null when SoundCloud has none
-    /// that plays in full, or the search failed. A copy and "none" are remembered a week (a failed search isn't).</summary>
-    public static async Task<Track?> FindAsync(IMusicProvider soundCloud, Track song, Memory memory, Action<string>? log = null, CancellationToken ct = default, bool throwFailed = false)
+    /// that plays in full, or the search failed. A copy is remembered a week, "none" half an hour (a failed search
+    /// isn't).</summary>
+    /// <param name="refused">Ids of copies that turned out not to play.</param>
+    public static async Task<Track?> FindAsync(IMusicProvider soundCloud, Track song, Memory memory, Action<string>? log = null, CancellationToken ct = default,
+        bool throwFailed = false, IReadOnlySet<string>? refused = null)
     {
-        if (memory.Remembered(song.Id) is { } known)
+        if (memory.Remembered(song.Id) is { } known && !(known.Track is { } old && refused?.Contains(old.Id) == true))
         {
             log?.Invoke($"soundcloud: stand-in {(known.Track is null ? "none, remembered" : "remembered")}");
             return known.Track is { } t ? Mark(t, song) : null;
@@ -169,7 +174,7 @@ public static partial class SoundCloudStandIn
                 continue;
             }
             seen += results.Count;
-            if (Best(results, song) is { } match)
+            if (Best(results.Where(t => refused?.Contains(t.Id) != true), song) is { } match)
             {
                 memory.Remember(match.Track, song.Id);
                 log?.Invoke($"soundcloud: stand-in found ({match.Track.ProviderID}), score {match.Score} by {match.How}");
@@ -182,8 +187,33 @@ public static partial class SoundCloudStandIn
         return null;
     }
 
-    /// <summary>Song id → its SoundCloud copy or none, a week each (iOS <c>soundcloud.standIns.v2</c>), in a JSON file
-    /// (null path: in memory only). Thread-safe.</summary>
+    /// <summary>How long "no copy" holds, in either direction: long enough that a song looked for ahead isn't looked for again
+    /// at its turn.</summary>
+    public static readonly TimeSpan NoneLifetime = TimeSpan.FromMinutes(30);
+
+    /// <summary>The memory's file. Its number goes up with the rules (<see cref="StandInRules"/>), so that copies found by
+    /// older ones are looked for again.</summary>
+    public const string MemoryFile = "soundcloud-standins-3.json";
+    private static readonly string[] OldMemoryFiles = ["soundcloud-standins.json", "soundcloud-standins-2.json"];
+
+    /// <summary>The memory in the app's data folder; files of older rules are deleted.</summary>
+    public static Memory MemoryIn(string folder)
+    {
+        foreach (var old in OldMemoryFiles)
+        {
+            try
+            {
+                File.Delete(Path.Combine(folder, old));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+            }
+        }
+        return new Memory(Path.Combine(folder, MemoryFile));
+    }
+
+    /// <summary>Song id → its SoundCloud copy, a week each (iOS <c>soundcloud.standIns.v3</c>), in a JSON file (null path: in
+    /// memory only); that a song has none only <see cref="NoneLifetime"/>, and never in the file. Thread-safe.</summary>
     public sealed class Memory(string? path, Func<DateTimeOffset>? clock = null)
     {
         public static readonly TimeSpan Lifetime = TimeSpan.FromDays(7);
@@ -191,6 +221,7 @@ public static partial class SoundCloudStandIn
         private readonly Func<DateTimeOffset> _now = clock ?? (() => DateTimeOffset.UtcNow);
         private readonly Lock _lock = new();
         private Dictionary<string, (Track? Track, DateTimeOffset Date)>? _entries;
+        private readonly Dictionary<string, DateTimeOffset> _none = new(StringComparer.Ordinal);
 
         public sealed record Entry(Track? Track);
 
@@ -199,6 +230,7 @@ public static partial class SoundCloudStandIn
         {
             lock (_lock)
             {
+                if (_none.TryGetValue(songId, out var since) && _now() - since < NoneLifetime) return new Entry(null);
                 var all = Load();
                 if (!all.TryGetValue(songId, out var e) || _now() - e.Date >= Lifetime) return null;
                 return new Entry(e.Track);
@@ -211,6 +243,14 @@ public static partial class SoundCloudStandIn
             {
                 var all = Load();
                 var now = _now();
+                if (track is null)
+                {
+                    foreach (var old in _none.Where(p => now - p.Value >= NoneLifetime).Select(p => p.Key).ToList()) _none.Remove(old);
+                    _none[songId] = now;
+                    if (all.Remove(songId)) Save(all);
+                    return;
+                }
+                _none.Remove(songId);
                 all[songId] = (track, now);
                 if (all.Count > MaxEntries)
                 {
@@ -218,6 +258,16 @@ public static partial class SoundCloudStandIn
                     foreach (var key in all.OrderBy(p => p.Value.Date).Take(all.Count - MaxEntries).Select(p => p.Key).ToList()) all.Remove(key);
                 }
                 Save(all);
+            }
+        }
+
+        /// <summary>Forgets that <paramref name="songId"/> (null: any song) has no copy.</summary>
+        public void ForgetNone(string? songId = null)
+        {
+            lock (_lock)
+            {
+                if (songId is null) _none.Clear();
+                else _none.Remove(songId);
             }
         }
 

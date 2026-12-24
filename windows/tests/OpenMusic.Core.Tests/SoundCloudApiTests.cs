@@ -10,7 +10,7 @@ public class SoundCloudApiTests
 {
     private const string ApiHost = "api-v2.soundcloud.com";
 
-    private sealed class Store(string? token = null, AccountInfo? account = null, string? clientId = "cid") : ISoundCloudCredentialStore
+    internal sealed class Store(string? token = null, AccountInfo? account = null, string? clientId = "cid") : ISoundCloudCredentialStore
     {
         public string? Token { get; private set; } = token;
         public AccountInfo? Account { get; private set; } = account;

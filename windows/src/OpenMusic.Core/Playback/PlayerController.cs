@@ -306,10 +306,13 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         _playsItself.Clear();
         _standInAsked.Clear();
         _standInRetried.Clear();
+        ForgetAhead();
+        _refusedCopies.Clear();
+        ForgetAnswers?.Invoke(null);
         UpdatePrepareNext();
     }
 
-    private bool IsFromElsewhere(QueueEntry entry) => Substitute is not null && !entry.Track.Extra.ContainsKey("substituteFor")
+    private bool IsFromElsewhere(QueueEntry entry) => Substitute is not null && !IsStandIn(entry.Track)
         && !_playsItself.Contains(entry.Uid) && PlaysElsewhere?.Invoke(entry.Track) == true;
 
     /// <summary>A song's tempo as far as it is known (Flow's measurement), so Shuffle can let tempos follow each other
@@ -332,7 +335,13 @@ public sealed partial class PlayerController : INotifyPropertyChanged
 
     /// <summary>A track that failed for good. <paramref name="Skipped"/>: the player goes on to another one, else it stops
     /// here. <paramref name="Error"/> is null when the song failed while it played.</summary>
-    public sealed record LoadFailure(Track Track, string Message, Exception? Error, bool IsNetwork, bool Skipped);
+    public sealed record LoadFailure(Track Track, string Message, Exception? Error, bool IsNetwork, bool Skipped)
+    {
+        /// <summary>Its entry in the queue, for a button that offers another version (<see cref="ChooseCopy"/>).</summary>
+        public Guid? Entry { get; init; }
+        /// <summary>Another copy of the song was asked for and there is none, or it can't play either.</summary>
+        public bool HasNoCopy { get; init; }
+    }
 
     /// <summary>Told about every track that failed for good, just before it's skipped (the app shows why).</summary>
     public Action<LoadFailure>? OnLoadFailure { get; set; }
@@ -542,6 +551,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             // Not limited to the active engine: the length of a prepared next track is worth keeping too.
             reporting.OnDurationResolved = (trackId, seconds) => LearnStreamDuration(seconds, trackId);
         }
+        if (engine is IPrepareReportingEngine preparing) preparing.OnPrepareFailed = (trackId, error) => PrepareFailed(engine, trackId, error);
     }
 
     public IMusicProvider? Provider(ProviderId id) => _providers.GetValueOrDefault(id);
@@ -679,6 +689,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         ReplaceQueue(entries);
         CurrentIndex = null;
         Notify(PlayerChange.Queue);
+        AskAfresh(_queue[start]);
         StartEntry(start);
     }
 
@@ -818,6 +829,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         ClearWaits();
         var at = UpNextStartIndex;
         InsertUserEntries([track], at, context);
+        AskAfresh(_queue[at]);
         StartEntry(at);
     }
 
@@ -1165,6 +1177,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         if (IndexOf(uid) is not { } index) return;
         BeginStart();
         _networkFailedAt = null;
+        AskAfresh(_queue[index]);
         StartEntry(index);
     }
 
@@ -1217,7 +1230,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         _pausedLoad = null;
         if (_currentIndex is not { } i || i < 0 || i >= _queue.Count)
         {
-            if (_queue.Count > 0) StartEntry(0);
+            if (_queue.Count > 0) StartEntry(FirstIndex());
             return;
         }
         if (_sync is { } sync)
@@ -1241,7 +1254,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         }
         _offlineAt = null;
         if (_needsLoad || _activeEngine is null) StartEntry(i, _currentTime);
-        else if (_state == PlaybackState.Ended) StartEntry(0);
+        else if (_state == PlaybackState.Ended) StartEntry(FirstIndex());
         else if (_state == PlaybackState.Failed) StartEntry(i, _currentTime);
         else if (_state == PlaybackState.Loading)
         {
@@ -1290,27 +1303,27 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         _networkFailedAt = null;
         // This song is over (or was skipped) and the next one isn't there yet: back to it.
         if (_pendingRadioAdvance is { } shouldPlay) StartEntry(i, autoplay: shouldPlay);
-        else if (_currentTime > OwnStart + 3 || i == 0) Seek(OwnStart);
-        else GoBack(i);
+        else if (_currentTime > OwnStart + 3 || IndexBefore(i) is not { } before) Seek(OwnStart);
+        else GoBack(i, before);
     }
 
     /// <summary>Goes back one entry whatever the position, and plays it as Next does: for a swipe that shows the song
     /// before as a card (Swift <c>backOneEntry</c>).</summary>
     public void BackOneEntry()
     {
-        if (_currentIndex is not { } i || i == 0) return;
+        if (_currentIndex is not { } i || IndexBefore(i) is not { } before) return;
         _networkFailedAt = null;
-        GoBack(i);
+        GoBack(i, before);
     }
 
-    private void GoBack(int i)
+    private void GoBack(int i, int before)
     {
         Commanded();
         LeaveRepeatOne();
         // Pressed again before the song it went to plays: still from where the listener set out.
         var from = _goingBack is { } back && back.To == _queue[i].Uid ? back.From : _queue[i].Uid;
-        _goingBack = (_queue[i - 1].Uid, from);
-        Go(i - 1, true);
+        _goingBack = (_queue[before].Uid, from);
+        Go(before, true);
     }
 
     /// <summary>The listener goes back to To, from From, and it hasn't played for <see cref="PlaysAfterBack"/> yet: if it
@@ -1324,10 +1337,10 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     {
         var following = NextIndex(_repeatMode == RepeatMode.All);
         if (_currentIndex is not { } i || _goingBack is not { } back || back.To != _queue[i].Uid) return following;
-        if (i > 0)
+        if (IndexBefore(i) is { } before)
         {
-            _goingBack = (_queue[i - 1].Uid, back.From);
-            return i - 1;
+            _goingBack = (_queue[before].Uid, back.From);
+            return before;
         }
         _goingBack = null;
         return IndexOf(back.From) ?? following;
@@ -1398,7 +1411,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
 
     /// <summary>The sleep timer stops the music when this song ends: End of Song, or End of List on its last song.</summary>
     private bool StopsAfterThisSong => _sleepTimer.Kind == SleepTimerKind.EndOfTrack
-        || (_sleepTimer.Kind == SleepTimerKind.EndOfList && _currentIndex is { } at && !_queue.Skip(at + 1).Any(e => !e.IsAutoplay));
+        || (_sleepTimer.Kind == SleepTimerKind.EndOfList && _currentIndex is { } at && !_queue.Skip(at + 1).Any(e => !e.IsAutoplay && !IsPassedOver(e.Uid)));
 
     private const double SleepFadeSeconds = 60;
     private float EngineVolume => _volumeLevel * _sleepFade;
@@ -1551,8 +1564,13 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         var token = _loadToken;
         CancelLoad();
         SyncStarts(index, startAt, autoplay);
+        _passedAhead = 0;
+        _leftForItsTurn = null;
+        _passedOver.Remove(_queue[index].Uid);
 
-        if (IsFromElsewhere(_queue[index]))
+        // Looked for ahead already, or its own service isn't asked at all.
+        var running = _ahead.GetValueOrDefault(_queue[index].Uid);
+        if (running?.Search is not null || IsFromElsewhere(_queue[index]))
         {
             // Not asked of its own service: the song before goes quiet, and the copy is looked for at once.
             if (_activeEngine is { } playing)
@@ -1564,8 +1582,12 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             }
             State = PlaybackState.Loading;
             if (!stillWaiting) Notify(PlayerChange.Track);
-            var why = $"{track.Provider.DisplayName()} only shows songs here.";
-            SubstituteOrSkip(why, ProviderException.Unplayable(why), token, network: false, elsewhere: true);
+            if (running is { Search: not null, Why: { } known }) SubstituteOrSkip(known.Message, known, token, network: false, running: running);
+            else
+            {
+                var why = NoCopy(track);
+                SubstituteOrSkip(why.Message, why, token, network: false, elsewhere: true);
+            }
             return;
         }
         if (!_providers.TryGetValue(track.Provider, out var provider))
@@ -1675,7 +1697,8 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     /// Spotify can't play), asked once per entry; else skip as usual. Pause, Play and a jump while the copy is looked for
     /// count for the copy.</summary>
     /// <param name="elsewhere">Its own service wasn't asked (<see cref="PlaysElsewhere"/>).</param>
-    private void SubstituteOrSkip(string message, Exception? error, int token, bool network, bool elsewhere = false)
+    /// <param name="running">The copy is being looked for already (<see cref="LookAhead"/>): that search is waited for.</param>
+    private void SubstituteOrSkip(string message, Exception? error, int token, bool network, bool elsewhere = false, Ahead? running = null)
     {
         if (token != _loadToken || IsFindingStandIn) return;
         _isLoading = false;
@@ -1684,21 +1707,24 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         // The song's own fault: whatever Windows says, there may well be a connection for the others.
         if (!network) _offlineAt = null;
         if (Substitute is not { } substitute || _currentIndex is not { } i || i < 0 || i >= _queue.Count
-            || _queue[i].Track.Extra.ContainsKey("substituteFor"))
+            || (running is null && IsStandIn(_queue[i].Track)))
         {
-            // The copy can't play either: the song itself, from its own service.
+            if (LoadFailures.IsFinal(error) && CurrentEntry?.Track is { } refused && IsStandIn(refused)) Refuse(refused);
+            // The copy can't play either: the song itself, from its own service, unless that failed before.
             if (!network && _currentIndex is { } copy && copy >= 0 && copy < _queue.Count && _queue[copy].PlaysFor is { } own
-                && PlaysItself?.Invoke(own) == true)
+                && !_ownFailed.ContainsKey(_queue[copy].Uid) && PlaysItself?.Invoke(own) == true)
             {
                 _playsItself.Add(_queue[copy].Uid);
                 SetTrack(copy, own, playsFor: null);
                 Ordered(() => StartEntry(copy, _currentTime, LoadAutoplays));
                 return;
             }
-            HandleLoadFailure(message, token, error, network);
+            HandleLoadFailure(message, token, error, network, noCopy: CurrentEntry is { } last && IsStandIn(last.Track));
             return;
         }
         var entry = _queue[i];
+        var song = running?.Song ?? entry.Track;
+        if (!elsewhere) _ownFailed.TryAdd(entry.Uid, error ?? ProviderException.Unplayable(message));
         _standInLoad = token;
         State = PlaybackState.Loading;
         Notify(PlayerChange.State);
@@ -1706,9 +1732,12 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         async Task Run()
         {
             Track? stand = null;
+            var answered = false;
             try
             {
-                stand = await substitute(entry.Track, elsewhere ? new PlaysElsewhereException(message) : error ?? ProviderException.Unplayable(message));
+                stand = await (running?.Search ?? substitute(song, error ?? ProviderException.Unplayable(message)));
+                if (stand is not null && IsRefused(stand)) stand = null;
+                answered = true;
             }
             catch (Exception e)
             {
@@ -1720,7 +1749,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             var at = _queue.FindIndex(e => e.Uid == entry.Uid);
             if (stand is not null && at >= 0 && _providers.ContainsKey(stand.Provider))
             {
-                SetTrack(at, stand, playsFor: elsewhere ? entry.Track : null);
+                SetTrack(at, stand, playsFor: song);
                 Ordered(() => StartEntry(at, _currentTime, LoadAutoplays));
             }
             else if (network && WaitsOrSkipsOffline()) return;
@@ -1729,7 +1758,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
                 _playsItself.Add(entry.Uid);
                 Ordered(() => StartEntry(at, _currentTime, LoadAutoplays));
             }
-            else HandleLoadFailure(message, token, error, network);
+            else HandleLoadFailure(message, token, error, network, noCopy: answered);
         }
     }
 
@@ -1739,7 +1768,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     {
         if (_currentIndex is not { } i || i < 0 || i >= _queue.Count || !_providers.ContainsKey(track.Provider)) return;
         var plays = State is PlaybackState.Playing or PlaybackState.Loading or PlaybackState.Buffering;
-        SetTrack(i, track, _queue[i].PlaysFor);
+        SetTrack(i, track, IsStandIn(track) ? _queue[i].PlaysFor ?? SongOf(_queue[i]) : null);
         Ordered(() => StartEntry(i, Math.Max(0, position), plays));
     }
 
@@ -1843,6 +1872,11 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             return;
         }
         _offlineAt = null;
+        if (_passedOver.Count > 0)
+        {
+            ForgetAhead();
+            QueueDidChange();
+        }
         if (!IsWaitingForConnection) return;
         _scheduler.Schedule(ReconnectDelay, () =>
         {
@@ -1854,7 +1888,8 @@ public sealed partial class PlayerController : INotifyPropertyChanged
 
     /// <summary>Skips forward after a failed track (backward when the listener goes back: <see cref="_goingBack"/>), giving up after a few in a row (or once every entry failed), so a dead
     /// network or a queue of unplayable tracks can't loop forever.</summary>
-    private void HandleLoadFailure(string message, int token, Exception? error = null, bool network = false)
+    /// <param name="noCopy"><see cref="LoadFailure.HasNoCopy"/>.</param>
+    private void HandleLoadFailure(string message, int token, Exception? error = null, bool network = false, bool noCopy = false)
     {
         if (token != _loadToken) return;
         IsWaitingForConnection = false;
@@ -1870,7 +1905,19 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         _consecutiveFailures++;
         var limit = Math.Min(YouTubeBotCheck.IsBotCheck(message) ? MaxBotCheckFailures : MaxConsecutiveFailures, _queue.Count);
         var following = _consecutiveFailures < limit ? IndexAfterFailure() : null;
-        if (CurrentEntry?.Track is { } failed) OnLoadFailure?.Invoke(new LoadFailure(failed, message, error, network, following is not null));
+        // All others are passed over: the song that just failed isn't tried again at once.
+        if (following == _currentIndex) following = null;
+        if (CurrentEntry is { } entry)
+        {
+            var (failed, why) = (entry.Track, error);
+            // The song the listener chose, and why that one can't play, not what is wrong with its copy.
+            if (IsStandIn(failed) && LoadFailures.IsFinal(error) && SongOf(entry) is { } song) (failed, why) = (song, WhyOf(entry, song, error!));
+            if (LoadFailures.IsFinal(why) || why is PlaysElsewhereException) _told.Add(entry.Uid);
+            OnLoadFailure?.Invoke(new LoadFailure(failed, ReferenceEquals(why, error) ? message : why!.Message, why, network, following is not null)
+            {
+                Entry = entry.Uid, HasNoCopy = noCopy && !network,
+            });
+        }
         if (following is { } next)
         {
             StartEntry(next, autoplay: LoadAutoplays);
@@ -1919,6 +1966,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
                     _consecutiveFailures = 0;
                     _networkFailedAt = null;
                     LoadAutoplays = true;
+                    TellStandInHeard();
                 }
                 if (s == PlaybackState.Paused) LoadAutoplays = false;
                 Notify(PlayerChange.State);
@@ -2121,11 +2169,28 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         if (_state == PlaybackState.Ended) Advance(true);
     }
 
+    /// <summary>What plays after the current song. The one place that knows which entries are passed over
+    /// (<see cref="IsPassedOver"/>): preparing, Next, the end of a song, Flow and History all ask here.</summary>
     private int? NextIndex(bool wrapping)
     {
-        if (_currentIndex is not { } i) return _queue.Count == 0 ? null : 0;
-        if (i + 1 < _queue.Count) return i + 1;
-        if (wrapping && _queue.Count > 0) return 0;
+        if (_currentIndex is not { } i) return _queue.Count == 0 ? null : FirstIndex();
+        for (var n = i + 1; n < _queue.Count; n++)
+            if (!IsPassedOver(_queue[n].Uid)) return n;
+        if (!wrapping || _queue.Count == 0) return null;
+        for (var n = 0; n < i; n++)
+            if (!IsPassedOver(_queue[n].Uid)) return n;
+        // Nothing else plays: this one starts over.
+        return Math.Min(i, _queue.Count - 1);
+    }
+
+    /// <summary>Where the queue begins: its first song that isn't passed over.</summary>
+    private int FirstIndex() => Math.Max(0, _queue.FindIndex(e => !IsPassedOver(e.Uid)));
+
+    /// <summary>The song before <paramref name="index"/> that isn't passed over.</summary>
+    private int? IndexBefore(int index)
+    {
+        for (var n = Math.Min(index, _queue.Count) - 1; n >= 0; n--)
+            if (!IsPassedOver(_queue[n].Uid)) return n;
         return null;
     }
 
@@ -2147,6 +2212,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     private void UpdatePrepareNext()
     {
         if (_activeEngine is not { } engine || _needsLoad) return;
+        EndOldMarks();
         _leftForSpot = false;
         Track? next = null;
         var elsewhere = false;
@@ -2171,6 +2237,12 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         if (next is not null && StartsWhereLeft(next))
         {
             _leftForSpot = true;
+            engine.PrepareNext(null);
+            return;
+        }
+        // Known not to open: while a copy is looked for, or when it is left for its turn, there is nothing to prepare.
+        if (next is not null && NextIndex(_repeatMode == RepeatMode.All) is { } at && IsHeldBack(_queue[at].Uid))
+        {
             engine.PrepareNext(null);
             return;
         }
@@ -2200,7 +2272,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     /// (see <see cref="StandInAhead"/>), and the playing engine prepares it.</summary>
     private void AskStandInAhead(Track next, IPlaybackEngine engine)
     {
-        if (StandInAhead is not { } ask || next.Extra.ContainsKey("substituteFor") || Current is not { } current) return;
+        if (StandInAhead is not { } ask || IsStandIn(next) || Current is not { } current || _passedAhead >= MaxPassedAhead) return;
         if (NextIndex(_repeatMode == RepeatMode.All) is not { } n || n < 0 || n >= _queue.Count) return;
         var entry = _queue[n];
         if (!_standInAsked.Add(entry.Uid)) return;
@@ -2213,6 +2285,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             try
             {
                 stand = await CopyAheadAsync(ask, next, current);
+                if (stand is not null && IsRefused(stand)) stand = null;
                 answered = true;
             }
             catch (Exception)
@@ -2230,6 +2303,11 @@ public sealed partial class PlayerController : INotifyPropertyChanged
                     UpdatePrepareNext();
                     return;
                 }
+                if (answered && MayPassOver(entry.Uid) is { } passed && passed.Track.Id == next.Id && IsFromElsewhere(passed))
+                {
+                    PassOver(passed, NoCopy(next));
+                    return;
+                }
                 // None for now: asked once more in a minute (if it is still the next entry then, see UpdatePrepareNext).
                 if (!_standInRetried.Add(entry.Uid)) return;
                 await Task.Delay(StandInRetryDelay);
@@ -2242,7 +2320,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             if (at < 0 || at == _currentIndex || _queue[at].Track.Id != next.Id
                 || !ReferenceEquals(Provider(stand.Provider)?.PlaybackEngine, engine) || !ReferenceEquals(_activeEngine, engine))
                 return;
-            SetTrack(at, stand, playsFor: IsFromElsewhere(_queue[at]) ? _queue[at].Track : null);
+            SetTrack(at, stand, playsFor: _queue[at].Track);
             UpdatePrepareNext();
         }
     }
@@ -2256,6 +2334,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     private void ResetQueueState()
     {
         CancelLoad();
+        ForgetAhead();
         _playsItself.Clear();
         _standInAsked.Clear();
         _standInRetried.Clear();
@@ -2491,7 +2570,8 @@ public sealed partial class PlayerController : INotifyPropertyChanged
 
     private void ExtendWithRadioIfNeeded()
     {
-        if (LeavesQueueToOthers || !_autoplay || _repeatMode == RepeatMode.All || _currentIndex is null || _queue.Count - UpNextStartIndex >= 2) return;
+        if (LeavesQueueToOthers || !_autoplay || _repeatMode == RepeatMode.All || _currentIndex is null
+            || _queue.Skip(UpNextStartIndex).Where(e => !IsPassedOver(e.Uid)).Take(2).Count() == 2) return;
         RequestRadio();
     }
 
@@ -2565,8 +2645,8 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     /// <summary>The end of the queue waited for Autoplay, and a song is there by now (the listener queued one): it starts.</summary>
     private bool StartPendingEntry()
     {
-        if (_pendingRadioAdvance is not { } shouldPlay || _currentIndex is not { } i || i + 1 >= _queue.Count) return false;
-        StartEntry(i + 1, autoplay: shouldPlay);
+        if (_pendingRadioAdvance is not { } shouldPlay || _currentIndex is null || NextIndex(false) is not { } next) return false;
+        StartEntry(next, autoplay: shouldPlay);
         return true;
     }
 

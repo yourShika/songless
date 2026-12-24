@@ -79,9 +79,8 @@ public sealed record QueueEntry
     [JsonPropertyName("isDiscovery")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool IsDiscovery { get; init; }
     /// <summary>The album, playlist or radio this entry came from.</summary>
     [JsonPropertyName("context")] public PlaybackContext? Context { get; init; }
-    /// <summary>The song <see cref="Track"/> is a copy of, while it plays from there because of
-    /// <see cref="PlayerController.PlaysElsewhere"/>: it comes back when the copy can't play or another service is chosen. Only
-    /// written then.</summary>
+    /// <summary>The song <see cref="Track"/> is a copy of, while a copy plays for it: it comes back when the copy can't play or
+    /// another service is chosen. Only written then.</summary>
     [JsonPropertyName("playsFor")] public Track? PlaysFor { get; init; }
 
     public QueueEntry() { }

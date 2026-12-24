@@ -136,7 +136,7 @@ public sealed class QueuePersistence
     public async Task<bool> RestoreAsync()
     {
         if (await Store.LoadAsync() is not { } snapshot) return false;
-        _player.Restore(snapshot);
+        _player.Restore(snapshot with { Queue = _player.WithoutWrongCopies(snapshot.Queue) });
         return true;
     }
 

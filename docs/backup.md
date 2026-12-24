@@ -70,6 +70,7 @@ JSON array of numbers, `secondsByID` a JSON object of unix seconds by UUID, `kep
 | `playback.outputDeviceUID` | text | Windows | This PC's speakers; taken only if it's a Windows device id. |
 | `playback.youtubeStandIn` | bool | | Play from YouTube Music instead. |
 | `playback.soundCloudStandIn` | bool | | Play from SoundCloud instead. |
+| `playback.soundCloudFallback` | bool | | SoundCloud songs that can't play come from YouTube Music. Older files have none: the device's stays. |
 | `playback.keepScreenOn` | number | | Minutes; 0 off, -1 always (Windows: anything but 0 is on). |
 | `playback.keepScreenOnWithLyrics` | bool | iPhone, Android | The screen also stays on while the lyrics are shown. On by default. |
 | `playback.shownOnly` | strings | | Services whose songs always play from YouTube Music: `spotify`, `soundcloud` (Windows: Spotify's "Always YouTube Music" and SoundCloud's switch). Taken over as it is. |
