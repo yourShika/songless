@@ -51,6 +51,7 @@ Some strings keep an old name because existing installs depend on them. Never re
 | `android/` | The Android app: the iPhone's screens on Avalonia, on the C# core from `windows/` ([android/README.md](android/README.md)). |
 | `hub/` | The hub, its .NET client and tests. [hub/PROTOCOL.md](hub/PROTOCOL.md) is the contract. |
 | `Tests/` | Swift Testing, one folder per target. Provider tests run against saved JSON (`SoundCloudKitTests` through a stub `URLProtocol`). |
+| `docs/own-files.md` | Your Files: the contract for the listener's own music files in all three apps, and its test cases. |
 | `scripts/` | `version.py`, `check-strings.py`, `windows-strings.py`, `app-intents.py`, `server-ios.sh`/`.py`, `check-public.sh`, `windows-notices.py`; the rest are mostly the fork's Mac and VM helpers. |
 | `docs/versions.json`, `CHANGELOG.md`, `sidestore/source.json` | Versions and the iPhone's update source; written when releasing. |
 
@@ -65,6 +66,7 @@ Some strings keep an old name because existing installs depend on them. Never re
 | Windows app | `dotnet build windows/src/OpenMusic.App/OpenMusic.App.csproj -c Debug -p:Platform=x64` on Windows; the MSI with `windows/scripts/build-msi.ps1` |
 | Hub | `dotnet test hub/tests/Songless.Hub.Tests` |
 | Texts | `python -I scripts/check-strings.py`, `python -I scripts/windows-strings.py` (`--check` in CI) |
+| Test music files | `python -I scripts/own-audio-fixtures.py` (`--check`) after a change in it: it writes `Fixtures/own-audio`, `own-tags.json` and `own-prints.json` ([docs/own-files.md](docs/own-files.md)) |
 | Siri's index | `python3 scripts/app-intents.py` after a change in `iOS/OpenMusic/Intents` (`--check` in CI), and commit `iOS/AppIntents` ([docs/siri.md](docs/siri.md)) |
 | Private text | `scripts/check-public.sh` before every commit; it needs the gitignored `scripts/private-patterns.txt` and warns when there is none ([docs/maintainers.md](docs/maintainers.md#before-anything-goes-public)) |
 

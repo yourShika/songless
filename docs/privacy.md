@@ -12,6 +12,7 @@ There is no Songless account, no Songless server, no telemetry and no ads. This 
 | The guest number YouTube gave the app, and the addresses of songs it looked up in the last hours, so that it asks YouTube less | the app's cache | `%LOCALAPPDATA%\Songless\cache` | the app's cache |
 | The playlists and albums opened last, for up to a week, so that opening them again asks nobody (none from a Private Session) | the app's cache | `%LOCALAPPDATA%\Songless\cache` | the app's cache |
 | The audio of YouTube Music songs you played, up to 1 GB, so that it asks YouTube less (Settings › Playback › Keep Played Songs turns it off; none from a Private Session) | the app's cache | `%LOCALAPPDATA%\Songless\cache` | the app's cache |
+| Your Files: which music files Songless plays, where they are, their names, tags and covers. The files stay where they are and are only read; the iPhone copies the ones you add | the app's own storage | `%LOCALAPPDATA%\Songless` | the app's own storage |
 | The diagnostics log (on Windows without the titles and artists of songs from a Private Session) | the app's cache | `%LOCALAPPDATA%\Songless\logs` | the app's cache |
 
 Settings › Backup writes playlists, history, plays and settings into one JSON file where you choose to save it. Sign-ins are never in it ([backup.md](backup.md)). A Private Session keeps what you play out of History, Stats and Discord.
@@ -39,6 +40,7 @@ Each of them sees your network address, as any web service does.
 | Linked playlists | the playlist's service for its songs, when you open the playlist, and once a day with Also Check Once a Day | Options… in the playlist's menu, or End the Link |
 | Keep Downloaded | the album's or playlist's service for new songs, when Songless starts or comes back | the album's or playlist's menu |
 | Smart Downloads (off until you turn it on) | the services for the songs you'll probably want to hear, one every few minutes, and for the playlists you chose | Settings › Downloads |
+| Your Files | the services for the title and artist of a file when you play it, and for the album's cover with Get Covers and Lyrics; LRCLIB for title, artist, album and length. Never the file, its name or its folder, and nothing in a Private Session | Look Up Online, on the page Your Files |
 | Links for All Services, Other Versions, Convert Playlist, Look for Replacements | the other services for the song's title and artist | only when you open them |
 
 ## The hub
@@ -51,6 +53,7 @@ Devices with Share Playlists, Plays and More on (Settings › Devices & Hub) hav
 - plays, and Flow's transitions
 - the songs and artists you don't want suggested, Finds, and Your Mix of the last days
 - for single songs: start and end, tempo, the chosen Canvas, the timing and version of the lyrics, and translations made on your iPhone
+- which song of a service each of your files is (the file is named by a number made from its sound: the same file gives everyone the same number, and it says nothing about names or folders). The files stay on their device
 - the equalizer, where Same Equalizer on All Devices is on
 - the beats and silences your devices measured
 

@@ -243,7 +243,7 @@ pings, preferring the fastest round trips (`offset = serverTime + rtt/2 − loca
 | Field | Type | |
 | --- | --- | --- |
 | `id` | string, 1–256 | The provider's own id (YouTube `videoId`, Spotify track id, SoundCloud id) |
-| `provider` | string | `youtubeMusic`, `spotify`, `soundcloud` (more may come) |
+| `provider` | string | `youtubeMusic`, `spotify`, `soundcloud`, `local` (a file of the listener's own; its id is 40 hex digits made from the sound, never a path or a name) (more may come) |
 | `title` | string, ≤ 500 | |
 | `artists` | `[{ "name": string, "id"?: string }]`, ≤ 20 | Same shape as OpenMusicCore's `ArtistRef` |
 | `album` | `{ "title": string, "id"?: string }`? | Same shape as `AlbumRef` |
@@ -395,10 +395,10 @@ LibraryRecord = { collection: string(1–32), id: string(1–256), updatedAt: un
 - **Live.** Every applied put goes to the other online devices as `library.changed` (not back to the sender), in
   pieces under the message limit. Its `revision` is the hub's counter after the put.
 - Collections used by Songless: `mix` (id: the playlist's UUID; data `{ title, tracks: Track[], created, updated,
-  about?, cover?, pinned? }`, dates as Unix ms; the optional fields are left out when unset: `about` the playlist's
+  about?, cover?, pinned?, gone? }`, dates as Unix ms; the optional fields are left out when unset: `about` the playlist's
   description (string), `cover` the listener's own cover as a square JPEG of at most 600 px in base64 (as Swift's
   JSONEncoder writes `Data`), `pinned` when it was pinned to the top of Library (Unix ms; pinned playlists list first,
-  in that order). A device that doesn't know a field keeps the rest, but writing the playlist back drops it, so every
+  in that order), `gone` below. A device that doesn't know a field keeps the rest, but writing the playlist back drops it, so every
   device that edits playlists must carry all three) and `play` (id: `<provider>:<trackId>@<unix seconds>`, `updatedAt` the play's time; data `{ track: Track, at: unix ms,
   seconds }`).
 - **A playlist changed on two devices.** A `mix` may carry `base` (Unix ms): the version (`updatedAt`) it was made from,
@@ -410,6 +410,10 @@ LibraryRecord = { collection: string(1–32), id: string(1–256), updatedAt: un
   them (both: the newer one). For that each device keeps, per hub, the song ids and fields of the common version. The
   version that is replaced stays on the device for 30 days. Both apps run the same cases
   (`Tests/SonglessLogicTests/Fixtures/mix-merge.json`). Without `base` (an app from before) the same rule applies.
+- **Songs of `local`** (the listener's own files) are skipped by apps from before, which then send the playlist without them. So a device never takes
+  a missing one as removed: `gone` (`[song id]`, only ids of `local`, sorted, left out when empty; also in the `mix` of a playlist in parts)
+  names the ones a listener removed. A version that lacks others is merged, and they go back to the hub with it. The rules are in
+  [docs/own-files.md](../docs/own-files.md#playlists-and-older-versions), the cases in `mix-merge.json` (`ownSongs`) and `own-playlists.json`.
 - **Dates.** A change is dated at least a second after the version before it, also when the device's clock is behind. A
   change dated more than five minutes ahead of the hub's clock (`serverTime`) gets the hub's time before it is sent, but
   still later than the version the hub has: a date days ahead would win over everyone's later changes for as long. The hub
@@ -419,7 +423,7 @@ LibraryRecord = { collection: string(1–32), id: string(1–256), updatedAt: un
   - Too large only with its cover: part `<playlist>/cover` with `{ cover }`, and the `mix` without `cover` but with
     `coverApart: true`. A cover that doesn't fit at all has no part; a device that misses the part keeps the cover it has.
   - Too large without it: parts `<playlist>/0`, `<playlist>/1` … with `{ tracks: Track[] }` (about 400 KiB each, at most
-    64), and a `mix` with `{ name, parts, count, created, updated, about?, pinned?, base?, coverApart? }`. It has no
+    64), and a `mix` with `{ name, parts, count, created, updated, about?, pinned?, base?, coverApart?, gone? }`. It has no
     `title`, so an app that doesn't know parts skips the record and keeps the playlist as it has it.
   - Such an app later sends its own, shorter copy (or one without the cover). It has no `base`, and the hub still has parts
     of the version before: a device that knows parts merges it, also when nothing changed there. Songs the copy doesn't
@@ -512,6 +516,7 @@ a new kind of data is a new collection there and needs nothing from the hub. Bot
 | `setting` | `eq` | `{ on, preset?, gains }`: the equalizer (ten gains in dB, 32 Hz to 16 kHz), written and taken only by devices on which "Same Equalizer on All Devices" is on | 50, refuses |
 | `beats` | the audio's id, `<provider>:<track id>` | `{ v, by, intro?, tail?, lead, length?, analyzer?, introNow?, tailNow? }`: Flow's beats at the song's start and end. `intro` and `tail` are the beat as it was first found; `introNow` and `tailNow`, of the same shape, where it is found now, only when that is elsewhere (since 2026-12-24: mix on these, and count a transition's shifts on the first ones, see `transition`). `v` the record's version (2; 1 had no `bands`, `chroma` and `barSure`), `analyzer` which analyzer of that version measured (3: since 2026-12-24, a beat isn't taken half a beat off any more; missing: before that), `by` the app that measured (`ios` or `windows`), `lead` and `length` in seconds, `intro`/`tail` `{ bpm, firstBeat, barPhase, confidence, energy, bands?, chroma?, barSure? }` with `energy` one byte a beat in base64: 255 times the square root of its loudness, `bands` three bytes a beat (bass, middle, top) and `chroma` 12 bytes (how much of each note is heard) in base64, `barSure` how sure the bar's first beat is | 3000, oldest go |
 | `silence` | the audio's id | `{ v, by, leading, trailing?, soundEnd?, length? }`: Skip Silence's seconds; the last two only when the whole file was measured | 4000, oldest go |
+| `own` | `local:<40 hex digits>` | `{ song?: Track, by: "auto" \| "hand", none?: true, at: unix ms }`: which service's song a file of the listener's is, for its picture and lyrics and to play it where the file is missing. `none`: no match, on purpose. One made by hand goes before a found one, whichever is later: a device that has one and gets a found one puts its own again ([docs/own-files.md](../docs/own-files.md#matching)). A found one is only written where there is no record, and not in a Private Session | 5000, oldest go |
 
 A song's id is `<provider>:<trackId>` (a stand-in's is the one of the song it stands in for).
 

@@ -596,7 +596,7 @@ def build():
     more_of("words of more than 512 KiB are left out", "words-over.mp3", 10 + len(t) + 15, b"a", text_limit + 1, format="mp3", seconds=round(20 * 1152 / 44100, 6), tags={"title": TITLE})
     m = files["front.m4a"]
     more_of("9000 empty boxes in front: read on", "front.m4a", len(FTYP), box("free"), 9000, format="m4a", seconds=0.5, tags={})
-    more_of("more than 10000 boxes: given up", "front.m4a", len(FTYP), box("free"), 10001, problem="damaged", tags={})
+    more_of("more than 10000 boxes: given up", "front.m4a", len(FTYP), box("free"), 10001, problem="damaged")
     deep = box("moov", mvhd(22050), aac)
     nested = b""
     for _ in range(40):

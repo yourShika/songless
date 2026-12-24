@@ -109,6 +109,7 @@ JSON array of numbers, `secondsByID` a JSON object of unix seconds by UUID, `kep
 | `eq.preset` | text | | The preset the gains came from; missing when they were set by hand. Without `eq.gains`, the preset's gains are taken. |
 | `eq.gains` | numbers | | Ten gains in dB, 32 Hz to 16 kHz, taken within ±12 dB in half-dB steps. Gains that can't be read are skipped with their preset. |
 | `eq.allDevices` | bool | | Same Equalizer on All Devices (hub/PROTOCOL.md 7a, collection `setting`). |
+| `own.lookup` | bool | | Look Up Online: covers, lyrics and Canvas for the listener's own files ([own-files.md](own-files.md)). On by default. |
 | `downloads.liked` | bool | | Download Liked Songs. |
 | `downloads.fromDevices` | bool | | Get What’s Saved From Your Devices (hub/PROTOCOL.md 7d); on when missing. |
 | `downloads.kept` | kept | | Keep Downloaded: `kind` is `album`, `playlist` (both with their service in `provider`) or `mix` (a Songless playlist, its UUID in `providerID`). Joins the device's; what is new starts to download. |
@@ -134,7 +135,11 @@ JSON array of numbers, `secondsByID` a JSON object of unix seconds by UUID, `kep
 "Only" marks keys that mean something to one app. The other app ignores a Windows-only key; Windows keeps an
 iPhone-only one in `settings.json` (`backupCarried`) and writes it into its next backup.
 
-Not in a backup: sign-ins, caches (lyrics, Canvas letterboxing, artwork), the downloaded songs, recent
+Playlists, history and plays may hold songs from the listener's own files (`provider` `local`). They play again as soon as the same files are
+added on the device; an app that doesn't know them leaves out those songs only.
+
+Not in a backup: sign-ins, caches (lyrics, Canvas letterboxing, artwork), the downloaded songs, the listener's own files and what a device
+knows about them (`own-files.json`, `mixes-own.json`; the songs they are matched with are in `shared`, `own`), recent
 searches, the device's name, what the iPhone's display for another device last showed, the look (light or dark,
 Windows' color scheme, window and its right pane's width, tray, hotkeys, the overlay at a song change, Game Mode),
 Continue on Every Device and Lyrics in the Status (Discord), which go with the device's hub and Discord, and what belongs

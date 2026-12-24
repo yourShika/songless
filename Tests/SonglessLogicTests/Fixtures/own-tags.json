@@ -105,6 +105,6 @@
     {"about": "a tag of more than 32 MiB isn't read, the sound behind it is", "file": "tag-over.mp3", "insert": {"at": 30, "hex": "00", "count": 33554413}, "expect": {"format": "mp3", "seconds": 0.522449, "tags": {}}},
     {"about": "words of more than 512 KiB are left out", "file": "words-over.mp3", "insert": {"at": 45, "hex": "61", "count": 524289}, "expect": {"format": "mp3", "seconds": 0.522449, "tags": {"title": "Testton 1"}}},
     {"about": "9000 empty boxes in front: read on", "file": "front.m4a", "insert": {"at": 28, "hex": "0000000866726565", "count": 9000}, "expect": {"format": "m4a", "seconds": 0.5, "tags": {}}},
-    {"about": "more than 10000 boxes: given up", "file": "front.m4a", "insert": {"at": 28, "hex": "0000000866726565", "count": 10001}, "expect": {"problem": "damaged", "tags": {}}}
+    {"about": "more than 10000 boxes: given up", "file": "front.m4a", "insert": {"at": 28, "hex": "0000000866726565", "count": 10001}, "expect": {"problem": "damaged"}}
   ]
 }

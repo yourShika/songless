@@ -26,10 +26,13 @@ File type: extension `.songless`, MIME type `application/x-songless-playlist`, o
 `dev.openmusic.songless-playlist` (`iOS/project.yml`), on Windows the ProgID `Songless.Playlist` for the signed-in user
 (`Services/SonglessFiles.cs`; the installer removes it again).
 
+Songs from the listener's own files ([own-files.md](own-files.md)) are never in it: the matched song of a service stands in, with the listener's title and cover. One without a match is left
+out, and the app says how many. Transitions with an own song are left out too, also when a match stands in: their places belong to another recording.
+
 ## Reading a file from somebody else
 
 - At most 24 MB, 10,000 songs and a 3 MB cover. Names are cut at 500 characters, the description at 5,000.
-- Songs of an unknown service, without a name or with an id that isn't one are left out and counted; the rest is used.
+- Songs of `local` (somebody's own file) or an unknown service, without a name or with an id that isn't one are left out and counted; the rest is used.
 - Cover addresses are kept only when they lead to the music services, and of a song's extra values only its web page.
 - Transitions are kept only for songs that are in the file and with numbers the editor allows, at most 5,000: first the
   ones between neighbours. A place, exact length or way that can't be is left out, the rest of the transition stays. Adding them never pushes out one of the receiver's own.
