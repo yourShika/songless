@@ -5,9 +5,9 @@ namespace OpenMusic.Core;
 /// <summary>
 /// The music rests while something else is to be heard here (the transition editor and its preview), and comes back
 /// afterwards if it played before. Meanwhile nothing starts by itself: what would have (the next song, a connection that is
-/// back) waits for the end too. What the listener does with the player ends the rest: their play plays, their pause stays a
-/// pause, and another song isn't written over. In a group that plays in sync a pause would be everybody's: there the music
-/// makes room only for each preview.
+/// back) waits for the end too. What the listener does with the player wins: their play ends the rest, their pause stays a
+/// pause at its end, and another song isn't written over. In a group that plays in sync a pause would be everybody's: there
+/// the music makes room only for each preview.
 /// </summary>
 /// <param name="plays">The music plays although the rest isn't over: the listener wants to hear it.</param>
 public sealed class MusicRest(PlayerController player, Action plays)
@@ -17,20 +17,30 @@ public sealed class MusicRest(PlayerController player, Action plays)
     /// <summary>In sync: it comes back after the preview.</summary>
     private bool _madeRoom;
     private bool _watches;
+    /// <summary>The music was this device's own when it was paused: a group that begins meanwhile ends a preview.</summary>
+    private bool _alone;
+
+    /// <summary>The music is paused for this and comes back.</summary>
+    public bool IsOwed => _owed || _madeRoom;
+
+    /// <summary>Asked in the moment the music would come back. True: it doesn't, or not now (a call has the sound).</summary>
+    public Func<bool>? StaysQuiet { get; init; }
 
     /// <summary>From now on, or again after the listener let the music play.</summary>
     public void Begin()
     {
         if (!_watches) player.PropertyChanged += PlayerChanged;
         _watches = true;
-        if (player.IsInSync) return;
+        _alone = !player.IsInSync;
+        if (!_alone) return;
         (_owed, _madeRoom) = (_owed || _madeRoom, false);
         // This pause isn't the listener's.
         player.Rest = null;
         if (player.IsPlaying)
         {
-            player.Pause();
+            // First: who hears of the pause may ask.
             _owed = true;
+            player.Pause();
         }
         player.Rest = this;
     }
@@ -41,17 +51,27 @@ public sealed class MusicRest(PlayerController player, Action plays)
         if (!player.IsInSync) Begin();
         else if (player.IsPlaying)
         {
+            (_madeRoom, _alone) = (true, false);
             player.Pause();
-            _madeRoom = true;
         }
     }
 
     public void PreviewEnded()
     {
         if (!_madeRoom) return;
+        if (!player.IsInSync)
+        {
+            // The group is over since: as without one, it comes back at the end.
+            Begin();
+            return;
+        }
         _madeRoom = false;
-        player.Resume();
+        ComesBack();
     }
+
+    /// <summary>The listener paused, or what counts as that (headphones pulled out), while it is silent already: it stays
+    /// so at the end. Still nothing starts by itself.</summary>
+    public void Paused() => (_owed, _madeRoom) = (false, false);
 
     /// <summary>The music plays on from where it is, if it is still owed and wasn't over meanwhile (Play would start the
     /// queue again).</summary>
@@ -60,10 +80,15 @@ public sealed class MusicRest(PlayerController player, Action plays)
     {
         if (_watches) player.PropertyChanged -= PlayerChanged;
         _watches = false;
-        var owed = _owed || _madeRoom;
+        var owed = IsOwed;
         Release();
         _madeRoom = false;
-        if (owed && !stays && player.State != PlaybackState.Ended) player.Resume();
+        if (owed && !stays && player.State != PlaybackState.Ended) ComesBack();
+    }
+
+    private void ComesBack()
+    {
+        if (StaysQuiet?.Invoke() != true) player.Resume();
     }
 
     /// <summary>Something would have started by itself.</summary>
@@ -78,13 +103,14 @@ public sealed class MusicRest(PlayerController player, Action plays)
 
     private void PlayerChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName != nameof(PlayerController.IsPlaying) || !player.IsPlaying || player.IsInSync) return;
+        if (e.PropertyName != nameof(PlayerController.IsPlaying) || !player.IsPlaying || (player.IsInSync && !_alone)) return;
         if (ReferenceEquals(player.Rest, this))
         {
             // Only the service's own app can have started it now (Spotify's); a song that waits for the connection is silent.
             if (player.State != PlaybackState.Playing) return;
             Release();
         }
+        _madeRoom = false;
         plays();
     }
 }

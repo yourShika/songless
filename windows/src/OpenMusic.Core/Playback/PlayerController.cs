@@ -1178,7 +1178,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
 
     public void Pause()
     {
-        Commanded();
+        Rest?.Paused();
         _syncWaits = false;
         _sync?.Paused();
         if (IsWaitingForConnection)
