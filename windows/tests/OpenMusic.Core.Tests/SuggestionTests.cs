@@ -47,6 +47,9 @@ public sealed class SuggestionTests
         Assert.Equal("artist:beyonce", SuggestionBlocks.IdOfArtist("Beyoncé"));
         Assert.Equal("artist:!!!", SuggestionBlocks.IdOfArtist(" !!! "));
         Assert.Null(SuggestionBlocks.IdOfArtist("  "));
+        // The id is saved: names keep the one they were blocked with, however titles are compared by now.
+        Assert.Equal("artist:grose fuse", SuggestionBlocks.IdOfArtist("Große Füße"));
+        Assert.Equal("artist:yıldız", SuggestionBlocks.IdOfArtist("Yıldız"));
         Assert.True(blocks.Blocks(Song("Halo", "BEYONCE")));
         Assert.True(blocks.Blocks(Song("Telephone", "Lady Gaga", more: "Beyoncé")));
         Assert.True(blocks.BlocksArtist("!!!") && !blocks.BlocksArtist("???"));

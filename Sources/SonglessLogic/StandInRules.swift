@@ -204,6 +204,8 @@ public enum StandInRules {
         let (mine, theirs) = said(copy, have, song, want)
         let difference = mine.symmetricDifference(theirs)
         guard difference.isSubset(of: StandInMatch.cuts), want.styles == have.styles else { return nil }
+        let bothTurned = want.isTurned && have.isTurned
+        guard !saysMore(have.credit, than: want, asTitle: bothTurned), !saysMore(want.credit, than: have, asTitle: bothTurned) else { return nil }
         if want.which != have.which {
             guard mine.contains(.remix), theirs.contains(.remix), want.which.isEmpty || have.which.isEmpty else { return nil }
         }
@@ -248,6 +250,38 @@ public enum StandInRules {
         return SongMatching.Version.allCases.contains { version in version.marks.contains { SongMatching.contains(rest, $0) } }
     }
 
+    /// "Some Song - Artist cover", "Artist live - Some Song": the half of a title that names who made it says which recording it is.
+    /// - Parameter asTitle: That half may be the song's name on both sides: then "Some Song 2" isn't "Some Song" either.
+    private static func saysMore(_ credit: [String], than other: Reading, asTitle: Bool) -> Bool {
+        let rest = beyond(credit, other.people)
+        if asTitle, rest.contains(where: { $0.contains(where: \.isNumber) || otherSong.contains($0) }) { return true }
+        return namesAKind(rest, people: []) || !styles(rest).isSubset(of: genres)
+    }
+
+    /// What a title's half says besides the names in `people`.
+    private static func beyond(_ credit: [String], _ people: [[String]]) -> [String] {
+        func plain(_ name: [String]) -> String { Upload.glued(name.count > 1 && name[0] == "the" ? Array(name.dropFirst()) : name) }
+        if credit.isEmpty || people.contains(where: { plain($0) == plain(credit) }) { return [] }
+        var rest = credit
+        for name in people where !name.isEmpty {
+            while let at = SongMatching.find(name, in: rest) { rest.removeSubrange(at..<(at + name.count)) }
+        }
+        return rest
+    }
+
+    /// What kind of recording `copy` is, in the words of Now Playing's version mark; empty for the song as it is. The name of
+    /// the song or its band says nothing about that ("Loop Garden").
+    static func labels(_ copy: Track, for song: Track) -> [String] {
+        let copy = heard(copy), song = heard(song), want = readings(song)[0], all = readings(copy, for: want)
+        let have = all.first { !$0.credit.isEmpty && isSomebodyOf(want.people, [$0.credit]) } ?? all[0]
+        let rest = beyond(have.credit, want.people)
+        let versions = said(copy, have, song, want).copy.union(SongMatching.Version.allCases.filter { $0.marks.contains { SongMatching.contains(rest, $0) } })
+        let styles = have.styles.union(styles(rest).subtracting(genres)).subtracting(want.styles)
+        return versions.sorted { $0.rawValue < $1.rawValue }.map(\.label) + styles.sorted().map { styleLabels[$0] ?? $0.prefix(1).uppercased() + $0.dropFirst() }
+    }
+
+    private static let styleLabels = ["lofi": "Lo-Fi", "vip": "VIP", "8bit": "8-Bit", "musicbox": "Music Box", "typebeat": "Type Beat", "hz": "Other Tuning", "speed": "Other Speed"]
+
     /// Whether `copy` is the song at all, whatever recording and however long: what the listener may choose from.
     static func isSameSong(_ copy: Track, _ song: Track) -> Bool {
         let isUnnamed = song.artists.isEmpty || (isUploaderOnly(song) && halves(cleaned(song.title)) == nil)
@@ -274,8 +308,13 @@ public enum StandInRules {
         var parts: Set<SongMatching.Version>
         var styles: Set<String>
         var which: String
+        /// The words of the half of the title that is taken for who made it; empty when the title names nobody.
+        var credit: [String]
+        /// The title read the other way round: "Song - Artist".
+        var isTurned: Bool
 
-        init(people: [String], name: String) {
+        init(people: [String], name: String, credit: String = "", isTurned: Bool = false) {
+            (self.credit, self.isTurned) = (SongMatching.words(Upload.fold(credit)), isTurned)
             // "Some Song, Pt. 1" is "Some Song (Part 1)".
             let name = name.replacingOccurrences(of: StandInRules.partAtEnd, with: " ($1)", options: [.regularExpression, .caseInsensitive])
             self.people = (people + StandInRules.guests(name)).flatMap { Upload.split($0) + [$0] }.map { SongMatching.words(Upload.fold($0)) }.filter { !$0.isEmpty }
@@ -304,7 +343,7 @@ public enum StandInRules {
     private static func readings(_ copy: Track, for want: Reading) -> [Reading] {
         if let cut = SongMatching.halves(cleaned(copy.title)), SongMatching.isNote(cut.after), isNamed(cut.after, want.base) {
             let before = SongMatching.withoutBrackets(cut.before), made = Reading(people: [before], name: "").people
-            if isSomebodyOf(made, want.people) { return [Reading(people: copy.artists.map(\.name) + [before], name: cut.after)] }
+            if isSomebodyOf(made, want.people) { return [Reading(people: copy.artists.map(\.name) + [before], name: cut.after, credit: cut.before)] }
         }
         return readings(copy)
     }
@@ -320,10 +359,10 @@ public enum StandInRules {
         let listed = track.provider == .soundcloud ? people.dropLast() : []
         // The brackets belong to the song, wherever they are: "Song - Artist (sped up)".
         let extras = bracketed(cut.after), other = SongMatching.withoutBrackets(cut.after)
-        var readings = [Reading(people: listed + [cut.before], name: cut.after), Reading(people: people, name: title)]
+        var readings = [Reading(people: listed + [cut.before], name: cut.after, credit: cut.before), Reading(people: people, name: title)]
         // "Song - Somebody Remix" names no artist: read as one, what it says about the recording would be lost.
         if SongMatching.parts(other).versions.isEmpty {
-            readings.insert(Reading(people: [other], name: ([cut.before] + extras).joined(separator: " ")), at: 1)
+            readings.insert(Reading(people: [other], name: ([cut.before] + extras).joined(separator: " "), credit: other, isTurned: true), at: 1)
         }
         return readings
     }
@@ -440,11 +479,16 @@ public enum StandInRules {
     private static let styleWords: Set<String> = [
         "hardstyle", "phonk", "techno", "drill", "lofi", "jersey", "rework", "remake", "house", "trap", "funk", "brazil",
         "acapella", "vip", "stripped", "muffled", "reversed", "reimagined", "rerecorded", "pitched", "session", "sessions",
+        "piano", "faster", "slower", "tutorial", "reaction", "ringtone",
     ]
+    /// Those that are in many an artist's name, too ("Some House Band").
+    private static let genres: Set<String> = ["techno", "drill", "jersey", "house", "trap", "funk", "brazil", "vip", "session", "sessions"]
     /// The same in other words.
     private static let stylePhrases: [(said: [String], style: String)] = [
         (["brazilian"], "brazil"), (["lo", "fi"], "lofi"), (["acappella"], "acapella"), (["a", "cappella"], "acapella"), (["a", "capella"], "acapella"),
         (["another", "room"], "muffled"), (["next", "room"], "muffled"), (["re", "recorded"], "rerecorded"), (["re", "imagined"], "reimagined"),
+        (["bathroom"], "muffled"), (["empty", "arena"], "hall"), (["concert", "hall"], "hall"), (["surround", "sound"], "hall"), (["vocals", "only"], "acapella"),
+        (["isolated", "vocals"], "acapella"), (["8", "bit"], "8bit"), (["8bit"], "8bit"), (["music", "box"], "musicbox"), (["type", "beat"], "typebeat"),
     ]
     /// What makes another song of a name that is longer by it: a second part, or a second song.
     private static let otherSong: Set<String> = ["x", "vs", "ii", "iii", "iv", "vi", "vii", "viii", "ix"]

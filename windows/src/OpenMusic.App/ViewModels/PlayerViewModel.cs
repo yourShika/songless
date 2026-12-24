@@ -356,7 +356,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         IsDiscovery = _player.CurrentEntry is { IsDiscovery: true };
         ServiceShortName = track?.Provider.DisplayName() ?? "";
         HasVersions = OpenMusic.Core.Library.StandIns.HasVersions(track);
-        VersionLabel = HasVersions ? OpenMusic.Core.Library.StandIns.VersionLabel(track!) ?? Strings.T("Original") : "";
+        VersionLabel = HasVersions ? OpenMusic.Core.Library.StandIns.VersionLabel(track!, _player.SongFor(track!)) ?? Strings.T("Original") : "";
         VersionName = HasVersions ? Strings.F("Version: {0}", VersionLabel) : "";
         // A stand-in (a Spotify or SoundCloud song playing from YouTube Music) says so: iOS PlayingService.
         ServiceName = track is null ? ""

@@ -10,7 +10,7 @@ struct StandInVersionMark: View {
     @State private var choosing = false
 
     var body: some View {
-        let label = StandInMatch.versionLabel(track) ?? String(localized: "Original", bundle: .app)
+        let label = StandInMatch.versionLabel(track, for: model.player.song(for: track)) ?? String(localized: "Original", bundle: .app)
         Button { choosing = true } label: {
             HStack(spacing: 3) {
                 Text(verbatim: label).lineLimit(1)
@@ -82,7 +82,7 @@ struct StandInVersionSheet: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: copy.title).foregroundStyle(.primary).lineLimit(2)
                 // Which version and how long first: many artists cut the end off.
-                Text(verbatim: [StandInMatch.versionLabel(copy), copy.duration.map(clock), copy.artistLine].compactMap { $0 }.joined(separator: " · "))
+                Text(verbatim: [StandInMatch.versionLabel(copy, for: model.player.song(for: playing)), copy.duration.map(clock), copy.artistLine].compactMap { $0 }.joined(separator: " · "))
                     .font(.footnote)
                     .foregroundStyle(.secondaryText)
                     .lineLimit(1)

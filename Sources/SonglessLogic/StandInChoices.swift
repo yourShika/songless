@@ -74,10 +74,10 @@ extension StandInMatch {
 
     /// The words on Now Playing's version mark for a stand-in: the versions of the copy that plays ("Live", "Remix"), as its
     /// title, its channel or its album say; nil for none (the original recording).
-    public static func versionLabel(_ standIn: Track) -> String? {
-        let versions = StandInRules.versions(standIn)
-        guard !versions.isEmpty else { return nil }
-        return versions.sorted { $0.rawValue < $1.rawValue }.map(\.label).joined(separator: " · ")
+    /// - Parameter song: The song it plays for (`PlayerController.song(for:)`), whose own names don't count.
+    public static func versionLabel(_ standIn: Track, for song: Track) -> String? {
+        let labels = StandInRules.labels(standIn, for: song)
+        return labels.isEmpty ? nil : labels.joined(separator: " · ")
     }
 
     /// Whether Now Playing shows the version mark: a copy from YouTube Music standing in for another service's song.

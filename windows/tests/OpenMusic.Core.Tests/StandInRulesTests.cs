@@ -135,9 +135,16 @@ public class StandInRulesTests
     {
         var song = new Track { ProviderID = "s", Provider = ProviderId.Spotify, Title = "Song", Artists = [new ArtistRef(null, "Artist")] };
         var copy = song with { ProviderID = "y", Provider = ProviderId.YouTubeMusic };
-        Assert.Null(StandIns.VersionLabel(StandIns.StandIn(copy, song)));
-        Assert.Equal("8D", StandIns.VersionLabel(StandIns.StandIn(copy with { Artists = [new ArtistRef(null, "8D Tunes")] }, song)));
-        Assert.Equal("Bass Boosted", StandIns.VersionLabel(StandIns.StandIn(copy with { Title = "Song (Bass Boosted)" }, song)));
-        Assert.Equal("Slowed", StandIns.VersionLabel(StandIns.StandIn(copy with { Album = new AlbumRef(null, "Slowed & Reverb Hits") }, song)));
+        string? Mark(Track from) => StandIns.VersionLabel(StandIns.StandIn(from, song), song);
+        Assert.Null(Mark(copy));
+        Assert.Equal("8D", Mark(copy with { Artists = [new ArtistRef(null, "8D Tunes")] }));
+        Assert.Equal("Bass Boosted", Mark(copy with { Title = "Song (Bass Boosted)" }));
+        Assert.Equal("Slowed", Mark(copy with { Album = new AlbumRef(null, "Slowed & Reverb Hits") }));
+        // What only the half with the artist says, and a style, count too: neither is the original.
+        Track[] uploads = [copy with { Title = "Song - Artist cover", Artists = [new ArtistRef(null, "Fan Uploads")] }, copy with { Title = "Song (Phonk)" }, copy with { Title = "Song (8-bit)" }];
+        Assert.Equal(["Cover", "Phonk", "8-Bit"], uploads.Select(Mark));
+        // A band's own name says nothing of the recording.
+        var band = song with { Artists = [new ArtistRef(null, "Loop Garden")] };
+        Assert.Null(StandIns.VersionLabel(StandIns.StandIn(copy with { Title = "Loop Garden - Song", Artists = [new ArtistRef(null, "Loop Garden")] }, band), band));
     }
 }

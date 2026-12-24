@@ -11,13 +11,15 @@ namespace OpenMusic.Core.Support;
 public static class SongMatching
 {
     /// <summary>Lowercased, accents folded.</summary>
-    public static string Fold(string text)
+    public static string Fold(string text) => Plain(text).Replace("ß", "ss").Replace('ı', 'i');
+
+    private static string Plain(string text)
     {
         var d = text.Normalize(NormalizationForm.FormKD);
         var b = new StringBuilder(d.Length);
         foreach (var c in d)
             if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark) b.Append(c);
-        return b.ToString().Normalize(NormalizationForm.FormC).ToLowerInvariant().Replace('ł', 'l').Replace('ø', 'o').Replace("ß", "ss").Replace('ı', 'i');
+        return b.ToString().Normalize(NormalizationForm.FormC).ToLowerInvariant().Replace('ł', 'l').Replace('ø', 'o');
     }
 
     /// <summary>Letters and digits only, split into words.</summary>
@@ -28,9 +30,14 @@ public static class SongMatching
     }
 
     /// <summary>Lowercased, accents folded, without bracketed extras and featured artists, letters and digits only.</summary>
-    public static string Normalize(string text)
+    public static string Normalize(string text) => WithoutExtras(Fold(text));
+
+    /// <summary>The same as saved names have it, with ß and ı as before 2026-12-24: a key that is on disk and on the hub stays
+    /// what it was.</summary>
+    internal static string SavedName(string text) => WithoutExtras(Plain(text).Replace('ß', 's'));
+
+    private static string WithoutExtras(string s)
     {
-        var s = Fold(text);
         foreach (var (open, close) in new[] { ('(', ')'), ('[', ']') })
             while (s.IndexOf(open) is var a and >= 0 && s.IndexOf(close, a) is var z and >= 0) s = s.Remove(a, z - a + 1);
         foreach (var marker in new[] { " - official", " feat. ", " feat ", " ft. ", " ft ", " - remaster", " - live" })
@@ -77,14 +84,14 @@ public static class SongMatching
         Version.Live => ["live", "en vivo", "ao vivo", "en directo", "na zywo", "canlı", "концерт*", "вживую", "ライブ", "라이브"],
         Version.Remix => ["remix", "rmx", "bootleg", "vip mix", "club mix", "flip", "ремикс*", "リミックス", "리믹스"],
         Version.Acoustic => ["acoustic", "unplugged", "akustik", "akustisch", "akustyczn*", "акустик*", "акустическ*"],
-        Version.SpedUp => ["sped up", "speed up", "nightcore", "spedup", "speedup", "sped", "ускорен*", "przyspieszon*", "beschleunigt", "hızlandır*"],
-        Version.Slowed => ["slowed", "reverb", "daycore", "замедл*", "zwolnion*", "spowolnion*", "verlangsamt", "yavaşlat*"],
-        Version.Instrumental => ["instrumental", "karaoke", "off vocal", "no vocals", "backing track", "drumless", "инструментал*", "караоке", "минусовка", "カラオケ", "노래방"],
+        Version.SpedUp => ["sped up", "speed up", "nightcore", "spedup", "speedup", "sped", "speed version", "s p e d u p", "ускорен*", "przyspieszon*", "beschleunigt", "hızlandır*"],
+        Version.Slowed => ["slowed", "s l o w e d", "reverb", "daycore", "замедл*", "медленная версия", "zwolnion*", "spowolnion*", "verlangsamt", "yavaşlat*"],
+        Version.Instrumental => ["instrumental", "karaoke", "off vocal", "no vocals", "backing track", "drumless", "инструментал*", "караоке", "минус", "минусовка", "カラオケ", "노래방"],
         Version.Demo => ["demo", "демо"],
         Version.Cover => ["cover", "кавер*", "カバー", "커버"],
         Version.Extended => ["extended"],
         Version.EightD => ["8d", "9d", "10d", "12d", "16d", "24d", "32d", "64d", "100d", "8 d audio", "8daudio", "3d audio", "3d sound", "360 audio", "8д", "16д"],
-        Version.BassBoosted => ["bass boosted", "bass boost", "bassboosted", "extra bass", "басс буст*", "бас буст*", "бассбуст*"],
+        Version.BassBoosted => ["bass boosted", "bass boost", "bassboosted", "bassboost", "extra bass", "podbity bas", "басс буст*", "бас буст*", "бассбуст*"],
         Version.Mashup => ["mashup", "mash up", "мэшап*", "мешап*"],
         Version.Loop => ["loop", "looped", "1 hour", "one hour", "10 hours", "1 stunde", "1 godzina", "1 час"],
         _ => ["radio edit"],

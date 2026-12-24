@@ -116,11 +116,9 @@ public static class StandIns
 
     /// <summary>The words on Now Playing's version mark for a stand-in: the versions of the copy that plays ("Live",
     /// "Remix"; its channel and its album may say so, too), null for none (the original recording).</summary>
-    public static string? VersionLabel(Track standIn)
-    {
-        var versions = StandInRules.Versions(standIn);
-        return versions.Count == 0 ? null : string.Join(" · ", versions.OrderBy(v => v.RawValue(), StringComparer.Ordinal).Select(v => v.Label()));
-    }
+    /// <param name="song">The song it plays for (<see cref="PlayerController.SongFor"/>), whose own names don't count.</param>
+    public static string? VersionLabel(Track standIn, Track song) =>
+        StandInRules.Labels(standIn, song) is { Count: > 0 } labels ? string.Join(" · ", labels) : null;
 
     /// <summary>The song a stand-in plays for, as far as the copy tells: its id, title and cover. Its artist and length are
     /// taken from the copy only when that is the artist's own song of the same kind, else its artist from the titles. Null when

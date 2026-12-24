@@ -911,8 +911,8 @@ public class StandInAheadTests
             Assert.NotNull(store.PlayableFile(wrong.Track));
 
             // Now Playing says which version a download plays.
-            Assert.Equal("8D", StandIns.VersionLabel(chosen.PlayableTrack));
-            Assert.Equal("Slowed", StandIns.VersionLabel(marked.PlayableTrack));
+            Assert.Equal("8D", StandIns.VersionLabel(chosen.PlayableTrack, chosen.Track));
+            Assert.Equal("Slowed", StandIns.VersionLabel(marked.PlayableTrack, marked.Track));
         }
         finally
         {
