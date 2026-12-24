@@ -28,6 +28,7 @@ internal static class PlaceChecks
         ("flow-places-measuring", () => Guarded(model, shell, pump, () => Measuring(model, pump, wait))),
         ("flow-places-lookups", () => Lookups(model, pump, wait)),
         ("flow-places-preview", () => Guarded(model, shell, pump, () => Heard(model, shell, pump))),
+        ("flow-places-moved", () => Guarded(model, shell, pump, () => MovedBefore(model, pump, wait))),
         ("flow-places-touch", () => Guarded(model, shell, pump, () => Touched(model, shell, pump))),
     ];
 
@@ -156,6 +157,67 @@ internal static class PlaceChecks
             return work;
         }
         bool Until(Func<bool> done) => PlaceChecks.Until(pump, done);
+    }
+
+    /// <summary>Moved by beats before there were places, on a phone that shares with an iPhone: counted back from the length the
+    /// service says, here as in playback, and moved on from there. The same once the iPhone has written the places down.</summary>
+    private static string? MovedBefore(AppModel model, Action<double> pump, Action<Task> wait)
+    {
+        var flow = model.Flow;
+        var (a, b) = Songs(model);
+        var (idA, idB) = (AppModel.FlowId(a), AppModel.FlowId(b));
+        var moved = new TransitionChoice { Style = TransitionStyle.Blend, Beats = 16, OutShift = -8, InShift = 4, Version = FlowVersion.Classic };
+        try
+        {
+            var elsewhere = 0;
+            foreach (var stated in new[] { 199.0, 200, 201, 202 })
+            {
+                a = a with { Duration = stated };
+                double At(bool shares)
+                {
+                    if (shares) model.Hub.Pretend("me", [], [], null);
+                    else model.Hub.StopPretending();
+                    var seen = Open();
+                    seen.Close();
+                    return seen.Place(true);
+                }
+                flow.SetTransition(moved, idA, idB);
+                var (own, shared) = (At(false), At(true));
+                var infos = (A: FlowLab.Info(a)!, B: FlowLab.Info(b)!);
+                var played = FlowTempo.Plan(infos.A, infos.B, Length, moved, true, null, 1, 1, edges: new FlowEdges(0, Length, 0, Length, false, TransitionPlaces.MovedLength(stated, Length)))!;
+                if (Math.Abs(shared - played.OutStart) > 0.0005) return $"stated {stated} s it plays at {played.OutStart:F3}, the editor shows {shared:F3}";
+                if (Math.Abs(own - shared) > 0.5) elsewhere++;
+
+                var written = moved with { OutAt = TransitionPlaces.Ms(played.OutStart), InAt = TransitionPlaces.Ms(played.InStart) };
+                foreach (var choice in new[] { moved, written })
+                {
+                    flow.SetTransition(choice, idA, idB);
+                    var work = Open();
+                    if (work.IsChanged || !work.CanReset) return "it opens as changed";
+                    if (Math.Abs(work.Place(true) - shared) > 0.0006 || Math.Abs(work.Place(false) - played.InStart) > 0.0006) return $"with {choice} it is at {work.Place(true):F3}, not {shared:F3}";
+                    work.Move(true, -2, PlaceStep.Bar);
+                    if (!Until(pump, () => !work.IsMeasuring)) return "the beat there is never known";
+                    if (Math.Abs(work.Place(true) - shared + 8 * 60 / BpmA) > 0.003 || Math.Abs(work.Place(false) - played.InStart) > 0.0006)
+                        return $"two bars earlier it went from {shared:F3} to {work.Place(true):F3}, the next song from {played.InStart:F3} to {work.Place(false):F3}";
+                    work.Save();
+                    work.Close();
+                    if (flow.TransitionBetween(idA, idB) is not { OutShift: 0, InShift: 0, Beats: 16, Style: TransitionStyle.Blend } saved || saved.OutAt != TransitionPlaces.Ms(work.Place(true)) || saved.InAt != written.InAt)
+                        return $"saved: {flow.TransitionBetween(idA, idB)}";
+                }
+            }
+            return elsewhere > 0 ? null : "the stated length never makes a difference";
+        }
+        finally
+        {
+            model.Hub.StopPretending();
+        }
+
+        TransitionWork Open()
+        {
+            var work = new TransitionWork(a, b);
+            wait(work.LoadAsync());
+            return work;
+        }
     }
 
     private static string? Measuring(AppModel model, Action<double> pump, Action<Task> wait)

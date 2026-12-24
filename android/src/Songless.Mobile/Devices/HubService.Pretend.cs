@@ -25,6 +25,13 @@ public sealed partial class HubService
         RaiseChanged();
     }
 
+    public void StopPretending()
+    {
+        if (_pretended is null) return;
+        (_pretended, Sync.Pretended) = (null, null);
+        RaiseChanged();
+    }
+
     /// <summary>A command to a made-up device changes only its made-up state.</summary>
     private bool PretendRun(string device, H.HubCommand command)
     {

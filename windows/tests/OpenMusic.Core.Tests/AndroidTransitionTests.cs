@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Songless.Mobile.PlayerViews;
 
 namespace OpenMusic.Core.Tests;
@@ -178,6 +179,50 @@ public class AndroidTransitionTests
             Assert.Equal(TransitionPlaces.Ms(shown.OutStart) - (first ? 10 : 0), moved.OutAt);
             Assert.Equal(TransitionPlaces.Ms(shown.InStart) + (first ? 0 : 10), moved.InAt);
         }
+    }
+
+    /// <summary>Moved by beats before places were kept, on a phone that shares (<see cref="FlowEdges.MovedFrom"/>): the editor
+    /// shows the pair where the iPhone played it, and a step moves it from there. The shared cases of
+    /// <see cref="MovedTransitionTests"/>, as they were saved and as the iPhone wrote their places down.</summary>
+    [Fact]
+    public void TransitionsMovedBeforePlacesWereKeptAreMovedFromWhereTheyPlay()
+    {
+        var shared = MovedTransitionTests.Shared;
+        var (moved, written) = (0, 0);
+        foreach (var c in shared["plan"]!.AsArray())
+        {
+            var name = (string)c!["name"]!;
+            var (tail, intro) = (MovedTransitionTests.Grid(shared["grids"]![(string)c["tail"]!]), MovedTransitionTests.Grid(shared["grids"]![(string)c["intro"]!]));
+            var (real, stated, rateA) = ((double)c["real"]!, (double)c["stated"]!, (double)c["rateA"]!);
+            var taste = c["taste"]?.Deserialize(FlowJsonContext.Default.FlowTaste);
+            FlowInfo a = new() { Tail = tail, Lead = 0.1, Length = real }, b = new() { Intro = intro, Lead = 0.2, Length = 200 };
+            var pair = new TransitionPair(a, b, real, rateA, 1, repeats: false)
+            {
+                Edges = new FlowEdges(0, real, 0, 200, false, TransitionPlaces.MovedLength(stated, real)),
+                Around = (place, first) => new((first ? a : b) with { Place = place is null ? null : first ? tail : intro }, null, true),
+            };
+            foreach (var choice in new[] { MovedTransitionTests.Choice(c["choice"]), c["settled"] is { } kept ? MovedTransitionTests.Choice(kept) : null })
+            {
+                if (choice is null) continue;
+                var shown = pair.Plan(choice, taste)!;
+                MovedTransitionTests.Same(c["expect"]!, shown, name);
+                if (choice.HasPlace) written++;
+                foreach (var first in new[] { true, false })
+                {
+                    var step = first ? -1 : 1;
+                    var next = pair.Moved(choice, shown, true, first, PlaceStep.Beat, step)!;
+                    Assert.Equal((0, 0), (next.OutShift, next.InShift));
+                    var plan = pair.Plan(next, taste)!;
+                    var (left, entered) = (plan.OutStart - shown.OutStart, plan.InStart - shown.InStart);
+                    Assert.True(Math.Abs(left - (first ? step * tail.Period : 0)) < 0.0015 && Math.Abs(entered - (first ? 0 : step * intro.Period)) < 0.0015, $"{name}: {left} and {entered}");
+                    // (moved so late that the song ends first: at a place, as many beats as there are left)
+                    var beats = !first && shown.OutEnd == real ? shown.Beats - 1 : shown.Beats;
+                    Assert.Equal((beats, shown.Style, shown.Recipe, shown.Score?.Blend), (plan.Beats, plan.Style, plan.Recipe, plan.Score?.Blend));
+                    moved++;
+                }
+            }
+        }
+        Assert.True(moved > 200 && written >= 100, $"{moved}, {written}");
     }
 
     [Fact]
