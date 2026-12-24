@@ -55,9 +55,9 @@ public sealed class FlowDecoder(IStreamResolver resolver) : IFlowDecoder
         return new FlowAudio.Pieces(intro, tail, tailStart, length) { AudioId = stream.AudioId };
     }
 
-    /// <summary>A piece of the song for a place chosen in it, from the file or the link there is: nothing is looked up. The
-    /// transcoder begins on the sample asked for (measured with a click track, files and streams, AAC, MP3 and Opus), where the
-    /// whole song decoded has it too. Null: HLS.</summary>
+    /// <summary>A piece of the song for a place chosen in it, from the file or the link there is: nothing is looked up. What
+    /// it gives lies where the whole song decoded has it (measured with drum tracks, files and links: AAC and MP3 on the
+    /// sample, Opus 6 ms before). Null: HLS.</summary>
     public async Task<float[]?> DecodeAsync(PlayableStream stream, double from, double to, CancellationToken ct)
     {
 #if DEBUG

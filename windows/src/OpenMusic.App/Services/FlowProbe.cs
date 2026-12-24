@@ -25,7 +25,7 @@ internal sealed class FlowProbe
         public double Low, Mid, High;
     }
 
-    /// <summary>One player's sound: what its effect got and gave.</summary>
+    /// <summary>One player's sound: what its effect got and gave, the last 20 minutes of it.</summary>
     private sealed class Tape
     {
         public readonly Piece[][] Sides = [new Piece[20 * 60 * Pieces], new Piece[20 * 60 * Pieces]];
@@ -93,8 +93,8 @@ internal sealed class FlowProbe
             low += (x - low) * lowStep;
             under += (x - under) * underStep;
             var i = (int)((at + f / rate) * Pieces);
-            if (i < 0 || i >= pieces.Length) continue;
-            ref var piece = ref pieces[i];
+            if (i < 0) continue;
+            ref var piece = ref pieces[i % pieces.Length];
             if (piece.Pass != tape.Pass) piece = new Piece { Pass = tape.Pass };
             piece.Count++;
             piece.Low += low * low;
@@ -152,7 +152,7 @@ internal sealed class FlowProbe
     {
         var tape = _tapes[slot];
         var i = (int)(at * Pieces);
-        var piece = at >= 0 && i < tape.Sides[side].Length ? tape.Sides[side][i] : default;
+        var piece = at >= 0 ? tape.Sides[side][i % tape.Sides[side].Length] : default;
         if (piece.Pass != tape.Pass || piece.Count == 0) return ",,,";
         return string.Create(CultureInfo.InvariantCulture, $",{piece.Low / piece.Count:E3},{piece.Mid / piece.Count:E3},{piece.High / piece.Count:E3}");
     }
