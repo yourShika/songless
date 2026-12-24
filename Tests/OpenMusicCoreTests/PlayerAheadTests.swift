@@ -58,6 +58,32 @@ import Testing
 
     func passed(_ player: PlayerController) -> [Int] { player.queue.indices.filter { player.passedOver(player.queue[$0].uid) != nil } }
 
+    /// Flow or gapless is in the next song already when the connection goes: it goes on.
+    @Test func aSongTheEngineWentIntoGoesOnWithoutAConnection() async {
+        let (player, engine, _, songs) = await playing("ha", 3)
+        player.beforeLoad = { _ in .unavailable("offline") }
+        player.connectionChanged(online: false)
+        engine.play(until: 190)
+        engine.handOff(at: 5)
+        await player.settle()
+        await calm()
+        #expect(player.current?.id == songs[1].id)
+        #expect(player.state == .playing)
+    }
+
+    /// Somebody's slowed upload plays: another version is looked for with the song, not with what the upload says.
+    @Test func anotherVersionIsLookedForWithTheSongItself() async {
+        let songs = makeTracks(2, prefix: "hb")
+        var slowed = copy("slowed-hb1", of: songs[1])
+        slowed.artists = [ArtistRef(name: "Fan Uploads")]
+        slowed.duration = 240
+        let (player, _, _, _) = await playing("hb", 2, broken: [1: ProviderError.notFound], copies: [1: [slowed]])
+        #expect(player.queue[1].track.id == slowed.id)
+        #expect(player.song(for: player.queue[1].track).artists.map(\.name) == songs[1].artists.map(\.name))
+        #expect(player.song(for: player.queue[1].track).duration == songs[1].duration)
+        #expect(player.song(for: songs[0]) == songs[0])
+    }
+
     // MARK: One that can't play
 
     @Test func aNextSongThatCantPlayIsPassedOver() async throws {

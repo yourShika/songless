@@ -77,6 +77,15 @@ public sealed partial class PlayerController
         return entry.PlaysFor ?? StandIns.SongOf(entry.Track);
     }
 
+    /// <summary>The song that <paramref name="track"/>, a copy in the queue, plays for, with its own artists and length as far as they
+    /// are known; any other song is itself. What another version is looked for with: the copy may be somebody's 8D edit.</summary>
+    public Track SongFor(Track track)
+    {
+        if (!IsStandIn(track)) return track;
+        var entry = CurrentEntry is { } current && current.Track.Id == track.Id ? current : _queue.Find(e => e.Track.Id == track.Id && SongKey.Of(e.Track) == SongKey.Of(track));
+        return entry?.PlaysFor ?? StandIns.SongOf(track) ?? track;
+    }
+
     /// <summary>Why the song itself can't play, for one whose copy failed with <paramref name="error"/>.</summary>
     private Exception WhyOf(QueueEntry entry, Track song, Exception error) =>
         _ownFailed.GetValueOrDefault(entry.Uid) ?? (IsFromElsewhere(entry with { Track = song }) ? NoCopy(song) : error);

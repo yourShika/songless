@@ -235,6 +235,10 @@ public sealed class PlaylistRepeatTests
         await player.SettleAsync();
         Assert.Equal(ListIds().Order(), Ids(player.Queue).Order());
         if (!shuffled) Assert.Equal(ListIds(), Ids(player.Queue));
+        // The rest, each once. The songs before are mixed with the last one of these, so a round counts from its start.
+        var rest = await Round(player, 7);
+        Assert.Equal(ListIds().Skip(3).Order(), rest.Order());
+        Assert.Equal(ListIds().Order(), (await Round(player)).Order());
         Assert.Equal(ListIds().Order(), (await Round(player)).Order());
     });
 

@@ -157,8 +157,11 @@ public sealed partial class YouTubeMusicProvider
     /// <summary>The copies on YouTube Music that may stand in for the song <paramref name="playing"/> stands in for,
     /// whatever recording they are (Now Playing's version picker): the same recording first. One search for songs, and one
     /// for videos when that found fewer than two (Swift <c>standInVersions(for:)</c>).</summary>
+    /// <param name="playing">The song, or a copy of it when nothing else is known (<see cref="PlayerController.SongFor"/>).</param>
     public async Task<List<Track>> StandInVersionsAsync(Track playing, CancellationToken ct = default)
     {
+        // The song counts, not the copy that plays: that may be somebody's 8D edit.
+        playing = StandIns.SongOf(playing) ?? playing;
         if (StandInRules.Queries(playing).FirstOrDefault() is not { } query) return [];
         var results = await Client.SearchAsync(query, SearchScope.Songs, ct).ConfigureAwait(false);
         var found = SongMatcher.Choices(results.Tracks, playing);

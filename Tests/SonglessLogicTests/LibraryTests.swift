@@ -219,6 +219,24 @@ import Testing
         #expect(try #require(try index()["youtubeMusic:yt2"]).playableTrack.id == "youtubeMusic:yt2")
     }
 
+    /// Another version was picked since the copy was saved: that one plays with a connection, the saved one without. (C#:
+    /// DownloadedStandInTests.cs, the same cases.)
+    @Test func theVersionPickedSincePlaysInsteadOfTheSavedOne() throws {
+        let saved = try #require(try index()["spotify:sp1"])
+        let picked = song("Saved From Spotify", "Artist", provider: .youtubeMusic, id: "picked", extra: ["substituteFor": "spotify:sp1"])
+        #expect(saved.makesWay(for: picked, online: true))
+        #expect(!saved.makesWay(for: picked, online: false))
+        #expect(!saved.makesWay(for: saved.playableTrack, online: true))
+        #expect(!saved.makesWay(for: nil, online: true))
+        // What the player asks for, and what plays.
+        #expect(saved.played(for: picked, online: true) { _ in picked } == picked)
+        #expect(saved.played(for: picked, online: false) { _ in picked } == saved.playableTrack)
+        // A copy found by itself makes way for the saved one, and the song's own service comes first with a connection.
+        #expect(saved.played(for: picked, online: true) { _ in nil } == saved.playableTrack)
+        #expect(saved.played(for: saved.track, online: true) { _ in picked } == saved.track)
+        #expect(saved.played(for: saved.track, online: false) { _ in picked } == saved.playableTrack)
+    }
+
     @Test func aStandInPlaysTheFileOnlyWhenItIsTheSavedCopy() throws {
         let songs = try index()
         let spotify = song("Saved From Spotify", "Artist", provider: .spotify, id: "sp1")

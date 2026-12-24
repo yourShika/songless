@@ -1463,13 +1463,15 @@ public final class PlayerController {
         case .again: break
         }
         var track = queue[index].track
+        // The engine went into it by itself already, with Flow or gapless: it goes on, also without a connection.
+        let isIn = startAt <= 0 && activeEngine?.handedOffTrackID == track.id && providers[track.provider]?.playbackEngine === activeEngine
         switch beforeLoad?(track) {
         case .play(let other)? where other != track:
             diag("player", "playing \(other.provider.displayName) copy of \(track.title)")
             queue[index].track = other
             track = other
             notify(.queue)
-        case .unavailable(let message)? where syncGate == nil:
+        case .unavailable(let message)? where syncGate == nil && !isIn:
             return playOffline(from: index, position: startAt, autoplay: autoplay, message: message, reason: reason)
         default:
             break
@@ -1693,8 +1695,10 @@ public final class PlayerController {
     /// Offline, and the song at `index` isn't on the device (or stopped): the next one that is plays, else the player
     /// stays on this song until the network is back.
     private func playOffline(from index: Int, position: TimeInterval, autoplay: Bool, message: String, reason: LoadReason) {
+        // A playlist that repeats doesn't go back to what Autoplay picked; that leaves the queue with the next song.
+        let leavesPicks = repeatsPlaylist
         let plays = { [self] (i: Int) in
-            if offlineFailed.contains(queue[i].uid) { return false }
+            if offlineFailed.contains(queue[i].uid) || (leavesPicks && queue[i].part == .pick) { return false }
             if case .unavailable? = beforeLoad?(queue[i].track) { return false }
             return true
         }
@@ -1721,6 +1725,7 @@ public final class PlayerController {
         activeEngine?.prepareNext(nil)
         activeEngine?.stop()
         makeCurrent(index, position: position, reason: reason)
+        if keepToPlaylist() { notify(.queue) }
         lastError = message
         needsLoad = true
         loadAutoplays = autoplay
@@ -1730,7 +1735,7 @@ public final class PlayerController {
             if let retryAfter {
                 scheduleConnection(after: retryAfter) { $0.tryAgain() }
             } else {
-                diag("player", "waiting for the network: \(queue[index].track.title) at \(Int(position)) s")
+                diag("player", "waiting for the network: \(current?.title ?? "") at \(Int(position)) s")
                 scheduleConnection(after: ConnectionWait.limit) { $0.pause() }
             }
         }
@@ -2149,6 +2154,14 @@ public final class PlayerController {
             }
         }
         queueDidChange()
+    }
+
+    /// The song that `track`, a copy in the queue, plays for, with its own artists and length as far as they are known; any other
+    /// song is itself. What another version is looked for with: the copy may be somebody's 8D edit.
+    public func song(for track: Track) -> Track {
+        guard track.extra["substituteFor"] != nil else { return track }
+        let entry = currentEntry?.track.id == track.id ? currentEntry : queue.first { $0.track.id == track.id && $0.track.chosenID == track.chosenID }
+        return entry?.playsFor ?? StandInMatch.original(of: track) ?? track
     }
 
     private static var noCopyElsewhere: String { String(localized: "No YouTube Music copy of this song was found.", bundle: .app) }
@@ -3279,10 +3292,12 @@ extension PlayerController {
     }
 
     /// Shuffle turned on in the middle of a playlist mixes only what follows. Before the queue starts over, the songs before
-    /// that, still in the list's order, are mixed too.
+    /// that, still in the list's order, are mixed too. The one right before the current one stays there: Previous goes to the
+    /// song just heard.
     private func mixPlayedPart(of entries: inout [QueueEntry], before end: Int) -> Bool {
         guard shuffleEnabled, let ranks = originalRank else { return false }
-        let places = entries.indices.prefix(end).filter { entries[$0].part == .playlist }
+        let heard = entries[..<end].lastIndex { passedOver($0.uid) == nil }
+        let places = entries.indices.prefix(end).filter { $0 != heard && entries[$0].part == .playlist }
         func inOrder() -> Int { PlaylistRepeat.leadingInOrder(places.map { ranks[entries[$0].uid] ?? -1 }) }
         let head = places.prefix(inOrder())
         guard !head.isEmpty else { return false }

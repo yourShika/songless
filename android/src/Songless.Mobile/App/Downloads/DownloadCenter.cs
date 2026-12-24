@@ -186,7 +186,7 @@ public sealed partial class DownloadCenter
         var id = SongId(track);
         if (Get(id) is not { } song || IsUseless(id) || song.Source is not null && track.Id == song.Id && IsOnline) return null;
         // Another version was picked since it was saved: that one streams.
-        return IsOnline && _model.Choices.Choice(id) is { } picked && picked.Id == track.Id && picked.Id != song.AudioId ? null : song;
+        return _model.Choices.Choice(id) is { } picked && picked.Id == track.Id && song.MakesWayFor(picked, IsOnline) ? null : song;
     }
 
     /// <summary>The id of the audio that plays for it, null for Spotify's own. Any thread.</summary>

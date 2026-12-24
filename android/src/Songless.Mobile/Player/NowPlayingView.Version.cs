@@ -26,7 +26,7 @@ public sealed partial class NowPlayingView
             var track = _player.Current;
             press.IsVisible = StandIns.HasVersions(track);
             if (!press.IsVisible) return;
-            var label = StandIns.VersionLabel(track!) ?? L.T("Original");
+            var label = StandIns.VersionLabel(track!, _player.SongFor(track!)) ?? L.T("Original");
             text.Text = label;
             press.Named(L.F("Version: %@", label));
         }, nameof(PlayerController.Current));

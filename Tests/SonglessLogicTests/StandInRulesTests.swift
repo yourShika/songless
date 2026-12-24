@@ -101,9 +101,17 @@ import Testing
         #expect(!StandInRules.isSameRecording(wrong, song))
         #expect(StandInRules.isSameRecording(StandInMatch.standIn(upload("Some Song", "Artist"), for: song), song))
         // And Now Playing names it: by its title, its channel or its album.
-        #expect(StandInMatch.versionLabel(wrong) == "8D")
-        #expect(StandInMatch.versionLabel(StandInMatch.standIn(upload("Some Song", "8D Tunes"), for: song)) == "8D")
-        #expect(StandInMatch.versionLabel(StandInMatch.standIn(upload("Some Song", "Artist"), for: song)) == nil)
+        func mark(_ title: String, _ channel: String) -> String? { StandInMatch.versionLabel(StandInMatch.standIn(upload(title, channel), for: song), for: song) }
+        #expect(StandInMatch.versionLabel(wrong, for: song) == "8D")
+        #expect(mark("Some Song", "8D Tunes") == "8D")
+        #expect(mark("Some Song", "Artist") == nil)
+        // What only the half with the artist says, and a style, count too: neither is the original.
+        #expect(mark("Some Song - Artist cover", "Fan Uploads") == "Cover")
+        #expect(mark("Some Song (Phonk)", "Artist") == "Phonk")
+        #expect(mark("Some Song (8-bit)", "Artist") == "8-Bit")
+        // A band's own name says nothing of the recording.
+        let band = Track(providerID: "b", provider: .spotify, title: "Some Song", artists: [ArtistRef(name: "Loop Garden")], duration: 200)
+        #expect(StandInMatch.versionLabel(StandInMatch.standIn(upload("Loop Garden - Some Song", "Loop Garden"), for: band), for: band) == nil)
     }
 
     /// What says itself to be something else is never read as "the artist's song".

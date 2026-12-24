@@ -39,16 +39,16 @@ public enum SongMatching {
             switch self {
             case .live: ["live", "en vivo", "ao vivo", "en directo", "na zywo", "canlı", "концерт*", "вживую", "ライブ", "라이브"]
             case .remix: ["remix", "rmx", "bootleg", "vip mix", "club mix", "flip", "ремикс*", "リミックス", "리믹스"]
-            case .acoustic: ["acoustic", "unplugged", "akustik", "akustisch", "акустик*", "акустическ*"]
-            case .spedUp: ["sped up", "speed up", "spedup", "nightcore", "ускорен*", "przyspieszon*", "beschleunigt"]
-            case .slowed: ["slowed", "reverb", "daycore", "замедл*", "zwolnion*", "verlangsamt"]
-            case .instrumental: ["instrumental", "karaoke", "off vocal", "караоке", "минусовка", "カラオケ", "노래방"]
+            case .acoustic: ["acoustic", "unplugged", "akustik", "akustisch", "akustyczn*", "акустик*", "акустическ*"]
+            case .spedUp: ["sped up", "speed up", "spedup", "speedup", "sped", "speed version", "s p e d u p", "nightcore", "ускорен*", "przyspieszon*", "beschleunigt", "hızlandır*"]
+            case .slowed: ["slowed", "s l o w e d", "reverb", "daycore", "замедл*", "медленная версия", "zwolnion*", "spowolnion*", "verlangsamt", "yavaşlat*"]
+            case .instrumental: ["instrumental", "karaoke", "off vocal", "no vocals", "backing track", "drumless", "инструментал*", "караоке", "минус", "минусовка", "カラオケ", "노래방"]
             case .demo: ["demo", "демо"]
             case .cover: ["cover", "кавер*", "カバー", "커버"]
             case .extended: ["extended"]
             case .radioEdit: ["radio edit"]
-            case .eightD: ["8d", "9d", "12d", "16d", "24d", "32d", "3d audio", "360 audio", "8д", "16д"]
-            case .bassBoosted: ["bass boosted", "bass boost", "bassboosted", "басс буст*", "бассбуст*"]
+            case .eightD: ["8d", "9d", "10d", "12d", "16d", "24d", "32d", "64d", "100d", "8 d audio", "8daudio", "3d audio", "3d sound", "360 audio", "8д", "16д"]
+            case .bassBoosted: ["bass boosted", "bass boost", "bassboosted", "bassboost", "extra bass", "podbity bas", "басс буст*", "бас буст*", "бассбуст*"]
             case .mashup: ["mashup", "mash up", "мэшап*", "мешап*"]
             case .loop: ["loop", "looped", "1 hour", "one hour", "10 hours", "1 stunde", "1 godzina", "1 час"]
             }
@@ -113,8 +113,13 @@ public enum SongMatching {
         "hd", "hq", "4k", "free", "download", "dl", "the", "by", "album", "single", "main", "full", "lp", "studio", "standard", "explicit", "clean",
         "radio", "remaster", "remastered", "stereo", "mono", "feat", "ft", "live", "acoustic", "unplugged", "extended", "instrumental", "karaoke", "demo",
         "cover", "sped", "speed", "up", "slowed", "reverb", "nightcore", "akustik", "akustisch",
-        "8d", "16d", "bass", "boosted", "bassboosted", "mashup", "loop", "looped", "spedup", "daycore",
+        "8d", "16d", "bass", "boosted", "bassboosted", "mashup", "loop", "looped", "spedup", "daycore", "hour", "soundtrack", "inch",
     ]
+
+    /// A word that alone marks a version ("ремикс"), so it names nobody.
+    private static func isMark(_ word: String) -> Bool {
+        Version.allCases.contains { $0.marks.contains { $0.count == 1 && fits(word, $0[0]) } }
+    }
 
     /// The release it is on, not another recording ("Deluxe Version", "Bonus Track Version").
     private static let releaseWords: Set<String> = ["deluxe", "super", "expanded", "anniversary", "bonus", "track", "special", "edition", "reissue"]
@@ -128,9 +133,11 @@ public enum SongMatching {
             if let part = words.firstIndex(where: partWords.contains), part + 1 < words.count {
                 said.append(words[part + 1])
             } else if words.contains("version") || (alsoMixes && (words.contains("edit") || words.contains("mix"))) || Version.remix.marks.contains(where: { contains(words, $0) }) {
-                let names = words.filter { word in
-                    !plainWords.contains(word) && !(word.count == 4 && word.utf8.allSatisfy { (48...57).contains($0) })
-                }
+                // (A 7" or 12" version names the record; "Version 7" is the seventh.)
+                let names = words.enumerated().filter { place, word in
+                    !plainWords.contains(word) && !isMark(word) && !(word.count == 4 && word.utf8.allSatisfy { (48...57).contains($0) })
+                        && !((word == "7" || word == "12") && place + 1 < words.count)
+                }.map(\.element)
                 // "25th Anniversary Version": which anniversary isn't which recording either.
                 let isAnniversary = words.contains("anniversary")
                 let own = names.filter { word in
@@ -235,7 +242,7 @@ public enum SongMatching {
 
     private static let noteWords: Set<String> = [
         "version", "mix", "edit", "single", "album", "original", "mono", "stereo", "studio", "bonus", "track",
-        "session", "sessions", "take", "recording",
+        "session", "sessions", "take", "recording", "soundtrack", "inch",
     ]
 
     /// The part after a " - " tells which recording it is ("Live at Wembley", "2011 Remaster", "Single Version"), not
@@ -244,6 +251,8 @@ public enum SongMatching {
         let all = words(Upload.fold(withoutBrackets(after)))
         if all.isEmpty || all.contains("remaster") || all.contains("remastered") { return true }
         if all.count > 1, all[0] == "live", ["at", "in", "from", "on"].contains(all[1]) { return true }
+        // 'From "Some Film"'
+        if all[0] == "from", after.contains(where: { "\"“”„«".contains($0) }) { return true }
         var left = all
         for mark in Version.allCases.flatMap(\.marks) {
             while let at = find(mark, in: left) { left.removeSubrange(at..<(at + mark.count)) }
