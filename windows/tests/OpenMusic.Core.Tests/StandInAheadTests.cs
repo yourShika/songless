@@ -13,6 +13,7 @@ public class StandInAheadTests
         public ManualScheduler Scheduler { get; } = new();
         public PlayerController Player { get; }
         public FakeProvider YouTube { get; } = new();
+        public FakeProvider SoundCloud { get; }
         public FakeEngine Engine => YouTube.Engine;
         public List<PlayerController.LoadFailure> Ahead { get; } = [];
         public List<PlayerController.LoadFailure> Failed { get; } = [];
@@ -25,7 +26,7 @@ public class StandInAheadTests
         {
             Player = new PlayerController(Scheduler) { Autoplay = autoplay };
             Player.Register(YouTube);
-            Player.Register(new FakeProvider(ProviderId.SoundCloud, YouTube.Engine));
+            Player.Register(SoundCloud = new FakeProvider(ProviderId.SoundCloud, YouTube.Engine));
             Player.Substitute = (track, _) =>
             {
                 Asked.Add(track.Id);
@@ -270,6 +271,152 @@ public class StandInAheadTests
         await s.Prepared(songs[1].Id);
         s.Engine.Finish();
         await s.Playing(songs[1]);
+    });
+
+    // MARK: While a playlist repeats: what comes instead is its copy or a song of the playlist, never one of Autoplay's.
+
+    private static readonly PlaybackContext List = new(PlaybackContextKind.Playlist, "Late Night", "PL1", ProviderId.SoundCloud);
+
+    /// <summary>Autoplay is on and has songs to offer; the playlist is played from <paramref name="startAt"/> and repeats.</summary>
+    private static async Task<(Setup S, List<Track> Songs)> Repeating(int count, int startAt, int broken, bool copies = false)
+    {
+        var s = new Setup(autoplay: true);
+        if (copies) s.Copies = t => Copy(t);
+        s.SoundCloud.RadioResult = MakeTracks(14, prefix: "new", provider: ProviderId.SoundCloud);
+        var songs = MakeTracks(count, provider: ProviderId.SoundCloud);
+        s.Break(songs[broken]);
+        s.Player.Play(songs, startAt, context: List);
+        await s.Playing(songs[startAt]);
+        s.Player.RepeatMode = RepeatMode.All;
+        return (s, songs);
+    }
+
+    private static void OnlyThePlaylist(Setup s, List<Track> songs)
+    {
+        Assert.DoesNotContain(s.Player.Queue, e => e.IsAutoplay || e.IsDiscovery);
+        Assert.Equal(songs.Count, s.Player.Queue.Count);
+    }
+
+    /// <summary>In the middle, as the last song before the start and as the first one after it; the round before and the one after.</summary>
+    [Theory]
+    [InlineData(3, 0, 1, false)]
+    [InlineData(3, 0, 1, true)]
+    [InlineData(4, 2, 3, false)]
+    [InlineData(4, 2, 3, true)]
+    [InlineData(4, 3, 0, false)]
+    [InlineData(4, 3, 0, true)]
+    public void ARepeatingPlaylistGoesOnWithItsOwnSongs(int count, int startAt, int broken, bool copies) => OnMain(async () =>
+    {
+        var (s, songs) = await Repeating(count, startAt, broken, copies);
+        for (var n = 1; n <= 2 * count; n++)
+        {
+            var at = (startAt + n) % count;
+            if (at == broken && !copies) continue;
+            var expected = at == broken ? Copy(songs[at]) : songs[at];
+            await s.Prepared(expected.Id);
+            OnlyThePlaylist(s, songs);
+            s.Engine.Finish();
+            await s.Playing(expected);
+        }
+        OnlyThePlaylist(s, songs);
+        Assert.Equal(copies ? 0 : 1, s.Ahead.Count);
+        Assert.Empty(s.Failed);
+    });
+
+    /// <summary>Repeat turned on in the playlist's last song, with Autoplay's songs behind it and a first song that can't play.</summary>
+    [Fact]
+    public void RepeatTurnedOnAtTheEndGoesPastASongThatCantPlay() => OnMain(async () =>
+    {
+        var s = new Setup(autoplay: true);
+        s.SoundCloud.RadioResult = MakeTracks(14, prefix: "new", provider: ProviderId.SoundCloud);
+        var songs = MakeTracks(4, provider: ProviderId.SoundCloud);
+        s.Break(songs[0]);
+        s.Player.Play(songs, 3, context: List);
+        await s.Playing(songs[3]);
+        Assert.True(await WaitUntil(() => s.Player.UpNext.Any(e => e.IsAutoplay)));
+        s.Player.RepeatMode = RepeatMode.All;
+        await s.Prepared(songs[1].Id);
+        OnlyThePlaylist(s, songs);
+        s.Engine.Finish();
+        await s.Playing(songs[1]);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AShuffledPlaylistThatRepeatsDoesToo(bool copies) => OnMain(async () =>
+    {
+        var s = new Setup(autoplay: true);
+        if (copies) s.Copies = t => Copy(t);
+        s.SoundCloud.RadioResult = MakeTracks(14, prefix: "new", provider: ProviderId.SoundCloud);
+        var songs = MakeTracks(6, provider: ProviderId.SoundCloud);
+        s.Player.Play(songs, 0, shuffled: true, context: List);
+        s.Player.RepeatMode = RepeatMode.All;
+        await s.Playing(s.Player.Queue[0].Track);
+        // The last one before the start.
+        var order = s.Player.Queue.Select(e => e.Track).ToList();
+        s.Break(order[5]);
+        s.Player.Jump(s.Uid(4));
+        await s.Playing(order[4]);
+        if (!copies) Assert.True(await WaitUntil(() => s.Player.IsPassedOver(s.Uid(5))));
+        // (The start of the queue is mixed again when chance left it in the list's order.)
+        var next = copies ? Copy(order[5]) : s.Player.Queue[0].Track;
+        await s.Prepared(next.Id);
+        OnlyThePlaylist(s, songs);
+        s.Engine.Finish();
+        await s.Playing(next);
+    });
+
+    /// <summary>Shuffle turned on in the middle mixes the songs before it once nothing else comes before the start, also when
+    /// songs that will be skipped stand there.</summary>
+    [Fact]
+    public void ThePlayedPartIsMixedBeforeSongsThatAreSkipped() => OnMain(async () =>
+    {
+        var (s, songs) = await Repeating(10, 7, 9);
+        s.Player.ShuffleMode = ShuffleMode.On;
+        Assert.Equal(songs.Take(7).Select(t => t.Id), s.Player.Queue.Take(7).Select(e => e.Track.Id));
+        while (s.Player.Queue[9].Track.Id != songs[9].Id) { s.Player.ShuffleMode = ShuffleMode.Off; s.Player.ShuffleMode = ShuffleMode.On; }
+        s.Player.Jump(s.Uid(8));
+        Assert.True(await WaitUntil(() => s.Player.IsPassedOver(s.Uid(9))));
+        Assert.NotEqual(songs.Take(7).Select(t => t.Id), s.Player.Queue.Take(7).Select(e => e.Track.Id));
+        OnlyThePlaylist(s, songs);
+        await s.Prepared(s.Player.Queue[0].Track.Id);
+    });
+
+    [Fact]
+    public void RemovingTheSongThatPlaysGoesPastOnesThatAreSkipped() => OnMain(async () =>
+    {
+        var s = new Setup();
+        var songs = await s.PlayAsync(4, broken: 1);
+        await s.Prepared(songs[2].Id);
+        s.Player.Remove(s.Uid(0));
+        await s.Playing(songs[2]);
+        Assert.Empty(s.Failed);
+    });
+
+    /// <summary>A copy that stands ready is told of when it is heard, also after a tap on it and when the connection came back.</summary>
+    [Theory]
+    [InlineData("tap")]
+    [InlineData("connection")]
+    public void ACopyThatStandsReadyIsStillToldOf(string how) => OnMain(async () =>
+    {
+        var s = new Setup();
+        s.Copies = t => t.ProviderID == "t2" ? Copy(t) : null;
+        var heard = new List<string>();
+        s.Player.OnStandInHeard = (entry, _) => heard.Add(entry.Track.Id);
+        var songs = await s.PlayAsync(4, 1, 2);
+        var copy = Copy(songs[2]);
+        await s.Prepared(copy.Id);
+        if (how == "tap") s.Player.Jump(s.Uid(2));
+        else
+        {
+            s.Engine.UnpreparableIds.Remove(songs[1].Id);
+            s.Player.ConnectionChanged();
+            await s.Prepared(songs[1].Id);
+            s.Player.Jump(s.Uid(2));
+        }
+        await s.Playing(copy);
+        Assert.Equal([copy.Id], heard);
     });
 
     [Theory]

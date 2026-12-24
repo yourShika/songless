@@ -160,6 +160,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             var rested = RepeatsPlaylist;
             _repeatMode = value;
             Raise();
+            Raise(nameof(RepeatsPlaylist));
             Raise(nameof(DiscoverRests));
             QueueDidChange();
             // The playlist doesn't repeat any more: Autoplay and Shuffle & Discover go on.
@@ -951,9 +952,10 @@ public sealed partial class PlayerController : INotifyPropertyChanged
 
         if (removingCurrent && _currentIndex is { } c)
         {
-            // The new current is the first surviving entry after the old one.
+            // The new current is the first surviving entry after the old one that plays.
             var autoplay = ShouldAutoplayOnSkip;
-            var nextUid = _queue.Skip(c + 1).FirstOrDefault(e => !doomed.Contains(e.Uid))?.Uid ?? AfterPick(doomed);
+            var left = _queue.Skip(c + 1).Where(e => !doomed.Contains(e.Uid)).ToList();
+            var nextUid = left.Find(e => !IsPassedOver(e.Uid))?.Uid ?? AfterPick(doomed) ?? left.FirstOrDefault()?.Uid;
             MutateQueue(q => q.RemoveAll(e => doomed.Contains(e.Uid)));
             _originalRank = _originalRank?.Where(kv => !doomed.Contains(kv.Key)).ToDictionary();
             CurrentIndex = null;
@@ -1891,7 +1893,8 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         _offlineAt = null;
         if (_passedOver.Count > 0)
         {
-            ForgetAhead();
+            // What couldn't play may do so on this network. (A copy that stands ready is still told of once it is heard.)
+            foreach (var uid in _passedOver.Keys.ToList()) ForgetAhead(uid);
             QueueDidChange();
         }
         if (!IsWaitingForConnection) return;
@@ -2919,6 +2922,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         Raise(nameof(Rate));
         Raise(nameof(RemembersTempo));
         Raise(nameof(CurrentTrim));
+        Raise(nameof(RepeatsPlaylist));
         Raise(nameof(DiscoverRests));
     }
 

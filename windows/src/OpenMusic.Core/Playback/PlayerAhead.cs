@@ -118,10 +118,11 @@ public sealed partial class PlayerController
         _standInRetried.Remove(uid);
     }
 
-    /// <summary>The listener picked this song: it is tried as if nothing was known about it.</summary>
+    /// <summary>The listener picked this song: it is tried as if nothing was known about it. A copy that stands ready keeps the
+    /// reason that is told once it is heard.</summary>
     private void AskAfresh(QueueEntry entry)
     {
-        ForgetAhead(entry.Uid);
+        if (entry.PlaysFor is null) ForgetAhead(entry.Uid);
         AskAfresh(SongOf(entry) ?? entry.Track);
     }
 
@@ -257,6 +258,8 @@ public sealed partial class PlayerController
         // The copy that failed isn't what the listener chose.
         if (song.Id != entry.Track.Id) SetTrack(at, song, playsFor: null);
         else Notify(PlayerChange.Queue);
+        // Nothing that plays may come before the start any more (MixPlayedPart).
+        if (KeepToPlaylist()) Notify(PlayerChange.Queue);
         if (_told.Add(entry.Uid)) OnPassedOver?.Invoke(new LoadFailure(song, why.Message, why, IsNetwork: false, Skipped: true) { Entry = entry.Uid, HasNoCopy = Substitute is not null });
         UpdatePrepareNext();
         ExtendWithRadioIfNeeded();

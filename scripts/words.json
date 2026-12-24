@@ -50,7 +50,6 @@
       "title with “%@”": "the name of a song",
       "title without “%@”": "the name of a song",
       "Each song is looked up on the service by its name, artist and length. You check the songs Songless isn't sure about before anything is created.": "the name of a song",
-      "Spotify Connect plays them in the Spotify app on this PC (Premium, Spotify open). YouTube Music plays each song's match there instead, matched by title, artist and length.": "the name of a song",
       "Hides tags such as (Official Video) or [Lyrics] in song titles. The songs themselves stay the same.": "a tag as it stands in the names"
     },
     "pl": {

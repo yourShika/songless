@@ -20,7 +20,7 @@ public sealed partial class QueueView
 
     private List<(Guid, string, string, string?)> Shown() =>
     [
-        (default, _player.CurrentContext?.Title ?? "", _player.Autoplay.ToString(), _player.CurrentEntry?.Uid.ToString()),
+        (default, _player.CurrentContext?.Title ?? "", $"{_player.Autoplay} {_player.RepeatsPlaylist}", _player.CurrentEntry?.Uid.ToString()),
         .. _player.Queue.Select(e => (e.Uid, e.Track.Id, e.Track.Title, e.PlaysFor?.Id)),
     ];
 

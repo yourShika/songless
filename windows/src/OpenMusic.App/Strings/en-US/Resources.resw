@@ -768,6 +768,10 @@
     <value>Your Other Devices</value>
     <comment>Your Other Devices</comment>
   </data>
+  <data name="T_15D6B314" xml:space="preserve">
+    <value>Shuffle &amp; Discover: rests while the playlist repeats</value>
+    <comment>Shuffle &amp; Discover: rests while the playlist repeats</comment>
+  </data>
   <data name="T_15E9B96E" xml:space="preserve">
     <value>Soft Next</value>
     <comment>Soft Next</comment>
@@ -1836,10 +1840,6 @@
     <value>With a Songless Hub, this iPhone and your computer see what the other plays, control it, and move playback between them.</value>
     <comment>With a Songless Hub, this iPhone and your computer see what the other plays, control it, and move playback between them.</comment>
   </data>
-  <data name="T_34FEE8A4" xml:space="preserve">
-    <value>When YouTube can't play a song (age-restricted, blocked or removed), Songless plays the SoundCloud copy if there is one.</value>
-    <comment>When YouTube can't play a song (age-restricted, blocked or removed), Songless plays the SoundCloud copy if there is one.</comment>
-  </data>
   <data name="T_355C31F1" xml:space="preserve">
     <value>The last beat echoes away while the next song starts on the bar.</value>
     <comment>The last beat echoes away while the next song starts on the bar.</comment>
@@ -2400,10 +2400,6 @@
     <value>Nothing is playing there.</value>
     <comment>Nothing is playing there.</comment>
   </data>
-  <data name="T_4979DB31" xml:space="preserve">
-    <value>{0} only shows songs here.</value>
-    <comment>{0} only shows songs here.</comment>
-  </data>
   <data name="T_49850444" xml:space="preserve">
     <value>Play liked songs</value>
     <comment>Play liked songs</comment>
@@ -2783,10 +2779,6 @@
   <data name="T_55B9717B" xml:space="preserve">
     <value>“{0}” is linked now</value>
     <comment>“{0}” is linked now</comment>
-  </data>
-  <data name="T_55ECA46E" xml:space="preserve">
-    <value>When Spotify can't play a song, or SoundCloud can't play it in full (a Go+ preview, protected or blocked here), plays the same song from YouTube Music instead.</value>
-    <comment>When Spotify can't play a song, or SoundCloud can't play it in full (a Go+ preview, protected or blocked here), plays the same song from YouTube Music instead.</comment>
   </data>
   <data name="T_55F2E27D" xml:space="preserve">
     <value>Week</value>
@@ -4132,10 +4124,6 @@
     <value>A newer version of Songless fills this playlist. Here it keeps the songs last found.</value>
     <comment>A newer version of Songless fills this playlist. Here it keeps the songs last found.</comment>
   </data>
-  <data name="T_805492FD" xml:space="preserve">
-    <value>SoundCloud works without an account: search, playlists, artists and playback. Sign in to see your likes, playlists and the songs and artists you follow, and to like songs. Songs SoundCloud only previews without Go+ play from YouTube Music instead when Play from YouTube Music Instead is on (Settings › Playback); otherwise they're skipped.</value>
-    <comment>SoundCloud works without an account: search, playlists, artists and playback. Sign in to see your likes, playlists and the songs and artists you follow, and to like songs. Songs SoundCloud only previews without Go+ play from YouTube Music instead when Play from YouTube Music Instead is on (Settings › Playback); otherwise they're skipped.</comment>
-  </data>
   <data name="T_805C85B5" xml:space="preserve">
     <value>Canvas preview</value>
     <comment>Canvas preview</comment>
@@ -4311,6 +4299,10 @@
   <data name="T_87248424" xml:space="preserve">
     <value>Period</value>
     <comment>Period</comment>
+  </data>
+  <data name="T_873BA2C2" xml:space="preserve">
+    <value>The playlist starts over after this song.</value>
+    <comment>The playlist starts over after this song.</comment>
   </data>
   <data name="T_873CD573" xml:space="preserve">
     <value>No Code</value>
@@ -5659,10 +5651,6 @@
   <data name="T_B200ECB1" xml:space="preserve">
     <value>Can't Convert</value>
     <comment>Can't Convert</comment>
-  </data>
-  <data name="T_B2183DED" xml:space="preserve">
-    <value>Play from YouTube Music Instead</value>
-    <comment>Play from YouTube Music Instead</comment>
   </data>
   <data name="T_B220CBD2" xml:space="preserve">
     <value>For 3 Hours</value>
@@ -8119,10 +8107,6 @@
   <data name="T_FF6EBEB1" xml:space="preserve">
     <value>Its songs are saved as smart downloads: one every few minutes, up to their limit.</value>
     <comment>Its songs are saved as smart downloads: one every few minutes, up to their limit.</comment>
-  </data>
-  <data name="T_FF9531C4" xml:space="preserve">
-    <value>Songs from these services always play from YouTube Music, at once and without a note. Their playlists, albums and search stay.</value>
-    <comment>Songs from these services always play from YouTube Music, at once and without a note. Their playlists, albums and search stay.</comment>
   </data>
   <data name="T_FFB0FF72" xml:space="preserve">
     <value>Format</value>

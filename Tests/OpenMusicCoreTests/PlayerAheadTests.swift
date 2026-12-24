@@ -299,6 +299,165 @@ import Testing
         #expect(loads < 8 && engine.loads.count == loads)
     }
 
+    // MARK: While a playlist repeats: what comes instead is its copy or a song of the playlist, never one of Autoplay's
+
+    let list = PlaybackContext(kind: .playlist, id: "PL1", title: "Late Night", provider: .youtubeMusic)
+
+    /// Autoplay is on and has songs to offer; the playlist is played from `startAt` and repeats.
+    func repeating(_ prefix: String, _ count: Int, startAt: Int, broken: Int?, copies: Bool = false,
+                   shuffled: Bool = false) async -> (PlayerController, FakeEngine, Log, [Track]) {
+        let player = PlayerController(scheduler: scheduler), provider = FakeProvider(), log = Log()
+        let songs = makeTracks(count, prefix: prefix)
+        provider.radioResult = makeTracks(14, prefix: prefix + "new")
+        player.register(provider)
+        player.autoplay = true
+        provider.engine.opensAhead = true
+        if let broken { provider.engine.failures[songs[broken].id] = ProviderError.notFound }
+        player.substitute = { song, _ in
+            log.asked.append(song.id)
+            return copies ? self.copy("copy-" + song.providerID, of: song) : nil
+        }
+        player.onSkipped = { log.skipped.append($0) }
+        player.onLoadFailure = { song, _ in log.failed.append(song.id) }
+        player.play(songs, startAt: startAt, shuffled: shuffled, from: list)
+        await player.settle()
+        player.repeatMode = .all
+        await player.settle()
+        await calm()
+        return (player, provider.engine, log, songs)
+    }
+
+    func onlyThePlaylist(_ player: PlayerController, _ songs: [Track]) -> Bool {
+        player.queue.count == songs.count && !player.queue.contains { $0.isAutoplay || $0.isDiscovery }
+    }
+
+    /// In the middle, as the last song before the start and as the first one after it; the round before and the one after.
+    @Test(arguments: [("ra", 3, 0, 1), ("rb", 4, 2, 3), ("rc", 4, 3, 0)], [false, true])
+    func aRepeatingPlaylistGoesOnWithItsOwnSongs(_ c: (prefix: String, count: Int, startAt: Int, broken: Int), _ copies: Bool) async {
+        let (player, engine, log, songs) = await repeating(c.prefix + (copies ? "c" : "n"), c.count, startAt: c.startAt, broken: c.broken, copies: copies)
+        for n in 1...(2 * c.count) {
+            let at = (c.startAt + n) % c.count
+            if at == c.broken, !copies { continue }
+            let expected = at == c.broken ? copy("copy-" + songs[at].providerID, of: songs[at]) : songs[at]
+            #expect(engine.lastPrepared == expected.id)
+            #expect(onlyThePlaylist(player, songs))
+            engine.finish()
+            await player.settle()
+            await calm()
+            #expect(player.current?.id == expected.id && player.state == .playing)
+        }
+        #expect(onlyThePlaylist(player, songs))
+        #expect(log.skipped.count == (copies ? 0 : 1) && log.failed.isEmpty)
+    }
+
+    /// Repeat turned on in the playlist's last song, with Autoplay's songs behind it and a first song that can't play.
+    @Test func repeatTurnedOnAtTheEndGoesPastASongThatCantPlay() async {
+        let player = PlayerController(scheduler: scheduler), provider = FakeProvider()
+        let songs = makeTracks(4, prefix: "rd")
+        provider.radioResult = makeTracks(14, prefix: "rdnew")
+        player.register(provider)
+        player.autoplay = true
+        provider.engine.opensAhead = true
+        provider.engine.failures[songs[0].id] = ProviderError.notFound
+        player.play(songs, startAt: 3, from: list)
+        await player.settle()
+        #expect(player.upNext.contains { $0.isAutoplay })
+        player.repeatMode = .all
+        await player.settle()
+        await calm()
+        #expect(provider.engine.lastPrepared == songs[1].id)
+        #expect(onlyThePlaylist(player, songs))
+        provider.engine.finish()
+        await player.settle()
+        #expect(player.current?.id == songs[1].id)
+    }
+
+    @Test(arguments: [false, true])
+    func aShuffledPlaylistThatRepeatsDoesToo(_ copies: Bool) async {
+        let (player, engine, _, songs) = await repeating(copies ? "re" : "rf", 6, startAt: 0, broken: nil, copies: copies, shuffled: true)
+        // The last one before the start.
+        let last = player.queue[5].track
+        engine.failures[last.id] = ProviderError.notFound
+        player.jump(to: player.queue[4].uid)
+        await player.settle()
+        await calm()
+        #expect(passed(player) == (copies ? [] : [5]))
+        // (The start of the queue is mixed again when chance left it in the list's order.)
+        let next = copies ? copy("copy-" + last.providerID, of: last) : player.queue[0].track
+        #expect(engine.lastPrepared == next.id)
+        #expect(onlyThePlaylist(player, songs))
+        engine.finish()
+        await player.settle()
+        #expect(player.current?.id == next.id && player.state == .playing)
+    }
+
+    /// Shuffle turned on in the middle mixes the songs before it once nothing else comes before the start, also when songs
+    /// that will be skipped stand there.
+    @Test func thePlayedPartIsMixedBeforeSongsThatAreSkipped() async {
+        let (player, _, _, songs) = await repeating("rg", 10, startAt: 7, broken: 9)
+        repeat { player.shuffleMode = .off; player.shuffleMode = .on } while player.queue[9].track.id != songs[9].id
+        #expect(player.queue.prefix(7).map(\.track.id) == songs.prefix(7).map(\.id))
+        player.jump(to: player.queue[8].uid)
+        await player.settle()
+        await calm()
+        #expect(passed(player) == [9])
+        #expect(player.queue.prefix(7).map(\.track.id) != songs.prefix(7).map(\.id))
+        #expect(onlyThePlaylist(player, songs))
+    }
+
+    @Test func removingTheSongThatPlaysGoesPastOnesThatAreSkipped() async {
+        let (player, _, log, songs) = await playing("rh", 4, broken: [1: ProviderError.notFound])
+        player.remove(player.queue[0].uid)
+        await player.settle()
+        #expect(player.current?.id == songs[2].id && player.state == .playing)
+        #expect(log.failed.isEmpty && log.skipped.count == 1)
+    }
+
+    /// A copy that stands ready is told of when it is heard, also after a tap on it and when the connection came back.
+    @Test(arguments: [false, true])
+    func aCopyThatStandsReadyIsStillToldOf(_ reconnects: Bool) async {
+        let prefix = reconnects ? "ri" : "rj", own = makeTracks(3, prefix: prefix)[2], found = copy(prefix + "-copy", of: own)
+        let (player, engine, log, _) = await playing(prefix, 4, broken: [1: ProviderError.notFound, 2: ProviderError.notFound], copies: [2: [found]])
+        #expect(engine.lastPrepared == found.id)
+        if reconnects {
+            player.connectionChanged(online: false)
+            player.connectionChanged(online: true)
+            await calm()
+        }
+        player.jump(to: player.queue[2].uid)
+        await player.settle()
+        #expect(player.current?.id == found.id && log.heard == [found.id])
+    }
+
+    /// Its service has said no already and its copy is still being looked for, while the current song leaves the queue with
+    /// the start of the next one (Autoplay's pick before a playlist that repeats): the search is waited for, not asked again.
+    @Test func aSearchThatRunsIsWaitedForWhenAPickLeavesTheQueue() async {
+        let songs = makeTracks(3, prefix: "rk"), pick = makeTracks(1, prefix: "rkpick")[0], gate = PlayerControllerTests.Gate()
+        let found = copy("rk-copy", of: songs[1])
+        let player = PlayerController(scheduler: scheduler), provider = FakeProvider(), log = Log()
+        player.register(provider)
+        provider.engine.opensAhead = true
+        provider.engine.failures[songs[1].id] = ProviderError.notFound
+        player.substitute = { song, _ in
+            log.asked.append(song.id)
+            await gate.wait()
+            return found
+        }
+        var entries = songs.map { QueueEntry(track: $0, context: list) }
+        entries.insert(QueueEntry(track: pick, isAutoplay: true), at: 1)
+        player.load(entries, at: 1, position: 0, shuffle: false, repeatMode: .all, autoplay: true)
+        await player.settle()
+        await calm()
+        #expect(log.asked == [songs[1].id])
+        player.next()
+        await calm()
+        #expect(player.currentIndex == 1 && player.queue.count == 3)
+        #expect(!provider.engine.loads.contains { $0.trackID == songs[1].id })
+        gate.open()
+        #expect(await waitUntil { player.current?.id == found.id && player.state == .playing })
+        #expect(log.asked.count == 1)
+    }
+
     @Test func previousGoesPastThemWithoutAWord() async {
         let (player, engine, log, songs) = await playing("s", 4, broken: [1: ProviderError.notFound])
         engine.finish()

@@ -51,7 +51,7 @@ public sealed partial class QueueView : Panel
         // Its name only: DiscoverRests is told with every change of the queue.
         this.OnPlayer(() => _shuffle?.Named(_model.ShuffleName), nameof(PlayerController.DiscoverRests));
         this.OnPlayer(Toggles, nameof(PlayerController.Shuffle), nameof(PlayerController.ShuffleMode), nameof(PlayerController.RepeatMode), nameof(PlayerController.Autoplay));
-        this.OnPlayer(Follow, nameof(PlayerController.Queue), nameof(PlayerController.CurrentIndex), nameof(PlayerController.Current), nameof(PlayerController.Autoplay));
+        this.OnPlayer(Follow, nameof(PlayerController.Queue), nameof(PlayerController.CurrentIndex), nameof(PlayerController.Current), nameof(PlayerController.Autoplay), nameof(PlayerController.RepeatsPlaylist));
         FollowSkips();
     }
 
@@ -105,11 +105,14 @@ public sealed partial class QueueView : Panel
             new Press { Width = 40, Height = 40, Shrink = 0.86, Child = Ui.Icon("ellipsis", 21, Look.White(0.8)).Center() }.Do(p => p.OnTap = () => QueueMenu(p)).Named(L.T("More"))).Pad(24, 10, 14, 8));
         if (next.Count == 0)
         {
-            _column.Children.Add(Ui.Text(L.T(_player.Autoplay ? "Autoplay picks similar songs when the queue ends." : "Nothing playing next."), Style.Subheadline, Look.White(0.6), lines: 3).Pad(24, 8, 24, 8));
+            _column.Children.Add(NothingNext());
             return;
         }
         Coming(next);
     }
+
+    private Control NothingNext() => Ui.Text(L.T(_player.RepeatsPlaylist ? "The playlist starts over after this song."
+        : _player.Autoplay ? "Autoplay picks similar songs when the queue ends." : "Nothing playing next."), Style.Subheadline, Look.White(0.6), lines: 3).Pad(24, 8, 24, 8);
 
     /// <summary>The songs to come. The next one that plays has a row of its own (and those before it that will be skipped): it
     /// is taller while it says how the transition into it goes, and the list's rows are all of one height.</summary>
@@ -139,7 +142,7 @@ public sealed partial class QueueView : Panel
             Ui.Icon("speaker.wave.2.fill", 17, Look.White(0.85)).Named(L.T("Now Playing"))), Look.White(0.1), 12, new Thickness(10, 7)).PadX(14);
         _column.Children.Add(now);
         if (next.Count > 0) Coming(next);
-        else _column.Children.Add(Ui.Text(L.T(_player.Autoplay ? "Autoplay picks similar songs when the queue ends." : "Nothing playing next."), Style.Subheadline, Look.White(0.6), lines: 3).Pad(24, 8, 24, 8));
+        else _column.Children.Add(NothingNext());
         // The current song near the top, a few before it above in view and the rest in reach by scrolling back.
         // A song already in sight from the top stays there: the heading with its menu stays in view.
         if (_placedFor == current.Uid) return;

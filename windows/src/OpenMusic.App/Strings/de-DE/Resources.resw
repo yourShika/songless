@@ -976,6 +976,10 @@
     <value>Deine anderen Geräte</value>
     <comment>Your Other Devices</comment>
   </data>
+  <data name="T_15D6B314" xml:space="preserve">
+    <value>Zufällig &amp; Entdecken: ruht, solange die Playlist wiederholt wird</value>
+    <comment>Shuffle &amp; Discover: rests while the playlist repeats</comment>
+  </data>
   <data name="T_15E9B96E" xml:space="preserve">
     <value>Weicher Übergang bei „Nächster“</value>
     <comment>Soft Next</comment>
@@ -2412,10 +2416,6 @@
     <value>Mit einem Songless Hub sehen dieses iPhone und dein Computer, was auf dem anderen läuft, steuern es und geben die Wiedergabe hin und her.</value>
     <comment>With a Songless Hub, this iPhone and your computer see what the other plays, control it, and move playback between them.</comment>
   </data>
-  <data name="T_34FEE8A4" xml:space="preserve">
-    <value>Wenn YouTube einen Song nicht abspielen kann (altersbeschränkt, gesperrt oder entfernt), spielt Songless die SoundCloud-Version, falls es eine gibt.</value>
-    <comment>When YouTube can't play a song (age-restricted, blocked or removed), Songless plays the SoundCloud copy if there is one.</comment>
-  </data>
   <data name="T_3523F73F" xml:space="preserve">
     <value>Zitrus</value>
     <comment>Citrus</comment>
@@ -3048,10 +3048,6 @@
     <value>Kein Songtext gefunden. Versuch es mit anderen Wörtern.</value>
     <comment>No lyrics found. Try other words.</comment>
   </data>
-  <data name="T_44C29192" xml:space="preserve">
-    <value>Wenn SoundCloud nur eine Vorschau spielt (Go+), den ganzen Song von YouTube Music abspielen.</value>
-    <comment>When SoundCloud only plays a preview (Go+), play the full song from YouTube Music.</comment>
-  </data>
   <data name="T_44E48DF8" xml:space="preserve">
     <value>Deine Songless-Playlists und Downloads bleiben.</value>
     <comment>Your Songless playlists and downloads stay.</comment>
@@ -3223,10 +3219,6 @@
   <data name="T_4976CB0C" xml:space="preserve">
     <value>Dort läuft gerade nichts.</value>
     <comment>Nothing is playing there.</comment>
-  </data>
-  <data name="T_4979DB31" xml:space="preserve">
-    <value>{0} zeigt hier nur Songs.</value>
-    <comment>{0} only shows songs here.</comment>
   </data>
   <data name="T_49850444" xml:space="preserve">
     <value>Spiele Lieblingssongs</value>
@@ -3767,10 +3759,6 @@
   <data name="T_55E9358B" xml:space="preserve">
     <value>Canvas auf einem anderen Bildschirm</value>
     <comment>Canvas on Another Screen</comment>
-  </data>
-  <data name="T_55ECA46E" xml:space="preserve">
-    <value>Wenn Spotify einen Song nicht abspielen kann oder SoundCloud ihn nicht ganz abspielen kann (Go+-Vorschau, geschützt oder hier gesperrt), wird derselbe Song stattdessen von YouTube Music abgespielt.</value>
-    <comment>When Spotify can't play a song, or SoundCloud can't play it in full (a Go+ preview, protected or blocked here), plays the same song from YouTube Music instead.</comment>
   </data>
   <data name="T_55F2E27D" xml:space="preserve">
     <value>Woche</value>
@@ -5176,10 +5164,6 @@
     <value>Alle Downloads abbrechen?</value>
     <comment>Cancel All Downloads?</comment>
   </data>
-  <data name="T_76E4FBC3" xml:space="preserve">
-    <value>Nur Spotify Connect</value>
-    <comment>Spotify Connect Only</comment>
-  </data>
   <data name="T_76F1121D" xml:space="preserve">
     <value>Die gesungene Zeile leuchtet auf, die anderen werden blasser.</value>
     <comment>The sung line lights up, the others dim.</comment>
@@ -5600,10 +5584,6 @@
     <value>Eine neuere Version von Songless füllt diese Playlist. Hier behält sie die zuletzt gefundenen Songs.</value>
     <comment>A newer version of Songless fills this playlist. Here it keeps the songs last found.</comment>
   </data>
-  <data name="T_805492FD" xml:space="preserve">
-    <value>SoundCloud funktioniert ohne Konto: Suche, Playlists, Künstler und Wiedergabe. Melde dich an, um deine Likes, Playlists und die Künstler, denen du folgst, zu sehen und Songs zu liken. Songs, von denen SoundCloud ohne Go+ nur eine Vorschau hat, kommen stattdessen von YouTube Music, wenn „Stattdessen von YouTube Music“ an ist („Einstellungen“ › „Wiedergabe“). Sonst werden sie übersprungen.</value>
-    <comment>SoundCloud works without an account: search, playlists, artists and playback. Sign in to see your likes, playlists and the songs and artists you follow, and to like songs. Songs SoundCloud only previews without Go+ play from YouTube Music instead when Play from YouTube Music Instead is on (Settings › Playback); otherwise they're skipped.</comment>
-  </data>
   <data name="T_805C85B5" xml:space="preserve">
     <value>Canvas-Vorschau</value>
     <comment>Canvas preview</comment>
@@ -5732,10 +5712,6 @@
     <value>Überlappung</value>
     <comment>Overlap</comment>
   </data>
-  <data name="T_8467963A" xml:space="preserve">
-    <value>Spotify Connect, sonst YouTube Music</value>
-    <comment>Spotify Connect, Then YouTube Music</comment>
-  </data>
   <data name="T_84807FBA" xml:space="preserve">
     <value>Keine Alben</value>
     <comment>No Albums</comment>
@@ -5827,6 +5803,10 @@
   <data name="T_87248424" xml:space="preserve">
     <value>Zeitraum</value>
     <comment>Period</comment>
+  </data>
+  <data name="T_873BA2C2" xml:space="preserve">
+    <value>Nach diesem Song beginnt die Playlist von vorn.</value>
+    <comment>The playlist starts over after this song.</comment>
   </data>
   <data name="T_873CD573" xml:space="preserve">
     <value>Kein Code</value>
@@ -7308,10 +7288,6 @@
     <value>Gefällt mir nicht mehr</value>
     <comment>Unlike</comment>
   </data>
-  <data name="T_A96DD446" xml:space="preserve">
-    <value>Spotify Connect oder YouTube Music: Einstellungen › Wiedergabe</value>
-    <comment>Spotify Connect or YouTube Music: Settings › Playback</comment>
-  </data>
   <data name="T_A973D9E3" xml:space="preserve">
     <value>Songs anderer Dienste spielen über diesen Dienst, wenn er sie hat, sonst wie bisher.</value>
     <comment>Songs from other services play from here when it has them, otherwise from their own service.</comment>
@@ -7596,10 +7572,6 @@
     <value>Eine Spotify-Client-ID hat 32 Buchstaben und Ziffern, zu finden auf developer.spotify.com/dashboard.</value>
     <comment>A Spotify Client ID is 32 letters and digits, from developer.spotify.com/dashboard.</comment>
   </data>
-  <data name="T_AEEA17C4" xml:space="preserve">
-    <value>Spotify Connect spielt sie in der Spotify-App auf diesem PC (Premium, Spotify geöffnet). YouTube Music spielt stattdessen den passenden Song dort, gefunden über Titel, Künstler und Länge.</value>
-    <comment>Spotify Connect plays them in the Spotify app on this PC (Premium, Spotify open). YouTube Music plays each song's match there instead, matched by title, artist and length.</comment>
-  </data>
   <data name="T_AF1156A0" xml:space="preserve">
     <value>Verbunden</value>
     <comment>Linked</comment>
@@ -7727,10 +7699,6 @@
   <data name="T_B201A43E" xml:space="preserve">
     <value>Das Update konnte nicht geladen werden. Versuch es später noch mal.</value>
     <comment>Couldn't download the update. Try again later.</comment>
-  </data>
-  <data name="T_B2183DED" xml:space="preserve">
-    <value>Stattdessen von YouTube Music</value>
-    <comment>Play from YouTube Music Instead</comment>
   </data>
   <data name="T_B21ADB2C" xml:space="preserve">
     <value>Abmelden …</value>
@@ -10999,10 +10967,6 @@
   <data name="T_FF6EBEB1" xml:space="preserve">
     <value>Ihre Songs werden als intelligente Downloads gespeichert: alle paar Minuten einer, bis zu deren Limit.</value>
     <comment>Its songs are saved as smart downloads: one every few minutes, up to their limit.</comment>
-  </data>
-  <data name="T_FF9531C4" xml:space="preserve">
-    <value>Songs dieser Dienste spielen immer von YouTube Music, sofort und ohne Hinweis. Ihre Playlists, Alben und die Suche bleiben.</value>
-    <comment>Songs from these services always play from YouTube Music, at once and without a note. Their playlists, albums and search stay.</comment>
   </data>
   <data name="T_FFAD077B" xml:space="preserve">
     <value>Mit {0} verbunden.</value>

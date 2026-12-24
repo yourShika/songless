@@ -572,8 +572,6 @@ public final class PlayerController {
     private func play(_ tracks: [Track], startAt index: Int?, shuffled: Bool?, from context: PlaybackContext?, here: Bool) {
         let playable = tracks.indices.filter { tracks[$0].isPlayable }
         guard !playable.isEmpty else { return }
-        // Tapped: it is tried whatever is remembered about it.
-        if let index, tracks.indices.contains(index) { tryAfresh(tracks[index]) }
         let useShuffle = shuffled ?? (here ? nil : shufflesElsewhere?()) ?? shuffleEnabled
 
         // The first playable track at or after the requested index.
@@ -585,6 +583,8 @@ public final class PlayerController {
         } else {
             startSource = playable[0]
         }
+        // The one the listener starts is tried whatever is remembered about it.
+        tryAfresh(tracks[startSource])
 
         learnCatalogDurations(tracks)
         var entries: [QueueEntry] = []
@@ -763,6 +763,7 @@ public final class PlayerController {
         countPick()
         let at = upNextStartIndex
         insertUserEntries([track], at: at, context: context)
+        tryAfresh(track)
         startEntry(at: at)
     }
 
@@ -832,10 +833,11 @@ public final class PlayerController {
         let removingCurrent = currentUID.map(doomed.contains) ?? false
 
         if removingCurrent, let c = currentIndex {
-            // The new current is the first surviving entry after the old one.
+            // The new current is the first surviving entry after the old one that plays.
             let autoplay = shouldAutoplayOnSkip
             moveCount += 1
-            let nextUID = queue[(c + 1)...].first { !doomed.contains($0.uid) }?.uid ?? afterPick(removing: doomed)
+            let left = queue[(c + 1)...].filter { !doomed.contains($0.uid) }
+            let nextUID = left.first { passedOver($0.uid) == nil }?.uid ?? afterPick(removing: doomed) ?? left.first?.uid
             queue.removeAll { doomed.contains($0.uid) }
             originalRank = originalRank?.filter { !doomed.contains($0.key) }
             currentIndex = nil
@@ -1067,10 +1069,10 @@ public final class PlayerController {
         guard let i = queue.firstIndex(where: { $0.uid == uid }) else { return }
         countPick()
         toldSkipped.remove(uid)
-        if skips[uid] != nil {
-            forgetFailures(of: uid)
-            tryAfresh(queue[i].track)
-        }
+        // Tried as if nothing was known about it. A search that runs is as fresh as another one, and a copy that stands
+        // ready keeps the reason that is told once it is heard.
+        if queue[i].playsFor == nil, !isFindingStandIn(uid) { forgetFailures(of: uid) }
+        tryAfresh(queue[i].playsFor ?? queue[i].track)
         startEntry(at: i)
     }
 
@@ -1498,7 +1500,7 @@ public final class PlayerController {
             let why = Self.noCopyElsewhere
             return substituteOrSkip(why, error: ProviderError.unplayable(why), token: token, elsewhere: true)
         }
-        if syncGate == nil, let error = ownFailures[queue[index].uid], track.extra["substituteFor"] == nil, isFindingStandIn(queue[index].uid) {
+        if syncGate == nil, let error = ownFailures[queue[place].uid], track.extra["substituteFor"] == nil, isFindingStandIn(queue[place].uid) {
             // Its service has said no already, and its copy is still being looked for: that answer is waited for.
             activeEngine?.prepareNext(nil)
             activeEngine?.stop()
@@ -3203,7 +3205,7 @@ extension PlayerController {
     private var playlistPlays: Bool { PlaylistRepeat.plays(queue.lazy.map(\.part)) }
 
     /// Repeat All is on and a playlist plays: nothing else is added to it.
-    private var repeatsPlaylist: Bool { repeatMode == .all && playlistPlays }
+    public var repeatsPlaylist: Bool { repeatMode == .all && playlistPlays }
 
     /// Shuffle & Discover is chosen, but adds nothing while the playlist repeats.
     public var discoverRests: Bool { shuffleMode == .discover && repeatsPlaylist }
@@ -3224,7 +3226,8 @@ extension PlayerController {
             originalRank = ranks.filter { left.contains($0.key) }
         }
         let at = kept.firstIndex { $0.uid == current } ?? index
-        if at == kept.count - 1, mixPlayedPart(of: &kept) { changed = true }
+        // (Entries that are passed over don't come before the start.)
+        if kept[(at + 1)...].allSatisfy({ passedOver($0.uid) != nil }), mixPlayedPart(of: &kept, before: at) { changed = true }
         if changed {
             queue = kept
             currentIndex = at
@@ -3237,14 +3240,15 @@ extension PlayerController {
     /// a playlist that repeats starts over.
     private func afterPick(removing removed: Set<UUID>) -> UUID? {
         guard repeatsPlaylist, currentEntry?.part == .pick else { return nil }
-        return queue.first { !removed.contains($0.uid) }?.uid
+        let left = queue.filter { !removed.contains($0.uid) }
+        return (left.first { passedOver($0.uid) == nil } ?? left.first)?.uid
     }
 
     /// Shuffle turned on in the middle of a playlist mixes only what follows. Before the queue starts over, the songs before
     /// that, still in the list's order, are mixed too.
-    private func mixPlayedPart(of entries: inout [QueueEntry]) -> Bool {
+    private func mixPlayedPart(of entries: inout [QueueEntry], before end: Int) -> Bool {
         guard shuffleEnabled, let ranks = originalRank else { return false }
-        let places = entries.indices.dropLast().filter { entries[$0].part == .playlist }
+        let places = entries.indices.prefix(end).filter { entries[$0].part == .playlist }
         func inOrder() -> Int { PlaylistRepeat.leadingInOrder(places.map { ranks[entries[$0].uid] ?? -1 }) }
         let head = places.prefix(inOrder())
         guard !head.isEmpty else { return false }

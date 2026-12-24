@@ -38,7 +38,7 @@ public sealed partial class SidePane : UserControl
         ShowMoreButton.Content = Strings.T("Show More");
         ToolTipService.SetToolTip(ClearButton, Strings.T("Clear Queue"));
         AutomationProperties.SetName(UpNextList, Strings.T("Playing Next"));
-        EmptyText.Text = Strings.T("Nothing queued. Autoplay adds similar songs when the queue runs out.");
+        ShowEmptyText();
         AutoplayTitle.Text = Strings.T("Autoplay");
         AutoplayNote.Text = Strings.T("Keep playing similar songs");
         AutomationProperties.SetName(AutoplaySwitch, Strings.T("Autoplay"));
@@ -74,6 +74,7 @@ public sealed partial class SidePane : UserControl
             player.PropertyChanged += Player_PropertyChanged;
             Player.PropertyChanged += ViewModel_PropertyChanged;
             PlaceHeading();
+            ShowEmptyText();
             ScrollToCurrent();
         };
         Unloaded += (_, _) =>
@@ -87,7 +88,11 @@ public sealed partial class SidePane : UserControl
     {
         if (e.PropertyName is nameof(ViewModels.PlayerViewModel.OneList) or nameof(ViewModels.PlayerViewModel.HasTrack)) PlaceHeading();
         if (e.PropertyName is nameof(ViewModels.PlayerViewModel.CurrentUid)) ScrollToCurrent();
+        if (e.PropertyName is nameof(ViewModels.PlayerViewModel.RepeatsPlaylist)) ShowEmptyText();
     }
+
+    private void ShowEmptyText() => EmptyText.Text = Strings.T(Player.RepeatsPlaylist
+        ? "The playlist starts over after this song." : "Nothing queued. Autoplay adds similar songs when the queue runs out.");
 
     /// <summary>One list: the current song near the top, a few before it above in view and the rest in reach by
     /// scrolling back. When the pane opens and when another song plays; a queue that only changed stays where it is.</summary>

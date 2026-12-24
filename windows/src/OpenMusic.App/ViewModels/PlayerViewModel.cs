@@ -104,6 +104,8 @@ public sealed partial class PlayerViewModel : ObservableObject
     [ObservableProperty] public partial ShuffleMode ShuffleMode { get; set; }
     /// <summary>Shuffle &amp; Discover adds nothing while the playlist repeats: the shuffle button says so.</summary>
     [ObservableProperty] public partial bool DiscoverRests { get; set; }
+    /// <summary>The playlist starts over at its end: Autoplay adds nothing, and an empty Up Next says so.</summary>
+    [ObservableProperty] public partial bool RepeatsPlaylist { get; set; }
     [ObservableProperty] public partial bool IsRepeatOn { get; set; }
     [ObservableProperty] public partial string RepeatGlyph { get; set; } = "";
     [ObservableProperty] public partial string RepeatLabel { get; set; } = "";
@@ -315,6 +317,9 @@ public sealed partial class PlayerViewModel : ObservableObject
             case nameof(PlayerController.DiscoverRests):
                 DiscoverRests = _player.DiscoverRests;
                 break;
+            case nameof(PlayerController.RepeatsPlaylist):
+                RepeatsPlaylist = _player.RepeatsPlaylist;
+                break;
             case nameof(PlayerController.RepeatMode):
                 SyncRepeat();
                 SyncFlowLine();
@@ -333,6 +338,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         SyncTime();
         SyncRepeat();
         DiscoverRests = _player.DiscoverRests;
+        RepeatsPlaylist = _player.RepeatsPlaylist;
         ShuffleMode = _player.ShuffleMode;
         SyncQueue();
     }

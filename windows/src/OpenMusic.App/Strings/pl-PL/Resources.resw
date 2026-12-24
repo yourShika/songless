@@ -976,6 +976,10 @@
     <value>Twoje inne urządzenia</value>
     <comment>Your Other Devices</comment>
   </data>
+  <data name="T_15D6B314" xml:space="preserve">
+    <value>Losowo i odkrywaj: bez nowych utworów, gdy playlista się powtarza</value>
+    <comment>Shuffle &amp; Discover: rests while the playlist repeats</comment>
+  </data>
   <data name="T_15E9B96E" xml:space="preserve">
     <value>Łagodne przejście przy „Następny”</value>
     <comment>Soft Next</comment>
@@ -2412,10 +2416,6 @@
     <value>Dzięki Songless Hub ten iPhone i Twój komputer widzą, co gra na drugim urządzeniu, sterują nim i przenoszą odtwarzanie między sobą.</value>
     <comment>With a Songless Hub, this iPhone and your computer see what the other plays, control it, and move playback between them.</comment>
   </data>
-  <data name="T_34FEE8A4" xml:space="preserve">
-    <value>Gdy YouTube nie może odtworzyć utworu (ograniczenie wiekowe, blokada lub usunięcie), Songless odtwarza wersję z SoundCloud, jeśli istnieje.</value>
-    <comment>When YouTube can't play a song (age-restricted, blocked or removed), Songless plays the SoundCloud copy if there is one.</comment>
-  </data>
   <data name="T_3523F73F" xml:space="preserve">
     <value>Cytrus</value>
     <comment>Citrus</comment>
@@ -3048,10 +3048,6 @@
     <value>Nie znaleziono tekstu. Spróbuj innych słów.</value>
     <comment>No lyrics found. Try other words.</comment>
   </data>
-  <data name="T_44C29192" xml:space="preserve">
-    <value>Gdy SoundCloud odtwarza tylko podgląd (Go+), odtwórz cały utwór z YouTube Music.</value>
-    <comment>When SoundCloud only plays a preview (Go+), play the full song from YouTube Music.</comment>
-  </data>
   <data name="T_44E48DF8" xml:space="preserve">
     <value>Twoje playlisty Songless i pobrane utwory zostają.</value>
     <comment>Your Songless playlists and downloads stay.</comment>
@@ -3223,10 +3219,6 @@
   <data name="T_4976CB0C" xml:space="preserve">
     <value>Tam nic nie jest odtwarzane.</value>
     <comment>Nothing is playing there.</comment>
-  </data>
-  <data name="T_4979DB31" xml:space="preserve">
-    <value>{0} tylko pokazuje tu utwory.</value>
-    <comment>{0} only shows songs here.</comment>
   </data>
   <data name="T_49850444" xml:space="preserve">
     <value>Odtwórz polubione utwory</value>
@@ -3767,10 +3759,6 @@
   <data name="T_55E9358B" xml:space="preserve">
     <value>Canvas na innym ekranie</value>
     <comment>Canvas on Another Screen</comment>
-  </data>
-  <data name="T_55ECA46E" xml:space="preserve">
-    <value>Gdy Spotify nie może odtworzyć utworu albo SoundCloud nie może odtworzyć go w całości (podgląd Go+, utwór chroniony lub zablokowany w Twoim kraju), ten sam utwór zostanie odtworzony z YouTube Music.</value>
-    <comment>When Spotify can't play a song, or SoundCloud can't play it in full (a Go+ preview, protected or blocked here), plays the same song from YouTube Music instead.</comment>
   </data>
   <data name="T_55F2E27D" xml:space="preserve">
     <value>Tydzień</value>
@@ -5176,10 +5164,6 @@
     <value>Anulować wszystkie pobierania?</value>
     <comment>Cancel All Downloads?</comment>
   </data>
-  <data name="T_76E4FBC3" xml:space="preserve">
-    <value>Tylko Spotify Connect</value>
-    <comment>Spotify Connect Only</comment>
-  </data>
   <data name="T_76F1121D" xml:space="preserve">
     <value>Śpiewana linijka się rozjaśnia, pozostałe przygasają.</value>
     <comment>The sung line lights up, the others dim.</comment>
@@ -5600,10 +5584,6 @@
     <value>Tę playlistę wypełnia nowsza wersja Songless. Tutaj zostają ostatnio znalezione utwory.</value>
     <comment>A newer version of Songless fills this playlist. Here it keeps the songs last found.</comment>
   </data>
-  <data name="T_805492FD" xml:space="preserve">
-    <value>SoundCloud działa bez konta: wyszukiwanie, playlisty, wykonawcy i odtwarzanie. Zaloguj się, aby zobaczyć swoje polubienia, playlisty i obserwowanych wykonawców oraz polubić utwory. Utwory, które SoundCloud bez Go+ udostępnia tylko jako podgląd, są odtwarzane z YouTube Music, gdy włączone jest „Zamiast tego z YouTube Music” (Ustawienia › Odtwarzanie). W przeciwnym razie są pomijane.</value>
-    <comment>SoundCloud works without an account: search, playlists, artists and playback. Sign in to see your likes, playlists and the songs and artists you follow, and to like songs. Songs SoundCloud only previews without Go+ play from YouTube Music instead when Play from YouTube Music Instead is on (Settings › Playback); otherwise they're skipped.</comment>
-  </data>
   <data name="T_805C85B5" xml:space="preserve">
     <value>Podgląd Canvas</value>
     <comment>Canvas preview</comment>
@@ -5732,10 +5712,6 @@
     <value>Nakładanie</value>
     <comment>Overlap</comment>
   </data>
-  <data name="T_8467963A" xml:space="preserve">
-    <value>Spotify Connect, potem YouTube Music</value>
-    <comment>Spotify Connect, Then YouTube Music</comment>
-  </data>
   <data name="T_84807FBA" xml:space="preserve">
     <value>Brak albumów</value>
     <comment>No Albums</comment>
@@ -5827,6 +5803,10 @@
   <data name="T_87248424" xml:space="preserve">
     <value>Okres</value>
     <comment>Period</comment>
+  </data>
+  <data name="T_873BA2C2" xml:space="preserve">
+    <value>Po tym utworze playlista zacznie się od początku.</value>
+    <comment>The playlist starts over after this song.</comment>
   </data>
   <data name="T_873CD573" xml:space="preserve">
     <value>Brak kodu</value>
@@ -7308,10 +7288,6 @@
     <value>Nie lubię już</value>
     <comment>Unlike</comment>
   </data>
-  <data name="T_A96DD446" xml:space="preserve">
-    <value>Spotify Connect lub YouTube Music: Ustawienia › Odtwarzanie</value>
-    <comment>Spotify Connect or YouTube Music: Settings › Playback</comment>
-  </data>
   <data name="T_A973D9E3" xml:space="preserve">
     <value>Utwory z innych serwisów grają z tego serwisu, jeśli je ma, a jeśli nie, tak jak dotąd.</value>
     <comment>Songs from other services play from here when it has them, otherwise from their own service.</comment>
@@ -7596,10 +7572,6 @@
     <value>Identyfikator klienta Spotify (Client ID) ma 32 litery i cyfry, znajdziesz go na developer.spotify.com/dashboard.</value>
     <comment>A Spotify Client ID is 32 letters and digits, from developer.spotify.com/dashboard.</comment>
   </data>
-  <data name="T_AEEA17C4" xml:space="preserve">
-    <value>Spotify Connect odtwarza je w aplikacji Spotify na tym komputerze (Premium, otwarty Spotify). YouTube Music odtwarza zamiast tego odpowiednik utworu, dopasowany po tytule, wykonawcy i długości.</value>
-    <comment>Spotify Connect plays them in the Spotify app on this PC (Premium, Spotify open). YouTube Music plays each song's match there instead, matched by title, artist and length.</comment>
-  </data>
   <data name="T_AF1156A0" xml:space="preserve">
     <value>Połączona</value>
     <comment>Linked</comment>
@@ -7727,10 +7699,6 @@
   <data name="T_B201A43E" xml:space="preserve">
     <value>Nie udało się pobrać aktualizacji. Spróbuj ponownie później.</value>
     <comment>Couldn't download the update. Try again later.</comment>
-  </data>
-  <data name="T_B2183DED" xml:space="preserve">
-    <value>Zamiast tego z YouTube Music</value>
-    <comment>Play from YouTube Music Instead</comment>
   </data>
   <data name="T_B21ADB2C" xml:space="preserve">
     <value>Wyloguj się…</value>
@@ -10999,10 +10967,6 @@
   <data name="T_FF6EBEB1" xml:space="preserve">
     <value>Jej utwory zapisuje inteligentne pobieranie: jeden co kilka minut, do ustawionego limitu.</value>
     <comment>Its songs are saved as smart downloads: one every few minutes, up to their limit.</comment>
-  </data>
-  <data name="T_FF9531C4" xml:space="preserve">
-    <value>Utwory z tych serwisów zawsze grają z YouTube Music, od razu i bez komunikatu. Ich playlisty, albumy i wyszukiwanie zostają.</value>
-    <comment>Songs from these services always play from YouTube Music, at once and without a note. Their playlists, albums and search stay.</comment>
   </data>
   <data name="T_FFAD077B" xml:space="preserve">
     <value>Połączono z {0}.</value>

@@ -27,7 +27,6 @@
 "When the queue ends, keep playing similar music." = "Wenn die Warteschlange zu Ende ist, läuft ähnliche Musik weiter.";
 "Sound Check" = "Lautstärke anpassen";
 "Plays songs at a similar volume." = "Spielt Songs mit ähnlicher Lautstärke ab.";
-"When Spotify can't play a song, or SoundCloud can't play it in full (a Go+ preview, protected or blocked here), plays the same song from YouTube Music instead." = "Wenn Spotify einen Song nicht abspielen kann oder SoundCloud ihn nicht ganz abspielen kann (Go+-Vorschau, geschützt oder hier gesperrt), wird derselbe Song stattdessen von YouTube Music abgespielt.";
 "Turn Off" = "Ausschalten";
 "Sleep Timer" = "Schlaftimer";
 "Stops the music after a while, or at the end of the song." = "Stoppt die Musik nach einer gewissen Zeit oder am Ende des Songs.";
@@ -126,6 +125,7 @@
 "Lyrics aren't available for this song." = "Für diesen Song gibt es keinen Songtext.";
 "From %@" = "Aus %@";
 "Autoplay picks similar songs when the queue ends." = "Autoplay wählt ähnliche Songs, wenn die Warteschlange endet.";
+"The playlist starts over after this song." = "Nach diesem Song beginnt die Playlist von vorn.";
 "Nothing playing next." = "Als Nächstes läuft nichts.";
 "Play Now" = "Jetzt wiedergeben";
 "Remove from Queue" = "Aus Warteschlange entfernen";
@@ -401,7 +401,6 @@
 "Couldn't check the Spotify sign-in from your other device with Spotify. %@ tries again shortly." = "Die Spotify-Anmeldung von deinem anderen Gerät konnte nicht bei Spotify geprüft werden. %@ versucht es gleich noch einmal.";
 
 /* SoundCloudKit: SoundCloudSignIn.swift, SoundCloudProvider.swift, SoundCloudClient.swift, SoundCloudStreamResolver.swift */
-"SoundCloud works without an account: search, playlists, artists and playback. Sign in to see your likes, playlists and the songs and artists you follow, and to like songs. Songs SoundCloud only previews without Go+ play from YouTube Music instead when Play from YouTube Music Instead is on (Settings › Playback); otherwise they're skipped." = "SoundCloud funktioniert ohne Konto: Suche, Playlists, Künstler und Wiedergabe. Melde dich an, um deine Likes, Playlists und die Künstler, denen du folgst, zu sehen und Songs zu liken. Songs, von denen SoundCloud ohne Go+ nur eine Vorschau hat, kommen stattdessen von YouTube Music, wenn „Stattdessen von YouTube Music“ an ist („Einstellungen“ › „Wiedergabe“). Sonst werden sie übersprungen.";
 "SoundCloud didn't accept this sign-in. Sign in again." = "SoundCloud hat diese Anmeldung nicht akzeptiert. Melde dich erneut an.";
 "SoundCloud didn't answer." = "SoundCloud hat nicht geantwortet.";
 "Saving SoundCloud's own mixes" = "Das Sichern von SoundClouds eigenen Mixes";
@@ -657,7 +656,6 @@
 "From SoundCloud. YouTube is blocking this network right now." = "Von SoundCloud. YouTube sperrt dieses Netz gerade.";
 "From SoundCloud. Not available on YouTube." = "Von SoundCloud. Auf YouTube nicht verfügbar.";
 "Downloaded from SoundCloud" = "Von SoundCloud geladen";
-"When YouTube can't play a song (age-restricted, blocked or removed), Songless plays the SoundCloud copy if there is one." = "Wenn YouTube einen Song nicht abspielen kann (altersbeschränkt, gesperrt oder entfernt), spielt Songless die SoundCloud-Version, falls es eine gibt.";
 "Choose Canvas…" = "Canvas auswählen …";
 "Choose Canvas" = "Canvas auswählen";
 "No Canvas for This Song" = "Kein Canvas für diesen Song";
@@ -712,7 +710,6 @@
 
 /* Settings › Playback: when a song can't play */
 "When a Song Can't Play" = "Wenn ein Song nicht spielt";
-"Play from YouTube Music Instead" = "Stattdessen von YouTube Music";
 "Play from SoundCloud Instead" = "Stattdessen von SoundCloud";
 "Where Songs Come From" = "Woher Songs kommen";
 "“Only This Service” is on: songs play from %@ first." = "„Nur dieser Dienst“ ist an: Songs spielen zuerst von %@.";
@@ -2079,9 +2076,7 @@
 "Queue" = "Warteschlange";
 
 /* Settings › Playback: a service that only shows songs (CrossService.swift, PlayerController) */
-"%@ only shows songs here." = "%@ zeigt hier nur Songs.";
 "Always Play from YouTube Music" = "Immer von YouTube Music spielen";
-"Songs from these services always play from YouTube Music, at once and without a note. Their playlists, albums and search stay." = "Songs dieser Dienste spielen immer von YouTube Music, sofort und ohne Hinweis. Ihre Playlists, Alben und die Suche bleiben.";
 
 /* Windows/Android Settings › Playback: SoundCloud only shows songs */
 "SoundCloud: Always Play from YouTube Music" = "SoundCloud: immer von YouTube Music spielen";

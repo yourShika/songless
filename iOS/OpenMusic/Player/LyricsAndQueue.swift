@@ -612,7 +612,8 @@ struct QueuePane: View {
             if oneList, let current = player.currentEntry {
                 ReorderableQueue(entries: upNext, before: played, current: current)
             } else if upNext.isEmpty {
-                Text(model.playback.settings.autoplay ? "Autoplay picks similar songs when the queue ends." : "Nothing playing next.")
+                Text(player.repeatsPlaylist ? "The playlist starts over after this song."
+                    : model.playback.settings.autoplay ? "Autoplay picks similar songs when the queue ends." : "Nothing playing next.")
                     .font(.subheadline)
                     .foregroundStyle(.white.opacity(0.6))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
