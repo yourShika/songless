@@ -33,6 +33,7 @@ public class MeasurementsTests
         static BeatsRecord Song(JsonNode pair, int at, string by) => BeatsRecord.Of(new FlowInfo
         {
             Intro = new BeatGrid { FirstBeat = (double)pair[at]!, Bpm = (double)pair[at + 2]!, Confidence = (double)pair[4]!, Bands = [] },
+            Analyzer = pair.AsArray().Count > 5 && (int)pair[at + 5]! is > 0 and var analyzer ? analyzer : null,
         }, by);
         foreach (var one in Cases["offsets"]!.AsArray())
         {
@@ -135,6 +136,30 @@ public class MeasurementsTests
         Assert.False(pc.Store.HasBulk);
         Assert.Null(pc.Sharing.BeatsOf(Song("s4", ProviderId.SoundCloud).Id));
         Assert.Null(pc.Sharing.BeatsOf(Song("s4", ProviderId.Spotify).Id));
+    }
+
+    /// <summary>A beat found by a newer analyzer takes the place of an older one's, never the other way round, and until then
+    /// the older one is used.</summary>
+    [Fact]
+    public void ANewerAnalyzersBeatTakesTheOldOnesPlace()
+    {
+        var (old, pc, phone) = (new Device(Measured.Windows), new Device(Measured.Windows), new Device(Measured.Android, givesBeats: false));
+        var id = Song("a").Id;
+        old.Measure(Song("a"), Beat(0.5));
+        old.SendTo(pc);
+        Assert.Equal(0.5, pc.Sharing.BeatsOf(id)!.Intro!.FirstBeat);
+        Assert.False(pc.Sharing.BeatsOf(id)!.IsCurrent);
+        pc.Measure(Song("a"), Beat(0.75) with { Analyzer = BeatAnalyzer.Version });
+        Assert.True(pc.Sharing.BeatsOf(id)!.IsCurrent);
+        Assert.True(pc.Store.HasBulk);
+        pc.SendTo(old);
+        Assert.Equal(0.75, old.Sharing.BeatsOf(id)!.Intro!.FirstBeat);
+        old.Measure(Song("a"), Beat(0.5));
+        Assert.Equal(0.75, old.Store.Get(MeasurementSharing.Beats).Get(id)!.Info!.Intro!.FirstBeat);
+        // Android gives none of its own, newer or not.
+        phone.Store.Get(MeasurementSharing.Beats).Set(id, BeatsRecord.Of(Beat(0.5), Measured.Windows));
+        phone.Measure(Song("a"), Beat(0.75) with { Analyzer = BeatAnalyzer.Version });
+        Assert.Equal(0.5, phone.Store.Get(MeasurementSharing.Beats).Get(id)!.Info!.Intro!.FirstBeat);
     }
 
     [Fact]

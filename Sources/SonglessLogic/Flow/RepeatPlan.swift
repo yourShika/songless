@@ -3,7 +3,7 @@ import Foundation
 /// A song followed by itself (Repeat One, or the same song twice in the queue: `RepeatTransition.isRepeat`): the transition
 /// it goes into itself with is planned once, and played the same each time round. Planned
 /// again when the listener changes something it rests on (the transition, Flow's version or settings, the tempo, where the
-/// song starts or ends), and once when the song was only roughly measured the first time. One for each player; the next song
+/// song starts or ends), and once when the song has been measured better since. One for each player; the next song
 /// clears it. Port: windows/src/OpenMusic.Core/Playback/Flow/RepeatPlan.cs.
 public struct RepeatPlan: Sendable {
     /// All a plan rests on that isn't measured.
@@ -31,7 +31,7 @@ public struct RepeatPlan: Sendable {
 
     private var basis: Basis?
     private var kept: FlowPlan?
-    private var isDetailed = false
+    private var grade = 0
     private var aEnd: TimeInterval = 0
 
     public init() {}
@@ -42,10 +42,10 @@ public struct RepeatPlan: Sendable {
     public mutating func plan(_ basis: Basis, info: FlowInfo, aEnd: TimeInterval, isFirstTry: Bool, make: () -> FlowPlan?) -> FlowPlan? {
         if basis != self.basis { (self.basis, kept) = (basis, nil) }
         guard isFirstTry else { return make() }
-        if let kept, abs(aEnd - self.aEnd) < 0.5, kept.outEnd <= aEnd + 0.01, isDetailed || !info.isDetailed { return kept }
+        if let kept, abs(aEnd - self.aEnd) < 0.5, kept.outEnd <= aEnd + 0.01, grade >= info.grade { return kept }
         let plan = make()
         // Not measured yet: something else may be better in a moment.
-        if let plan, info.tail != nil, info.intro != nil { (kept, isDetailed, self.aEnd) = (plan, info.isDetailed, aEnd) }
+        if let plan, info.tail != nil, info.intro != nil { (kept, grade, self.aEnd) = (plan, info.grade, aEnd) }
         return plan
     }
 

@@ -7,8 +7,9 @@ import Foundation
 
 /// Who measured, and how.
 public enum Measured {
-    /// Raise these when the analyzers (`BeatAnalyzer`, `SilenceAnalyzer`) find something else in the same song, on both apps
-    /// together: a measurement of another version isn't used, and an older one is replaced.
+    /// Raise these when a measurement can't be used beside one of the version before, on both apps together: one of another
+    /// version isn't used, and an older one is replaced. A beat that only comes out better raises `BeatAnalyzer.version`
+    /// instead (`BeatsRecord.analyzer`): old and new apps keep using each other's.
     /// Beats 2 (2026-12-14): the analyzer with bass, notes and surer bars.
     public static let beatsVersion = 2
     public static let silenceVersion = 1
@@ -111,14 +112,17 @@ public struct BeatsRecord: Codable, Sendable, Hashable {
     public var tail: GridRecord?
     public var lead: Double?
     public var length: Double?
+    /// `FlowInfo.analyzer`: a newer one replaces an older one.
+    public var analyzer: Int?
 
-    public init(by: String, intro: GridRecord?, tail: GridRecord?, lead: Double, length: Double?) {
+    public init(by: String, intro: GridRecord?, tail: GridRecord?, lead: Double, length: Double?, analyzer: Int? = nil) {
         v = Measured.beatsVersion
         self.by = by
         self.intro = intro
         self.tail = tail
         self.lead = Measured.short(lead, 4)
         self.length = length.map { Measured.short($0, 3) }
+        self.analyzer = analyzer
     }
 
     public init(from decoder: any Decoder) throws {
@@ -129,6 +133,7 @@ public struct BeatsRecord: Codable, Sendable, Hashable {
         tail = try container.decodeIfPresent(GridRecord.self, forKey: .tail)
         lead = container.sharedNumber(forKey: .lead)
         length = container.sharedNumber(forKey: .length)
+        analyzer = container.sharedNumber(forKey: .analyzer).flatMap { $0 >= 0 && $0 < 1000 ? Int($0) : nil }
     }
 
     /// False: another version of the analyzer, or a beat that can't be one.
@@ -165,15 +170,18 @@ public struct BeatOffsets: Sendable, Hashable {
     /// - Parameter pairs: the same songs, measured by the other app and by this one.
     public static func between(_ pairs: [(other: BeatsRecord, own: BeatsRecord)]) -> BeatOffsets {
         let all = pairs.filter { $0.other.v == Measured.beatsVersion && $0.own.v == Measured.beatsVersion }
-        return BeatOffsets(intro: agreed(all.compactMap { apart($0.other.intro, $0.own.intro) }), tail: agreed(all.compactMap { apart($0.other.tail, $0.own.tail) }))
+        return BeatOffsets(intro: agreed(all.compactMap { apart($0.other.intro, $0.own.intro, alike: $0.other.analyzer == $0.own.analyzer) }),
+                           tail: agreed(all.compactMap { apart($0.other.tail, $0.own.tail, alike: $0.other.analyzer == $0.own.analyzer) }))
     }
 
     /// How far the beats are apart, at most half a beat. Nil when they can't be compared: no clear beat, or another tempo
-    /// was found.
-    private static func apart(_ other: GridRecord?, _ own: GridRecord?) -> Double? {
+    /// was found. Measured by two versions (not `alike`), one may be on the half beat: that isn't the decoder's doing, so it
+    /// doesn't count.
+    private static func apart(_ other: GridRecord?, _ own: GridRecord?, alike: Bool) -> Double? {
         guard let other, let own, other.isTrusted, own.isTrusted, let a = other.values, let b = own.values, abs(a.bpm - b.bpm) <= b.bpm * 0.001 else { return nil }
         let apart = a.firstBeat - b.firstBeat
-        return apart - (apart / b.period).rounded() * b.period
+        let step = alike ? b.period : b.period / 2
+        return apart - (apart / step).rounded() * step
     }
 
     private static func agreed(_ apart: [Double]) -> Double? {
@@ -306,12 +314,13 @@ public final class MeasurementSharing: @unchecked Sendable {
     }
 
     /// This device measured the song, or plays it and measured it before (outside a Private Session then: what is written
-    /// now is what the listener plays now). Only what no device has yet is shared.
+    /// now is what the listener plays now). Only what no device has yet is shared, or has from an older analyzer.
     @MainActor
     public func share(_ id: String, beats measured: BeatsRecord?, silence: SilenceRecord?) {
         // One of the version before isn't worth sharing: the others measure better themselves.
         if let measured, measured.v == Measured.beatsVersion {
-            if let record = beats[id], record.v >= Measured.beatsVersion {
+            if let record = beats[id], record.v >= Measured.beatsVersion,
+               !(record.v == Measured.beatsVersion && (measured.analyzer ?? 0) > (record.analyzer ?? 0)) {
                 lock.withLock { if compare(id, record, measured) { ready = [:] } }
             } else {
                 beats.set(measured, for: id)

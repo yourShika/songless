@@ -390,7 +390,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
             (_standby, _standbyReady) = (track, true);
             Lasts(deck);
             CueStandby();
-            MeasureForFlow(track, NextAudioOf(track));
+            MeasureForFlow(track, NextAudioOf(track), isOpen: true);
         }
         catch (Exception e)
         {

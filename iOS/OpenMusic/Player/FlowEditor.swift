@@ -98,12 +98,12 @@ final class FlowLab {
         // What a row measured counts for a transition only where the same copy will play.
         let isSame = !detailed || model.playingCopy(track, exact: true) == model.playingCopy(track, exact: false)
         var known = isSame ? info(track) : nil
-        if let known, !detailed || known.isDetailed { return .measured(known) }
+        if let known, !detailed || known.isCurrent { return .measured(known) }
         let playable = await model.flowPlayable(track, exact: detailed)
         if detailed { audio[track.id] = playable.map { FlowAnalyzer.key(for: $0.track) } }
         if !isSame, let playable {
             known = FlowAnalyzer.shared.cached(playable.track)
-            if let known, known.isDetailed { return .measured(known) }
+            if let known, known.isCurrent { return .measured(known) }
         }
         guard let found = playable, let stream = await Self.backgroundStream(found) else { return known.map { .measured($0) } ?? .notLoaded }
         if FlowAnalyzer.canMeasure(stream) {

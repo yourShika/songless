@@ -53,15 +53,15 @@ public final class FlowAnalyzer: @unchecked Sendable {
         return DownloadStore.shared.audioID(of: track) ?? track.id
     }
 
-    /// What is known of the song: the one with bass, notes and bars when there is one (its own first).
+    /// What is known of the song: the better one of this device's and the others' (its own first).
     public func cached(_ track: Track, stream: PlayableStream? = nil) -> FlowInfo? { cached(id: Self.key(for: track, stream: stream)) }
 
     private func cached(id: String) -> FlowInfo? {
         let (own, hooks) = lock.withLock { (results[id], self.hooks) }
-        if let own, own.isDetailed { return own }
+        if let own, own.isCurrent { return own }
         let other = hooks?.others(id)
         guard let own else { return other }
-        return other?.isDetailed == true ? other : own
+        return (other?.grade ?? 0) > own.grade ? other : own
     }
 
     /// What is known by the id of the audio (`key(for:)`), also from another device, for lists.
@@ -101,19 +101,19 @@ public final class FlowAnalyzer: @unchecked Sendable {
     /// Whether the song can be measured at all (a file, or a stream with pieces to fetch).
     public static func canMeasure(_ stream: PlayableStream) -> Bool { stream.url.isFileURL || stream.silenceSource != nil }
 
-    /// `detailed`: for a transition, a measurement from before bass, notes and bars were measured is made again (lists
-    /// are content with it: their songs would all be fetched again). What is known is kept if that fails.
+    /// `detailed`: for a transition, a measurement by an older version (`FlowInfo.isCurrent`) is made again (lists are
+    /// content with it: their songs would all be fetched again). What is known is kept if that fails.
     /// `loudness`: one measured here before its loudness was is made again (Sound Check for a song whose service doesn't
     /// say how loud it is).
     public func info(for track: Track, stream: PlayableStream, detailed: Bool = false, loudness: Bool = false) async -> FlowInfo? {
         let key = Self.key(for: track, stream: stream)
         let known = cached(id: key)
-        if let known, !detailed || known.isDetailed, !loudness || own(key)?.loudness != nil { return known }
+        if let known, !detailed || known.isCurrent, !loudness || own(key)?.loudness != nil { return known }
         let length = stream.duration ?? track.duration
         let title = track.title
         // `withLock`: plain lock()/unlock() aren't allowed in async code.
         let found: (hit: FlowInfo?, task: Task<(info: FlowInfo?, reached: Bool), Never>?) = lock.withLock {
-            if let hit = results[key], !detailed || hit.isDetailed, !loudness || hit.loudness != nil { return (hit, nil) }
+            if let hit = results[key], !detailed || hit.isCurrent, !loudness || hit.loudness != nil { return (hit, nil) }
             if let existing = running[key] { return (nil, existing) }
             if let at = failed[key], !unreached.contains(key), Date().timeIntervalSince(at) < Self.failedFor { return (nil, nil) }
             let task = Task.detached(priority: .utility) { () -> (info: FlowInfo?, reached: Bool) in
@@ -180,7 +180,7 @@ public final class FlowAnalyzer: @unchecked Sendable {
         let intro = BeatAnalyzer.analyze(Array(samples[0..<introCount]), sampleRate: rate)
         let tailStart = length - Double(tailCount) / rate
         let tail = BeatAnalyzer.analyze(Array(samples[(samples.count - tailCount)...]), sampleRate: rate, startTime: tailStart)
-        return FlowInfo(intro: intro, tail: tail, lead: lead(samples), length: length, loudness: loudnessOf([samples]))
+        return FlowInfo(intro: intro, tail: tail, lead: lead(samples), length: length, loudness: loudnessOf([samples]), analyzer: BeatAnalyzer.version)
     }
 
     /// The pieces' loudness together (`LoudnessMeter` at `rate`, mono). What lies above half the rate isn't in them, so
@@ -211,7 +211,8 @@ public final class FlowAnalyzer: @unchecked Sendable {
             // A short song: the intro piece is all of it.
             tail = intro
         }
-        return FlowInfo(intro: intro, tail: tail, lead: lead(introSamples), length: length, loudness: loudnessOf([introSamples, tailSamples]))
+        return FlowInfo(intro: intro, tail: tail, lead: lead(introSamples), length: length, loudness: loudnessOf([introSamples, tailSamples]),
+                        analyzer: BeatAnalyzer.version)
     }
 
     /// Seconds before the first sample above −45 dBFS.

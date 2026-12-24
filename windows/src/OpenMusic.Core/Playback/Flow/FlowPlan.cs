@@ -132,11 +132,21 @@ public sealed record FlowInfo
     /// <summary>How loud the measured pieces are, dB above −14 LUFS as the services say it (<see cref="LoudnessMeter"/>):
     /// Sound Check for songs whose service doesn't say (SoundCloud). Null: measured before it was (2026-12-16).</summary>
     [JsonPropertyName("loudness")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public double? Loudness { get; init; }
+    /// <summary>Which analyzer measured it (<see cref="BeatAnalyzer.Version"/>). Null: one before 3 (2026-12-24).</summary>
+    [JsonPropertyName("analyzer")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? Analyzer { get; init; }
     /// <summary>When someone sings, as far as the song's lyrics say so (the player adds it). Null: not known.</summary>
     [JsonIgnore] public IReadOnlyList<SungLine>? Sung { get; init; }
 
     /// <summary>Measured with bass, notes and bars (since 2026-12-14): an older one still works, with less to go by.</summary>
     [JsonIgnore] public bool IsDetailed => (Intro is null || Intro.Bands is not null) && (Tail is null || Tail.Bands is not null);
+
+    /// <summary>As this version would measure it. An older one is used until the song is measured again, which happens when
+    /// its audio is open anyway (<see cref="FlowAnalyzer.Wants"/>). A song without a clear beat has nothing to gain.</summary>
+    [JsonIgnore]
+    public bool IsCurrent => IsDetailed && (Analyzer >= BeatAnalyzer.Version || Intro?.IsTrusted != true && Tail?.IsTrusted != true);
+
+    /// <summary>How good it is, to pick between two: roughly measured, detailed, or as this version would.</summary>
+    [JsonIgnore] internal int Grade => IsCurrent ? 2 : IsDetailed ? 1 : 0;
 
     /// <summary>The tempo to show for the song: its start's, and its end's when that differs by a beat a minute or
     /// more (trusted beats only; null without any).</summary>

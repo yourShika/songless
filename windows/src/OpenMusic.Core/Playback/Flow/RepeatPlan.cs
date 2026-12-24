@@ -5,7 +5,7 @@ namespace OpenMusic.Core;
 /// <summary>
 /// Repeat One: the transition a song goes into itself with is planned once, and played the same each time round. Planned
 /// again when the listener changes something it rests on (the transition, Flow's version or settings, the tempo, where the
-/// song starts or ends), and once when the song was only roughly measured the first time. One for each player; the next
+/// song starts or ends), and once when the song has been measured better since. One for each player; the next
 /// song clears it.
 /// </summary>
 public sealed class RepeatPlan
@@ -17,7 +17,7 @@ public sealed class RepeatPlan
 
     private Basis? _basis;
     private FlowPlan? _plan;
-    private bool _isDetailed;
+    private int _grade;
     private double _aEnd;
 
     /// <summary>The plan for this round: the kept one, else what <paramref name="make"/> plans, kept if it is a good one.</summary>
@@ -27,10 +27,10 @@ public sealed class RepeatPlan
     {
         if (basis != _basis) (_basis, _plan) = (basis, null);
         if (!isFirstTry) return make();
-        if (_plan is { } kept && Math.Abs(aEnd - _aEnd) < 0.5 && kept.OutEnd <= aEnd + 0.01 && (_isDetailed || !info.IsDetailed)) return kept;
+        if (_plan is { } kept && Math.Abs(aEnd - _aEnd) < 0.5 && kept.OutEnd <= aEnd + 0.01 && _grade >= info.Grade) return kept;
         var plan = make();
         // Not measured yet: something else may be better in a moment.
-        if (plan is not null && info.Tail is not null && info.Intro is not null) (_plan, _isDetailed, _aEnd) = (plan, info.IsDetailed, aEnd);
+        if (plan is not null && info.Tail is not null && info.Intro is not null) (_plan, _grade, _aEnd) = (plan, info.Grade, aEnd);
         return plan;
     }
 

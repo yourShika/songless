@@ -107,9 +107,10 @@ public sealed partial class ExoEngine
         return choice;
     }
 
-    private void MeasureForFlow(Track track, string audioId)
+    /// <param name="isOpen">A player has its audio open (<see cref="FlowAnalyzer.Wants"/>).</param>
+    private void MeasureForFlow(Track track, string audioId, bool isOpen)
     {
-        if (Beats is not { } beats || FlowWanted?.Invoke() != true || beats.Cached(audioId) is { IsDetailed: true } || beats.IsMeasuring(audioId) || beats.HasFailed(track, audioId)) return;
+        if (Beats is not { } beats || FlowWanted?.Invoke() != true || !beats.Wants(track, audioId, isOpen)) return;
         _ = beats.InfoAsync(track, detailed: true, audioId: audioId);
     }
 
@@ -120,8 +121,8 @@ public sealed partial class ExoEngine
     {
         if (_flowRun is not null) return;
         PlanFor(current, next);
-        MeasureForFlow(current, AudioOf(current));
-        MeasureForFlow(next, NextAudioOf(next));
+        MeasureForFlow(current, AudioOf(current), isOpen: true);
+        MeasureForFlow(next, NextAudioOf(next), StandbyIs(next));
         var now = CurrentTime;
         var rate = RateOf(current);
         var made = PlanFromHere(current, next, choice, end, now);

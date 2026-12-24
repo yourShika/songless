@@ -217,10 +217,10 @@ public sealed partial class MediaPlaybackEngine
     }
 
     /// <summary>Measures the song for Flow in the background (once; cached by the analyzer), when Flow is wanted.</summary>
-    private void MeasureForFlow(Track track, string audioId)
+    /// <param name="isOpen">A player has its audio open (<see cref="FlowAnalyzer.Wants"/>).</param>
+    private void MeasureForFlow(Track track, string audioId, bool isOpen)
     {
-        if (FlowAnalyzer is not { } analyzer || FlowWanted?.Invoke() != true) return;
-        if (analyzer.Cached(audioId) is { IsDetailed: true } || analyzer.IsMeasuring(audioId) || analyzer.HasFailed(track, audioId)) return;
+        if (FlowAnalyzer is not { } analyzer || FlowWanted?.Invoke() != true || !analyzer.Wants(track, audioId, isOpen)) return;
         // The next tick plans with it (plans are made on every tick).
         _ = analyzer.InfoAsync(track, detailed: true, audioId: audioId);
     }
@@ -239,8 +239,8 @@ public sealed partial class MediaPlaybackEngine
             return;
         }
         PlanFor(current, next);
-        MeasureForFlow(current, AudioOf(current));
-        MeasureForFlow(next, NextAudioOf(next));
+        MeasureForFlow(current, AudioOf(current), isOpen: true);
+        MeasureForFlow(next, NextAudioOf(next), _standby is { Ready: true } open && open.TrackId == next.Id);
         var now = CurrentTime;
         var aEnd = duration;
         var rate = PlayingRate(current);

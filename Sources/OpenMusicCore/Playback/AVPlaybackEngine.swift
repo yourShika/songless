@@ -1454,7 +1454,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
                 }
             }
             if let slot, slot.item === item { slot.fxPending = false }
-            guard !Task.isCancelled, slot?.flowInfo?.isDetailed != true, FlowAnalyzer.canMeasure(stream) else { return }
+            guard !Task.isCancelled, slot?.flowInfo?.isCurrent != true, FlowAnalyzer.canMeasure(stream) else { return }
             let info = await FlowAnalyzer.shared.info(for: track, stream: stream, detailed: true)
             guard !Task.isCancelled, let slot, slot.item === item else { return }
             slot.flowInfo = info
@@ -1478,7 +1478,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         let audio = FlowAnalyzer.key(for: track, stream: stream)
         guard Self.flowWanted, flowMeasuringNext != audio, let a = active.track,
               Self.transition(Self.flowID(a), Self.flowID(track)) != nil,
-              FlowAnalyzer.shared.cached(track, stream: stream)?.isDetailed != true, !FlowAnalyzer.shared.hasFailed(track, stream: stream),
+              FlowAnalyzer.shared.cached(track, stream: stream)?.isCurrent != true, !FlowAnalyzer.shared.hasFailed(track, stream: stream),
               FlowAnalyzer.canMeasure(stream) else { return }
         flowMeasuringNext = audio
         diag("flow", "measuring the next song ahead: \(track.title)")
