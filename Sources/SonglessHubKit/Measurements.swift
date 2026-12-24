@@ -1,4 +1,5 @@
 import Foundation
+import enum SonglessLogic.BeatAnalyzer
 
 // What one device measured in a song (Flow's beats, Skip Silence's silence), as the hub carries it for the others
 // (hub/PROTOCOL.md 7a, collections `beats` and `silence`). No audio here: the app turns its own measurements into these.
@@ -10,7 +11,7 @@ public enum Measured {
     /// Raise these when the analyzers (`BeatAnalyzer`, `SilenceAnalyzer`) find something else in the same song, on both apps
     /// together: a measurement of another version isn't used, and an older one is replaced.
     /// Beats 2 (2026-12-14): the analyzer with bass, notes and surer bars.
-    public static let beatsVersion = 2
+    public static let beatsVersion = BeatAnalyzer.version
     public static let silenceVersion = 1
     public static let iPhone = "ios"
     public static let windows = "windows"

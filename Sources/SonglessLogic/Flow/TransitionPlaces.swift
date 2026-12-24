@@ -254,11 +254,14 @@ public struct PlaceWatch {
         return fitted
     }
 
-    /// A start at the place was called off, or the next song wasn't there: it counts as passed from `now` on.
-    public mutating func pass(_ now: TimeInterval) {
-        guard holds.out != nil, passedAt == nil else { return }
+    /// A start at the place was called off, or the next song wasn't there: it counts as passed from `now` on. False: none held,
+    /// it was Flow's own transition.
+    @discardableResult
+    public mutating func pass(_ now: TimeInterval) -> Bool {
+        guard holds.out != nil, passedAt == nil else { return false }
         passedAt = now
         passed?()
+        return true
     }
 
     /// The songs start where they did and this one ends where it did, but for the half second an end moves by when the length

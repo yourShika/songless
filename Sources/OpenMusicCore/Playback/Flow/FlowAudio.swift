@@ -26,6 +26,8 @@ public final class FlowAnalyzer: @unchecked Sendable {
     private var unreached: Set<String> = []
     private let file: URL?
     private var saveScheduled = false
+    /// What was measured around places chosen in the middle of a song.
+    let stretches: FlowStretches
     private var hooks: MeasurementHooks<FlowInfo>?
 
     /// Other devices' measurements count where this one has none, and get this one's.
@@ -35,6 +37,7 @@ public final class FlowAnalyzer: @unchecked Sendable {
 
     init(file: URL? = FlowAnalyzer.defaultURL) {
         self.file = file
+        stretches = FlowStretches(file: file?.deletingLastPathComponent().appendingPathComponent("flow-places.json"), version: BeatAnalyzer.version)
         if let file, let data = try? Data(contentsOf: file), let saved = try? JSONDecoder().decode([String: FlowInfo].self, from: data) {
             results = saved
         }
@@ -153,6 +156,38 @@ public final class FlowAnalyzer: @unchecked Sendable {
         return info ?? known
     }
 
+    // MARK: Around a chosen place
+
+    /// What is known around a place chosen in a song (`FlowStretches.at`). Nothing is measured by asking. `info`: as measured.
+    public func at(_ info: FlowInfo, audioID: String, place: TimeInterval?, leaving: Bool, length: TimeInterval?, stream: PlayableStream? = nil) -> FlowPlace {
+        stretches.at(info, audioID: audioID, place: place, leaving: leaving, length: length, link: stream?.url)
+    }
+
+    public func isMeasuringStretch(_ audioID: String, start: TimeInterval) -> Bool { stretches.isMeasuring(audioID, start: start) }
+
+
+    /// Measures the piece of a song that begins at `start` (`FlowPlace.stretch`), from the file or the link there is already:
+    /// nothing is looked up for it, and only that piece is fetched.
+    @discardableResult
+    public func stretch(_ audioID: String, stream: PlayableStream, start: TimeInterval) async -> BeatGrid? {
+        await stretches.stretch(audioID, link: stream.url, expiresAt: stream.expiresAt, start: start) {
+            // Where the song ends in a file that holds it several times.
+            let pass = LoopedUploads.shared.pass(of: audioID).flatMap { $0 > start ? $0 : nil }
+            let end = min(start + TransitionPlaces.stretch, pass ?? .infinity)
+            guard let samples = try await Self.decode(stream, from: start, to: end) else { return nil }
+            return FlowStretches.Piece(grid: BeatAnalyzer.analyze(samples, sampleRate: Self.rate, startTime: start),
+                                       wave: FlowWaveform.make(samples[...], rate: Self.rate, start: start))
+        }
+    }
+
+    /// The song from `from` to `to` (s), the first sample exactly there. Nil: it can't be read that way.
+    static func decode(_ stream: PlayableStream, from: TimeInterval, to: TimeInterval) async throws -> [Float]? {
+        if stream.url.isFileURL { return try await decode(stream.url, from: from, to: to) }
+        guard let source = stream.silenceSource else { return nil }
+        let piece = try await StreamPieces.fetch(source, from: max(0, from - warmUp), to: to)
+        return try await withFile(piece.data) { try await decode($0, from: from, to: to, begins: piece.start) }
+    }
+
     private func scheduleSave() {
         guard let file else { return }
         let first: Bool = lock.withLock {
@@ -193,19 +228,12 @@ public final class FlowAnalyzer: @unchecked Sendable {
 
     static func measure(_ source: SilenceSource, length: TimeInterval?) async throws -> FlowInfo? {
         let pieces = try await StreamPieces.fetch(source, intro: introPiece, tail: tailPiece)
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("flow-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let introFile = folder.appendingPathComponent("intro.mp4")
-        try pieces.intro.write(to: introFile)
-        let introSamples = try await decode(introFile)
+        let introSamples = try await decode(pieces.intro)
         let intro = BeatAnalyzer.analyze(introSamples, sampleRate: rate)
         var tail: BeatGrid?
         var tailSamples: [Float] = []
         if let data = pieces.tail, let start = pieces.tailStart {
-            let tailFile = folder.appendingPathComponent("tail.mp4")
-            try data.write(to: tailFile)
-            tailSamples = try await decode(tailFile)
+            tailSamples = try await decode(data)
             tail = BeatAnalyzer.analyze(tailSamples, sampleRate: rate, startTime: start)
         } else if length ?? 0 <= introPiece + 1 {
             // A short song: the intro piece is all of it.
@@ -220,9 +248,48 @@ public final class FlowAnalyzer: @unchecked Sendable {
         return Double(x.firstIndex { abs($0) > limit } ?? 0) / rate
     }
 
+    /// A fetched piece, which AVFoundation reads from a file.
+    private static func withFile<T>(_ data: Data, _ read: (URL) async throws -> T) async throws -> T {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("flow-\(UUID().uuidString).mp4")
+        defer { try? FileManager.default.removeItem(at: file) }
+        try data.write(to: file)
+        return try await read(file)
+    }
+
+    static func decode(_ data: Data) async throws -> [Float] { try await withFile(data) { try await decode($0) } }
+
     /// The file as mono float samples at `rate`.
     static func decode(_ url: URL) async throws -> [Float] {
-        let asset = AVURLAsset(url: url)
+        var samples: [Float] = []
+        samples.reserveCapacity(Int(rate * 70))
+        try await read(AVURLAsset(url: url), nil) { next, _ in
+            samples.append(contentsOf: next)
+            return true
+        }
+        return samples
+    }
+
+    /// Decoded before a piece and left out (s): a decoder begins in the middle of a song without what came before.
+    private static let warmUp = 0.25
+
+    /// A piece of the file as mono float samples at `rate`, the first one exactly at `from`. `begins`: where in the song the file
+    /// begins; `from` and `to` are the song's.
+    static func decode(_ url: URL, from: TimeInterval, to: TimeInterval, begins: TimeInterval = 0) async throws -> [Float] {
+        var piece = SoundPiece(from: from, to: to, rate: rate)
+        let start = max(0, from - begins - warmUp)
+        // (an MP3's places are guessed otherwise)
+        let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+        let range = CMTimeRange(start: CMTime(seconds: start, preferredTimescale: 48_000), end: CMTime(seconds: max(start, to - begins), preferredTimescale: 48_000))
+        try await read(asset, range) { next, at in
+            piece.add(next, at: begins + at)
+            return !piece.isFull
+        }
+        return piece.samples
+    }
+
+    /// Reads mono float samples at `rate`, all or a range of the file, until `next` returns false: the samples, and where the
+    /// first of them is in the file (s).
+    private static func read(_ asset: AVURLAsset, _ range: CMTimeRange?, _ next: ([Float], TimeInterval) -> Bool) async throws {
         guard let track = try await asset.loadTracks(withMediaType: .audio).first else { throw FragmentedMP4.Failure("no audio track") }
         let reader = try AVAssetReader(asset: asset)
         let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
@@ -237,24 +304,25 @@ public final class FlowAnalyzer: @unchecked Sendable {
         output.alwaysCopiesSampleData = false
         guard reader.canAdd(output) else { throw FragmentedMP4.Failure("can't read audio") }
         reader.add(output)
+        if let range { reader.timeRange = range }
         guard reader.startReading() else { throw reader.error ?? FragmentedMP4.Failure("can't read audio") }
-        var samples: [Float] = []
-        samples.reserveCapacity(Int(rate * 70))
         while let buffer = output.copyNextSampleBuffer() {
             try Task.checkCancellation()
             guard let block = CMSampleBufferGetDataBuffer(buffer) else { continue }
             let count = CMBlockBufferGetDataLength(block) / MemoryLayout<Float>.size
             guard count > 0 else { continue }
-            let start = samples.count
-            samples.append(contentsOf: repeatElement(0, count: count))
+            var samples = [Float](repeating: 0, count: count)
             let status = samples.withUnsafeMutableBytes { raw in
-                CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: count * MemoryLayout<Float>.size,
-                                           destination: raw.baseAddress! + start * MemoryLayout<Float>.size)
+                CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: count * MemoryLayout<Float>.size, destination: raw.baseAddress!)
             }
-            if status != kCMBlockBufferNoErr { samples.removeLast(count) }
+            guard status == kCMBlockBufferNoErr else { continue }
+            let at = CMSampleBufferGetPresentationTimeStamp(buffer).seconds
+            if !next(samples, at.isFinite ? at : range?.start.seconds ?? 0) {
+                reader.cancelReading()
+                return
+            }
         }
         if reader.status == .failed { throw reader.error ?? FragmentedMP4.Failure("decoding failed") }
-        return samples
     }
 }
 
