@@ -524,14 +524,16 @@ public sealed partial class ShellPage : Page
         _choosesVersion = true;
         try
         {
-            var menu = await Controls.VersionMenu.MakeAsync(song, App.Services.StandInChoices.Choice(SongKey.Of(song))?.Id, copy => App.Services.ChooseCopy(copy, song));
-            if (from is { IsLoaded: true }) menu.ShowAt(from);
-            else
-                menu.ShowAt(this, new Microsoft.UI.Xaml.Controls.Primitives.FlyoutShowOptions
-                {
-                    Position = _toastAt,
-                    Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.Top,
-                });
+            await Controls.VersionMenu.ShowAsync(song, App.Services.StandInChoices.Choice(SongKey.Of(song))?.Id, copy => App.Services.ChooseCopy(copy, song), menu =>
+            {
+                if (from is { IsLoaded: true }) menu.ShowAt(from);
+                else
+                    menu.ShowAt(this, new Microsoft.UI.Xaml.Controls.Primitives.FlyoutShowOptions
+                    {
+                        Position = _toastAt,
+                        Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.Top,
+                    });
+            });
         }
         finally
         {

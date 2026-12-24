@@ -1,5 +1,6 @@
 using OpenMusic.Core;
 using OpenMusic.Core.Library;
+using OpenMusic.Core.Support;
 
 namespace Songless.Mobile.Views;
 
@@ -24,7 +25,7 @@ public static partial class Menus
         }
         catch (Exception e) when (e is ProviderException or HttpRequestException or TaskCanceledException)
         {
-            lines.Add(new(AppModel.Describe(e), IsHeader: true));
+            lines.Add(new(NetworkErrors.Is(e) ? AppModel.Describe(e) : L.F("%@ didn't answer.", ProviderId.YouTubeMusic.DisplayName()), IsHeader: true));
         }
         return lines;
     }

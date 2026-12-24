@@ -253,7 +253,7 @@ public sealed partial class QueueView : Panel
             _row = new RowPress
             {
                 OnTap = () => queue._model.Jump(entry.Uid), OnHold = from => Menus.Show(from, MediaItem.Of(entry.Track), () => queue.Remove(entry, at), "Remove from Queue", dark: true,
-                    more: [queue._player.IsPassedOver(entry.Uid) ? Menus.Versions(entry.Track) : null, Menus.Transition(entry.Track)]),
+                    second: queue._player.IsPassedOver(entry.Uid) ? Menus.Versions(entry.Track) : null, more: [Menus.Transition(entry.Track)]),
                 Child = Ui.Row(12, art, words, handle).Pad(24, 0, 12, 0),
             }.Named(entry.Track.DisplayTitle);
             Children.Add(_bin);

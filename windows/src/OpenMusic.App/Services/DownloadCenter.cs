@@ -361,7 +361,7 @@ public sealed partial class DownloadCenter
             }
             catch (Exception e) when (e is not OperationCanceledException && target.Provider == ProviderId.YouTubeMusic)
             {
-                // Age-restricted or removed on YouTube: the SoundCloud copy is saved (Play from SoundCloud Instead).
+                // Age-restricted or removed on YouTube: the SoundCloud copy is saved (YouTube Music, Then SoundCloud).
                 Track? copy = null;
                 try { copy = await _services.SoundCloudCopyAsync(target, e, forDownload: true); }
                 catch (Exception unasked) when (unasked is ProviderException or HttpRequestException or OperationCanceledException) { isSure = false; }

@@ -16,6 +16,14 @@ public sealed partial class SettingsPage
     /// <summary>What follows the page's name to open Playback at When a Song Can't Play.</summary>
     private const string CantPlaySection = "playback#cant-play";
 
+    /// <summary>What the search finds there, in English; the last ones are what these were called before.</summary>
+    private static readonly string[] CantPlayParts =
+    [
+        "When a Song Can't Play", "Spotify Songs", "SoundCloud Songs", "YouTube Music Songs", "Keep Played Songs",
+        "Spotify, Then YouTube Music", "Spotify Only", "Always YouTube Music", "SoundCloud, Then YouTube Music", "SoundCloud Only", "YouTube Music, Then SoundCloud", "YouTube Music Only",
+        "Spotify Connect, Then YouTube Music", "Spotify Connect Only", "SoundCloud Previews", "Play from SoundCloud Instead", "Always Play from YouTube Music", "SoundCloud: Always Play from YouTube Music",
+    ];
+
     private void BuildSources()
     {
         var values = S.Settings.Values;

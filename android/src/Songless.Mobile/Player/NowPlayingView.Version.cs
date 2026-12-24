@@ -19,7 +19,7 @@ public sealed partial class NowPlayingView
         {
             Shrink = 0.94, MinHeight = 44, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left,
             Child = Ui.Rounded(Ui.Row(3, text, Ui.Icon("chevron.down", 9, Look.White(0.85))), Look.White(0.16), 10, new Thickness(8, 3)).Center(),
-            OnTap = () => { if (_player.Current is { } t) _ = VersionMenuAsync(press!, t); },
+            OnTap = () => { if (_player.Current is { } t) _ = Menus.ShowAsync(press!, Menus.VersionsAsync(t), dark: true); },
         };
         press.OnPlayer(() =>
         {
@@ -31,11 +31,5 @@ public sealed partial class NowPlayingView
             press.Named(L.F("Version: %@", label));
         }, nameof(PlayerController.Current));
         return press;
-    }
-
-    private async Task VersionMenuAsync(Control from, Track playing)
-    {
-        var lines = await Menus.VersionsAsync(playing);
-        if (_player.Current?.Id == playing.Id) Menus.Show(from, lines, dark: true);
     }
 }

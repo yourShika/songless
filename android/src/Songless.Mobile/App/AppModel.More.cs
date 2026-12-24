@@ -26,7 +26,7 @@ public sealed partial class AppModel
         _privateEnd.Start();
     }
 
-    // MARK: Play from SoundCloud Instead (SoundCloudFallback.swift)
+    // MARK: A SoundCloud copy for YouTube Music songs (SoundCloudFallback.swift)
 
     private SoundCloudStandIn.Memory? _standIns;
     private SoundCloudStandIn.Memory SoundCloudStandIns =>

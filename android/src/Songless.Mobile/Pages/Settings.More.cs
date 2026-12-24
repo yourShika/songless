@@ -16,24 +16,51 @@ public sealed partial class SettingsSheet
     /// <summary>A row with its value on the right; a tap opens the choices as a menu.</summary>
     private sealed class ValueRow : Panel
     {
-        private readonly TextBlock _value = Ui.Text("", Style.Body, Look.Secondary);
+        private readonly string _title;
         private readonly Func<string> _read;
+        private readonly bool _below;
+        private readonly RowPress _row;
+        private TextBlock? _value;
+        private bool _isBelow;
 
-        /// <param name="below">The value stands under the title: it is too long for a place beside it.</param>
+        /// <param name="below">The value always stands under the title, not only when there is no room beside it.</param>
         public ValueRow(string title, Func<string> value, Func<IReadOnlyList<MenuLine>> lines, bool below = false)
         {
-            _read = value;
-            if (below) _value = Ui.Text("", Style.Subheadline, Look.Secondary);
-            var chevron = Ui.Icon("chevron.up.chevron.down", 14, Look.Tertiary);
-            Children.Add(new RowPress
-            {
-                Height = below ? 64 : 54, Child = (below ? Ui.Row(12, Ui.Column(1, Ui.Text(title), _value).Grow(), chevron) : Ui.Row(12, Ui.Text(title).Grow(), _value, chevron)).PadX(16),
-                OnTap = () => Menus.Show(this, [.. lines().Select(l => l.Act is { } act ? l with { Act = () => { act(); Read(); } } : l)]),
-            }.Named(title));
+            (_title, _read, _below) = (title, value, below);
+            Children.Add(_row = new RowPress { OnTap = () => Menus.Show(this, [.. lines().Select(l => l.Act is { } act ? l with { Act = () => { act(); Read(); } } : l)]) });
             Read();
         }
 
-        public void Read() => _value.Text = _read();
+        public void Read()
+        {
+            var value = _read();
+            var below = _below || !FitsBeside(value);
+            if (_value is null || below != _isBelow)
+            {
+                _isBelow = below;
+                _value = Ui.Text("", below ? Style.Subheadline : Style.Body, Look.Secondary);
+                var chevron = Ui.Icon("chevron.up.chevron.down", 14, Look.Tertiary);
+                _row.Height = below ? 64 : 54;
+                _row.Child = (below ? Ui.Row(12, Ui.Column(1, Ui.Text(_title), _value).Grow(), chevron) : Ui.Row(12, Ui.Text(_title).Grow(), _value, chevron)).PadX(16);
+            }
+            _value.Text = value;
+            _row.Named($"{_title}, {value}");
+        }
+
+        /// <summary>Large text or a long name: then the title isn't cut off for the value.</summary>
+        private bool FitsBeside(string value)
+        {
+            // The screen less the card's edges, the row's, the arrows and what is between them.
+            var room = (Shell.Current?.Bounds.Width ?? 0) - 32 - 32 - 14 - 24;
+            return room <= 0 || Wide(_title) + Wide(value) <= room;
+
+            static double Wide(string text)
+            {
+                var words = Ui.Text(text);
+                words.Measure(Avalonia.Size.Infinity);
+                return words.DesiredSize.Width;
+            }
+        }
     }
 
     private static string Clock(DateTimeOffset at) => at.LocalDateTime.ToString("t", L.Culture);

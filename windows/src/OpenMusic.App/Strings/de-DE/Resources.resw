@@ -4869,7 +4869,7 @@
     <comment>Doesn't play along</comment>
   </data>
   <data name="T_6E9F2B2E" xml:space="preserve">
-    <value>Von Spotify zu spielen braucht Premium und die geöffnete Spotify-App.</value>
+    <value>Damit ein Song über Spotify spielt, brauchst du Premium und die geöffnete Spotify-App.</value>
     <comment>Playing from Spotify needs Premium and the open Spotify app.</comment>
   </data>
   <data name="T_6EA41304" xml:space="preserve">
@@ -5163,6 +5163,10 @@
   <data name="T_76D5A66A" xml:space="preserve">
     <value>Alle Downloads abbrechen?</value>
     <comment>Cancel All Downloads?</comment>
+  </data>
+  <data name="T_76E4FBC3" xml:space="preserve">
+    <value>Nur Spotify Connect</value>
+    <comment>Spotify Connect Only</comment>
   </data>
   <data name="T_76F1121D" xml:space="preserve">
     <value>Die gesungene Zeile leuchtet auf, die anderen werden blasser.</value>
@@ -5711,6 +5715,10 @@
   <data name="T_844DCCA8" xml:space="preserve">
     <value>Überlappung</value>
     <comment>Overlap</comment>
+  </data>
+  <data name="T_8467963A" xml:space="preserve">
+    <value>Spotify Connect, sonst YouTube Music</value>
+    <comment>Spotify Connect, Then YouTube Music</comment>
   </data>
   <data name="T_84807FBA" xml:space="preserve">
     <value>Keine Alben</value>
@@ -8097,7 +8105,7 @@
     <comment>Couldn't load {0}</comment>
   </data>
   <data name="T_BAAFA395" xml:space="preserve">
-    <value>Songless nimmt nur dieselbe Fassung, nie stattdessen einen Remix oder eine 8D-Bearbeitung. Gibt es keine, wird der Song übersprungen und bleibt in der Warteschlange.</value>
+    <value>Songless nimmt nur dieselbe Fassung, keinen Remix und keine 8D-Bearbeitung. Gibt es keine, wird der Song übersprungen und bleibt in der Warteschlange.</value>
     <comment>Songless only takes the same version, never a remix or an 8D edit in its place. If there is none, the song is skipped and stays in the queue.</comment>
   </data>
   <data name="T_BAB31830" xml:space="preserve">

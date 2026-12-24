@@ -48,9 +48,9 @@ public sealed partial class AppModel
     public bool HasStandInChoice(Track song) => Choices.Choice(SongKey.Of(song)) is not null;
 
     /// <summary>The versions of a song that was skipped, in a menu of their own (the note's button).</summary>
-    private static async void ChooseVersion(Track song)
+    private static void ChooseVersion(Track song)
     {
         var dark = Shell.Current.NowPlaying.IsShown;
-        Menus.Show(Shell.Current, await Menus.VersionsAsync(song), Menus.Header(MediaItem.Of(song), dark), dark);
+        _ = Menus.ShowAsync(Shell.Current, Menus.VersionsAsync(song), Menus.Header(MediaItem.Of(song), dark), dark);
     }
 }

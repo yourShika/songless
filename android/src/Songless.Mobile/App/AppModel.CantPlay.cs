@@ -158,7 +158,7 @@ public sealed partial class AppModel
     }
 
     /// <summary>What an entry of the queue that will be skipped says to TalkBack.</summary>
-    internal string WhySkipped(QueueEntry entry) => Player.WhyPassedOver(entry.Uid) is { } why ? WhyNot(entry.Track, why, why.Message, noCopy: true) : "";
+    internal string WhySkipped(QueueEntry entry) => Player.WhyPassedOver(entry.Uid) is { } why ? WhyNot(entry.PlaysFor ?? entry.Track, why, why.Message, noCopy: true) : "";
 
     /// <summary>What keeps Spotify from playing anything now, not this song; null when it is the song.</summary>
     internal static string? SpotifyTrouble(Exception? error) => error is not ProviderException { Kind: ProviderErrorKind.Unplayable, Detail: { } why } ? null : why switch
