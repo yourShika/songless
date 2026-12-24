@@ -1,9 +1,9 @@
 import Foundation
 import OpenMusicCore
 
-/// Why SoundCloud can't play a song on this iPhone at all (not a network hiccup). Remembered a week per track, so the
-/// next play goes straight to the song's YouTube Music copy without asking SoundCloud again.
-public struct SoundCloudUnavailable: LocalizedError, Sendable, Equatable {
+/// Why SoundCloud can't play a song on this iPhone at all (not a network hiccup). Remembered a week per track (a day when it is
+/// gone), so the next play goes straight to the song's YouTube Music copy without asking SoundCloud again.
+public struct SoundCloudUnavailable: LocalizedError, FinalLoadFailure, Sendable, Equatable {
     public enum Reason: String, Sendable {
         /// Only DRM-encrypted streams (label uploads, `cbc-`/`ctr-encrypted-hls`): SoundCloud's own apps hold the keys.
         case protected
@@ -11,6 +11,10 @@ public struct SoundCloudUnavailable: LocalizedError, Sendable, Equatable {
         case blocked
         /// Gone (the track answers 404), or none of its streams answer.
         case missing
+
+        /// A week: labels change their minds, and a song SoundCloud plays again should play from SoundCloud again. Streams that
+        /// don't answer may be there the next day.
+        var lifetime: TimeInterval { self == .missing ? 24 * 3600 : 7 * 24 * 3600 }
     }
 
     public let reason: Reason
@@ -48,17 +52,26 @@ public struct SoundCloudUnavailable: LocalizedError, Sendable, Equatable {
 
     /// Track id → "<reason> <unix time>", in UserDefaults.
     private static let key = "soundcloud.unplayable"
-    /// A week: labels change their minds, and a song SoundCloud plays again should play from SoundCloud again.
-    static let lifetime: TimeInterval = 7 * 24 * 3600
     private static let lock = NSLock()
 
     static func remembered(_ trackID: String, now: Date = Date()) -> SoundCloudUnavailable? {
         lock.lock(); defer { lock.unlock() }
-        guard let entry = (UserDefaults.standard.dictionary(forKey: key) as? [String: String])?[trackID] else { return nil }
+        return (UserDefaults.standard.dictionary(forKey: key) as? [String: String])?[trackID].flatMap { reason(in: $0, now: now) }.map(Self.init)
+    }
+
+    /// The reason in an entry that still counts.
+    private static func reason(in entry: String, now: Date) -> Reason? {
         let parts = entry.split(separator: " ")
         guard parts.count == 2, let reason = Reason(rawValue: String(parts[0])), let time = TimeInterval(parts[1]),
-              now.timeIntervalSince1970 - time < lifetime else { return nil }
-        return SoundCloudUnavailable(reason)
+              now.timeIntervalSince1970 - time < reason.lifetime else { return nil }
+        return reason
+    }
+
+    /// The listener taps the song: SoundCloud is asked again.
+    static func forget(_ trackID: String) {
+        lock.lock(); defer { lock.unlock() }
+        guard var all = UserDefaults.standard.dictionary(forKey: key) as? [String: String], all.removeValue(forKey: trackID) != nil else { return }
+        UserDefaults.standard.set(all, forKey: key)
     }
 
     static func remember(_ reason: Reason, for trackID: String, now: Date = Date()) {
@@ -67,9 +80,7 @@ public struct SoundCloudUnavailable: LocalizedError, Sendable, Equatable {
         all[trackID] = "\(reason.rawValue) \(Int(now.timeIntervalSince1970))"
         if all.count > 500 {
             // Expired ones first; past that the list only grows by songs tried, so dropping any is harmless.
-            all = all.filter { _, entry in
-                entry.split(separator: " ").last.flatMap { TimeInterval($0) }.map { now.timeIntervalSince1970 - $0 < lifetime } ?? false
-            }
+            all = all.filter { self.reason(in: $0.value, now: now) != nil }
             while all.count > 500, let any = all.keys.first { all.removeValue(forKey: any) }
         }
         UserDefaults.standard.set(all, forKey: key)

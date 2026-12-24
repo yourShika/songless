@@ -134,6 +134,8 @@ public actor YouTubeStreamResolver: StreamResolver, DownloadPlanning {
     static let refusedFor: TimeInterval = 30 * 60
     /// The client that worked last; tried first next time.
     private var preferred: String?
+    /// The text under somebody's upload, by video (`checkText`).
+    private var texts: [String: String] = [:]
 
     static let order: [(String, InnerTubeProfile)] = [
         ("VISIONOS", .visionOS),
@@ -183,15 +185,40 @@ public actor YouTubeStreamResolver: StreamResolver, DownloadPlanning {
     }
 
     public func resolveStream(for track: Track) async throws -> PlayableStream {
-        try await resolve(videoId: track.providerID).stream
+        try await resolveStream(for: track, forceRefresh: false)
     }
 
     public func resolveStream(for track: Track, forceRefresh: Bool) async throws -> PlayableStream {
-        try await resolve(videoId: track.providerID, forceRefresh: forceRefresh).stream
+        let stream = try await resolve(videoId: track.providerID, forceRefresh: forceRefresh).stream
+        try await checkText(of: track)
+        return stream
     }
 
     public func downloadPlan(for track: Track) async throws -> DownloadPlan {
-        try await downloadPlan(videoId: track.providerID)
+        let plan = try await downloadPlan(videoId: track.providerID)
+        try await checkText(of: track)
+        return plan
+    }
+
+    /// Somebody's upload that stands in for a song may only say in the text under it that it is another recording ("8D
+    /// Audio"). The player's answer holds that text, so nothing more is asked for. The song has no copy there then, unless the
+    /// listener chose this one.
+    private func checkText(of track: Track) async throws {
+        let videoId = track.providerID
+        guard StandInRules.isUserUpload(track) else { return }
+        for (_, profile) in Self.order {
+            guard let text = await client.recentPlayer(videoId: videoId, profile: profile)?.info.description else { continue }
+            // Its stream is kept longer than the answer.
+            if texts.count >= 200 { texts.removeAll() }
+            texts[videoId] = String(text.prefix(1000))
+            break
+        }
+        guard let song = track.extra["substituteFor"], StandInChoices.choice(for: song)?.providerID != videoId,
+              let text = texts[videoId], StandInRules.isAnother(track, description: text) else { return }
+        diag("youtube", "\(videoId) is another recording, as the text under it says")
+        // Nor from the stream kept for the next launch, when the text isn't known.
+        invalidate(videoId: videoId)
+        throw ProviderError.unplayable(String(localized: "No YouTube Music copy of this song was found.", bundle: .app))
     }
 
     /// The song's direct audio file (itag 140) instead of the HLS rendition, for Reduce Vocals: audio taps don't see
@@ -205,6 +232,12 @@ public actor YouTubeStreamResolver: StreamResolver, DownloadPlanning {
     /// `forceRefresh`: a recovery after the file URL failed (googlevideo can revoke one well before `expiresAt`, an
     /// IP-bound one dies with a network change): the cached one is dropped and the service asked again.
     public func processableStream(for track: Track, forceRefresh: Bool) async throws -> PlayableStream? {
+        guard let stream = await directStream(for: track, forceRefresh: forceRefresh) else { return nil }
+        try await checkText(of: track)
+        return stream
+    }
+
+    private func directStream(for track: Track, forceRefresh: Bool) async -> PlayableStream? {
         let videoId = track.providerID
         if forceRefresh {
             directCache.removeValue(forKey: videoId)
@@ -313,6 +346,12 @@ public actor YouTubeStreamResolver: StreamResolver, DownloadPlanning {
         Task { _ = try? await YouTubeBotCheck.$background.withValue(true) { try await self.resolve(videoId: videoId) } }
     }
 
+    /// The song is asked for again, also when YouTube refused it a while ago.
+    public func forgetRefusal(videoId: String) {
+        refused[videoId] = nil
+        directMisses[videoId] = nil
+    }
+
     public func invalidate(videoId: String) {
         cache.removeValue(forKey: videoId)
         directCache.removeValue(forKey: videoId)
@@ -375,9 +414,11 @@ public actor YouTubeStreamResolver: StreamResolver, DownloadPlanning {
         }
         var failures: [String] = []
         var refusals: Set<YouTubeRefusal> = []
+        var unanswered: (any Error)?, isAnswered = false
         for (name, profile) in clients {
             do {
                 let info = try await client.player(videoId: videoId, profile: profile)
+                isAnswered = true
                 guard info.status == "OK" else {
                     // LOGIN_REQUIRED ("confirm you're not a bot"), age gates and "made for kids" differ per client.
                     failures.append("\(name): \(info.reason ?? info.status)")
@@ -393,8 +434,11 @@ public actor YouTubeStreamResolver: StreamResolver, DownloadPlanning {
                 failures.append("\(name): no playable audio")
             } catch {
                 failures.append("\(name): \(error.localizedDescription)")
+                unanswered = unanswered ?? error
             }
         }
+        // No client got an answer: that says nothing about the song (`LoadFailures.isFinal`).
+        if !isAnswered, let unanswered { throw unanswered }
         throw ProviderError.unplayable(Self.failureMessage(failures, refusals: refusals, videoId: videoId))
     }
 

@@ -352,4 +352,25 @@ import Testing
         #expect(player.trim(of: tracks[0]) == SongTrim(start: 30, end: 100))
         #expect(player.currentTrim == .none && player.storedTrim == SongTrim(start: 30, end: 100))
     }
+
+    /// Playing together, the group decides what is skipped: nothing is looked for or passed over ahead, and what was found out
+    /// before doesn't count.
+    @Test func nothingIsPassedOverAheadInSync() async {
+        let (player, engine, _, tracks) = await playing()
+        var skipped = 0, asked = 0
+        player.onSkipped = { _ in skipped += 1 }
+        player.substitute = { _, _ in
+            asked += 1
+            return nil
+        }
+        engine.onPrepareFailed?(tracks[1].id, ProviderError.notFound)
+        await settle()
+        #expect(skipped == 0 && asked == 0 && player.nextEntry?.track.id == tracks[1].id)
+        player.endSync(pause: false)
+        engine.onPrepareFailed?(tracks[1].id, ProviderError.notFound)
+        await settle()
+        #expect(skipped == 1 && player.nextEntry?.track.id == tracks[2].id)
+        player.startSync(Gate())
+        #expect(player.passedOver(player.queue[1].uid) == nil && player.nextEntry?.track.id == tracks[1].id)
+    }
 }

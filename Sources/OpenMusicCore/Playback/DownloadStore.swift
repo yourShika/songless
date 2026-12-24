@@ -13,6 +13,8 @@ public final class DownloadStore: @unchecked Sendable {
     private let listed: ListedDownloads
     private let lock = NSLock()
     private var songs: [String: DownloadedSong] = [:]
+    /// The songs whose file holds another version, found when the index was read.
+    private var anotherVersion: Set<String> = []
     /// What went wrong reading the index at launch (damaged and set aside, partly read, taken from index.json.bak), for
     /// the notice. The saved songs' files stay either way. Nil when it read fine or there was none.
     public let loadProblem: SafeJSONFile.Problem?
@@ -43,6 +45,7 @@ public final class DownloadStore: @unchecked Sendable {
         for song in read.value ?? [] where FileManager.default.fileExists(atPath: folder.appendingPathComponent(song.file).path) {
             songs[song.id] = song
         }
+        anotherVersion = Set(songs.values.filter(\.holdsAnotherVersion).map(\.id))
         listed.wrote(songs.values)
         // Partly read: what was read is written back at once (the index as it was is kept aside), so the next launch
         // reads a clean file instead of copying it aside and telling again.
@@ -86,10 +89,24 @@ public final class DownloadStore: @unchecked Sendable {
         return songs[id]
     }
 
-    /// The download a playing track belongs to: the track's own, or the song it stands in for.
+    /// The download that may play for a song: not one that `holdsAnotherVersion`.
+    public func playableSong(_ id: String) -> DownloadedSong? {
+        lock.lock(); defer { lock.unlock() }
+        return anotherVersion.contains(id) ? nil : songs[id]
+    }
+
+    /// Whether a saved song's file holds another version of it. It isn't played, and it stays until the song is downloaded again
+    /// (`save`) or removed.
+    public func holdsAnotherVersion(_ id: String) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        return anotherVersion.contains(id)
+    }
+
+    /// The download a playing track belongs to: the track's own, or the song it stands in for. Not one that
+    /// `holdsAnotherVersion`.
     public func song(playing track: Track) -> DownloadedSong? {
         lock.lock(); defer { lock.unlock() }
-        return DownloadedSong.lookup(playing: track, in: songs)
+        return DownloadedSong.lookup(playing: track, in: songs).flatMap { anotherVersion.contains($0.id) ? nil : $0 }
     }
 
     public func fileURL(_ name: String) -> URL { folder.appendingPathComponent(name) }
@@ -106,6 +123,7 @@ public final class DownloadStore: @unchecked Sendable {
     public func save(_ song: DownloadedSong) {
         lock.withLock {
             songs[song.id] = song
+            anotherVersion.remove(song.id)
             index.set(songs)
         }
     }
@@ -118,6 +136,7 @@ public final class DownloadStore: @unchecked Sendable {
     public func remove(_ ids: [String]) {
         delete(lock.withLock {
             let gone = ids.compactMap { songs.removeValue(forKey: $0) }
+            anotherVersion.subtract(ids)
             if !gone.isEmpty { index.set(songs) }
             return gone
         })
@@ -127,6 +146,7 @@ public final class DownloadStore: @unchecked Sendable {
         delete(lock.withLock {
             defer {
                 songs = [:]
+                anotherVersion = []
                 index.set(songs)
             }
             return Array(songs.values)
@@ -153,7 +173,10 @@ public final class DownloadStore: @unchecked Sendable {
         lock.withLock {
             let new = whole.filter { songs[$0.id] == nil }
             guard !new.isEmpty else { return }
-            for song in new { songs[song.id] = song }
+            for song in new {
+                songs[song.id] = song
+                if song.holdsAnotherVersion { anotherVersion.insert(song.id) }
+            }
             index.set(songs)
         }
     }

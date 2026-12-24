@@ -51,4 +51,28 @@ struct DownloadStoreTests {
         store.removeAll()
         #expect(FileManager.default.fileExists(atPath: own.path))
     }
+
+    /// An older version saved an 8D edit for a song: it isn't played and doesn't pass for the song, and its file stays until the
+    /// song is saved again.
+    @Test func aFileWithAnotherVersionIsKeptButNotPlayed() throws {
+        func saved(_ number: Int, copy title: String?) throws -> DownloadedSong {
+            var song = try song(number)
+            song.track = Track(providerID: "store-\(number)", provider: .spotify, title: "Quiet Harbour", artists: [ArtistRef(name: "Lena Fuchs")], duration: 200)
+            song.source = title.map { Track(providerID: "store-copy-\(number)", provider: .youtubeMusic, title: $0, artists: song.track.artists, duration: 200) }
+            return song
+        }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let songs = [try saved(1, copy: "Quiet Harbour"), try saved(2, copy: "Quiet Harbour (8D Audio)"), try saved(3, copy: nil)]
+        try JSONEncoder().encode(songs).write(to: folder.appending(path: "index.json"))
+        let store = DownloadStore(folder: folder)
+        let wrong = songs[1]
+        #expect(songs.map { store.holdsAnotherVersion($0.id) } == [false, true, false])
+        #expect(store.count == 3 && store.song(wrong.id) != nil && store.playableSong(wrong.id) == nil)
+        #expect(songs.map { store.playableStream(for: $0.track) != nil } == [true, false, true])
+        #expect(FileManager.default.fileExists(atPath: store.fileURL(wrong.file).path))
+        // Saved again, with the right one.
+        store.save(try saved(2, copy: "Quiet Harbour (Official Audio)"))
+        #expect(!store.holdsAnotherVersion(wrong.id) && store.playableStream(for: wrong.track) != nil)
+        store.removeAll()
+    }
 }

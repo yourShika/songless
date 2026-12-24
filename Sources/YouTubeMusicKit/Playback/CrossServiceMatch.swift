@@ -10,23 +10,6 @@ public enum CanvasClip: Sendable, Hashable {
     case stream(URL, start: TimeInterval, length: TimeInterval, userAgent: String)
 }
 
-/// Finds a song's YouTube Music copy and its official video from title, artists and length alone (the rules are
-/// `StandInMatch`, in SonglessLogic, so they are tested on Linux and shared with Windows).
-enum SongMatcher {
-    /// Lowercased, without bracketed extras ("(Official Video)", "[Remastered]", "(feat. …)") and punctuation.
-    static func normalize(_ text: String) -> String { SongMatching.normalize(text) }
-
-    /// How well `candidate` stands for `target`. Title and an artist must agree, another recording never does; length
-    /// breaks ties.
-    static func score(_ candidate: Track, for target: Track, lengthSlack: TimeInterval) -> Int {
-        StandInMatch.score(candidate, for: target, lengthSlack: lengthSlack)
-    }
-
-    static func best(_ candidates: [Track], for target: Track, lengthSlack: TimeInterval, minimum: Int = 6) -> Track? {
-        StandInMatch.best(candidates, for: target, lengthSlack: lengthSlack, minimum: minimum)
-    }
-}
-
 extension InnerTubeClient {
     /// Search limited to videos (official music videos and uploads).
     func searchVideos(_ query: String) async throws -> [Track] {
@@ -74,74 +57,60 @@ extension YouTubeMusicProvider {
     public static let canvasLength: TimeInterval = 8
 
     /// The YouTube Music copy of a song from another service, shown with the original's title and cover.
-    /// Nil when nothing matches well enough (title and artist must agree).
+    /// Nil when nothing there is the same recording (`StandInRules`).
     public func matchSong(_ track: Track) async -> Track? {
         (try? await findSong(track)) ?? nil
     }
 
     /// As `matchSong`, but throws when nothing was found because YouTube Music couldn't be asked: that isn't "no copy"
-    /// (Windows: `throwOffline`).
+    /// (Windows: `throwOffline`). `StandInRules.maxSearches` searches at most, none during YouTube's bot-check pause; that it
+    /// has none is kept for half an hour (`StandInMemory`).
     public func findSong(_ track: Track) async throws -> Track? {
         // The copy the listener chose for this song (Now Playing's version picker): no search.
-        if let chosen = StandInChoices.choice(for: track.id) {
+        if let chosen = StandInChoices.choice(for: track.id), !StandInMemory.isBroken(chosen.id) {
             diag("youtube", "stand-in for \(track.title): the chosen \(chosen.title) (\(chosen.providerID))")
             return StandInMatch.standIn(chosen, for: track)
         }
+        if StandInMemory.hasNone(track.id, on: .youtubeMusic) { return nil }
+        let queries = StandInRules.queries(track)
+        guard let first = queries.first else { return nil }
+        // Fan edits and smaller artists are often only there as an uploaded video.
+        let searches = (queries.prefix(StandInRules.maxSearches - 1).map { (text: $0, isForVideos: false) } + [(text: first, isForVideos: true)])
         var failure: (any Error)?
-        func songs(_ query: String) async -> [Track]? {
-            do { return try await client.search(query, scope: .songs).tracks.filter(\.isPlayable) } catch {
+        for search in searches {
+            // YouTube distrusts this network: nothing is asked, and nothing was answered.
+            if YouTubeBotCheck.isPaused { throw ProviderError.unplayable(YouTubeStreamResolver.skippedForBotCheck) }
+            let hits: [Track]
+            do {
+                hits = try await search.isForVideos ? client.searchVideos(search.text) : client.search(search.text, scope: .songs).tracks
+            } catch {
+                YouTubeBotCheck.note(error.localizedDescription)
                 failure = failure ?? error
-                return nil
+                continue
             }
+            guard let hit = StandInMatch.best(hits, for: track) else { continue }
+            diag("youtube", "stand-in for \(search.text): \(hit.title) – \(hit.artistLine) (\(hit.providerID))")
+            // YouTube's artist and album links, so Go to Artist / Album open YouTube Music pages; the service the listener
+            // chose it from, so Now Playing says "from YouTube Music instead of Spotify".
+            return StandInMatch.standIn(hit, for: track)
         }
-        func videos(_ query: String) async -> [Track]? {
-            do { return try await client.searchVideos(query).filter(\.isPlayable) } catch {
-                failure = failure ?? error
-                return nil
-            }
-        }
-        let query: String
-        var found: Track?
-        if track.provider == .soundcloud {
-            // An upload's title holds the artist, the version and junk ("Artist - Song (sped up) [Free DL]").
-            let upload = SongMatching.Upload(track)
-            query = upload.query
-            var best = await songs(query).flatMap { upload.best($0) }
-            if (best?.score ?? 0) < SongMatching.Upload.sureScore, let uploads = await videos(query),
-               let video = upload.best(uploads), video.score > (best?.score ?? 0) + 4 {
-                // Fan edits ("sped up", "hardstyle") are often only uploaded videos.
-                best = video
-            }
-            found = best?.track
-        } else {
-            query = ([track.artists.first?.name, track.title].compactMap { $0 }).joined(separator: " ")
-            if let results = await songs(query) {
-                found = SongMatcher.best(results, for: track, lengthSlack: 10)
-            }
-            if found == nil, let uploads = await videos(query) {
-                // Not on YouTube Music as a song (smaller artists often aren't): the uploaded video of it, same length.
-                found = SongMatcher.best(uploads, for: track, lengthSlack: 15, minimum: 5)
-            }
-        }
-        guard let hit = found else {
-            if let failure { throw failure }
-            diag("youtube", "no YouTube match for \(query)")
-            return nil
-        }
-        diag("youtube", "stand-in for \(query): \(hit.title) – \(hit.artistLine) (\(hit.providerID))")
-        // YouTube's artist and album links, so Go to Artist / Album open YouTube Music pages; the service the listener
-        // chose it from, so Now Playing says "from YouTube Music instead of Spotify".
-        return StandInMatch.standIn(hit, for: track)
+        if let failure { throw failure }
+        diag("youtube", "no YouTube match for \(queries.joined(separator: " / "))")
+        StandInMemory.noteNone(track.id, on: .youtubeMusic)
+        return nil
     }
 
-    /// The copies on YouTube Music that may stand in for the song `playing` stands in for, whatever recording they are
-    /// (Now Playing's version picker): the same recording first. One search for songs, and one for videos when that
-    /// found fewer than two.
+    /// The copies on YouTube Music that may stand in for a song, whatever recording they are (the version picker): the same
+    /// recording first. `playing`: the copy that stands in for it now, or the song itself when it is passed over. One
+    /// search for songs, and one for videos when that found fewer than two.
     public func standInVersions(for playing: Track) async throws -> [Track] {
-        let query = ([playing.artists.first?.name, playing.title].compactMap { $0 }).joined(separator: " ")
-        var found = StandInMatch.choices(try await client.search(query, scope: .songs).tracks, for: playing)
+        var song = playing
+        // The song's own title counts here, not the one of the copy that plays.
+        song.extra["substituteTitle"] = nil
+        guard let query = StandInRules.queries(song).first else { return [] }
+        var found = StandInMatch.choices(try await client.search(query, scope: .songs).tracks, for: song)
         if found.count < 2, let videos = try? await client.searchVideos(query) {
-            found = StandInMatch.choices(found + videos, for: playing)
+            found = StandInMatch.choices(found + videos, for: song)
         }
         return found
     }
