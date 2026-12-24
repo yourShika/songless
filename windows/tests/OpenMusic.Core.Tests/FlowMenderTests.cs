@@ -264,10 +264,50 @@ public class FlowMenderTests
         foreach (var (a, b) in new[] { (Held(8, 0.1), _ => 0), ((Func<double, double>)(_ => 0), Held(12.5, 0.1)) })
         {
             var pair = new Pair(Blend()).Play(a, b);
-            Assert.Contains("goes now", Assert.Single(pair.Said));
+            Assert.Contains("goes early", Assert.Single(pair.Said));
             Assert.Equal((0, 1), (pair.Mender.VolumeA, pair.Mender.VolumeB));
             Assert.Equal((0, 1.5), (pair.A.Delay, pair.B.Delay));
         }
+    }
+
+    [Fact]
+    public void TurningASongDownLeavesNoHole()
+    {
+        // The two together against what they would be without the mending, whichever way they change places and whenever a
+        // player is held up: turned down is the one that is quieter at that moment, not the one that will be.
+        static double Power(FlowFX fx) => Math.Pow(fx.Gain * fx.Dry * fx.Body, 2);
+        List<FlowPlan> plans = [Blend(), Blend() with { Style = TransitionStyle.Filter }, Blend() with { Style = TransitionStyle.Echo },
+            .. Enum.GetValues<FlowBlend>().Select(way => Blend() with { Score = FlowComposer.Make(way, 32, 15.36, 0.5, 0, new FlowTaste(), true) })];
+        foreach (var plan in plans)
+            for (var at = 1; at < 14; at += 2)
+                foreach (var last in new[] { true, false })
+                {
+                    var pair = new Pair(plan).Play(last ? Held(at, 0.1) : _ => 0, last ? _ => 0 : Held(at, 0.1));
+                    foreach (var (clock, a, b) in pair.Volumes.Where(v => v.Clock >= 0))
+                    {
+                        // (0.1 s more or less is nothing to the volumes)
+                        var (powerA, powerB) = (Power(plan.AtA(plan.OutStart + clock)), Power(plan.AtB(plan.InStart + clock)));
+                        var falls = 10 * Math.Log10((powerA * a * a + powerB * b * b + 1e-6) / (powerA + powerB + 1e-6));
+                        Assert.True(falls > -4, $"{plan.Score?.Blend.ToString() ?? plan.Style.ToString()}, held up at {at} s: {falls:F1} dB at {clock:F1} s, {pair.Said.FirstOrDefault()}");
+                    }
+                }
+    }
+
+    [Fact]
+    public void ASongStillCatchingUpStaysWhereItIsUnderTheNextTransition()
+    {
+        var (delay, control) = (new FlowDelay(1000, 1), new FlowFXControl());
+        control.HoldBack(0.12);
+        control.LetDelayFall();
+        delay.Process(new float[5000], control, 0);
+        Assert.InRange(control.Delay, 0.099, 0.101);
+        control.StopDelayFall();
+        var held = control.Delay;
+        delay.Process(new float[15000], control, 5);
+        Assert.Equal(held, control.Delay);
+        control.LetDelayFall();
+        delay.Process(new float[5000], control, 20);
+        Assert.InRange(control.Delay, held - 0.021, held - 0.019);
     }
 
     [Fact]

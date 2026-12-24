@@ -60,8 +60,9 @@ public sealed class FlowWatch
 /// Brings two songs of a transition that have come apart (<see cref="FlowWatch"/>) back on one beat, for players whose sound
 /// goes through <see cref="FlowDelay"/>. The quieter of the two jumps by exactly the distance, right before a beat, where the
 /// other song's kick covers it: forward by letting go of what is held back of it, or back by holding back more. The effect
-/// works some two seconds ahead of what is heard, so until then the quieter song is turned down. Where it can't be the quieter
-/// one, or the transition is nearly over, the last song goes early instead. Without a hold-up it does nothing at all.
+/// works some two seconds ahead of what is heard, so until then whichever song is the quieter one at the moment is turned down
+/// (the louder one would leave a hole). Where it can't be the quieter one that jumps, or the transition is nearly over, the
+/// last song goes early instead, as soon as the next one carries. Without a hold-up it does nothing at all.
 /// </summary>
 /// <param name="rateA">A's own tempo (<see cref="FlowPlan.AtB"/>).</param>
 public sealed class FlowMender(FlowPlan plan, double rateA, FlowFXControl a, FlowFXControl b)
@@ -69,6 +70,9 @@ public sealed class FlowMender(FlowPlan plan, double rateA, FlowFXControl a, Flo
     /// <summary>The quieter song's volume while the beats lie apart (−12 dB), and how long a volume takes from full to nothing (s),
     /// for good and for a while.</summary>
     public const double Low = 0.25, Turn = 0.25, Leave = 0.5;
+    /// <summary>The next song is let up so long before it is the louder one (s): where a bass changes hands within a beat, both
+    /// turned down for a moment would be a hole, and both up are one beat heard twice.</summary>
+    private const double Early = 0.3;
     /// <summary>The jump is planned at least so far ahead of the effect (s): it works in blocks of up to 0.16 s.</summary>
     private const double Notice = 0.25;
     /// <summary>The jump is over this long before the beat (s).</summary>
@@ -79,6 +83,9 @@ public sealed class FlowMender(FlowPlan plan, double rateA, FlowFXControl a, Flo
     private readonly FlowWatch _watch = new();
     private FlowFXControl? _jumps;
     private bool _goes;
+    /// <summary>The next song is the louder one by now, and will be in a moment (it only grows, the last one only fades: each
+    /// changes once).</summary>
+    private bool _turned, _turns;
     private double _last = double.NaN;
 
     /// <summary>To be multiplied with the two players' volumes.</summary>
@@ -106,8 +113,12 @@ public sealed class FlowMender(FlowPlan plan, double rateA, FlowFXControl a, Flo
     {
         var step = double.IsNaN(_last) ? 0 : Math.Clamp(clock - _last, 0, 0.1) / (_goes ? Leave : Turn);
         _last = clock;
-        VolumeA = Toward(VolumeA, _goes ? 0 : _jumps == a ? Low : 1, step);
-        VolumeB = Toward(VolumeB, _jumps == b ? Low : 1, step);
+        var (soundA, soundB) = (positionA - a.DelayAt(positionA), positionB - b.DelayAt(positionB));
+        _turned |= LoudA(soundA) <= LoudB(soundB);
+        _turns |= _turned || LoudA(soundA + Early * rateA) <= LoudB(soundB + Early * plan.Rate);
+        var mends = _goes || _jumps is not null;
+        VolumeA = Toward(VolumeA, !mends || !_turned ? 1 : _goes ? 0 : Low, step);
+        VolumeB = Toward(VolumeB, mends && !_turns ? Low : 1, step);
         if (_goes) return null;
         if (_jumps is { } jumps)
         {
@@ -129,7 +140,7 @@ public sealed class FlowMender(FlowPlan plan, double rateA, FlowFXControl a, Flo
         var forA = Jump(a, plan.OutStart, plan.Beat, by * rateA);
         var forB = Jump(b, plan.InStart, beat * plan.Rate, -by * plan.Rate);
         var when = (forA ?? forB)?.Beat ?? plan.Beats;
-        var (loudA, loudB) = (Loud(plan.AtA(plan.OutStart + when * plan.Beat)), Loud(plan.AtB(plan.InStart + when * beat * plan.Rate, rateA)));
+        var (loudA, loudB) = (LoudA(plan.OutStart + when * plan.Beat), LoudB(plan.InStart + when * beat * plan.Rate));
         // Not for a beat or two at the end.
         var last = plan.Length / plan.Beat - 2;
         if (forA?.Beat > last) forA = null;
@@ -141,7 +152,7 @@ public sealed class FlowMender(FlowPlan plan, double rateA, FlowFXControl a, Flo
             if (loudA >= loudB) return null;
             _goes = true;
             _watch.Mend(clock);
-            return FormattableString.Invariant($"the songs came apart by {apart * 1000:+0;-0} ms: the last one goes now");
+            return FormattableString.Invariant($"the songs came apart by {apart * 1000:+0;-0} ms: the last one goes early");
         }
         _jumps = picked == forA ? a : b;
         _jumps.Jump(jump.At, jump.To);
@@ -164,8 +175,13 @@ public sealed class FlowMender(FlowPlan plan, double rateA, FlowFXControl a, Flo
         return (first + k * beat + ahead, from, to, k);
     }
 
+    /// <summary>How much of each song is heard there (s of the song).</summary>
+    private double LoudA(double at) => Loud(plan.AtA(at));
+    private double LoudB(double at) => Loud(plan.AtB(at, rateA));
+
     /// <summary>How much of the song is heard, the kick above all.</summary>
     private static double Loud(FlowFX fx) => fx.Gain * fx.Dry * fx.Body * Math.Min(1, 0.4 + 0.6 * fx.Tone.Bass) * (fx.HighPass > 80 ? 0.4 : 1);
 
-    private static double Toward(double value, double to, double step) => value < to ? Math.Min(to, value + step) : Math.Max(to, value - step);
+    /// <summary>Up twice as fast as down: where the two change places, one is there before the other has gone.</summary>
+    private static double Toward(double value, double to, double step) => value < to ? Math.Min(to, value + 2 * step) : Math.Max(to, value - step);
 }

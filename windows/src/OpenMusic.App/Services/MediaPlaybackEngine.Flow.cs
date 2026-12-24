@@ -543,6 +543,8 @@ public sealed partial class MediaPlaybackEngine
             b.Volume = 0;
             var (controlA, controlB) = (FlowHost.Control(run.SlotA), FlowHost.Control(run.SlotB));
             controlB.HoldBack(early * plan.Rate);
+            // This song may still be catching up after its own transition, 4 ms a second and more: not under the next one.
+            controlA.StopDelayFall();
             if (byPlace)
             {
                 // Until it is certain that the next song comes, this one goes on as it is.
@@ -970,6 +972,7 @@ public sealed partial class MediaPlaybackEngine
         FlowHost.Control(run.SlotA).Mix = null;
         FlowHost.Control(run.SlotA).Hearing = null;
         FlowHost.Control(run.SlotA).Set(FlowFX.Neutral);
+        FlowHost.Control(run.SlotA).LetDelayFall();
         var heard = Heard(run.SlotA);
         if (run.ByPlace && (run.Goes || run.Plan.LeadBeats > 0 && heard > run.Plan.LeadStart - 2))
         {

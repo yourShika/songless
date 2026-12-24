@@ -472,6 +472,9 @@ public sealed class FlowFXControl
         Volatile.Write(ref _delayFalls, 1);
     }
 
+    /// <summary>It stays as far behind as it is by now: beside another song, one that catches up would run off its beat.</summary>
+    public void StopDelayFall() => Volatile.Write(ref _delayFalls, 0);
+
     /// <summary>The transition is over: a jump the effect hasn't got to stays out.</summary>
     public void CallOffJump()
     {
@@ -505,6 +508,8 @@ public sealed class FlowFXControl
     {
         if (Interlocked.CompareExchange(ref _jump, jump with { At = at, Done = true }, jump) != jump) return false;
         Interlocked.CompareExchange(ref _delay, BitConverter.DoubleToInt64Bits(jump.To), BitConverter.DoubleToInt64Bits(jump.From));
+        // Cleared in between (a song that wasn't held back: its delay is what it was): it stays cleared.
+        if (Volatile.Read(ref _jump) is null) Interlocked.CompareExchange(ref _delay, BitConverter.DoubleToInt64Bits(jump.From), BitConverter.DoubleToInt64Bits(jump.To));
         return true;
     }
 
