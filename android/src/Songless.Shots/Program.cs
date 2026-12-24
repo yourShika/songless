@@ -230,6 +230,7 @@ if (songs.Playlists.Count > 0) Take("playlist", 2, () => model.Open(MediaItem.Of
 DownloadShots(songs);
 SpotifyShots();
 MainServiceShots();
+CantPlayShots.Run(Take, Wait, model, shell, only);
 BackupShots();
 Take("settings", 1.2, () => model.ShowSheet(new SettingsSheet()));
 shell.CloseOverlays(); Wait(0.5);
@@ -245,7 +246,7 @@ Take("settings-root", 1.2, () => model.ShowSheet(new SettingsSheet()));
 Take("settings-private", 0.8, () => Tap(300, 722));
 shell.CloseOverlays(); Wait(0.5);
 Take("settings-playback", 1.2, () => { model.Player.SetSleepTimer(30); model.ShowSheet(new SettingsSheet().To("playback")); });
-Take("settings-sleep", 0.8, () => Tap(300, 731));
+Take("settings-sleep", 0.8, () => { ScrollTo(L.T("Sleep Timer")); window.GetVisualDescendants().OfType<Press>().Last(p => Avalonia.Automation.AutomationProperties.GetName(p) == L.T("Sleep Timer")).OnTap!(); });
 model.Player.CancelSleepTimer(); shell.CloseOverlays(); Wait(0.5);
 Take("settings-youtube", 1.2, () => model.ShowSheet(new SettingsSheet().To(ProviderId.YouTubeMusic)));
 shell.CloseOverlays(); Wait(0.5);
@@ -346,6 +347,7 @@ internal sealed class ShotPlatform(string folder) : Platform
     public static bool IsAway { get; set; }
     /// <summary>The phone's "Remove animations".</summary>
     public static bool IsCalm { get; set; }
+    public override IPlaybackEngine MakeEngine(IStreamResolver streams) => new ReportingEngine();
     public override bool RemovesAnimations => IsCalm;
     public override bool IsInForeground => !IsAway;
 

@@ -54,10 +54,26 @@ extension StandInMatch {
                      isPlayable: true, extra: extra)
     }
 
-    /// The words on Now Playing's version mark for a stand-in: the versions of the copy that plays ("Live", "Remix"), nil
-    /// for none (the original recording).
+    /// The song `copy` stands in for, as far as the copy tells: its title and cover, and the artists the title names (those it
+    /// lists are the copy's own). Nil for a song that stands in for none.
+    public static func original(of copy: Track) -> Track? {
+        guard copy.extra["substituteFor"] != nil else { return nil }
+        var song = copy.chosen
+        guard song.id != copy.id else { return nil }
+        let title = SongMatching.words(SongMatching.Upload.fold(song.title))
+        song.artists = copy.artists.map { ArtistRef(name: $0.name) }.filter { artist in
+            let name = SongMatching.words(SongMatching.Upload.fold(artist.name))
+            return !name.isEmpty && SongMatching.contains(title, name)
+        }
+        song.album = nil
+        song.duration = nil
+        return song
+    }
+
+    /// The words on Now Playing's version mark for a stand-in: the versions of the copy that plays ("Live", "Remix"), as its
+    /// title, its channel or its album say; nil for none (the original recording).
     public static func versionLabel(_ standIn: Track) -> String? {
-        let versions = SongMatching.parts(standIn.extra["substituteTitle"] ?? standIn.title).versions
+        let versions = StandInRules.versions(standIn)
         guard !versions.isEmpty else { return nil }
         return versions.sorted { $0.rawValue < $1.rawValue }.map(\.label).joined(separator: " · ")
     }

@@ -1,6 +1,9 @@
 import Foundation
 
 extension Track {
+    /// The id of the song the listener chose (`chosen`).
+    public var chosenID: String { extra["substituteFor"] ?? id }
+
     /// The song the listener chose. A song that can't play where it was chosen plays as a copy from another service (a
     /// stand-in, `extra["substituteFor"]`); likes, playlists and downloads are about the song itself, only playing, its
     /// radio and its lyrics are about the copy. The copy's artist and album links are its own service's, so they are

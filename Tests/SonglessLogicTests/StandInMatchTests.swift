@@ -36,7 +36,7 @@ import Testing
         for test in try JSONDecoder().decode(File.self, from: fixture("stand-in-matches")).cases {
             let target = song(test.song.title, "Artist", duration: test.song.seconds, provider: .spotify)
             let candidates = test.candidates.map { song($0.title, $0.artist, duration: $0.seconds) }
-            let best = StandInMatch.best(candidates, for: target, lengthSlack: 10)
+            let best = StandInMatch.best(candidates, for: target)
             #expect(best?.title == test.plays, "\(test.name)")
         }
     }

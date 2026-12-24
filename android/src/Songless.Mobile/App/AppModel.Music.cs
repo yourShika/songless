@@ -225,50 +225,29 @@ public sealed partial class AppModel
         _ => false,
     };
 
-    private DateTime _toldWhy;
-
-    /// <summary>Why a Spotify song comes from YouTube Music although Spotify should play it; now and then, not with every song.</summary>
-    private void TellWhy(Exception error)
-    {
-        if (!SpotifyPlaysItself || error is not ProviderException { Kind: ProviderErrorKind.Unplayable } e || e.Detail == FromYouTube
-            || DateTime.UtcNow - _toldWhy < TimeSpan.FromMinutes(10)) return;
-        _toldWhy = DateTime.UtcNow;
-        Show(L.F("From YouTube Music. %@.", SpotifyTrouble(e.Detail ?? e.Message)), "arrow.triangle.swap");
-    }
-
-    internal static string SpotifyTrouble(string why) => L.T(why switch
-    {
-        _ when why.Contains("Premium", StringComparison.Ordinal) => "Spotify Connect needs Spotify Premium",
-        _ when why.Contains("signed in", StringComparison.Ordinal) => "Not signed in to Spotify",
-        _ when why.Contains("didn't answer", StringComparison.Ordinal) => "The Spotify app didn't answer",
-        _ when why.Contains("open", StringComparison.OrdinalIgnoreCase) || why.Contains("No active", StringComparison.Ordinal) => "Spotify isn't open on any device",
-        _ => "Spotify can't play this song",
-    });
-
-    /// <summary>A Spotify song, or a SoundCloud preview, from YouTube Music instead: matched by title, artist and length.</summary>
+    /// <summary>A Spotify song, or one SoundCloud can't play, from YouTube Music instead, and YouTube's from SoundCloud: the
+    /// same recording or none. What the listener is told of it comes when it is heard (<see cref="TellCopy"/>). Throws when the
+    /// other service couldn't be asked: that isn't "no copy".</summary>
     private async Task<Track?> StandInAsync(Track track, Exception error)
     {
-        if (Downloads.StandInFor(track) is { } saved) return saved;
+        // The one on this phone, unless another version was picked since, or it was the one that failed.
+        if (Downloads.StandInFor(track) is { } saved && !Player.RefusedCopies.Contains(saved.Id) && (IsOffline || Choices.Choice(track.Id) is not { } picked || picked.Id == saved.Id)) return saved;
         // Asked for in the settings: no note, the copy simply plays.
         if (error is PlaysElsewhereException) return PlaysFrom(track) is { } from ? await CopyElsewhereAsync(track, from) : null;
         if (track.Provider == ProviderId.YouTubeMusic) return await SoundCloudCopyAsync(track, error);
-        // Where Spotify songs always come from YouTube Music there is nothing to fall back from.
-        if (!Settings.YouTubeStandIn && !ShownOnly(track)) return null;
+        if (!TakesCopies(track)) return null;
         if (error is ProviderException { Kind: ProviderErrorKind.NotSignedIn or ProviderErrorKind.Network }) return null;
-        if (track.Provider == ProviderId.Spotify) TellWhy(error);
         return await YouTubeCopyAsync(track);
     }
 
     /// <summary>The YouTube Music copy of a song from another service; throws when YouTube Music couldn't be asked.</summary>
     private async Task<Track?> YouTubeCopyAsync(Track track)
     {
-        if (YouTube is { } youtube) return await youtube.MatchSongAsync(track, throwOffline: true);
+        var refused = Player.RefusedCopies;
+        if (YouTube is { } youtube) return await youtube.MatchSongAsync(track, throwOffline: true, throwFailed: true, refused: refused);
+        if (Choices.Choice(track.Id, refused) is { } chosen) return StandIns.StandIn(chosen, track);
         var results = await Provider(ProviderId.YouTubeMusic)!.SearchAsync($"{track.Artists.FirstOrDefault()?.Name} {track.Title}", SearchScope.Songs);
-        return SongMatcher.Best(results.Tracks, track, 10, minimum: 4) is not { } hit ? null : hit with
-        {
-            Title = track.Title, Artwork = track.Artwork ?? hit.Artwork,
-            Extra = new Dictionary<string, string>(hit.Extra) { ["substituteFor"] = track.Id, ["substituteFrom"] = track.Provider.RawValue() },
-        };
+        return SongMatcher.Best(results.Tracks.Where(t => !refused.Contains(t.Id)), track, 10, minimum: 4) is { } hit ? StandIns.StandIn(hit, track) : null;
     }
 
     // MARK: Likes

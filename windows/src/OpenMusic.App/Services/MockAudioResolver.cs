@@ -25,10 +25,15 @@ public sealed class MockAudioResolver(Uri? overrideUrl = null) : IStreamResolver
     internal static string? Refusal { get; set; }
     /// <summary>Self-test: how long the service takes to answer.</summary>
     internal static TimeSpan Delay { get; set; }
+    /// <summary>Self-test: songs their service refuses, and songs it answers late for, by id.</summary>
+    internal static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Func<Exception>> Refused = new();
+    internal static readonly System.Collections.Concurrent.ConcurrentDictionary<string, TimeSpan> Late = new();
 
     public async Task<PlayableStream> ResolveStreamAsync(Track track, bool forceRefresh, CancellationToken ct)
     {
         if (Delay > TimeSpan.Zero) await Task.Delay(Delay, ct);
+        if (Late.TryGetValue(track.Id, out var late)) await Task.Delay(late, ct);
+        if (Refused.TryGetValue(track.Id, out var refused)) throw refused();
         if (Fails) throw ProviderException.Network("No such host is known.");
         if (Refusal is { } why) throw ProviderException.Unplayable(why);
         if (Own.TryGetValue(track.Id, out var own)) return own;

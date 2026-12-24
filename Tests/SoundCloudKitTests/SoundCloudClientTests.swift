@@ -96,7 +96,7 @@ final class Counter: @unchecked Sendable {
     static let defaultsSuite = "SoundCloudKitTests"
 
     /// A client whose requests all go to `SoundCloudStub`, with `clientID` saved from an earlier launch.
-    private func makeClient(token: String? = nil, clientID: String? = "cid") -> SoundCloudClient {
+    func makeClient(token: String? = nil, clientID: String? = "cid") -> SoundCloudClient {
         let defaults = UserDefaults(suiteName: Self.defaultsSuite)!
         defaults.removePersistentDomain(forName: Self.defaultsSuite)
         if let clientID { defaults.set(clientID, forKey: SoundCloudClient.clientIDKey) }
@@ -111,7 +111,7 @@ final class Counter: @unchecked Sendable {
         UserDefaults(suiteName: Self.defaultsSuite)?.string(forKey: SoundCloudClient.clientIDKey)
     }
 
-    private func cleanUp() {
+    func cleanUp() {
         UserDefaults(suiteName: Self.defaultsSuite)?.removePersistentDomain(forName: Self.defaultsSuite)
     }
 

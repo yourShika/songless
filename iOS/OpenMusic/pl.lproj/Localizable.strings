@@ -27,7 +27,6 @@
 "When the queue ends, keep playing similar music." = "Gdy kolejka się skończy, odtwarzaj dalej podobną muzykę.";
 "Sound Check" = "Wyrównywanie głośności";
 "Plays songs at a similar volume." = "Odtwarza utwory z podobną głośnością.";
-"When Spotify can't play a song, or SoundCloud can't play it in full (a Go+ preview, protected or blocked here), plays the same song from YouTube Music instead." = "Gdy Spotify nie może odtworzyć utworu albo SoundCloud nie może odtworzyć go w całości (podgląd Go+, utwór chroniony lub zablokowany w Twoim kraju), ten sam utwór zostanie odtworzony z YouTube Music.";
 "Turn Off" = "Wyłącz";
 "Sleep Timer" = "Wyłącznik czasowy";
 "Stops the music after a while, or at the end of the song." = "Zatrzymuje muzykę po pewnym czasie albo na końcu utworu.";
@@ -126,6 +125,7 @@
 "Lyrics aren't available for this song." = "Tekst tego utworu jest niedostępny.";
 "From %@" = "Źródło: %@";
 "Autoplay picks similar songs when the queue ends." = "Autoodtwarzanie wybierze podobne utwory, gdy kolejka się skończy.";
+"The playlist starts over after this song." = "Po tym utworze playlista zacznie się od początku.";
 "Nothing playing next." = "Nic nie jest następne w kolejce.";
 "Play Now" = "Odtwórz teraz";
 "Remove from Queue" = "Usuń z kolejki";
@@ -401,7 +401,6 @@
 "Couldn't check the Spotify sign-in from your other device with Spotify. %@ tries again shortly." = "Nie można sprawdzić w Spotify logowania z drugiego urządzenia. %@ wkrótce spróbuje ponownie.";
 
 /* SoundCloudKit: SoundCloudSignIn.swift, SoundCloudProvider.swift, SoundCloudClient.swift, SoundCloudStreamResolver.swift */
-"SoundCloud works without an account: search, playlists, artists and playback. Sign in to see your likes, playlists and the songs and artists you follow, and to like songs. Songs SoundCloud only previews without Go+ play from YouTube Music instead when Play from YouTube Music Instead is on (Settings › Playback); otherwise they're skipped." = "SoundCloud działa bez konta: wyszukiwanie, playlisty, wykonawcy i odtwarzanie. Zaloguj się, aby zobaczyć swoje polubienia, playlisty i obserwowanych wykonawców oraz polubić utwory. Utwory, które SoundCloud bez Go+ udostępnia tylko jako podgląd, są odtwarzane z YouTube Music, gdy włączone jest „Zamiast tego z YouTube Music” (Ustawienia › Odtwarzanie). W przeciwnym razie są pomijane.";
 "SoundCloud didn't accept this sign-in. Sign in again." = "SoundCloud nie przyjął tego logowania. Zaloguj się ponownie.";
 "SoundCloud didn't answer." = "SoundCloud nie odpowiada.";
 "Saving SoundCloud's own mixes" = "Zapisywanie własnych miksów SoundCloud";
@@ -636,6 +635,9 @@
 "Protected on SoundCloud, no copy found elsewhere." = "Chroniony na SoundCloud, nigdzie indziej nie znaleziono kopii.";
 "Not available on SoundCloud in your country, no copy found elsewhere." = "Niedostępny na SoundCloud w Twoim kraju, nigdzie indziej nie znaleziono kopii.";
 "SoundCloud can't play this song, no copy found elsewhere." = "SoundCloud nie może odtworzyć tego utworu, nigdzie indziej nie znaleziono kopii.";
+"Not available on YouTube, no copy found elsewhere." = "Niedostępny na YouTube, nigdzie indziej nie znaleziono kopii.";
+"Age-restricted on YouTube, no copy found elsewhere." = "Ograniczony wiekowo na YouTube, nigdzie indziej nie znaleziono kopii.";
+"Spotify can't play this song, no copy found elsewhere." = "Spotify nie może odtworzyć tego utworu, nigdzie indziej nie znaleziono kopii.";
 "Protected on SoundCloud" = "Chroniony na SoundCloud";
 "Not available on SoundCloud here" = "Tutaj niedostępny na SoundCloud";
 
@@ -654,7 +656,6 @@
 "From SoundCloud. YouTube is blocking this network right now." = "Z SoundCloud. YouTube blokuje teraz tę sieć.";
 "From SoundCloud. Not available on YouTube." = "Z SoundCloud. Niedostępne na YouTube.";
 "Downloaded from SoundCloud" = "Pobrano z SoundCloud";
-"When YouTube can't play a song (age-restricted, blocked or removed), Songless plays the SoundCloud copy if there is one." = "Gdy YouTube nie może odtworzyć utworu (ograniczenie wiekowe, blokada lub usunięcie), Songless odtwarza wersję z SoundCloud, jeśli istnieje.";
 "Choose Canvas…" = "Wybierz Canvas…";
 "Choose Canvas" = "Wybierz Canvas";
 "No Canvas for This Song" = "Bez Canvas dla tego utworu";
@@ -709,8 +710,23 @@
 
 /* Settings › Playback: when a song can't play */
 "When a Song Can't Play" = "Gdy utwór nie gra";
-"Play from YouTube Music Instead" = "Zamiast tego z YouTube Music";
 "Play from SoundCloud Instead" = "Zamiast tego z SoundCloud";
+"Where Songs Come From" = "Skąd pochodzą utwory";
+"“Only This Service” is on: songs play from %@ first." = "„Tylko ten serwis” jest włączone: utwory grają najpierw z %@.";
+"Spotify Songs" = "Utwory ze Spotify";
+"SoundCloud Songs" = "Utwory z SoundCloud";
+"YouTube Music Songs" = "Utwory z YouTube Music";
+"Spotify, Then YouTube Music" = "Spotify, potem YouTube Music";
+"Spotify Only" = "Tylko Spotify";
+"SoundCloud, Then YouTube Music" = "SoundCloud, potem YouTube Music";
+"SoundCloud Only" = "Tylko SoundCloud";
+"YouTube Music, Then SoundCloud" = "YouTube Music, potem SoundCloud";
+"YouTube Music Only" = "Tylko YouTube Music";
+"Always YouTube Music" = "Zawsze YouTube Music";
+"Playing from Spotify needs Premium and the open Spotify app." = "Odtwarzanie ze Spotify wymaga Premium i otwartej aplikacji Spotify.";
+"SoundCloud has only a preview of some songs, and some are protected or blocked there." = "Niektóre utwory mają na SoundCloud tylko podgląd, a niektóre są tam chronione lub zablokowane.";
+"Some songs are age-restricted, blocked or removed on YouTube." = "Niektóre utwory są na YouTube ograniczone wiekowo, zablokowane lub usunięte.";
+"Songless only takes the same version, never a remix or an 8D edit in its place. If there is none, the song is skipped and stays in the queue." = "Songless bierze tylko tę samą wersję, nigdy zamiast niej remiks ani przeróbkę 8D. Jeśli jej nie ma, utwór zostaje pominięty i pozostaje w kolejce.";
 
 /* Now Playing: Canvas menu */
 "Turn Off Canvas for All Songs" = "Wyłącz Canvas dla wszystkich utworów";
@@ -1157,7 +1173,6 @@
 /* Shuffle & Discover */
 "Shuffle & Discover" = "Losowo i odkrywaj";
 "Shuffle & Discover: a new song that fits after every one or two." = "Losowo i odkrywaj: co jeden lub dwa utwory nowy, który pasuje.";
-"Shuffle & Discover: rests while the playlist repeats" = "Losowo i odkrywaj: bez nowych utworów, gdy playlista się powtarza";
 "Shuffle +" = "Losowo +";
 "Discovered for you" = "Odkryte dla Ciebie";
 
@@ -2061,9 +2076,7 @@
 "Queue" = "Kolejka";
 
 /* Settings › Playback: a service that only shows songs (CrossService.swift, PlayerController) */
-"%@ only shows songs here." = "%@ tylko pokazuje tu utwory.";
 "Always Play from YouTube Music" = "Zawsze odtwarzaj z YouTube Music";
-"Songs from these services always play from YouTube Music, at once and without a note. Their playlists, albums and search stay." = "Utwory z tych serwisów zawsze grają z YouTube Music, od razu i bez komunikatu. Ich playlisty, albumy i wyszukiwanie zostają.";
 
 /* Windows/Android Settings › Playback: SoundCloud only shows songs */
 "SoundCloud: Always Play from YouTube Music" = "SoundCloud: zawsze odtwarzaj z YouTube Music";
@@ -2193,3 +2206,12 @@
 "Removed every copy from %@" = "Usunięto wszystkie kopie z %@";
 "If the song is in it more than once, every copy goes." = "Jeśli utwór jest na niej kilka razy, znikną wszystkie kopie.";
 "If a song is in it more than once, every copy goes." = "Jeśli utwór jest na niej kilka razy, znikną wszystkie kopie.";
+
+/* The queue: a song that can't play and has no copy; its place in the list stays (%@: why) */
+"Will be skipped" = "Zostanie pominięty";
+"Will be skipped: %@" = "Zostanie pominięty: %@";
+
+/* Downloads: a copy that is another recording (8D, sped up …), found by newer rules */
+"This download holds another version of the song." = "To pobranie zawiera inną wersję utworu.";
+"Shuffle & Discover: rests while the playlist repeats" = "Losowo i odkrywaj: bez nowych utworów, gdy playlista się powtarza";
+"SoundCloud works without an account: search, playlists, artists and playback. Sign in to see your likes, playlists and the songs and artists you follow, and to like songs." = "SoundCloud działa bez konta: wyszukiwanie, playlisty, wykonawcy i odtwarzanie. Zaloguj się, aby zobaczyć swoje polubienia, playlisty i obserwowanych wykonawców oraz polubić utwory.";

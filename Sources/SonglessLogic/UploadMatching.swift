@@ -39,8 +39,8 @@ extension SongMatching {
             let junk = Upload.junkPositions(folded)
             let kept = folded.enumerated().filter { !junk.contains($0.offset) }.map(\.element)
             titleWords = kept
-            let versionWords = Set(versions.flatMap { $0.marks.flatMap { $0 } })
-            coreWords = Set(kept).subtracting(versionWords).subtracting(Upload.styleWords).subtracting(Upload.joining)
+            let said = versions
+            coreWords = Set(kept).filter { word in !said.contains { $0.isMarked(by: word) } }.subtracting(Upload.styleWords).subtracting(Upload.joining)
             styles = Set(kept).intersection(Upload.styleWords)
             names = track.artists.flatMap { Upload.split($0.name) }.map { SongMatching.words(Upload.fold($0)) }.filter { !$0.isEmpty }
             duration = track.duration
@@ -60,9 +60,9 @@ extension SongMatching {
             let candidateVersions = Upload.versions(candidate.title)
             let candidateWords = SongMatching.words(Upload.fold(candidate.title))
             let candidateJunk = Upload.junkPositions(candidateWords)
-            let versionWords = Set(candidateVersions.union(versions).flatMap { $0.marks.flatMap { $0 } })
+            let said = candidateVersions.union(versions)
             let words = Set(candidateWords.enumerated().filter { !candidateJunk.contains($0.offset) }.map(\.element))
-                .subtracting(versionWords).subtracting(Upload.styleWords).subtracting(Upload.joining)
+                .filter { word in !said.contains { $0.isMarked(by: word) } }.subtracting(Upload.styleWords).subtracting(Upload.joining)
             let artists = candidate.artists.flatMap { Upload.split($0.name) }.map { SongMatching.words(Upload.fold($0)) }.filter { !$0.isEmpty }
 
             // An artist of the candidate named in the upload's title, or as its artist or uploader.
@@ -116,11 +116,12 @@ extension SongMatching {
 
         // MARK: Words
 
-        /// `SongMatching.parts`' versions, and "slowed" or "sped up" anywhere: uploads put them in the title as it is.
+        /// `SongMatching.parts`' versions, and "slowed", "sped up", "8D" or "bass boosted" anywhere: uploads put them in the
+        /// title as it is.
         static func versions(_ title: String) -> Set<Version> {
             var found = SongMatching.parts(title).versions
             let words = SongMatching.words(fold(title))
-            for version in [Version.slowed, .spedUp] where version.marks.contains(where: { find($0, in: words) }) {
+            for version in [Version.slowed, .spedUp, .eightD, .bassBoosted] where version.marks.contains(where: { SongMatching.contains(words, $0) }) {
                 found.insert(version)
             }
             return found

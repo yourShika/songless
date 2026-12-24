@@ -106,7 +106,13 @@ public static class SelfTest
             case "close-dialog": Dialogs.Current?.Hide(); break;
             case "account-menu": shell.OpenAccountMenu(); break;
             case "menu": OpenMenu(arg); break;
+            case "queue-menu": FindAll<Controls.SidePane>(shell).First().TestMenu(int.Parse(arg, System.Globalization.CultureInfo.InvariantCulture)); break;
             case "click": Click(arg); break;
+            case "pick":
+                // "pick <AutomationId> <n>": a box's nth choice.
+                var pick = arg.Split(' ');
+                ((ComboBox)Find(pick[0])).SelectedIndex = int.Parse(pick[1], System.Globalization.CultureInfo.InvariantCulture);
+                break;
             case "type":
                 // "type SignInEmail someone@example.com": sets a text box's text, as typing would.
                 var (id, text) = arg.Split(' ', 2) is { Length: 2 } it ? (it[0], it[1]) : (arg, "");

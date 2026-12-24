@@ -27,13 +27,25 @@ struct SettingsTile: View {
 // MARK: Playback
 
 struct PlaybackSettingsPage: View {
+    /// Opened from a service's page (`SettingsRoute.cantPlay`): at When a Song Can't Play.
+    var opensCantPlay = false
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        ScrollViewReader { proxy in
+            form.task {
+                guard opensCantPlay else { return }
+                // Once the rows are laid out. A little below the top, so that the section's title is in view.
+                try? await Task.sleep(for: .milliseconds(80))
+                proxy.scrollTo(CantPlaySections.first, anchor: UnitPoint(x: 0.5, y: 0.25))
+            }
+        }
+        .navigationTitle("Playback")
+    }
+
+    private var form: some View {
         @Bindable var settings = model.playback.settings
-        @Bindable var model = model
-        let player = model.player
-        Form {
+        return Form {
             Section {
                 Toggle("Autoplay", isOn: $settings.autoplay)
             } footer: {
@@ -45,32 +57,13 @@ struct PlaybackSettingsPage: View {
                 Text("Plays songs at a similar volume.")
             }
             MainServiceSection()
-            // Both switches answer the same question, so they sit together and say where the song comes from.
-            Section {
-                Toggle("Play from YouTube Music Instead", isOn: $model.youtubeStandIn)
-            } header: {
-                Text("When a Song Can't Play")
-            } footer: {
-                Text("When Spotify can't play a song, or SoundCloud can't play it in full (a Go+ preview, protected or blocked here), plays the same song from YouTube Music instead.")
-            }
-            Section {
-                Toggle("Play from SoundCloud Instead", isOn: $model.soundCloudStandIn)
-            } footer: {
-                Text("When YouTube can't play a song (age-restricted, blocked or removed), Songless plays the SoundCloud copy if there is one.")
-            }
-            // A service kept for its playlists and search alone (Spotify without Premium, say).
-            Section {
-                ForEach([ProviderID.spotify, .soundcloud], id: \.self) { provider in
-                    Toggle(provider.displayName, isOn: Binding(
-                        get: { model.shownOnly.contains(provider) },
-                        set: { on in if on { model.shownOnly.insert(provider) } else { model.shownOnly.remove(provider) } }))
-                }
-            } header: {
-                Text("Always Play from YouTube Music")
-            } footer: {
-                Text("Songs from these services always play from YouTube Music, at once and without a note. Their playlists, albums and search stay.")
-            }
+            CantPlaySections()
             PlayedSongsSection()
+            Section {
+                EmptyView()
+            } footer: {
+                Text("Songless only takes the same version, never a remix or an 8D edit in its place. If there is none, the song is skipped and stays in the queue.")
+            }
             Section {
                 Menu {
                     SleepTimerChoices()
@@ -81,7 +74,6 @@ struct PlaybackSettingsPage: View {
                 Text("Stops the music after a while, or at the end of the song.")
             }
         }
-        .navigationTitle("Playback")
     }
 
     private var sleepLabel: Text {
@@ -105,6 +97,8 @@ private struct MainServiceSection: View {
                 Text("All Services").tag(MainService.allServices)
                 ForEach(model.providers.map(\.id)) { Text($0.displayName).tag($0.rawValue) }
             }
+        } header: {
+            Text("Where Songs Come From")
         } footer: {
             Text("A song that several services have shows as this one's.")
         }
@@ -114,7 +108,7 @@ private struct MainServiceSection: View {
             } footer: {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Home, New, search and suggestions show only this service. Your playlists, library, history and downloads stay.")
-                    if chosen == .spotify, model.shownOnly.contains(.spotify) {
+                    if chosen == .spotify, model.songSources.shownOnly.contains(.spotify) {
                         Text("Every song plays from where it does now: Spotify's from YouTube Music, the others from their own service.")
                     } else if chosen == .spotify {
                         Text("Songs from YouTube Music and SoundCloud still play from there. Spotify needs Premium, and Flow, Crossfade and the equalizer don't reach it.")
@@ -123,6 +117,103 @@ private struct MainServiceSection: View {
                     }
                 }
             }
+        }
+    }
+}
+
+/// When a Song Can't Play: for each service, whether another one plays its songs (`SongSources`). The one place for it; the
+/// services' own pages lead here.
+private struct CantPlaySections: View {
+    /// The first row, for `ScrollViewReader`.
+    static let first = "cantPlay"
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Section {
+            SongSourceRow(service: .spotify).id(Self.first)
+        } header: {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("When a Song Can't Play")
+                if let service = firstOfAll {
+                    Text("“Only This Service” is on: songs play from \(service.displayName) first.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondaryText)
+                }
+            }
+        } footer: {
+            Text("Playing from Spotify needs Premium and the open Spotify app.")
+        }
+        Section {
+            SongSourceRow(service: .soundcloud)
+        } footer: {
+            Text("SoundCloud has only a preview of some songs, and some are protected or blocked there.")
+        }
+        Section {
+            SongSourceRow(service: .youtubeMusic)
+        } footer: {
+            Text("Some songs are age-restricted, blocked or removed on YouTube.")
+        }
+    }
+
+    /// Only This Service with one that other services' songs play from: it comes before what is chosen here.
+    private var firstOfAll: ProviderID? {
+        guard model.onlyMainService, let main = ProviderID(rawValue: model.mainServiceSaved), main != .spotify else { return nil }
+        return main
+    }
+}
+
+/// One service's choice. Its words are long ("SoundCloud, Then YouTube Music"): under the title, not beside it, so they fit in
+/// every language and text size.
+private struct SongSourceRow: View {
+    let service: ProviderID
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+        Menu {
+            Picker(selection: $model.songSources[service]) {
+                ForEach(SongSources.choices(for: service), id: \.self) { words($0).tag($0) }
+            } label: {
+                title
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+        } label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    title.foregroundStyle(.primary)
+                    words(model.songSources[service]).font(.subheadline).foregroundStyle(.secondaryText)
+                }
+                .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.secondaryText)
+                    .accessibilityHidden(true)
+            }
+            .contentShape(.rect)
+        }
+        .accessibilityLabel(title)
+        .accessibilityValue(words(model.songSources[service]))
+    }
+
+    private var title: Text {
+        switch service {
+        case .spotify: Text("Spotify Songs")
+        case .soundcloud: Text("SoundCloud Songs")
+        case .youtubeMusic: Text("YouTube Music Songs")
+        }
+    }
+
+    private func words(_ choice: SongSources.Choice) -> Text {
+        switch (service, choice) {
+        case (_, .always): Text("Always YouTube Music")
+        case (.spotify, .copyIfNeeded): Text("Spotify, Then YouTube Music")
+        case (.spotify, .only): Text("Spotify Only")
+        case (.soundcloud, .copyIfNeeded): Text("SoundCloud, Then YouTube Music")
+        case (.soundcloud, .only): Text("SoundCloud Only")
+        case (.youtubeMusic, .copyIfNeeded): Text("YouTube Music, Then SoundCloud")
+        case (.youtubeMusic, .only): Text("YouTube Music Only")
         }
     }
 }

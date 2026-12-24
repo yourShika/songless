@@ -27,6 +27,9 @@ public sealed class SoundCloudProviderOptions
     /// <summary>Signs the sign-in web view out too (WebView2: clears its profile), so the next sign-in can pick another account.</summary>
     public Func<Task>? ClearWebSignIn { get; init; }
     public Action<string>? Log { get; init; }
+    /// <summary>Where the songs SoundCloud can't play are remembered (<see cref="SoundCloudUnavailable.Memory"/>); null: in
+    /// memory only.</summary>
+    public string? UnavailablePath { get; init; }
     public HttpMessageHandler? Handler { get; init; }
 }
 
@@ -68,7 +71,7 @@ public sealed class SoundCloudProvider : IMusicProvider
         _client = new SoundCloudClient(clientId: _store?.LoadClientId(), saveClientId: id => _store?.SaveClientId(id), log: _log, handler: options.Handler);
         var loops = new LoopCheck(options.Handler, _log);
         SCMap.Listed = loops.Later;
-        StreamResolver = new SoundCloudStreamResolver(_client, loops, _log);
+        StreamResolver = new SoundCloudStreamResolver(_client, loops, _log, new SoundCloudUnavailable.Memory(options.UnavailablePath));
         PlaybackEngine = options.PlaybackEngineFactory?.Invoke(StreamResolver) ?? new NoPlaybackEngine();
         _client.TokenRefused = () => Post(() => _ = TokenRefusedAsync());
     }

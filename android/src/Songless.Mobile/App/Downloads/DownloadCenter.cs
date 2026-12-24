@@ -38,6 +38,9 @@ public sealed partial class DownloadCenter
     /// <summary>The kept list a waiting song came from.</summary>
     private readonly Dictionary<string, string> _from = [];
     private readonly ConcurrentDictionary<string, bool> _damaged = new(StringComparer.Ordinal);
+    /// <summary>Songs whose file holds another version of them, saved by older rules (<see cref="DownloadStore.HoldsAnotherVersion"/>):
+    /// it isn't played, and can be downloaded again.</summary>
+    private readonly ConcurrentDictionary<string, bool> _anotherVersion = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, bool> _playedFromFile = new(StringComparer.Ordinal);
     /// <summary>The saved songs, newest first, and by their id (that one is read by any thread: songs are measured and opened
     /// away from this one). The store's own list is behind for as long as something is written (<see cref="OnDisk"/>).</summary>
@@ -63,14 +66,16 @@ public sealed partial class DownloadCenter
     public DownloadCenter(AppModel model, string folder)
     {
         _model = model;
-        Store = new DownloadStore(folder, gathers: TimeSpan.FromSeconds(1));
+        Store = new DownloadStore(folder, gathers: TimeSpan.FromSeconds(1), chosen: id => model.Choices.Choice(id));
         Store.WriteFailed += DiskSaid;
         if (Store.LoadError is { } error) Log.Info("downloads: the list couldn't be read in full: " + error);
         _line = new DownloadLine(Store, new DownloadQueueFile(folder), new DownloadQueueFile(Path.Combine(folder, "auto")));
         var waiting = _line.Read();
         _songs = [.. Store.All];
         _saved = new(_songs.Select(s => KeyValuePair.Create(s.Id, s)), StringComparer.Ordinal);
-        Rests = new DownloadRestStore(folder, () => model.YouTube?.StandInChoices?.All() ?? new Dictionary<string, Track>(), log: Log.Info);
+        foreach (var id in _saved.Keys) if (Store.HoldsAnotherVersion(id)) _anotherVersion[id] = true;
+        if (_anotherVersion.Count > 0) Log.Info($"downloads: {_anotherVersion.Count} files hold another version of their song");
+        Rests = new DownloadRestStore(folder, () => model.Choices.All(), log: Log.Info);
         Smart = new SmartDownloader(this, model);
         Store.Changed += () => _covers = null;
         (IsOnline, IsMetered) = (Platform.Current.IsOnline, Platform.Current.IsMetered);
@@ -102,7 +107,12 @@ public sealed partial class DownloadCenter
     public DownloadedSong? Get(string id) => _saved.GetValueOrDefault(id);
 
     /// <summary>Any thread.</summary>
-    public bool IsDownloaded(Track track) => SongId(track) is var id && _saved.ContainsKey(id) && !_damaged.ContainsKey(id);
+    public bool IsDownloaded(Track track) => SongId(track) is var id && _saved.ContainsKey(id) && !IsUseless(id);
+
+    private bool IsUseless(string id) => _damaged.ContainsKey(id) || _anotherVersion.ContainsKey(id);
+
+    /// <summary>Its file holds another version of the song. Any thread.</summary>
+    public bool HoldsAnotherVersion(Track track) => _anotherVersion.ContainsKey(SongId(track));
 
     private HashSet<string> InLine => _inLine ??= _queue.Running.Concat(_queue.Waiting).Select(j => j.Id).ToHashSet(StringComparer.Ordinal);
 
@@ -174,7 +184,9 @@ public sealed partial class DownloadCenter
     private DownloadedSong? Playing(Track track)
     {
         var id = SongId(track);
-        return Get(id) is not { } song || _damaged.ContainsKey(id) || song.Source is not null && track.Id == song.Id && IsOnline ? null : song;
+        if (Get(id) is not { } song || IsUseless(id) || song.Source is not null && track.Id == song.Id && IsOnline) return null;
+        // Another version was picked since it was saved: that one streams.
+        return IsOnline && _model.Choices.Choice(id) is { } picked && picked.Id == track.Id && picked.Id != song.AudioId ? null : song;
     }
 
     /// <summary>The id of the audio that plays for it, null for Spotify's own. Any thread.</summary>
@@ -326,6 +338,7 @@ public sealed partial class DownloadCenter
         {
             if (_saved.TryRemove(id, out var song)) gone.Add(song);
             _damaged.TryRemove(id, out _);
+            _anotherVersion.TryRemove(id, out _);
             _playedFromFile.TryRemove(id, out _);
         }
         if (gone.Count == 0) return;
@@ -351,6 +364,7 @@ public sealed partial class DownloadCenter
         _songs.Clear();
         _saved.Clear();
         _damaged.Clear();
+        _anotherVersion.Clear();
         _playedFromFile.Clear();
         _removing = OnDisk(() =>
         {
@@ -550,8 +564,16 @@ public sealed partial class DownloadCenter
         if (_saved.TryGetValue(song.Id, out var old)) _songs.RemoveAll(s => ReferenceEquals(s, old));
         _saved[song.Id] = song;
         _songs.Insert(_songs.FindIndex(s => s.Date <= song.Date) is >= 0 and var at ? at : _songs.Count, song);
-        OnDisk(() => Store.Save(song));
         _damaged.TryRemove(job.Id, out _);
+        _anotherVersion.TryRemove(job.Id, out _);
+        OnDisk(() =>
+        {
+            Store.Save(song);
+            // Another device may still have one.
+            if (!Store.HoldsAnotherVersion(song.Id) || !ReferenceEquals(Get(song.Id), song)) return;
+            _anotherVersion[song.Id] = true;
+            Dispatcher.UIThread.Post(Raise);
+        });
         _playedFromFile.TryRemove(job.Id, out _);
         _queue.Complete(job.Id);
         _inLine = null;
@@ -570,10 +592,10 @@ public sealed partial class DownloadCenter
         PlayableStream stream;
         if (target.Provider == ProviderId.YouTubeMusic) await Task.Delay(YouTubeRequests.TakeDownloadTurn(), ct);
         try { stream = _model.Played.StreamOf(target) ?? await _model.Streams.ResolveOnlineAsync(target, ct); }
-        catch (ProviderException e) when (e.Kind == ProviderErrorKind.Unplayable && target.Provider == ProviderId.SoundCloud && _model.Settings.YouTubeStandIn)
+        catch (Exception e) when (target.Provider == ProviderId.SoundCloud && LoadFailures.IsFinal(e))
         {
             // A Go+ preview, protected, or blocked here: the YouTube Music copy, as when it plays.
-            if (await CopyAsync(target, ct) is not { } copy) throw;
+            if (!_model.TakesCopies(target) || await CopyAsync(target, ct) is not { } copy) throw e as ProviderException ?? ProviderException.Unplayable(e.Message);
             (target, source) = (copy, copy);
             stream = await _model.Streams.ResolveOnlineAsync(copy, ct);
         }

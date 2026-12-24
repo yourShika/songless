@@ -135,7 +135,7 @@ public sealed partial class FlowOrderPage : Page
         for (var i = 0; i < songs.Count && !stop.IsCancellationRequested; i++)
         {
             _progress.Value = i;
-            if (DownloadCenter.Shared.Store.Get(DownloadStore.SongId(songs[i])) is { } saved) await App.Services.FlowAnalyzer.InfoAsync(saved.PlayableTrack);
+            if (DownloadCenter.Shared.Playing(songs[i]) is { } saved) await App.Services.FlowAnalyzer.InfoAsync(saved.PlayableTrack);
         }
         _measuring = null;
         if (stop.IsCancellationRequested) return;

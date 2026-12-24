@@ -17,7 +17,7 @@ namespace Songless.Droid.Playback;
 /// does: the next song opens on the other one before this one ends, so it starts without a gap, fades in over it, or
 /// (Flow) comes in on the beat. The controller's load of the next song then adopts what already plays. Everything on the
 /// UI thread, where ExoPlayer lives too; the sound itself is <see cref="SongSound"/>'s, on ExoPlayer's threads.</summary>
-public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
+public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine, IPrepareReportingEngine
 {
     private const int Ready = 3, Buffering = 2, Ended = 4; // Player.STATE_*
 
@@ -64,6 +64,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
 
     public Action<PlaybackEvent>? OnEvent { get; set; }
     public Action<string, double>? OnDurationResolved { get; set; }
+    public Action<string, Exception>? OnPrepareFailed { get; set; }
     /// <summary>Repeat One hands the playing song in as the next one: with a crossfade or Flow it comes in again like a next
     /// song, on the other player (<see cref="IntoItself"/>).</summary>
     public bool PreparesItself => true;
@@ -175,7 +176,22 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
     }
 
     private static bool Refused(PlayableStream stream, Exception e) =>
-        !stream.Url.IsFile && e is HttpRequestException { StatusCode: not null } or ProviderException { Kind: ProviderErrorKind.Unplayable };
+        !stream.Url.IsFile && e is HttpRequestException { StatusCode: not null } or ProviderException;
+
+    /// <summary>What ExoPlayer couldn't do, as the kind of failure it is (<see cref="OpenMusic.Core.Support.LoadFailures"/>):
+    /// only a file it can't read, or whose format the phone can't play, stays that way. The connection, a server's refusal
+    /// and a decoder that was busy are about this moment.</summary>
+    private static ProviderException Broke(PlaybackException? error)
+    {
+        var name = error?.ErrorCodeName ?? "?";
+        return error?.ErrorCode switch
+        {
+            2001 or 2002 => ProviderException.Network(name),
+            2004 => ProviderException.Server(0, name),
+            >= 3000 and < 4000 or 4004 or 4005 or >= 6000 and < 7000 => ProviderException.Unplayable(name),
+            _ => ProviderException.Decoding(name),
+        };
+    }
 
     // MARK: Transport
 
@@ -276,7 +292,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
     {
         seconds = Math.Max(0, seconds);
         // Somewhere else in the song (or at its start again without a handover): what was missed before counts no more.
-        (_flowEarliest, _flowRetries) = (null, 0);
+        (_flowEarliest, _flowRetries, _fadeSet) = (null, 0, null);
         if (!_opened) { _pendingSeek = seconds; return; }
         _ended = false;
         NoteOwnEnd(seconds);
@@ -303,9 +319,10 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
             MeasurePlaces([]);
             if (_flowRun is null) FlowMarker.Mark = null;
             DropStandby();
+            _openFailed = false;
         }
         _next = track;
-        _standbyRetry = default;
+        (_standbyRetry, _cannotPlay) = (default, false);
         ShowPlanInPause();
         // Measured ahead, so it starts at its first sound.
         if (track is not null && Style.SkipSilence) _ = Silence?.InfoAsync(track);
@@ -369,6 +386,10 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
 
     private bool StandbyIs(Track track) => _standbyReady && _standby?.Id == track.Id;
 
+    /// <summary>The last try to open <see cref="_next"/> failed; for good (<see cref="_cannotPlay"/>), nothing is planned for it
+    /// and it isn't tried again until the controller says what comes instead.</summary>
+    private bool _openFailed, _cannotPlay;
+
     /// <summary>Repeat One's song goes into its own start like into a next song only with a transition: Flow, or a
     /// crossfade (<see cref="RepeatTransition.GoesIntoItself"/>; never in sync, where the group starts it again). Whether
     /// it crossfades or goes in without a gap is decided as for a next song. Without one, nothing is opened for it and
@@ -383,7 +404,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
 
     private void OpenStandbyIfDue(Track next, double left, double lead)
     {
-        if (left <= lead && _standbyWanted?.Id != next.Id && _fade is not { Outgoing: true } && _flowRun is null && _tempoReturn is null && _tempoAgain is null && DateTime.UtcNow >= _standbyRetry) OpenStandby(next);
+        if (left <= lead && _standbyWanted?.Id != next.Id && _fade is not { Outgoing: true } && _flowRun is null && _tempoReturn is null && _tempoAgain is null && !_cannotPlay && DateTime.UtcNow >= _standbyRetry) OpenStandby(next);
     }
 
     private async void OpenStandby(Track track)
@@ -404,18 +425,35 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
                 catch (Exception e) when (!fresh && generation == _standbyGeneration && Refused(stream, e)) { }
             }
             if (generation != _standbyGeneration) return;
-            (_standby, _standbyReady) = (track, true);
+            (_standby, _standbyReady, _openFailed) = (track, true, false);
             Lasts(deck);
             CueStandby();
             MeasureForFlow(track, NextAudioOf(track), isOpen: true);
+            ShowPlanInPause();
         }
         catch (Exception e)
         {
             if (generation != _standbyGeneration) return;
-            Log.Info($"engine: couldn't open the next song early ({e.GetType().Name})");
-            DropStandby();
-            _standbyRetry = DateTime.UtcNow.AddSeconds(15);
+            StandbyFailed(track, e);
         }
+    }
+
+    /// <summary>The next song didn't open, or broke off while it waited: its transition is off, and the controller hears of it
+    /// while this song still plays. What may be better in a moment is tried again.</summary>
+    private void StandbyFailed(Track track, Exception why)
+    {
+        DropStandby();
+        if (_next?.Id != track.Id) return;
+        (_openFailed, _cannotPlay) = (true, OpenMusic.Core.Support.LoadFailures.IsFinal(why));
+        _standbyRetry = DateTime.UtcNow.AddSeconds(15);
+        Log.Info($"engine: couldn't open the next song early ({why.GetType().Name}{(_cannotPlay ? ", it can't play" : "")})");
+        if (_flowRun is null)
+        {
+            (_flowPlan, _flowPlanReady) = (null, false);
+            FlowMarker.Mark = null;
+        }
+        // Not from inside a tick that goes on with this song: the controller may prepare another one at once.
+        Dispatcher.UIThread.Post(() => { if (_next?.Id == track.Id) OnPrepareFailed?.Invoke(track.Id, why); });
     }
 
     private void ForgetStandby()
@@ -618,7 +656,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
             }
             else if (_flowRun is { Begun: true }) FinishFlow("the last song broke off");
             else if (_fade is { Outgoing: true }) EndFade();
-            else { DropStandby(); _standbyRetry = DateTime.UtcNow.AddSeconds(15); }
+            else if (_standbyWanted is { } waiting) StandbyFailed(waiting, Broke(error));
             return;
         }
         if (!_opened || _track is not { } track) return;
@@ -634,7 +672,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
             if (wanted) Raise(new PlaybackEvent.StateChanged(PlaybackState.Buffering));
             try { await LoadAsync(track, at, wanted, true, CancellationToken.None); return; }
             catch (OperationCanceledException) { return; }
-            catch (Exception e) { (message, network) = (e.Message, e is ProviderException { Kind: ProviderErrorKind.Network } or HttpRequestException { StatusCode: null }); }
+            catch (Exception e) { (message, network) = (e.Message, OpenMusic.Core.Support.NetworkErrors.Is(e)); }
         }
         _ticker.Stop();
         _opened = false;
@@ -684,7 +722,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
                 },
                 error =>
                 {
-                    if (_opening is { Task.IsCompleted: false } opening) opening.TrySetException(ProviderException.Unplayable(error?.ErrorCodeName ?? "?"));
+                    if (_opening is { Task.IsCompleted: false } opening) opening.TrySetException(Broke(error));
                     else engine.Failed(this, error);
                 }));
         }

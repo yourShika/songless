@@ -35,23 +35,7 @@ public sealed partial class NowPlayingView
 
     private async Task VersionMenuAsync(Control from, Track playing)
     {
-        var lines = new List<MenuLine> { new(L.T("Version on YouTube Music"), IsHeader: true) };
-        try
-        {
-            var copies = await _model.StandInVersionsAsync(playing);
-            if (_player.Current?.Id != playing.Id) return;
-            if (_model.HasStandInChoice(playing)) lines.Add(new(L.T("Automatic"), "wand.and.stars", () => _ = _model.ChooseStandInAsync(null, playing)));
-            if (copies.Count == 0) lines.Add(new(L.T("No other versions found."), IsHeader: true));
-            foreach (var copy in copies)
-            {
-                var length = copy.Duration is { } d ? " · " + TimeSpan.FromSeconds(Math.Round(d)).ToString(d >= 3600 ? @"h\:mm\:ss" : @"m\:ss") : "";
-                lines.Add(new($"{copy.Title} · {copy.ArtistLine}{length}", null, () => _ = _model.ChooseStandInAsync(copy, playing), Checked: copy.ProviderID == playing.ProviderID));
-            }
-        }
-        catch (Exception e) when (e is ProviderException or HttpRequestException or TaskCanceledException)
-        {
-            lines.Add(new(e.Message, IsHeader: true));
-        }
-        Menus.Show(from, lines, dark: true);
+        var lines = await Menus.VersionsAsync(playing);
+        if (_player.Current?.Id == playing.Id) Menus.Show(from, lines, dark: true);
     }
 }

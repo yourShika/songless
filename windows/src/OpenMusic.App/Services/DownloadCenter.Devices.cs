@@ -14,7 +14,7 @@ public sealed partial class DownloadCenter
     /// isn't the song's. Any thread.</summary>
     public (DownloadedSong Song, string Path, Track? Audio)? Giving(string id)
     {
-        var song = Store.Get(id) ?? Store.All.FirstOrDefault(s => s.Source?.Id == id);
+        var song = Usable(id) ?? Store.All.FirstOrDefault(s => s.Source?.Id == id);
         if (song is null || _damaged.ContainsKey(song.Id)) return null;
         var path = Store.PathOf(song);
         var audio = song.Source ?? song.Track;

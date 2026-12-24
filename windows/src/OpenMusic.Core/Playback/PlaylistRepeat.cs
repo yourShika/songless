@@ -66,7 +66,7 @@ public static class PlaylistRepeat
 public sealed partial class PlayerController
 {
     /// <summary>Repeat All is on and a playlist plays: nothing else is added to it.</summary>
-    private bool RepeatsPlaylist => _repeatMode == RepeatMode.All && PlaylistRepeat.Plays(_queue);
+    public bool RepeatsPlaylist => _repeatMode == RepeatMode.All && PlaylistRepeat.Plays(_queue);
 
     /// <summary>Shuffle &amp; Discover is chosen, but adds nothing while the playlist repeats.</summary>
     public bool DiscoverRests => ShuffleMode == ShuffleMode.Discover && RepeatsPlaylist;
@@ -97,7 +97,8 @@ public sealed partial class PlayerController
             _originalRank = ranks.Where(r => left.Contains(r.Key)).ToDictionary();
         }
         var at = kept.FindIndex(e => e.Uid == current.Uid);
-        if (at == kept.Count - 1) changed |= MixPlayedPart(kept, at);
+        // (Entries that are passed over don't come before the start.)
+        if (kept.Skip(at + 1).All(e => IsPassedOver(e.Uid))) changed |= MixPlayedPart(kept, at);
         if (changed)
         {
             // Both at once: the current song never reads as another one in between.
@@ -111,9 +112,12 @@ public sealed partial class PlayerController
 
     /// <summary>What follows when the current song is removed at the queue's end: after one that Autoplay or Shuffle &amp;
     /// Discover picked, a playlist that repeats starts over.</summary>
-    private Guid? AfterPick(HashSet<Guid> removed) =>
-        RepeatsPlaylist && CurrentEntry is { } current && PlaylistRepeat.PartOf(current) == PlaylistRepeat.Part.Pick
-            ? _queue.FirstOrDefault(e => !removed.Contains(e.Uid))?.Uid : null;
+    private Guid? AfterPick(HashSet<Guid> removed)
+    {
+        if (!RepeatsPlaylist || CurrentEntry is not { } current || PlaylistRepeat.PartOf(current) != PlaylistRepeat.Part.Pick) return null;
+        var left = _queue.Where(e => !removed.Contains(e.Uid)).ToList();
+        return (left.Find(e => !IsPassedOver(e.Uid)) ?? left.FirstOrDefault())?.Uid;
+    }
 
     /// <summary>Shuffle turned on in the middle of a playlist mixes only what follows. Before the queue starts over, the
     /// songs before that, still in the list's order, are mixed too.</summary>

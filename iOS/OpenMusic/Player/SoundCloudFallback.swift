@@ -9,26 +9,18 @@ extension AppModel {
         providers.first { $0.id == .soundcloud } as? SoundCloudProvider
     }
 
-    /// The SoundCloud copy of a YouTube Music song YouTube refused (age-restricted, removed or blocked here, or the bot
-    /// check on this network), with a toast saying why. Nil when Play from SoundCloud Instead is off, the failure is another
-    /// kind (a network error), or SoundCloud has no copy that plays in full.
-    func soundCloudCopy(of track: Track, error: any Error) async -> Track? {
-        guard soundCloudStandIn, track.provider == .youtubeMusic, let soundCloud,
-              let refusal = YouTubeRefusal(message: error.localizedDescription),
-              let stand = await soundCloud.standIn(for: track) else { return nil }
-        let text = switch refusal {
-        case .ageRestricted: String(localized: "From SoundCloud. Age-restricted on YouTube.", bundle: .app)
-        case .botCheck: String(localized: "From SoundCloud. YouTube is blocking this network right now.", bundle: .app)
-        case .unavailable: String(localized: "From SoundCloud. Not available on YouTube.", bundle: .app)
-        }
-        show(Toast(text: text, symbol: "arrow.triangle.swap"), seconds: 4)
-        return stand
+    /// The SoundCloud copy of a YouTube Music song that can't play there: YouTube refused it (age-restricted, removed or blocked
+    /// here, or the bot check on this network). Nil when the failure is one that may pass (a network error), or SoundCloud has
+    /// no copy that plays in full. Throws when SoundCloud couldn't be asked.
+    func soundCloudCopy(of track: Track, error: any Error) async throws -> Track? {
+        guard let soundCloud, YouTubeRefusal(message: error.localizedDescription) != nil || LoadFailures.isFinal(error) else { return nil }
+        return try await soundCloud.findStandIn(for: track)
     }
 
     /// For a download: the SoundCloud copy and its plan, when YouTube refused the song for good (age-restricted,
     /// removed). Never on the bot check: downloads pause then rather than move to SoundCloud in bulk.
     func soundCloudDownload(of track: Track, error: any Error) async throws -> (DownloadPlan, Track)? {
-        guard soundCloudStandIn, track.provider == .youtubeMusic, let soundCloud,
+        guard songSources.hasFallback(.youtubeMusic), track.provider == .youtubeMusic, let soundCloud,
               let refusal = YouTubeRefusal(message: error.localizedDescription), refusal != .botCheck else { return nil }
         let refused = error, found: Track?
         do { found = try await soundCloud.findStandIn(for: track) } catch { throw CopyNotAsked(refusal: refused) }

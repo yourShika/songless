@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using OpenMusic.Core;
 using OpenMusic.Core.Support;
@@ -579,15 +580,23 @@ internal sealed class FlowQueueLine : Panel
     private string[] _ways = [];
     private bool _shows, _told;
 
-    public FlowQueueLine(string song, string title)
+    /// <param name="arrives">The row is new only because the song before it will be skipped: the line opens as it does for a
+    /// transition that is planned now.</param>
+    public FlowQueueLine(string song, string title, bool arrives = false)
     {
         (_song, _title) = (song, title);
         _words = new FlowWords(12 * Ui.TextScale, () => Ui.Text("", Style.Caption, Look.White(0.55)), Close) { HorizontalAlignment = HorizontalAlignment.Left };
         _open = new Motion(this, _ => Opened?.Invoke(Open));
         Children.Add(new Press { Shrink = 0.97, HorizontalAlignment = HorizontalAlignment.Left, OnTap = () => FlowSongs.Edit(FlowMarker.Mark), Child = _words }.Reach(0, 7));
         IsVisible = false;
-        Now();
-        this.While(() => { FlowMarker.Changed += Now; Now(); _told = true; }, () => { FlowMarker.Changed -= Now; _told = false; Settle(); });
+        if (!arrives) Now();
+        this.While(() =>
+        {
+            FlowMarker.Changed += Now;
+            if (arrives) Dispatcher.UIThread.Post(() => { _told = true; Now(); }, DispatcherPriority.Loaded);
+            else Now();
+            _told = true;
+        }, () => { FlowMarker.Changed -= Now; _told = false; Settle(); });
     }
 
     public double Tall => IsVisible ? Math.Round(16 * Ui.TextScale) + 2 : 0;

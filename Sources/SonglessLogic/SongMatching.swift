@@ -29,29 +29,48 @@ public enum SongMatching {
 
     /// A kind of recording that is a different song for the listener: a live take is not the studio one.
     public enum Version: String, CaseIterable, Sendable, Hashable, Codable {
-        case live, remix, acoustic, spedUp, slowed, instrumental, demo, cover, extended, radioEdit
+        case live, remix, acoustic, spedUp, slowed, instrumental, demo, cover, extended, radioEdit, eightD, bassBoosted, mashup, loop
 
-        /// Word sequences (normalized) that mark it.
-        var marks: [[String]] {
+        /// Word sequences (normalized) that mark it; a word that ends with "*" stands for every word that begins so.
+        var marks: [[String]] { Self.foldedMarks[self] ?? [] }
+
+        /// The marks as written: more words in one text are a sequence.
+        private var written: [String] {
             switch self {
-            case .live: [["live"], ["en", "vivo"], ["ao", "vivo"]]
-            case .remix: [["remix"], ["rmx"], ["bootleg"], ["vip", "mix"], ["club", "mix"], ["flip"]]
-            case .acoustic: [["acoustic"], ["unplugged"], ["akustik"], ["akustisch"]]
-            case .spedUp: [["sped", "up"], ["speed", "up"], ["nightcore"]]
-            case .slowed: [["slowed"], ["reverb"]]
-            case .instrumental: [["instrumental"], ["karaoke"], ["off", "vocal"]]
-            case .demo: [["demo"]]
-            case .cover: [["cover"]]
-            case .extended: [["extended"]]
-            case .radioEdit: [["radio", "edit"]]
+            case .live: ["live", "en vivo", "ao vivo", "en directo", "na zywo", "canlı", "концерт*", "вживую", "ライブ", "라이브"]
+            case .remix: ["remix", "rmx", "bootleg", "vip mix", "club mix", "flip", "ремикс*", "リミックス", "리믹스"]
+            case .acoustic: ["acoustic", "unplugged", "akustik", "akustisch", "акустик*", "акустическ*"]
+            case .spedUp: ["sped up", "speed up", "spedup", "nightcore", "ускорен*", "przyspieszon*", "beschleunigt"]
+            case .slowed: ["slowed", "reverb", "daycore", "замедл*", "zwolnion*", "verlangsamt"]
+            case .instrumental: ["instrumental", "karaoke", "off vocal", "караоке", "минусовка", "カラオケ", "노래방"]
+            case .demo: ["demo", "демо"]
+            case .cover: ["cover", "кавер*", "カバー", "커버"]
+            case .extended: ["extended"]
+            case .radioEdit: ["radio edit"]
+            case .eightD: ["8d", "9d", "12d", "16d", "24d", "32d", "3d audio", "360 audio", "8д", "16д"]
+            case .bassBoosted: ["bass boosted", "bass boost", "bassboosted", "басс буст*", "бассбуст*"]
+            case .mashup: ["mashup", "mash up", "мэшап*", "мешап*"]
+            case .loop: ["loop", "looped", "1 hour", "one hour", "10 hours", "1 stunde", "1 godzina", "1 час"]
             }
         }
+
+        /// Folded as the titles are: a "й" or a "ブ" becomes in both what it becomes on this system.
+        private static let foldedMarks: [Version: [[String]]] = Dictionary(uniqueKeysWithValues: allCases.map { version in
+            (version, version.written.map { mark in
+                mark.split(separator: " ").map { word in
+                    SongMatching.words(Upload.fold(String(word))).joined() + (word.hasSuffix("*") ? "*" : "")
+                }
+            })
+        })
+
+        /// `word` is one of the words that mark it.
+        func isMarked(by word: String) -> Bool { marks.contains { $0.contains { SongMatching.fits(word, $0) } } }
 
         /// Marks that only count in a title's extras (brackets, after " - "): "Live Forever" is not a live take.
         var needsExtras: Bool {
             switch self {
-            case .live, .demo, .cover, .extended, .radioEdit, .slowed: true
-            case .remix, .acoustic, .spedUp, .instrumental: false
+            case .live, .demo, .cover, .extended, .radioEdit, .slowed, .loop: true
+            case .remix, .acoustic, .spedUp, .instrumental, .eightD, .bassBoosted, .mashup: false
             }
         }
 
@@ -68,6 +87,10 @@ public enum SongMatching {
             case .cover: "Cover"
             case .extended: "Extended"
             case .radioEdit: "Radio Edit"
+            case .eightD: "8D"
+            case .bassBoosted: "Bass Boosted"
+            case .mashup: "Mashup"
+            case .loop: "Loop"
             }
         }
     }
@@ -82,7 +105,7 @@ public enum SongMatching {
         public var which = ""
     }
 
-    private static let partWords: Set<String> = ["part", "parts", "pt", "pts", "teil", "vol", "volume", "chapter", "act"]
+    static let partWords: Set<String> = ["part", "parts", "pt", "pts", "teil", "vol", "volume", "chapter", "act"]
 
     /// What a remix, a part or a version is called by, not whose or which it is.
     private static let plainWords: Set<String> = [
@@ -90,17 +113,21 @@ public enum SongMatching {
         "hd", "hq", "4k", "free", "download", "dl", "the", "by", "album", "single", "main", "full", "lp", "studio", "standard", "explicit", "clean",
         "radio", "remaster", "remastered", "stereo", "mono", "feat", "ft", "live", "acoustic", "unplugged", "extended", "instrumental", "karaoke", "demo",
         "cover", "sped", "speed", "up", "slowed", "reverb", "nightcore", "akustik", "akustisch",
+        "8d", "16d", "bass", "boosted", "bassboosted", "mashup", "loop", "looped", "spedup", "daycore",
     ]
 
     /// The release it is on, not another recording ("Deluxe Version", "Bonus Track Version").
     private static let releaseWords: Set<String> = ["deluxe", "super", "expanded", "anniversary", "bonus", "track", "special", "edition", "reissue"]
 
-    private static func which(_ extras: [[String]]) -> String {
+    /// `alsoMixes`: whose edit or mix it is as well ("Somebody Edit"), and without its guests ("Somebody Remix feat. Guest").
+    static func which(_ extras: [[String]], alsoMixes: Bool = false) -> String {
         var said: [String] = []
-        for words in extras {
+        for extra in extras {
+            var words = extra
+            if alsoMixes, let guest = words.firstIndex(where: { ["feat", "ft", "featuring"].contains($0) }) { words = Array(words[..<guest]) }
             if let part = words.firstIndex(where: partWords.contains), part + 1 < words.count {
                 said.append(words[part + 1])
-            } else if words.contains("version") || Version.remix.marks.contains(where: { contains(words, $0) }) {
+            } else if words.contains("version") || (alsoMixes && (words.contains("edit") || words.contains("mix"))) || Version.remix.marks.contains(where: { contains(words, $0) }) {
                 let names = words.filter { word in
                     !plainWords.contains(word) && !(word.count == 4 && word.utf8.allSatisfy { (48...57).contains($0) })
                 }
@@ -119,9 +146,14 @@ public enum SongMatching {
     }
 
     public static func parts(_ title: String) -> TitleParts {
-        let folded = title.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).lowercased()
-        // Extras: everything in brackets, and after " - " ("Song - Live at Wembley", "Song - Acoustic Version").
-        var main = folded
+        let (mainWords, extraWords) = split(title)
+        return parts(main: mainWords, extras: extraWords)
+    }
+
+    /// A title's name and its extras, as words: everything in brackets, and after " - " ("Song - Live at Wembley",
+    /// "Song - Acoustic Version").
+    static func split(_ title: String) -> (main: [String], extras: [[String]]) {
+        var main = Upload.fold(title)
         var extras: [String] = []
         for (open, close) in [("(", ")"), ("[", "]"), ("{", "}")] {
             while let a = main.firstIndex(of: Character(open)), let b = main[a...].firstIndex(of: Character(close)) {
@@ -138,8 +170,11 @@ public enum SongMatching {
         for marker in [" feat. ", " feat ", " ft. ", " ft ", " featuring "] {
             if let r = main.range(of: marker) { main = String(main[..<r.lowerBound]) }
         }
-        let extraWords = extras.map(words)
-        var mainWords = words(main)
+        return (words(main), extras.map(words))
+    }
+
+    private static func parts(main: [String], extras extraWords: [[String]]) -> TitleParts {
+        var mainWords = main
         var versions = Set<Version>()
         for version in Version.allCases {
             for mark in version.marks {
@@ -154,12 +189,15 @@ public enum SongMatching {
         return TitleParts(base: mainWords.joined(separator: " "), versions: versions, which: which(extraWords))
     }
 
-    private static func contains(_ words: [String], _ mark: [String]) -> Bool { find(mark, in: words) != nil }
+    static func contains(_ words: [String], _ mark: [String]) -> Bool { find(mark, in: words) != nil }
 
-    private static func find(_ mark: [String], in words: [String]) -> Int? {
+    static func find(_ mark: [String], in words: [String]) -> Int? {
         guard words.count >= mark.count, !mark.isEmpty else { return nil }
-        for i in 0...(words.count - mark.count) where Array(words[i..<(i + mark.count)]) == mark { return i }
-        return nil
+        return (0...(words.count - mark.count)).first { i in mark.indices.allSatisfy { fits(words[i + $0], mark[$0]) } }
+    }
+
+    private static func fits(_ word: String, _ mark: String) -> Bool {
+        mark.hasSuffix("*") ? word.hasPrefix(mark.dropLast()) : word == mark
     }
 
     // MARK: "Artist - Title"
@@ -176,13 +214,16 @@ public enum SongMatching {
         return artists.contains { names($0.name).contains(where: named.contains) } ? cut.after : title
     }
 
+    /// What follows a title's " - " is a song's name, not only which recording it is ("Sped Up", "Live at Wembley").
+    public static func namesASong(_ after: String) -> Bool { !isNote(after) }
+
     /// What stands before and after a title's first " - ", or nil.
-    private static func halves(_ title: String) -> (before: String, after: String)? {
+    static func halves(_ title: String) -> (before: String, after: String)? {
         guard let r = [" - ", " – ", " — "].compactMap({ title.range(of: $0) }).min(by: { $0.lowerBound < $1.lowerBound }) else { return nil }
         return (String(title[..<r.lowerBound]), title[r.upperBound...].trimmingCharacters(in: .whitespaces))
     }
 
-    private static func withoutBrackets(_ title: String) -> String {
+    static func withoutBrackets(_ title: String) -> String {
         var name = title
         for (open, close) in [("(", ")"), ("[", "]")] {
             while let a = name.firstIndex(of: Character(open)), let b = name[a...].firstIndex(of: Character(close)) {
@@ -199,7 +240,7 @@ public enum SongMatching {
 
     /// The part after a " - " tells which recording it is ("Live at Wembley", "2011 Remaster", "Single Version"), not
     /// what the song is called ("Live Forever", "1999").
-    private static func isNote(_ after: String) -> Bool {
+    static func isNote(_ after: String) -> Bool {
         let all = words(Upload.fold(withoutBrackets(after)))
         if all.isEmpty || all.contains("remaster") || all.contains("remastered") { return true }
         if all.count > 1, all[0] == "live", ["at", "in", "from", "on"].contains(all[1]) { return true }

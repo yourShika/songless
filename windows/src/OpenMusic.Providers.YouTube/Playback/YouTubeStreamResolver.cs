@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using OpenMusic.Core;
+using OpenMusic.Core.Support;
 using OpenMusic.Providers.YouTube.InnerTube;
 
 namespace OpenMusic.Providers.YouTube.Playback;
@@ -20,7 +21,11 @@ public enum StreamPreference
 }
 
 /// <summary>A resolved stream and which client produced it.</summary>
-public sealed record StreamResolution(PlayableStream Stream, string Client, int? Itag);
+public sealed record StreamResolution(PlayableStream Stream, string Client, int? Itag)
+{
+    /// <summary>What the uploader wrote under it, when YouTube said so with the stream.</summary>
+    public string? Description { get; init; }
+}
 
 /// <summary>
 /// Resolves a YouTube Music track to a playable audio stream (Swift: <c>YouTubeStreamResolver</c>).
@@ -76,8 +81,19 @@ public sealed class YouTubeStreamResolver : IStreamResolver
         _time = time ?? TimeProvider.System;
     }
 
-    public async Task<PlayableStream> ResolveStreamAsync(Track track, bool forceRefresh = false, CancellationToken ct = default) =>
-        (await ResolveAsync(track.ProviderID, forceRefresh, ct).ConfigureAwait(false)).Stream;
+    public async Task<PlayableStream> ResolveStreamAsync(Track track, bool forceRefresh = false, CancellationToken ct = default)
+    {
+        var resolution = await ResolveAsync(track.ProviderID, forceRefresh, ct).ConfigureAwait(false);
+        // Somebody's upload found as a stand-in may say only in its text that it is an 8D edit: another recording is no
+        // stand-in. What the listener chose plays as it is.
+        if (track.Extra.ContainsKey("substituteFor") && StandInRules.IsUpload(track) && IsChosen?.Invoke(track) != true
+            && StandInRules.SaysAnother(resolution.Description, track))
+            throw ProviderException.Unplayable("this upload says it is another version of the song.");
+        return resolution.Stream;
+    }
+
+    /// <summary>Whether the listener chose this copy for the song it stands in for.</summary>
+    internal Func<Track, bool>? IsChosen { get; set; }
 
     /// <summary>
     /// Resolve (or reuse a cached resolution with more than 10 minutes left) and report which client produced it.
@@ -298,7 +314,7 @@ public sealed class YouTubeStreamResolver : IStreamResolver
                 if (await UsableAsync(videoId, info, name, profile, preference, asking, ct).ConfigureAwait(false) is { } resolution)
                 {
                     lock (_lock) _preferred = name;
-                    return resolution;
+                    return resolution with { Description = info.Description };
                 }
                 answered = true;
                 asking.FileFailed |= HasFile(name, info);
