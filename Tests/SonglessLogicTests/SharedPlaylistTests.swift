@@ -64,6 +64,36 @@ import Testing
         #expect(file.id == mix.id)
     }
 
+    /// The listener's own files stay here; the songs matched with them go out in their place.
+    @Test func ownSongsAreNeverInIt() throws {
+        let cases = try #require(root["ownSongs"] as? [[String: Any]])
+        #expect(cases.count >= 10)
+        func track(_ id: String) throws -> Track {
+            let parts = id.split(separator: ":").map(String.init)
+            return song("Song", "X", provider: try #require(ProviderID(rawValue: parts[0])), id: parts[1])
+        }
+        for c in cases {
+            let name = c["name"] as? String ?? "", expect = try #require(c["expect"] as? [String: Any])
+            func choices(_ list: Any?) throws -> [String: TransitionChoice] {
+                try #require(list as? [String: String]).mapValues { TransitionChoice(style: try #require(TransitionStyle(rawValue: $0)), beats: 4) }
+            }
+            let links = try #require(c["links"] as? [String: Any]).compactMapValues { $0 as? String }.mapValues { try track($0) }
+            let mix = Mix(title: "T", tracks: try #require(c["songs"] as? [String]).map(track))
+            let file = SharedPlaylist(mix, flow: true, songs: try choices(c["own"]), pairs: try choices(c["pairs"])) { own in
+                links[own.id].map { link in
+                    var link = link
+                    link.title = own.title
+                    return link
+                }
+            }
+            #expect(file.tracks.map(\.id) == expect["tracks"] as? [String], "\(name)")
+            #expect(file.notIncluded == expect["notIncluded"] as? Int, "\(name)")
+            #expect(file.transitions == (try choices(expect["transitions"])), "\(name)")
+            #expect(file.transitionsLeftOut == expect["transitionsLeftOut"] as? Bool, "\(name)")
+            #expect(try !String(decoding: file.encoded(), as: UTF8.self).contains("local"), "\(name)")
+        }
+    }
+
     /// Never more than the app keeps, and never one of the listener's own to make room for them.
     @Test func transitionsTakenBesideOnesOwn() throws {
         let take = try #require(root["take"] as? [String: Any])

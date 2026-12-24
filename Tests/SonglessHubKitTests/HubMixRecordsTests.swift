@@ -120,6 +120,45 @@ import Testing
         }
     }
 
+    /// `gone`: which own songs a playlist lost on purpose (`OwnPlaylists`), the cases of own-playlists.json (`wire`).
+    @Test func removedOwnSongsTravelAlong() throws {
+        struct Cases: Decodable {
+            struct Case: Decodable { var name: String, gone: [String]?, data: HubJSON }
+            var wire: [Case]
+        }
+        let cases = try JSONDecoder().decode(Cases.self, from: SharedRecordsTests.fixture("own-playlists")).wire
+        #expect(cases.count >= 4)
+        for c in cases {
+            guard case .object(let data) = c.data else { throw HubError("shape") }
+            var inbox = HubMixInbox()
+            if let parts = data["parts"] {
+                guard case .number(let parts) = parts else { throw HubError("shape") }
+                for i in 0..<Int(parts) {
+                    let songs = try HubJSON.from(tracks(450, "p\(i)-"))
+                    inbox.take(part: HubLibraryRecord(collection: "mix.part", id: "\(id)/\(i)", updatedAt: 2_000_000, data: .object(["tracks": songs])))
+                }
+            }
+            guard case .mix(let mix) = inbox.take(mix: HubLibraryRecord(collection: "mix", id: id, updatedAt: 2_000_000, data: c.data)) else {
+                Issue.record("\(c.name): not read")
+                continue
+            }
+            #expect(mix.gone == c.gone, "\(c.name)")
+            // And out again: the same field, or none.
+            let sent = try pack(mix)
+            guard case .object(let again) = try #require(sent.last?.data) else { throw HubError("shape") }
+            #expect(again["gone"] == c.gone.map { .array($0.map { .string($0) }) }, "\(c.name)")
+            #expect(unpack(sent, into: &inbox) == mix, "\(c.name)")
+        }
+        // In parts, and with the cover on its own, it is in the `mix` record too.
+        for (count, cover) in [(9000, 0), (2400, 330_000)] {
+            var large = mix(tracks(count), cover: cover > 0 ? Data(repeating: 0x41, count: cover) : nil)
+            large.gone = ["local:a"]
+            let records = try pack(large)
+            var inbox = HubMixInbox()
+            #expect(records.count > 1 && unpack(records, into: &inbox) == large)
+        }
+    }
+
     @Test func readsThePCsParts() throws {
         // As MixRecords.cs writes them (the Windows test reads the same).
         let part = #"{"collection":"mix.part","id":"6A1F3C2E-0B7D-4E59-9C4A-1D2E3F405162/0","updatedAt":1765396795000,"data":{"tracks":[{"id":"a","provider":"spotify","title":"A","artists":[]}]},"revision":7}"#

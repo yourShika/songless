@@ -155,6 +155,8 @@ public enum MixMerge {
         var songs: [String: Track] = [:]
         for track in older.tracks { songs[track.id] = songs[track.id] ?? track }
         for track in newer.tracks.reversed() { songs[track.id] = track }
+        // The listener's own files are known best where they are: another device's copy came through the hub.
+        for track in local.tracks.reversed() where track.provider == .local { songs[track.id] = track }
 
         // Fields this version doesn't know how to merge come from the newer side.
         var merged = newer
@@ -249,6 +251,20 @@ public struct KeptMix: Identifiable, Codable, Hashable, Sendable {
             list.removeAll { oldest.contains($0.id) }
         }
         return list
+    }
+
+    /// What goes into which file: an app from before reads mixes-kept.json strictly, and one song of `local` in it would cost
+    /// all of them. So what holds own songs goes into mixes-kept-own.json. `together` when reading.
+    public static func apart(_ kept: [KeptMix]) -> (plain: [KeptMix], own: [KeptMix]) {
+        func hasOwn(_ kept: KeptMix) -> Bool { kept.mix.tracks.contains { $0.provider == .local } }
+        return (kept.filter { !hasOwn($0) }, kept.filter(hasOwn))
+    }
+
+    /// Both files as one list, the oldest first, each entry once.
+    public static func together(_ plain: [KeptMix], _ own: [KeptMix]) -> [KeptMix] {
+        var seen = Set<UUID>()
+        return (plain + own).filter { seen.insert($0.id).inserted }.enumerated()
+            .sorted { $0.element.at != $1.element.at ? $0.element.at < $1.element.at : $0.offset < $1.offset }.map(\.element)
     }
 
     /// Deleted playlists, the last deleted first.
