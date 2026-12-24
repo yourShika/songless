@@ -24,6 +24,7 @@ internal static class OwnChecks
         ("own-gone", () => In(model, shell, pump, wait, Gone)),
         ("own-removed", () => In(model, shell, pump, wait, Removed)),
         ("own-one-file", () => In(model, shell, pump, wait, OneFile)),
+        ("own-again", () => In(model, shell, pump, wait, Again)),
         ("own-matching", () => In(model, shell, pump, wait, Matching)),
         ("own-lyrics", () => In(model, shell, pump, wait, Words)),
         ("own-lookup", () => In(model, shell, pump, wait, Lookup)),
@@ -274,6 +275,24 @@ internal static class OwnChecks
         File.Copy(path, third);
         if (t.Add(Platform.FileAt(third)) is not { Added.Count: 1 } || t.Own.Library.IsHidden(song.Id)) return "a removed song that is picked again doesn't come back";
         return null;
+    }
+
+    /// <summary>A folder that was out of reach and is added once more is looked through.</summary>
+    private static string? Again(Test t)
+    {
+        var folder = Path.Combine(t.Folder, "Karte");
+        Wav(Directory.CreateDirectory(folder).FullName, "1.wav", 1, "Testton 1", "Testkünstler");
+        if (t.Add(Platform.FolderAt(folder)) is not { Added.Count: 1 }) return "the folder isn't added";
+        var id = t.Song("Testton 1").Id;
+        Directory.Move(folder, folder + "-weg");
+        t.Add(Platform.FolderAt(folder));
+        t.Own.CheckNow();
+        t.Until(() => !t.Own.IsChecking);
+        Directory.Move(folder + "-weg", folder);
+        Wav(folder, "2.wav", 2, "Testton 2", "Testkünstler");
+        t.Add(Platform.FolderAt(folder));
+        t.Until(() => t.Own.Library.Shown.Count() == 2);
+        return t.Own.Library.Shown.Count() == 2 && t.Own.IsHere(t.Own.Library.Song(id)!) ? null : "it wasn't looked through again";
     }
 
     /// <summary>Which lyrics a file shows, and that the ones that were looked up go with its match.</summary>

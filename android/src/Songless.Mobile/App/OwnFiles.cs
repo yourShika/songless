@@ -189,7 +189,9 @@ public sealed partial class OwnFiles : IStreamResolver
         Library.Show(back);
         if (roots.Count == 0)
         {
-            if (!isFiles) _model.Show(L.T("This folder is already in Your Files."), "folder");
+            // It couldn't be read before (a right that was taken back): now it may be.
+            if (known.Any(r => _unreachable.Contains(r.Id))) CheckNow();
+            else if (!isFiles) _model.Show(L.T("This folder is already in Your Files."), "folder");
             else if (back.Count == 0) _model.Show(L.T("Nothing new: these songs are already in Your Files."), "checkmark");
             else SetResult(new OwnResult(back, [], back.Count));
             return null;
