@@ -586,6 +586,38 @@ public class SyncPlayerTests
         Assert.True(other.Sync.Follower.IsLead);
     });
 
+    private static readonly PlaybackContext List = new(PlaybackContextKind.Playlist, "Late Night", "PL1", ProviderId.YouTubeMusic);
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ARepeatedPlaylistStaysOneForEverybody(bool startedByOther) => OnMain(async () =>
+    {
+        // Who fills the queue up (the PC) doesn't know where the songs came from when the other device started them.
+        var (world, pc, other) = await Together();
+        var starter = startedByOther ? other : pc;
+        var list = Songs(6);
+        pc.Provider.RadioResult = Songs(3);
+        pc.Player.Autoplay = true;
+        starter.Player.Play(list, startAt: 5, context: List);
+        await world.Run(2);
+        Assert.Equal((9, 9), (pc.Player.Queue.Count, other.Player.Queue.Count));
+        starter.Player.RepeatMode = RepeatMode.All;
+        await world.Run(2);
+        foreach (var device in new[] { pc, other })
+        {
+            Assert.Equal(RepeatMode.All, device.Player.RepeatMode);
+            Assert.Equal(list.Select(t => t.Id), device.Player.Queue.Select(e => e.Track.Id));
+            Assert.Equal(5, device.Player.CurrentIndex);
+        }
+        AssertTogether(pc, other);
+        other.Player.Next();
+        await world.Run(2);
+        AssertTogether(pc, other);
+        Assert.Equal((0, 6), (pc.Player.CurrentIndex, pc.Player.Queue.Count));
+        Assert.Single(pc.Provider.RadioCalls);
+    });
+
     [Fact]
     public void ALongQueueGoesInPieces()
     {

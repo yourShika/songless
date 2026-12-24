@@ -1157,6 +1157,7 @@
 /* Shuffle & Discover */
 "Shuffle & Discover" = "Shuffle & Discover";
 "Shuffle & Discover: a new song that fits after every one or two." = "Shuffle & Discover: a new song that fits after every one or two.";
+"Shuffle & Discover: rests while the playlist repeats" = "Shuffle & Discover: rests while the playlist repeats";
 "Shuffle +" = "Shuffle +";
 "Discovered for you" = "Discovered for you";
 

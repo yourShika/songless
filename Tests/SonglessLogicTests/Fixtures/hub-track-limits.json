@@ -524,6 +524,59 @@
      }
     ]
    }
+  },
+  {
+   "name": "a queue entry's origin stays",
+   "track": {
+    "id": "abc",
+    "provider": "youtubeMusic",
+    "title": "Song",
+    "artists": [
+     {
+      "name": "Artist",
+      "id": "UC1"
+     }
+    ],
+    "origin": "pick"
+   },
+   "fitted": {
+    "id": "abc",
+    "provider": "youtubeMusic",
+    "title": "Song",
+    "artists": [
+     {
+      "name": "Artist",
+      "id": "UC1"
+     }
+    ],
+    "origin": "pick"
+   }
+  },
+  {
+   "name": "an origin over 32 is left out",
+   "track": {
+    "id": "abc",
+    "provider": "youtubeMusic",
+    "title": "Song",
+    "artists": [
+     {
+      "name": "Artist",
+      "id": "UC1"
+     }
+    ],
+    "origin": "ooooooooooooooooooooooooooooooooo"
+   },
+   "fitted": {
+    "id": "abc",
+    "provider": "youtubeMusic",
+    "title": "Song",
+    "artists": [
+     {
+      "name": "Artist",
+      "id": "UC1"
+     }
+    ]
+   }
   }
  ]
 }

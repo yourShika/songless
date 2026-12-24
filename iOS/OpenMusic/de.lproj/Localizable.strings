@@ -1157,6 +1157,7 @@
 /* Shuffle & Discover */
 "Shuffle & Discover" = "Zufällig & Entdecken";
 "Shuffle & Discover: a new song that fits after every one or two." = "Zufällig & Entdecken: Nach jedem ein oder zwei Songs kommt ein neuer, der passt.";
+"Shuffle & Discover: rests while the playlist repeats" = "Zufällig & Entdecken: ruht, solange die Playlist wiederholt wird";
 "Shuffle +" = "Zufällig +";
 "Discovered for you" = "Für dich entdeckt";
 

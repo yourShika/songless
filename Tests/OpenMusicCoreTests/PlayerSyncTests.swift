@@ -67,6 +67,28 @@ import Testing
         return (player, engine, gate, tracks)
     }
 
+    /// The device that fills the queue up keeps a repeated playlist to its songs, also one it only knows from the others.
+    @Test(arguments: [true, false])
+    func aRepeatedPlaylistStaysOneForEverybody(leads: Bool) async {
+        let (player, engine, gate, _) = await playing()
+        gate.extends = leads
+        let songs = makeTracks(4, prefix: "p") + makeTracks(2, prefix: "x")
+        let origins: [String?] = Array(repeating: "playlist", count: 4) + ["pick", "pick"]
+        player.syncLoad(songs, at: 3, position: 0, plays: true, repeatMode: .off, origins: origins)
+        await settle()
+        #expect(player.queue.count == 6)
+        player.syncQueue(songs, at: 3, repeatMode: .all, origins: origins)
+        #expect(player.queue.count == (leads ? 4 : 6))
+        #expect(player.currentIndex == 3)
+        #expect(engine.lastPrepared == (leads ? "youtubeMusic:p0" : "youtubeMusic:x0"))
+        // Started by this device, the group is told the place in the queue that is left.
+        player.repeatMode = .off
+        player.syncLoad(songs, at: 4, position: 0, plays: true, repeatMode: .all, origins: origins)
+        await settle()
+        player.next()
+        #expect(gate.log.last == (leads ? "starts 0 0" : "starts 5 0"))
+    }
+
     @Test func theTransitionEditorPausesTheGroupOnlyForItsPreview() async {
         let (player, engine, gate, _) = await playing()
         let editor = UUID()
