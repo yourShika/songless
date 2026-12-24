@@ -57,25 +57,60 @@ public sealed record SharedPlaylist
     public IReadOnlyDictionary<string, TransitionChoice> Transitions { get; init; } = new Dictionary<string, TransitionChoice>();
     /// <summary>Songs in the file that can't be used (a service this version doesn't know, no name, beyond the limit).</summary>
     public int Skipped { get; init; }
+    /// <summary>Making one: the listener's own files that aren't in it, since no service's song is known for them.</summary>
+    public int NotIncluded { get; init; }
+    /// <summary>Making one: transitions made with one of the listener's own files aren't in it. Their places belong to another
+    /// recording than the service's.</summary>
+    public bool TransitionsLeftOut { get; init; }
 
     // MARK: Making one
 
     /// <summary><paramref name="mix"/> with the transitions between its songs: what was made in the editor for two of them,
     /// and, for neighbours, what was picked for the first one whatever comes next. That one is written for the pair, so it
     /// changes nothing for the song in the receiver's other playlists.</summary>
-    public static SharedPlaylist Of(Mix mix, FlowSettings flow)
+    /// <param name="matchOf">The service's song one of the listener's own files stands for (<see cref="OwnShare.Shared"/>): it is
+    /// in the file instead. Files without one are left out and counted.</param>
+    public static SharedPlaylist Of(Mix mix, FlowSettings flow, Func<Track, Track?>? matchOf = null)
     {
-        var tracks = mix.Tracks.Take(MaxSongs).Select(Clean).OfType<Track>().ToList();
-        var between = new Dictionary<string, TransitionChoice>(StringComparer.Ordinal);
-        for (var i = 0; i + 1 < tracks.Count; i++)
-            if (flow.Transitions.TryGetValue(tracks[i].Id, out var own)) between[$"{tracks[i].Id}>{tracks[i + 1].Id}"] = own.WithoutPlaces();
-        var ids = tracks.Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
-        foreach (var (key, choice) in flow.PairTransitions)
-            if (Pair(key) is var (a, b) && ids.Contains(a) && ids.Contains(b)) between[key] = choice;
+        var songs = mix.Tracks.Take(MaxSongs).Select(Clean).OfType<Track>().ToList();
+        var (tracks, between) = (songs, Between(songs, null));
+        var (notIncluded, leftOut) = (0, false);
+        if (songs.Any(s => s.IsOwn))
+        {
+            leftOut = between.Keys.Any(k => Pair(k) is var (a, b) && (IsOwnId(a) || IsOwnId(b)));
+            tracks = [];
+            var (standIns, there) = (new HashSet<string>(StringComparer.Ordinal), new HashSet<string>(StringComparer.Ordinal));
+            // (the songs as they are: cleaned, they don't say any more what they are matched to)
+            foreach (var song in mix.Tracks.Take(MaxSongs))
+            {
+                var match = song.IsOwn && matchOf?.Invoke(song) is { IsOwn: false } known ? Clean(known) : null;
+                if (song.IsOwn && match is null) notIncluded++;
+                if ((song.IsOwn ? match : Clean(song)) is not { } track) continue;
+                // Once, where it is first.
+                if (!there.Add(track.Id) && (song.IsOwn || standIns.Contains(track.Id))) continue;
+                if (song.IsOwn) standIns.Add(track.Id);
+                tracks.Add(track);
+            }
+            between = Between(tracks, standIns);
+        }
         return new SharedPlaylist
         {
             Id = mix.Id, Title = mix.Title, About = mix.About, Cover = mix.Cover, Flow = flow.IsFlowOn(mix.Context), Tracks = tracks, Transitions = between,
+            NotIncluded = notIncluded, TransitionsLeftOut = leftOut,
         };
+
+        Dictionary<string, TransitionChoice> Between(List<Track> list, HashSet<string>? standIns)
+        {
+            var all = new Dictionary<string, TransitionChoice>(StringComparer.Ordinal);
+            for (var i = 0; i + 1 < list.Count; i++)
+                if (flow.Transitions.TryGetValue(list[i].Id, out var own) && standIns?.Contains(list[i].Id) != true && standIns?.Contains(list[i + 1].Id) != true)
+                    all[$"{list[i].Id}>{list[i + 1].Id}"] = own.WithoutPlaces();
+            var ids = songs.Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
+            foreach (var (key, choice) in flow.PairTransitions)
+                if (Pair(key) is var (a, b) && ids.Contains(a) && ids.Contains(b) && (standIns is null || !IsOwnId(a) && !IsOwnId(b))) all[key] = choice;
+            return all;
+        }
+        static bool IsOwnId(string id) => id.StartsWith(OwnSong.IdPrefix, StringComparison.Ordinal);
     }
 
     private static (string, string)? Pair(string key) =>
@@ -212,7 +247,8 @@ public sealed record SharedPlaylist
         {
             // The four the iPhone's decoder wants too (a Track is written with all of them).
             if (node is not JsonObject o || o["artists"] is not JsonArray || o["isExplicit"] is null || o["isPlayable"] is null || o["extra"] is not JsonObject) return null;
-            return OpenMusicJson.Deserialize(o.ToJsonString(), OpenMusicJsonContext.Default.Track) is { } track ? Clean(track) : null;
+            // Somebody else's own file is nothing here: Songless never writes one.
+            return OpenMusicJson.Deserialize(o.ToJsonString(), OpenMusicJsonContext.Default.Track) is { IsOwn: false } track ? Clean(track) : null;
         }
         catch (Exception e) when (IsDamage(e))
         {

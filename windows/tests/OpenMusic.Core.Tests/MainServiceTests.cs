@@ -30,6 +30,31 @@ public sealed class MainServiceTests
         Assert.True(new MainService(ProviderId.Spotify, Only: false).Shows(ProviderId.SoundCloud));
     }
 
+    /// <summary>The listener's own files are a source of songs, no service: no setting may name them.</summary>
+    [Fact]
+    public void SavedNames()
+    {
+        foreach (var test in Read("main-service").GetProperty("names").EnumerateArray())
+        {
+            var saved = test.GetProperty("saved").GetString();
+            Assert.True(test.GetProperty("service").GetString() == ProviderIdExtensions.ParseService(saved)?.RawValue(), test.ToString());
+            Assert.True(test.GetProperty("song").GetString() == ProviderIdExtensions.Parse(saved!)?.RawValue(), test.ToString());
+        }
+        foreach (var id in Enum.GetValues<ProviderId>()) Assert.Equal(id, ProviderIdExtensions.Parse(id.RawValue()));
+        Assert.Equal(Enum.GetValues<ProviderId>().Length, Enum.GetValues<ProviderId>().Select(id => id.DisplayName()).Distinct().Count());
+        Assert.Equal(Enum.GetValues<ProviderId>().Order(), ProviderIdExtensions.EverySource.Order());
+        Assert.Equal(ProviderIdExtensions.EverySource.Where(id => id != ProviderId.Local), ProviderIdExtensions.Every);
+    }
+
+    [Fact]
+    public void AnOwnFilePlaysElsewhereOnlyWhenItIsGone()
+    {
+        var match = new OwnMatch(Song(ProviderId.YouTubeMusic, "1"), ByHand: false, At: 1);
+        foreach (var test in Read("main-service").GetProperty("ownElsewhere").EnumerateArray())
+            Assert.Equal(test.GetProperty("elsewhere").GetBoolean(), OwnShare.PlaysElsewhere(test.GetProperty("here").GetBoolean(), test.GetProperty("match").GetBoolean() ? match : null));
+        Assert.False(OwnShare.PlaysElsewhere(isHere: false, new OwnMatch(null, ByHand: true, At: 1)));
+    }
+
     [Fact]
     public void TheServicesAPageAsks()
     {

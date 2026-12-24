@@ -52,13 +52,18 @@ public sealed record PlaylistFileEntry
         Duration = Duration,
     };
 
+    /// <summary>For one of the listener's own files its <paramref name="match"/> is written instead, the service's song it stands
+    /// for (<see cref="Library.OwnShare.Shared"/>). Without one there is only what the song is called: where a file is never leaves
+    /// the device.</summary>
+    public static PlaylistFileEntry Of(Track track, Track? match) => Of(track.IsOwn && match is { IsOwn: false } ? match : track);
+
     public static PlaylistFileEntry Of(Track track) => new()
     {
         Title = track.Title,
         Artist = track.ArtistLine,
         Album = track.Album?.Title ?? "",
         Duration = track.Duration,
-        Service = track.Provider.DisplayName(),
+        Service = track.IsOwn ? "" : track.Provider.DisplayName(),
         Link = WebLinks.For(MediaItem.Of(track))?.AbsoluteUri ?? "",
     };
 }

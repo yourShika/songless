@@ -58,13 +58,14 @@ public sealed record YourMusicResults
     public static string Text(Track track) => $"{track.Title} {track.ArtistLine} {track.Album?.Title}";
 
     /// <summary>
-    /// Songs come in this order: the Songless playlists' songs, then downloads, then the services' saved songs (liked
+    /// Songs come in this order: the Songless playlists' songs, then the listener's own files, then downloads, then the services' saved songs (liked
     /// songs, in the order the services list them), then everything played, most played first; each song once.
     /// </summary>
     /// <param name="saved">Each signed-in service's first page of liked songs, playlists, albums and artists.</param>
     /// <param name="downloads">Downloaded songs, when this device keeps any.</param>
+    /// <param name="own">What <see cref="OwnLibrary.Search"/> found for the query: it looks at more than is said here.</param>
     public static YourMusicResults Search(string query, IEnumerable<Mix> mixes, IReadOnlyList<PlayLog.Play> plays,
-        IEnumerable<PlayedTrack> recentlyPlayed, IEnumerable<MediaItem> saved, IEnumerable<Track>? downloads = null)
+        IEnumerable<PlayedTrack> recentlyPlayed, IEnumerable<MediaItem> saved, IEnumerable<Track>? downloads = null, IEnumerable<Track>? own = null)
     {
         var words = Words(query);
         if (words.Count == 0) return new YourMusicResults();
@@ -77,6 +78,7 @@ public sealed record YourMusicResults
                 if (Matches(words, Text(t)) && seen.Add(t.Id)) tracks.Add(t);
         }
         Add(mixList.SelectMany(m => m.Tracks));
+        tracks.AddRange((own ?? []).Where(t => seen.Add(t.Id)));
         if (downloads is not null) Add(downloads);
         var items = new List<MediaItem>();
         foreach (var item in saved)

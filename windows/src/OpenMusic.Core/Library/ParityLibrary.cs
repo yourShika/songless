@@ -67,7 +67,8 @@ public sealed record KeptCollection
     [JsonIgnore] public ProviderId? Service => Provider is null ? null : ProviderIdExtensions.Parse(Provider);
 }
 
-/// <summary>How a downloaded collection stands: how many of its playable songs are saved, waiting or downloading.</summary>
+/// <summary>How a downloaded collection stands: how many of its playable songs are saved, waiting or downloading. The listener's
+/// own files don't count (<see cref="OwnShare.IsOwnOrFor"/>): with nothing else there is no row and no menu item.</summary>
 public readonly record struct CollectionDownloads(int Done, int Busy, int Total)
 {
     public bool IsComplete => Total > 0 && Done == Total;
@@ -78,25 +79,29 @@ public readonly record struct CollectionDownloads(int Done, int Busy, int Total)
         int done = 0, busy = 0, total = 0;
         foreach (var t in tracks)
         {
-            if (!t.IsPlayable) continue;
+            if (!t.IsPlayable || OwnShare.IsOwnOrFor(t)) continue;
             total++;
             if (isDownloaded(t)) done++;
             else if (isPending(t)) busy++;
         }
         return new(done, busy, total);
     }
+
+    /// <summary>The songs Download and Keep Downloaded may put into the queue.</summary>
+    public static IEnumerable<Track> Downloadable(IEnumerable<Track> tracks) => tracks.Where(t => !OwnShare.IsOwnOrFor(t));
 }
 
 public static class MixSharing
 {
     /// <summary>A Songless playlist has no page on the web: it shares as its title and its songs, each with its link
     /// (iOS <c>Mix.shareText</c>).</summary>
-    public static string ShareText(Mix mix)
+    /// <param name="matchOf">The service's song one of the listener's files stands for (<see cref="OwnShare.Shared"/>): its link.</param>
+    public static string ShareText(Mix mix, Func<Track, Track?>? matchOf = null)
     {
         var lines = mix.Tracks.Select(track =>
         {
             var name = track.Artists.Count == 0 ? track.Title : $"{track.Title} — {track.ArtistLine}";
-            return WebLinks.For(MediaItem.Of(track)) is { } url ? $"{name} {url.AbsoluteUri}" : name;
+            return WebLinks.For(MediaItem.Of(track.IsOwn ? matchOf?.Invoke(track) ?? track : track)) is { } url ? $"{name} {url.AbsoluteUri}" : name;
         });
         return string.Join("\n", new[] { mix.Title, "" }.Concat(lines));
     }

@@ -19,8 +19,8 @@ public static class WebLinks
         // A stand-in is shared as the song it stands in for.
         if (item is MediaItem.TrackItem && extra?.GetValueOrDefault("substituteFor") is { } original && original.IndexOf(':') is var colon and > 0)
             return ProviderIdExtensions.Parse(original[..colon]) is { } service ? Track(service, original[(colon + 1)..]) : null;
-        // SoundCloud's pages are names, not ids: only what came with its page has one.
-        if (item.Provider == ProviderId.SoundCloud) return null;
+        // SoundCloud's pages are names, not ids: only what came with its page has one. The listener's own files have none.
+        if (item.Provider is ProviderId.SoundCloud or ProviderId.Local) return null;
         if (item is MediaItem.PlaylistItem { Playlist: var list } && (list.IsLikedSongs || list.ProviderID.StartsWith("category:", StringComparison.Ordinal))) return null;
         var text = item switch
         {
