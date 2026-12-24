@@ -1092,7 +1092,8 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         if (!IsCurrent(from) || _ended) return;
         switch (state)
         {
-            case MediaPlaybackState.Buffering:
+            // (paused, it may buffer too: that says nothing of playing, and no Paused would follow)
+            case MediaPlaybackState.Buffering when _wantsToPlay:
                 OnEvent?.Invoke(new PlaybackEvent.StateChanged(PlaybackState.Buffering));
                 break;
             case MediaPlaybackState.Playing when _wantsToPlay:

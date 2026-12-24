@@ -232,6 +232,65 @@ public class SpotifyConnectTests
         engine.Stop();
     }
 
+    /// <summary>Paused (and played again) while the song still loads: what was said last counts once it is there, also when
+    /// Spotify took the pause before the song or after it.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task APauseWhileTheSongLoadsCounts(bool playedAgain)
+    {
+        var (engine, http, device, events) = await Playing(at: 40);
+        events.Clear();
+        var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var answer = new ManualResetEventSlim();
+        http.Respond = r =>
+        {
+            if (r.Path == "/v1/me/player/play" && r.Body?.Contains("new", StringComparison.Ordinal) == true)
+            {
+                device.Set("spotify:track:new", 0, 200);
+                asked.TrySetResult();
+                answer.Wait(60_000);
+            }
+            else if (r.Method == HttpMethod.Put && r.Path == "/v1/me/player/play") device.Set("spotify:track:new", 0, 200);
+            return device.Answer(r);
+        };
+        var load = Task.Run(() => engine.LoadAsync(Own with { ProviderID = "new" }, 0, autoplay: true, CancellationToken.None));
+        await asked.Task.WaitAsync(TimeSpan.FromSeconds(60));
+        var before = Commands(http).Count;
+        await Task.Run(engine.Pause);
+        Assert.True(await Until(() => Commands(http).Skip(before).Contains("pause")));
+        if (playedAgain) engine.Play();
+        answer.Set();
+        await load;
+        var wanted = playedAgain ? PlaybackState.Playing : PlaybackState.Paused;
+        Assert.Equal([wanted], events.OfType<PlaybackEvent.StateChanged>().Select(e => e.State));
+        Assert.Equal(playedAgain ? "play" : "pause", Commands(http).Last(c => c is "play" or "pause"));
+        // And it stays that way.
+        var asks = http.Requests.Count(r => r.Method == HttpMethod.Get);
+        Assert.True(await Until(() => http.Requests.Count(r => r.Method == HttpMethod.Get) > asks + 3));
+        Assert.Equal([wanted], events.OfType<PlaybackEvent.StateChanged>().Select(e => e.State));
+        engine.Stop();
+    }
+
+    /// <summary>Spotify's answers lag: right after our pause it may still say that it plays, which isn't the listener
+    /// pressing play there. Later it is.</summary>
+    [Fact]
+    public async Task AnOldAnswerAfterAPauseIsNoPlay()
+    {
+        var (engine, http, device, events) = await Playing(at: 40);
+        engine.AnswersLag = 60;
+        events.Clear();
+        engine.Pause();
+        Assert.True(await Until(() => events.Contains(new PlaybackEvent.StateChanged(PlaybackState.Paused))));
+        device.Set("spotify:track:own", 41, 200);
+        var asks = http.Requests.Count(r => r.Method == HttpMethod.Get);
+        Assert.True(await Until(() => http.Requests.Count(r => r.Method == HttpMethod.Get) > asks + 3));
+        Assert.DoesNotContain(new PlaybackEvent.StateChanged(PlaybackState.Playing), events);
+        engine.AnswersLag = 0;
+        Assert.True(await Until(() => events.Contains(new PlaybackEvent.StateChanged(PlaybackState.Playing))));
+        engine.Stop();
+    }
+
     [Fact]
     public async Task AFailedPauseStillEndsTheSong()
     {
