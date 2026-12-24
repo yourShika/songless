@@ -76,6 +76,9 @@ public class TransitionEditsTests
         var back = there.Lengthened(Plan(there), 20).InVersion(Plan(there), exact, version);
         Stays(back, "back");
         Assert.Equal(20, back.Beats);
+        Assert.Equal((exact.Recipe, exact.Blend), (back.Recipe, back.Blend));
+        // Only looked at: it is what it was, and plays so.
+        Assert.Equal(exact, there.InVersion(Plan(there), exact, version));
     }
 
     [Fact]

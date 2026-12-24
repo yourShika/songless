@@ -455,6 +455,45 @@ public sealed partial class TransitionEditor
         FillWaves();
     }
 
+    /// <summary>Saved while the beat at a new place was still being measured: once it is known, the places let go in the
+    /// overview go on to their bar, and way and length are kept too, as if it had been waited for. Off the bar the beats would
+    /// clash each time. Null: nothing was open, or it can't be had now; it stays as it was saved.</summary>
+    private async Task<TransitionChoice?> FinishedAsync()
+    {
+        if (_songs is not { } songs || Sure || !_choice.HasPlace || _choice == _opening) return null;
+        var asked = new HashSet<(bool, double)>();
+        // (on its bar a place may belong to the next piece)
+        for (var known = false; !known;)
+        {
+            var (a, b) = songs.Around(_choice);
+            var waits = new[] { (Leaving: true, Place: a, Side: songs.A, Track: _a), (Leaving: false, Place: b, Side: songs.B, Track: _b) }.Where(w => !w.Place.IsReady).ToList();
+            foreach (var (leaving, place, side, track) in waits)
+                if (place.Stretch is not { } start || !asked.Add((leaving, start)) || (side.Stream ??= await StreamAsync(track, side.Audio)) is null) return null;
+            await Task.WhenAll(waits.Select(w => S.FlowAnalyzer.StretchAsync(w.Side.Audio, w.Side.Stream!, w.Place.Stretch!.Value)));
+            var before = _choice;
+            foreach (var leaving in (bool[])[true, false])
+            {
+                var song = leaving ? 0 : 1;
+                var around = songs.Around(_choice);
+                var place = leaving ? around.A : around.B;
+                if (_toBar[song] is not { } let || !place.IsReady) continue;
+                _toBar[song] = null;
+                if ((leaving ? _choice.OutAt : _choice.InAt) == let && songs.Plan(_choice) is { } plan)
+                    _choice = _choice.Placed(plan, songs.Edges, Version, leaving, TransitionPlaces.AtBar(let, place.Info.Place), sure: false);
+            }
+            known = waits.Count == 0 && _choice == before;
+        }
+        (_held, _around, _plan) = (_choice.Fitted(songs.Edges), songs.Around(_choice), songs.Plan(_choice));
+        return Kept;
+
+        static async Task<PlayableStream?> StreamAsync(Track track, string audio)
+        {
+            // (looked for already when the editor opened, and playback asks for the same one)
+            using (YouTubeBotCheck.Background())
+                return await S.Streams.ResolveStreamAsync(track, false, CancellationToken.None) is var stream && (stream.AudioId ?? track.Id) == audio ? stream : null;
+        }
+    }
+
     private bool _filling;
 
     /// <summary>The rest of the songs' waveforms, from files only: piece by piece, those next to the places first, while no

@@ -305,6 +305,9 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
             _item = ready.Item;
             ReplaceSource(ready.Source);
             Duration = ready.Duration ?? track.Duration;
+            // It waited at the place chosen in it, for a transition that doesn't come.
+            if (_cuedAt is not null) Active.PlaybackSession.Position = TimeSpan.Zero;
+            _cuedAt = null;
             Opened(startAt);
             return;
         }
