@@ -1,0 +1,17 @@
+{
+  "about": "Songs from the listener's own files don't count in downloads (docs/own-files.md, 'Downloads'), in both apps.",
+  "aboutLists": "CollectionDownloads: each song's service and what became of it (none, waiting, saved, failed). Expected: what the row under Play and Shuffle says, null: there is no row and no menu item. 'count' is without own songs.",
+  "lists": [
+    {"name": "two saved songs of a service and an own one", "songs": [["youtubeMusic", "saved"], ["youtubeMusic", "saved"], ["local", "none"]], "expect": {"state": "downloaded", "done": 2, "count": 2}},
+    {"name": "one is missing and one is an own one", "songs": [["youtubeMusic", "none"], ["local", "none"]], "expect": {"state": "open", "done": 0, "count": 1}},
+    {"name": "only own ones: no row and no menu item", "songs": [["local", "none"], ["local", "none"]], "expect": {"state": null}},
+    {"name": "one is on its way", "songs": [["youtubeMusic", "saved"], ["youtubeMusic", "waiting"], ["local", "none"]], "expect": {"state": "downloading", "done": 1, "count": 2}},
+    {"name": "the rest failed", "songs": [["youtubeMusic", "saved"], ["youtubeMusic", "failed"], ["local", "none"]], "expect": {"state": "onlyFailuresLeft", "done": 1, "count": 2}},
+    {"name": "no own ones: as before", "songs": [["youtubeMusic", "saved"], ["youtubeMusic", "none"]], "expect": {"state": "open", "done": 1, "count": 2}}
+  ],
+  "aboutQueue": "What Download puts into the queue of these songs. 'standsFor': the song has extra[\"substituteFor\"] with that id.",
+  "queue": [
+    {"name": "own songs are never queued", "songs": ["youtubeMusic:1", "local:a", "spotify:2", "local:b"], "expect": ["youtubeMusic:1", "spotify:2"]},
+    {"name": "a stand-in for an own song isn't either", "songs": ["youtubeMusic:1"], "standsFor": {"youtubeMusic:1": "local:a"}, "expect": []}
+  ]
+}

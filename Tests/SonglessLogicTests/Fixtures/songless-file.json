@@ -914,6 +914,108 @@
       "name": "half a character as a key",
       "raw": "{\"songless\":\"playlist\",\"\\ud800\":1,\"title\":\"T\",\"tracks\":[{\"providerID\":\"a\",\"provider\":\"youtubeMusic\",\"title\":\"A\",\"artists\":[],\"isExplicit\":false,\"isPlayable\":true,\"extra\":{}},{\"providerID\":\"b\",\"provider\":\"youtubeMusic\",\"title\":\"B\",\"artists\":[],\"isExplicit\":false,\"isPlayable\":true,\"extra\":{}}]}",
       "error": "notAPlaylist"
+    },
+    {
+      "name": "a song from somebody's own files is left out",
+      "file": {
+        "songless": "playlist",
+        "version": 1,
+        "id": "3F2504E0-4F89-11D3-9A0C-0305E82C3301",
+        "title": "T",
+        "flow": false,
+        "tracks": [
+          {
+            "providerID": "a",
+            "provider": "youtubeMusic",
+            "title": "Testton 1",
+            "artists": [
+              {
+                "name": "Testkünstler"
+              }
+            ],
+            "isExplicit": false,
+            "isPlayable": true,
+            "extra": {}
+          },
+          {
+            "providerID": "1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f",
+            "provider": "local",
+            "title": "Testton 2",
+            "artists": [
+              {
+                "name": "Testkünstler"
+              }
+            ],
+            "isExplicit": false,
+            "isPlayable": true,
+            "extra": {}
+          },
+          {
+            "providerID": "b",
+            "provider": "spotify",
+            "title": "Testton 3",
+            "artists": [
+              {
+                "name": "Testkünstler"
+              }
+            ],
+            "isExplicit": false,
+            "isPlayable": true,
+            "extra": {}
+          }
+        ],
+        "transitions": {
+          "youtubeMusic:a>local:1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f": {
+            "style": "blend",
+            "beats": 8
+          },
+          "local:1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f>spotify:b": {
+            "style": "blend",
+            "beats": 8
+          },
+          "youtubeMusic:a>spotify:b": {
+            "style": "blend",
+            "beats": 8
+          }
+        }
+      },
+      "expect": {
+        "title": "T",
+        "tracks": [
+          "youtubeMusic:a",
+          "spotify:b"
+        ],
+        "skipped": 1,
+        "flow": false,
+        "transitions": [
+          "youtubeMusic:a>spotify:b"
+        ],
+        "cover": false
+      }
+    },
+    {
+      "name": "nothing but own files",
+      "file": {
+        "songless": "playlist",
+        "version": 1,
+        "title": "T",
+        "tracks": [
+          {
+            "providerID": "1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f",
+            "provider": "local",
+            "title": "Testton 2",
+            "artists": [
+              {
+                "name": "Testkünstler"
+              }
+            ],
+            "isExplicit": false,
+            "isPlayable": true,
+            "extra": {}
+          }
+        ]
+      },
+      "error": "noSongs"
     }
   ],
   "clean": [
@@ -1135,5 +1237,18 @@
         "expect": []
       }
     ]
-  }
+  },
+  "aboutOwnSongs": "Making a file of a playlist with songs from the listener's own files (ids that start with local:). 'links' are their matches (null: no match on purpose; the match's track stands in for the song, with its own title and cover), 'own' and 'pairs' as in 'make' with ids as they are. Expected: the songs in the file, 'notIncluded' (own songs without a match, for the count that is shown), the transitions, and 'transitionsLeftOut': whether one that would have been written was made with an own song (then a sentence says so). A transition is written only when both songs are in the playlist themselves; neighbours are counted in the list without own songs that have no match, but one next to a stand-in gets none.",
+  "ownSongs": [
+    {"name": "the match stands in", "songs": ["youtubeMusic:a", "local:p1", "youtubeMusic:b"], "links": {"local:p1": "spotify:x"}, "own": {}, "pairs": {}, "expect": {"tracks": ["youtubeMusic:a", "spotify:x", "youtubeMusic:b"], "notIncluded": 0, "transitions": {}, "transitionsLeftOut": false}},
+    {"name": "without a match it is left out and counted", "songs": ["youtubeMusic:a", "local:p1", "local:p2", "youtubeMusic:b"], "links": {}, "own": {}, "pairs": {}, "expect": {"tracks": ["youtubeMusic:a", "youtubeMusic:b"], "notIncluded": 2, "transitions": {}, "transitionsLeftOut": false}},
+    {"name": "no match on purpose is no match", "songs": ["youtubeMusic:a", "local:p1"], "links": {"local:p1": null}, "own": {}, "pairs": {}, "expect": {"tracks": ["youtubeMusic:a"], "notIncluded": 1, "transitions": {}, "transitionsLeftOut": false}},
+    {"name": "the match is in the playlist already: once, where it is first", "songs": ["youtubeMusic:a", "local:p1", "youtubeMusic:b"], "links": {"local:p1": "youtubeMusic:b"}, "own": {}, "pairs": {}, "expect": {"tracks": ["youtubeMusic:a", "youtubeMusic:b"], "notIncluded": 0, "transitions": {}, "transitionsLeftOut": false}},
+    {"name": "two files with the same match: once", "songs": ["local:p1", "local:p2", "youtubeMusic:a"], "links": {"local:p1": "spotify:x", "local:p2": "spotify:x"}, "own": {}, "pairs": {}, "expect": {"tracks": ["spotify:x", "youtubeMusic:a"], "notIncluded": 0, "transitions": {}, "transitionsLeftOut": false}},
+    {"name": "transitions with an own song are left out, also with a match", "songs": ["youtubeMusic:a", "local:p1", "youtubeMusic:b"], "links": {"local:p1": "spotify:x"}, "own": {"youtubeMusic:a": "cut", "local:p1": "echo"}, "pairs": {"youtubeMusic:a>local:p1": "blend", "local:p1>youtubeMusic:b": "blend", "youtubeMusic:a>youtubeMusic:b": "filter"}, "expect": {"tracks": ["youtubeMusic:a", "spotify:x", "youtubeMusic:b"], "notIncluded": 0, "transitions": {"youtubeMusic:a>youtubeMusic:b": "filter"}, "transitionsLeftOut": true}},
+    {"name": "the services' songs become neighbours", "songs": ["youtubeMusic:a", "local:p1", "youtubeMusic:b"], "links": {}, "own": {"youtubeMusic:a": "cut"}, "pairs": {}, "expect": {"tracks": ["youtubeMusic:a", "youtubeMusic:b"], "notIncluded": 1, "transitions": {"youtubeMusic:a>youtubeMusic:b": "cut"}, "transitionsLeftOut": true}},
+    {"name": "transitions of the match with others aren't this playlist's", "songs": ["youtubeMusic:a", "local:p1", "youtubeMusic:b"], "links": {"local:p1": "spotify:x"}, "own": {}, "pairs": {"spotify:x>youtubeMusic:b": "blend", "youtubeMusic:a>spotify:x": "blend"}, "expect": {"tracks": ["youtubeMusic:a", "spotify:x", "youtubeMusic:b"], "notIncluded": 0, "transitions": {}, "transitionsLeftOut": false}},
+    {"name": "transitions of own songs that aren't in the playlist don't count", "songs": ["youtubeMusic:a", "youtubeMusic:b"], "links": {}, "own": {}, "pairs": {"youtubeMusic:a>local:p1": "blend", "youtubeMusic:a>youtubeMusic:b": "blend"}, "expect": {"tracks": ["youtubeMusic:a", "youtubeMusic:b"], "notIncluded": 0, "transitions": {"youtubeMusic:a>youtubeMusic:b": "blend"}, "transitionsLeftOut": false}},
+    {"name": "only own files without a match: nothing to give away", "songs": ["local:p1", "local:p2"], "links": {}, "own": {}, "pairs": {}, "expect": {"tracks": [], "notIncluded": 2, "transitions": {}, "transitionsLeftOut": false}}
+  ]
 }

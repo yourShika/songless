@@ -1,0 +1,50 @@
+{
+  "about": "Your Files in Search, in both apps (docs/own-files.md, 'Search').",
+  "aboutSearch": "OwnLibrary.search(text) over 'library'. Every word of the query stands somewhere in title, artists, album and album artist together (case and accents don't matter); the file's name counts only for a 'guessed' song. First the songs with every word in their title, then the others, each the last added first. Hidden songs and songs without a place aren't found, missing ones are.",
+  "library": [
+    {"id": "local:a", "title": "Testton 1", "artists": ["Testkünstler"], "album": "Erstes Album", "added": 1},
+    {"id": "local:b", "title": "Testton 2", "artists": ["Testkünstler"], "album": "Erstes Album", "added": 2},
+    {"id": "local:c", "title": "Rauschen", "artists": ["Testkünstler"], "album": "Testton Sammlung", "added": 3},
+    {"id": "local:d", "title": "Café Müller", "artists": ["Ärzteduo"], "added": 4},
+    {"id": "local:e", "title": "Klick", "artists": [], "added": 5, "guessed": true, "file": "Aufnahme 7 klick.mp3"},
+    {"id": "local:f", "title": "Stille", "artists": ["Testkünstler"], "added": 6, "file": "Aufnahme 8.mp3"},
+    {"id": "local:g", "title": "Zugabe", "artists": ["Gast"], "album": "Live", "added": 7, "albumArtist": "Hauskapelle"},
+    {"id": "local:h", "title": "Testton 3", "artists": ["Testkünstler"], "added": 8, "hidden": true},
+    {"id": "local:i", "title": "Testton 4", "artists": ["Testkünstler"], "added": 9, "places": 0},
+    {"id": "local:j", "title": "Testton 5", "artists": ["Testkünstler"], "added": 0, "state": "missing"}
+  ],
+  "search": [
+    {"query": "testton", "expect": ["local:b", "local:a", "local:j", "local:c"]},
+    {"query": "TESTTON 2", "expect": ["local:b"]},
+    {"query": "test erstes", "expect": ["local:b", "local:a"]},
+    {"query": "cafe muller", "expect": ["local:d"]},
+    {"query": "arzte", "expect": ["local:d"]},
+    {"query": "aufnahme", "expect": ["local:e"]},
+    {"query": "aufnahme 8", "expect": []},
+    {"query": "hauskapelle", "expect": ["local:g"]},
+    {"query": "hauskapelle zugabe", "expect": ["local:g"]},
+    {"query": "ton 1 kunst", "expect": ["local:a"]},
+    {"query": "", "expect": []},
+    {"query": "   ", "expect": []},
+    {"query": "gibt es nicht", "expect": []}
+  ],
+  "aboutJoin": "OwnSearch.join(own, services). 'own' are the hits in their order; two files of the same recording are one row where the first of them stands: one that is here ('here', default true) before one that isn't, then lossless (flac, alac, wav, aiff) before the rest, then the higher bitrate, then the first. Three rows are shown, 'more' when there are others. A service's song goes when it is the same recording (SameSongs) as a shown row, both lengths are known and at most 3 s apart, the file is here and its names come from tags. The row then says where else it is: those services in their order, each once, with what their rows stood for ('alsoOn').",
+  "join": [
+    {"name": "on two services too: one row, theirs go", "own": [{"id": "local:a", "title": "Testton 1", "artists": ["Testkünstler"], "seconds": 200}], "services": [{"id": "spotify:1", "title": "Testton 1", "artists": ["Testkünstler"], "seconds": 201}, {"id": "youtubeMusic:2", "title": "Testton 1", "artists": ["Testkünstler"], "seconds": 199}, {"id": "youtubeMusic:3", "title": "Testton 2", "artists": ["Testkünstler"], "seconds": 200}], "expect": {"own": [{"id": "local:a", "alsoOn": ["spotify", "youtubeMusic"]}], "services": ["youtubeMusic:3"], "more": false}},
+    {"name": "the services' row stands for others already", "own": [{"id": "local:a", "title": "Testton 1", "artists": ["Testkünstler"], "seconds": 200}], "services": [{"id": "spotify:1", "title": "Testton 1", "artists": ["Testkünstler"], "seconds": 200, "alsoOn": ["youtubeMusic", "soundcloud"]}], "expect": {"own": [{"id": "local:a", "alsoOn": ["spotify", "youtubeMusic", "soundcloud"]}], "services": [], "more": false}},
+    {"name": "two uploads of one service: both go", "own": [{"id": "local:a", "title": "Testton 1", "artists": ["Testkünstler"], "seconds": 200}], "services": [{"id": "youtubeMusic:1", "title": "Testton 1", "artists": ["Testkünstler"], "seconds": 200}, {"id": "youtubeMusic:2", "title": "Testton 1", "artists": ["Testkünstler"], "seconds": 202}], "expect": {"own": [{"id": "local:a", "alsoOn": ["youtubeMusic"]}], "services": [], "more": false}},
+    {"name": "a live version stays", "own": [{"id": "local:a", "title": "Testton 1", "artists": ["Testkünstler"], "seconds": 200}], "services": [{"id": "youtubeMusic:1", "title": "Testton 1 (Live)", "artists": ["Testkünstler"], "seconds": 200}], "expect": {"own": [{"id": "local:a", "alsoOn": []}], "services": ["youtubeMusic:1"], "more": false}},
+    {"name": "4 s longer: both stay", "own": [{"id": "local:a", "title": "Testton 1", "artists": ["Testkünstler"], "seconds": 200}], "services": [{"id": "youtubeMusic:1", "title": "Testton 1", "artists": ["Testkünstler"], "seconds": 204}], "expect": {"own": [{"id": "local:a", "alsoOn": []}], "services": ["youtubeMusic:1"], "more": false}},
+    {"name": "a length that isn't known: both stay", "own": [{"id": "local:a", "title": "Testton 1", "artists": ["Testkünstler"], "seconds": 200}], "services": [{"id": "youtubeMusic:1", "title": "Testton 1", "artists": ["Testkünstler"]}], "expect": {"own": [{"id": "local:a", "alsoOn": []}], "services": ["youtubeMusic:1"], "more": false}},
+    {"name": "the file is missing: both stay", "own": [{"id": "local:a", "title": "Testton 1", "artists": ["Testkünstler"], "seconds": 200, "here": false}], "services": [{"id": "youtubeMusic:1", "title": "Testton 1", "artists": ["Testkünstler"], "seconds": 200}], "expect": {"own": [{"id": "local:a", "alsoOn": []}], "services": ["youtubeMusic:1"], "more": false}},
+    {"name": "the names come from the file name: both stay", "own": [{"id": "local:a", "title": "Testton 1", "artists": ["Testkünstler"], "seconds": 200, "guessed": true}], "services": [{"id": "youtubeMusic:1", "title": "Testton 1", "artists": ["Testkünstler"], "seconds": 200}], "expect": {"own": [{"id": "local:a", "alsoOn": []}], "services": ["youtubeMusic:1"], "more": false}},
+    {"name": "somebody else's: both stay", "own": [{"id": "local:a", "title": "Testton 1", "artists": ["Testkünstler"], "seconds": 200}], "services": [{"id": "youtubeMusic:1", "title": "Testton 1", "artists": ["Anderes Duo"], "seconds": 200}], "expect": {"own": [{"id": "local:a", "alsoOn": []}], "services": ["youtubeMusic:1"], "more": false}},
+    {"name": "behind Show All: the service's stays", "own": [{"id": "local:a", "title": "Testton 1", "artists": ["Testkünstler"], "seconds": 200}, {"id": "local:b", "title": "Testton 2", "artists": ["Testkünstler"], "seconds": 200}, {"id": "local:c", "title": "Testton 3", "artists": ["Testkünstler"], "seconds": 200}, {"id": "local:d", "title": "Testton 4", "artists": ["Testkünstler"], "seconds": 200}], "services": [{"id": "youtubeMusic:3", "title": "Testton 3", "artists": ["Testkünstler"], "seconds": 200}, {"id": "youtubeMusic:4", "title": "Testton 4", "artists": ["Testkünstler"], "seconds": 200}], "expect": {"own": [{"id": "local:a", "alsoOn": []}, {"id": "local:b", "alsoOn": []}, {"id": "local:c", "alsoOn": ["youtubeMusic"]}], "services": ["youtubeMusic:4"], "more": true}},
+    {"name": "FLAC and MP3 of one recording: one row, the lossless one", "own": [{"id": "local:a", "title": "Testton 1", "artists": ["Testkünstler"], "seconds": 200, "format": "mp3", "kbps": 320}, {"id": "local:b", "title": "Testton 1", "artists": ["Testkünstler"], "seconds": 200, "format": "flac", "kbps": 900}], "services": [], "expect": {"own": [{"id": "local:b", "alsoOn": []}], "services": [], "more": false}},
+    {"name": "MP3 twice: the higher bitrate", "own": [{"id": "local:a", "title": "Testton 1", "artists": ["Testkünstler"], "seconds": 200, "format": "mp3", "kbps": 128}, {"id": "local:b", "title": "Testton 1", "artists": ["Testkünstler"], "seconds": 200, "format": "mp3", "kbps": 320}], "services": [], "expect": {"own": [{"id": "local:b", "alsoOn": []}], "services": [], "more": false}},
+    {"name": "two alike: the first", "own": [{"id": "local:a", "title": "Testton 1", "artists": ["Testkünstler"], "seconds": 200, "format": "mp3", "kbps": 320}, {"id": "local:b", "title": "Testton 1", "artists": ["Testkünstler"], "seconds": 200, "format": "m4a", "kbps": 320}], "services": [], "expect": {"own": [{"id": "local:a", "alsoOn": []}], "services": [], "more": false}},
+    {"name": "the better one is missing: the one that is here", "own": [{"id": "local:a", "title": "Testton 1", "artists": ["Testkünstler"], "seconds": 200, "here": false, "format": "flac", "kbps": 900}, {"id": "local:b", "title": "Testton 1", "artists": ["Testkünstler"], "seconds": 200, "format": "mp3", "kbps": 128}], "services": [{"id": "youtubeMusic:1", "title": "Testton 1", "artists": ["Testkünstler"], "seconds": 200}], "expect": {"own": [{"id": "local:b", "alsoOn": ["youtubeMusic"]}], "services": [], "more": false}},
+    {"name": "two formats are one of the three rows", "own": [{"id": "local:a", "title": "Testton 1", "artists": ["Testkünstler"], "seconds": 200, "format": "mp3", "kbps": 320}, {"id": "local:b", "title": "Testton 1", "artists": ["Testkünstler"], "seconds": 200, "format": "flac", "kbps": 900}, {"id": "local:c", "title": "Testton 2", "artists": ["Testkünstler"], "seconds": 200}, {"id": "local:d", "title": "Testton 3", "artists": ["Testkünstler"], "seconds": 200}], "services": [], "expect": {"own": [{"id": "local:b", "alsoOn": []}, {"id": "local:c", "alsoOn": []}, {"id": "local:d", "alsoOn": []}], "services": [], "more": false}},
+    {"name": "nothing of one's own", "own": [], "services": [{"id": "youtubeMusic:1", "title": "Testton 1", "artists": ["Testkünstler"], "seconds": 200}], "expect": {"own": [], "services": ["youtubeMusic:1"], "more": false}}
+  ]
+}

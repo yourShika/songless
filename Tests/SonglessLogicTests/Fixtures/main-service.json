@@ -4,7 +4,9 @@
     { "saved": "", "only": true, "usable": ["youtubeMusic", "spotify", "soundcloud"], "main": "" },
     { "saved": "spotify", "only": true, "usable": ["youtubeMusic", "spotify", "soundcloud"], "main": "spotify" },
     { "saved": "spotify", "only": true, "usable": ["youtubeMusic", "soundcloud"], "main": "" },
-    { "saved": "tidal", "only": true, "usable": ["youtubeMusic", "spotify", "soundcloud"], "main": "" }
+    { "saved": "tidal", "only": true, "usable": ["youtubeMusic", "spotify", "soundcloud"], "main": "" },
+    { "saved": "local", "only": true, "usable": ["youtubeMusic", "spotify", "soundcloud"], "main": "" },
+    { "saved": "local", "only": true, "usable": ["youtubeMusic", "spotify", "soundcloud", "local"], "main": "" }
   ],
   "shown": [
     { "main": "", "only": true, "services": ["youtubeMusic", "spotify", "soundcloud"], "shown": ["youtubeMusic", "spotify", "soundcloud"] },
@@ -13,6 +15,7 @@
     { "main": "spotify", "only": true, "services": ["youtubeMusic", "soundcloud"], "shown": ["youtubeMusic", "soundcloud"] }
   ],
   "aboutPlays": "Where a song plays from. \"listed\": its service only shows songs here (Always YouTube Music). \"itself\": without a copy there it plays from its own service.",
+  "aboutOwnPlays": "local (the listener's own files) never plays from the main service, whatever is asked for.",
   "plays": [
     { "main": "", "only": true, "song": "spotify", "listed": false, "from": null, "itself": true },
     { "main": "", "only": false, "song": "spotify", "listed": true, "from": "youtubeMusic", "itself": false },
@@ -28,9 +31,26 @@
     { "main": "soundcloud", "only": true, "song": "soundcloud", "listed": true, "from": null, "itself": true },
     { "main": "spotify", "only": true, "song": "youtubeMusic", "listed": false, "from": null, "itself": true },
     { "main": "spotify", "only": true, "song": "soundcloud", "listed": true, "from": "youtubeMusic", "itself": false },
-    { "main": "spotify", "only": true, "song": "spotify", "listed": true, "from": "youtubeMusic", "itself": false }
+    { "main": "spotify", "only": true, "song": "spotify", "listed": true, "from": "youtubeMusic", "itself": false },
+    { "main": "", "only": false, "song": "local", "listed": false, "from": null, "itself": true },
+    { "main": "", "only": false, "song": "local", "listed": true, "from": null, "itself": true },
+    { "main": "", "only": true, "song": "local", "listed": false, "from": null, "itself": true },
+    { "main": "", "only": true, "song": "local", "listed": true, "from": null, "itself": true },
+    { "main": "youtubeMusic", "only": false, "song": "local", "listed": false, "from": null, "itself": true },
+    { "main": "youtubeMusic", "only": false, "song": "local", "listed": true, "from": null, "itself": true },
+    { "main": "youtubeMusic", "only": true, "song": "local", "listed": false, "from": null, "itself": true },
+    { "main": "youtubeMusic", "only": true, "song": "local", "listed": true, "from": null, "itself": true },
+    { "main": "spotify", "only": false, "song": "local", "listed": false, "from": null, "itself": true },
+    { "main": "spotify", "only": false, "song": "local", "listed": true, "from": null, "itself": true },
+    { "main": "spotify", "only": true, "song": "local", "listed": false, "from": null, "itself": true },
+    { "main": "spotify", "only": true, "song": "local", "listed": true, "from": null, "itself": true },
+    { "main": "soundcloud", "only": false, "song": "local", "listed": false, "from": null, "itself": true },
+    { "main": "soundcloud", "only": false, "song": "local", "listed": true, "from": null, "itself": true },
+    { "main": "soundcloud", "only": true, "song": "local", "listed": false, "from": null, "itself": true },
+    { "main": "soundcloud", "only": true, "song": "local", "listed": true, "from": null, "itself": true }
   ],
   "aboutRows": "The copy that is the row for a song on several services: [service, playable, plays elsewhere, downloaded (default no)]. \"offline\": without a connection.",
+  "aboutOwnRows": "For local the fourth value says that the file is here: then it goes before every other copy, also online. Without the file it plays elsewhere when it has a match, else it isn't playable.",
   "rows": [
     { "main": "", "copies": [["spotify", true, true], ["youtubeMusic", true, false], ["soundcloud", true, false]], "row": "youtubeMusic" },
     { "main": "soundcloud", "copies": [["spotify", true, false], ["youtubeMusic", true, false], ["soundcloud", true, false]], "row": "soundcloud" },
@@ -40,7 +60,16 @@
     { "main": "soundcloud", "offline": true, "copies": [["youtubeMusic", true, false, true], ["soundcloud", true, false]], "row": "youtubeMusic" },
     { "main": "soundcloud", "offline": true, "copies": [["youtubeMusic", true, true, true], ["soundcloud", true, false]], "row": "youtubeMusic" },
     { "main": "soundcloud", "offline": true, "copies": [["youtubeMusic", true, false, true], ["soundcloud", true, false, true]], "row": "soundcloud" },
-    { "main": "soundcloud", "offline": true, "copies": [["youtubeMusic", true, false], ["soundcloud", true, false]], "row": "soundcloud" }
+    { "main": "soundcloud", "offline": true, "copies": [["youtubeMusic", true, false], ["soundcloud", true, false]], "row": "soundcloud" },
+    { "main": "", "copies": [["youtubeMusic", true, false], ["local", true, false, true]], "row": "local" },
+    { "main": "soundcloud", "copies": [["soundcloud", true, false], ["local", true, false, true]], "row": "local" },
+    { "main": "youtubeMusic", "copies": [["local", true, false, true], ["youtubeMusic", true, false, true]], "row": "local" },
+    { "main": "youtubeMusic", "offline": true, "copies": [["youtubeMusic", true, false, true], ["local", true, false, true]], "row": "local" },
+    { "main": "", "copies": [["local", true, true, false], ["youtubeMusic", true, false]], "row": "youtubeMusic" },
+    { "main": "spotify", "copies": [["local", true, true, false], ["spotify", true, true]], "row": "spotify" },
+    { "main": "", "copies": [["local", true, true, false], ["spotify", false, true]], "row": "local" },
+    { "main": "", "copies": [["local", false, false, false], ["spotify", true, true]], "row": "spotify" },
+    { "main": "", "offline": true, "copies": [["local", true, true, false], ["youtubeMusic", true, false, true]], "row": "youtubeMusic" }
   ],
   "aboutSaved": "The copy that Download Liked Songs and Smart Downloads save: [service, plays elsewhere, downloaded, taken off the device by the listener].",
   "saved": [
@@ -57,5 +86,21 @@
     { "main": "youtubeMusic", "heard": [["youtubeMusic", 3], ["spotify", 1]], "liked": [], "takes": "youtubeMusic" },
     { "main": "soundcloud", "heard": [["youtubeMusic", 3], ["spotify", 1]], "liked": ["soundcloud"], "takes": "soundcloud" },
     { "main": "soundcloud", "heard": [["youtubeMusic", 3], ["spotify", 1]], "liked": ["youtubeMusic"], "takes": "spotify" }
+  ],
+  "aboutNames": "A saved name as a service (ProviderID(service:), ProviderIdExtensions.ParseService: local is none) and as where a song is from (the full reading). null: none.",
+  "names": [
+    { "saved": "youtubeMusic", "service": "youtubeMusic", "song": "youtubeMusic" },
+    { "saved": "spotify", "service": "spotify", "song": "spotify" },
+    { "saved": "soundcloud", "service": "soundcloud", "song": "soundcloud" },
+    { "saved": "local", "service": null, "song": "local" },
+    { "saved": "tidal", "service": null, "song": null },
+    { "saved": "", "service": null, "song": null }
+  ],
+  "aboutOwnElsewhere": "playsElsewhere for a song of local in the apps: only when its file isn't here and it has a match.",
+  "ownElsewhere": [
+    { "here": true, "match": true, "elsewhere": false },
+    { "here": true, "match": false, "elsewhere": false },
+    { "here": false, "match": true, "elsewhere": true },
+    { "here": false, "match": false, "elsewhere": false }
   ]
 }
