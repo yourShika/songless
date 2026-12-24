@@ -270,6 +270,7 @@ shell.CloseOverlays(); Wait(0.5);
 Take("player", 1.6, () => shell.NowPlaying.ShowAtOnce(PlayerMode.Artwork));
 AdjustShots.Run(Take, Wait, model, shell, window);
 FlowShots.Run(Take, Wait, model, shell, window, only);
+if (only.Contains("motion")) FlowMotion.Pictures(folder, Wait, model, shell, songs.Tracks, window);
 if (Wanted("fx-") || only.Any(o => o.StartsWith("fx"))) FlowLookShots.Run(Take, Wait, model, shell, songs.Tracks, window);
 AutoShots.Run(Take, Wait, model, shell, window, only);
 Songless.Mobile.Onboarding.FirstRunView.SetUpHub = () => { };
@@ -343,6 +344,9 @@ internal sealed class ShotPlatform(string folder) : Platform
 {
     /// <summary>The checks put the app away.</summary>
     public static bool IsAway { get; set; }
+    /// <summary>The phone's "Remove animations".</summary>
+    public static bool IsCalm { get; set; }
+    public override bool RemovesAnimations => IsCalm;
     public override bool IsInForeground => !IsAway;
 
     public override Task<IReadOnlyList<string>> PickFileAsync(bool several, params string[] types)

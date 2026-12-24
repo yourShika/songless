@@ -148,6 +148,8 @@ public sealed partial class AndroidPlatform : Platform
             activity.RequestedOrientation = on ? Android.Content.PM.ScreenOrientation.User : Android.Content.PM.ScreenOrientation.UserPortrait;
     }
 
+    public override bool RemovesAnimations => !Android.Animation.ValueAnimator.AreAnimatorsEnabled();
+
     public override void KeepFromBack(Avalonia.PixelRect? place)
     {
         if (!OperatingSystem.IsAndroidVersionAtLeast(29) || MainActivity.Current?.Window?.DecorView is not { } view) return;

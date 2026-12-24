@@ -10,10 +10,17 @@ public sealed class Motion(Visual owner, Action<double> apply)
 {
     /// <summary>The phone's "remove animations": everything jumps.</summary>
     public static bool Reduced { get; set; }
+    /// <summary>For what fades instead of moving then: the app's own switch, or the phone's.</summary>
+    public static bool Calm => Reduced || Platform.Current.RemovesAnimations;
+    /// <summary>The checks' own time, for every step taken while it is set.</summary>
+    internal static TimeSpan? Now { get; set; }
+
+    /// <summary>A fade, which stays one when everything else jumps.</summary>
+    public bool Fades { get; init; }
 
     private double _value, _goal, _speed, _response, _damping;
     private double _from, _seconds;
-    private bool _spring, _running, _even;
+    private bool _spring, _running, _even, _waits;
     private TimeSpan? _last, _start;
     private Action? _done;
 
@@ -52,6 +59,7 @@ public sealed class Motion(Visual owner, Action<double> apply)
     /// <summary>Ease in and out.</summary>
     public void Ease(double goal, double seconds, Action? done = null)
     {
+        _waits = false;
         (_from, _goal, _seconds, _spring, _even, _done, _start) = (_value, goal, seconds, false, false, done, null);
         _speed = 0;
         Run();
@@ -64,10 +72,22 @@ public sealed class Motion(Visual owner, Action<double> apply)
         _even = _running;
     }
 
+    /// <summary>The longest step of a <see cref="Clock"/> from one frame to the next (s; the iPhone's FlowMarkClock).</summary>
+    internal static double LongestStep { get; set; } = 0.05;
+
+    /// <summary>From 0 to 1 at an even pace, also from the start again on the way: a clock for what has curves of its own.
+    /// It waits for a frame that comes late instead of leaping: the app is at its busiest just as the next song begins.</summary>
+    public void Clock(double seconds, Action? done = null)
+    {
+        _value = 0;
+        Even(1, seconds, done);
+        _waits = _running;
+    }
+
     private void Run()
     {
         var top = TopLevel.GetTopLevel(owner);
-        if (Reduced || top is null)
+        if ((Reduced && !Fades) || top is null)
         {
             var done = _done;
             Set(_goal);
@@ -83,6 +103,7 @@ public sealed class Motion(Visual owner, Action<double> apply)
     private void Step(TimeSpan now)
     {
         if (!_running) return;
+        now = Now ?? now;
         bool arrived;
         if (_spring)
         {
@@ -102,6 +123,9 @@ public sealed class Motion(Visual owner, Action<double> apply)
         }
         else
         {
+            // (Later than a second: the app was put away, and it is over by now.)
+            var late = _waits && _start is not null ? (now - (_last ?? now)).TotalSeconds - LongestStep : 0;
+            if (late > 0 && late + LongestStep < 1) _start += TimeSpan.FromSeconds(late);
             _start ??= now;
             var t = _seconds <= 0 ? 1 : Math.Clamp((now - _start.Value).TotalSeconds / _seconds, 0, 1);
             _value = _from + (_goal - _from) * (_even ? t : t * t * (3 - 2 * t));
