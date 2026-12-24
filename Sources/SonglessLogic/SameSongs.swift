@@ -83,7 +83,8 @@ public enum SameSongs {
             let others = group.filter { $0 != best && tracks[$0].provider != kept.provider }
             guard !others.isEmpty else { continue }
             var also: [String] = (kept.extra["alsoOn"] ?? "").split(separator: ",").map(String.init)
-            for place in others where !also.contains(tracks[place].provider.rawValue) && tracks[place].provider != kept.provider {
+            // A file of the listener's own that isn't the row isn't here: nothing to say of it.
+            for place in others where !also.contains(tracks[place].provider.rawValue) && tracks[place].provider != kept.provider && tracks[place].provider != .local {
                 also.append(tracks[place].provider.rawValue)
             }
             kept.extra["alsoOn"] = also.joined(separator: ",")

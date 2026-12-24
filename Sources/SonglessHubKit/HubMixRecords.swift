@@ -1,4 +1,5 @@
 import Foundation
+import SonglessLogic
 
 // Songless playlists as library records (PROTOCOL.md section 7a): one `mix` record each, and what doesn't fit into one
 // (the hub takes 512 KiB of data a record) in `mix.part` records sent before it.
@@ -19,9 +20,12 @@ public struct HubSharedMix: Codable, Sendable, Hashable {
     public var base: Int64?
     /// Its cover is in a `mix.part` record, or was too large altogether: a device without that part keeps the one it has.
     public var coverApart: Bool?
+    /// The ids of the listener's own songs (`local`) that were removed from it (`OwnPlaylists`): an app that doesn't know them
+    /// leaves such songs out, so a missing one alone says nothing. Left out when there are none.
+    public var gone: [String]?
 
     public init(title: String, tracks: [HubTrack], created: Int64, updated: Int64, about: String? = nil, cover: Data? = nil,
-                pinned: Int64? = nil, base: Int64? = nil) {
+                pinned: Int64? = nil, base: Int64? = nil, gone: [String]? = nil) {
         self.title = title
         self.tracks = tracks
         self.created = created
@@ -30,6 +34,13 @@ public struct HubSharedMix: Codable, Sendable, Hashable {
         self.cover = cover
         self.pinned = pinned
         self.base = base
+        self.gone = gone
+    }
+
+    /// Only own songs are ever named in `gone`.
+    static func own(_ gone: [String]?) -> [String]? {
+        let own = gone?.filter { $0.hasPrefix(ProviderID.local.rawValue + ":") } ?? []
+        return own.isEmpty ? nil : own
     }
 }
 
@@ -46,6 +57,7 @@ struct HubMixManifest: Codable {
     var pinned: Int64?
     var base: Int64?
     var coverApart: Bool?
+    var gone: [String]?
 }
 
 /// A `mix.part` record's data: some of the songs, or the cover.
@@ -138,7 +150,7 @@ public enum HubMixRecords {
         used.songs = parts.count
         records += surplus(of: id, had: had, used: used, at: mix.updated)
         let manifest = HubMixManifest(name: mix.title, parts: parts.count, count: mix.tracks.count, created: mix.created, updated: mix.updated,
-                                      about: mix.about, pinned: mix.pinned, base: mix.base, coverApart: bare.coverApart)
+                                      about: mix.about, pinned: mix.pinned, base: mix.base, coverApart: bare.coverApart, gone: mix.gone)
         let data = try HubJSON.from(manifest)
         guard size(data) <= maxData else { return .tooLarge }
         return .records(records + [HubLibraryRecord(collection: collection, id: id, updatedAt: mix.updated, data: data)])
@@ -204,6 +216,7 @@ public struct HubMixInbox {
                 mix.cover = cover
                 mix.coverApart = nil
             }
+            mix.gone = HubSharedMix.own(mix.gone)
             forget(record.id)
             return .mix(mix)
         }
@@ -218,7 +231,7 @@ public struct HubMixInbox {
         }
         guard tracks.count == manifest.count else { return .unreadable }
         var mix = HubSharedMix(title: manifest.name, tracks: tracks, created: manifest.created, updated: manifest.updated,
-                               about: manifest.about, pinned: manifest.pinned, base: manifest.base)
+                               about: manifest.about, pinned: manifest.pinned, base: manifest.base, gone: HubSharedMix.own(manifest.gone))
         if manifest.coverApart == true {
             mix.cover = part("\(record.id)/cover", of: record.updatedAt)?.cover
             if mix.cover == nil { mix.coverApart = true }

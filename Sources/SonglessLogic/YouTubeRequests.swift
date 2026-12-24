@@ -6,6 +6,8 @@ public enum YouTubeExtra: Sendable {
     case canvas
     /// The beats of songs that are only on screen in a list.
     case listBeats
+    /// Searches for what the listener's own files are (`OwnMatching`).
+    case ownSongs
 }
 
 /// Counts the requests to YouTube and keeps the extras small (Windows: `YouTubeRequests`). YouTube answers a network that
@@ -15,9 +17,12 @@ public enum YouTubeExtra: Sendable {
 public enum YouTubeRequests {
     private static let short: TimeInterval = 10 * 60
     private static let long: TimeInterval = 3600
-    /// Extras per ten minutes and per hour, each kind on its own.
+    /// Extras per ten minutes and per hour, each kind on its own; Canvas and the own songs have one budget together.
     public static let extrasShort = 12
     public static let extrasLong = 40
+    /// What the own songs take of theirs at most, so that a Canvas stays possible.
+    public static let ownSongsShort = 8
+    public static let ownSongsLong = 25
     /// So many requests of any kind in ten minutes leave no room for extras.
     public static let busyShort = 60
 
@@ -55,8 +60,12 @@ public enum YouTubeRequests {
         sent.removeAll { now.timeIntervalSince($0.at) >= long || $0.at > now }
         extras.removeAll { now.timeIntervalSince($0.at) >= long || $0.at > now }
         guard sent.count(where: { now.timeIntervalSince($0.at) < short }) < busyShort else { return false }
-        let own = extras.filter { $0.kind == kind }
-        guard own.count < extrasLong, own.count(where: { now.timeIntervalSince($0.at) < short }) < extrasShort else { return false }
+        func hasRoom(_ most: Int, _ mostLong: Int, _ counts: (YouTubeExtra) -> Bool) -> Bool {
+            let asked = extras.filter { counts($0.kind) }
+            return asked.count < mostLong && asked.count(where: { now.timeIntervalSince($0.at) < short }) < most
+        }
+        guard hasRoom(extrasShort, extrasLong, { ($0 == .listBeats) == (kind == .listBeats) }),
+              kind != .ownSongs || hasRoom(ownSongsShort, ownSongsLong, { $0 == .ownSongs }) else { return false }
         extras.append((now, kind))
         return true
     }

@@ -2,11 +2,24 @@ import Foundation
 
 // MARK: - Provider identity
 
-/// The streaming services OpenMusic talks to.
+/// Where a song is from: one of the streaming services, or the listener's own files.
 public enum ProviderID: String, Codable, Sendable, CaseIterable, Hashable, Identifiable {
     case youtubeMusic
     case spotify
     case soundcloud
+    /// The listener's own files (docs/own-files.md). No service: no sign-in, never the main one, not in `allCases`.
+    case local
+
+    /// The services. What lists, asks or signs in to services goes by this one.
+    public static let allCases: [ProviderID] = [.youtubeMusic, .spotify, .soundcloud]
+    /// Everything a song can be from, for what a playlist consists of.
+    public static let everySource: [ProviderID] = allCases + [.local]
+
+    /// A saved name where a service is meant: nil for `local`, which is none. A song's own source is read with `rawValue`.
+    public init?(service name: String) {
+        guard let id = ProviderID(rawValue: name), id != .local else { return nil }
+        self = id
+    }
 
     public var id: String { rawValue }
 
@@ -15,6 +28,20 @@ public enum ProviderID: String, Codable, Sendable, CaseIterable, Hashable, Ident
         case .youtubeMusic: "YouTube Music"
         case .spotify: "Spotify"
         case .soundcloud: "SoundCloud"
+        case .local: Self.ownFilesName.value
+        }
+    }
+
+    /// "Your Files" in the app's language: the app sets it at launch and when its language changes (texts are the app's).
+    public static func nameOwnFiles(_ name: String) { ownFilesName.value = name }
+    private static let ownFilesName = OwnFilesName()
+
+    private final class OwnFilesName: @unchecked Sendable {
+        private let lock = NSLock()
+        private var name = "Your Files"
+        var value: String {
+            get { lock.withLock { name } }
+            set { lock.withLock { name = newValue } }
         }
     }
 }
@@ -47,11 +74,18 @@ public struct Artwork: Hashable, Sendable, Codable {
         self.images = [ArtworkImage(url: url)]
     }
 
-    /// The smallest image at least `pixels` wide, else the largest one.
+    /// The smallest image at least `pixels` wide, else the largest one. A file of the listener's own has its own cover first,
+    /// whatever sizes its match's pictures have.
     public func url(minPixels pixels: Int) -> URL? {
+        if let own = images.first?.url, own.scheme == OwnCover.scheme { return own }
         let sized = images.filter { $0.width != nil }.sorted { ($0.width ?? 0) < ($1.width ?? 0) }
         if let fit = sized.first(where: { ($0.width ?? 0) >= pixels }) { return fit.url }
         return sized.last?.url ?? images.first?.url
+    }
+
+    /// The same among the pictures anybody can load: only http and https addresses go to the hub, Discord or anywhere else.
+    public func webURL(minPixels pixels: Int) -> URL? {
+        Artwork(images: images.filter { ["http", "https"].contains($0.url.scheme?.lowercased()) }).url(minPixels: pixels)
     }
 }
 
@@ -251,7 +285,7 @@ public struct Playlist: Identifiable, Hashable, Sendable, Codable {
         case .youtubeMusic: return providerID == "LM" || providerID == "VLLM"
         case .spotify: return providerID == "collection" || providerID.hasSuffix(":collection")
         // SoundCloud's likes aren't a playlist; the provider lists them as Library › Liked Songs.
-        case .soundcloud: return false
+        case .soundcloud, .local: return false
         }
     }
 }

@@ -44,6 +44,10 @@ public struct SharedPlaylist: Sendable, Equatable {
     public var transitions: [String: TransitionChoice]
     /// Songs in the file that can't be used (a service this version doesn't know, no name, beyond the limit).
     public var skipped = 0
+    /// Making one: the listener's own files that no service's song stands in for, and so aren't in it.
+    public var notIncluded = 0
+    /// Making one: a transition from or to one of the listener's own files was left out.
+    public var transitionsLeftOut = false
 
     public init(id: UUID, title: String, about: String? = nil, cover: Data? = nil, flow: Bool = false, tracks: [Track],
                 transitions: [String: TransitionChoice] = [:]) {
@@ -61,15 +65,33 @@ public struct SharedPlaylist: Sendable, Equatable {
     /// `mix` with the transitions between its songs: what was made in the editor for two of them, and, for neighbours,
     /// what was picked for the first one whatever comes next. That one is written for the pair, so it changes nothing
     /// for the song in the receiver's other playlists.
-    public init(_ mix: Mix, flow: Bool, songs: [String: TransitionChoice], pairs: [String: TransitionChoice]) {
-        let tracks = mix.tracks.prefix(Self.maxSongs).compactMap(Self.clean)
-        var between: [String: TransitionChoice] = [:]
-        for (a, b) in zip(tracks, tracks.dropFirst()) {
-            if let choice = songs[a.id] { between[Self.pairKey(a.id, b.id)] = choice.withoutPlaces() }
+    ///
+    /// A file of the listener's own never goes out: `match` gives the service's song in its place (`OwnShare.shared`), and one
+    /// without is counted in `notIncluded`. Its transitions stay here in both cases: the places in them are the file's.
+    public init(_ mix: Mix, flow: Bool, songs: [String: TransitionChoice], pairs: [String: TransitionChoice], match: (Track) -> Track? = { _ in nil }) {
+        var places: [(track: Track, isStandIn: Bool)] = []
+        var seen = Set<String>(), without = 0
+        for track in mix.tracks {
+            let isOwn = track.provider == .local
+            guard let song = isOwn ? match(track) : track, song.provider != .local else {
+                without += 1
+                continue
+            }
+            // Two files can have the same song, or one that is in the playlist already.
+            if let song = Self.clean(song), seen.insert(song.id).inserted { places.append((song, isOwn)) }
         }
-        let ids = Set(tracks.map(\.id))
+        places = Array(places.prefix(Self.maxSongs))
+        var between: [String: TransitionChoice] = [:]
+        for (a, b) in zip(places, places.dropFirst()) where !a.isStandIn && !b.isStandIn {
+            if let choice = songs[a.track.id] { between[Self.pairKey(a.track.id, b.track.id)] = choice.withoutPlaces() }
+        }
+        let here = Set(mix.tracks.map(\.id)), ids = Set(places.map(\.track.id)).intersection(here)
         for (key, choice) in pairs where Self.pair(key).map({ ids.contains($0.0) && ids.contains($0.1) }) == true { between[key] = choice }
-        self.init(id: mix.id, title: mix.title, about: mix.about, cover: mix.cover, flow: flow, tracks: tracks, transitions: between)
+        self.init(id: mix.id, title: mix.title, about: mix.about, cover: mix.cover, flow: flow, tracks: places.map(\.track), transitions: between)
+        notIncluded = without
+        let own = Set(mix.tracks.filter { $0.provider == .local }.map(\.id))
+        transitionsLeftOut = !own.isEmpty && (zip(mix.tracks, mix.tracks.dropFirst()).contains { (own.contains($0.id) || own.contains($1.id)) && songs[$0.id] != nil }
+            || pairs.keys.contains { key in Self.pair(key).map { here.contains($0.0) && here.contains($0.1) && (own.contains($0.0) || own.contains($0.1)) } == true })
     }
 
     static func pairKey(_ a: String, _ b: String) -> String { a + ">" + b }
@@ -189,10 +211,10 @@ public struct SharedPlaylist: Sendable, Equatable {
     // MARK: Cleaning
 
     /// A song with only what shows and plays it, the same for a file that goes out (nothing of the account's: no
-    /// playlist places, no likes) and one that comes in. Nil when it can't be played or named.
+    /// playlist places, no likes) and one that comes in. Nil when it can't be played or named, or is somebody's own file.
     static func clean(_ track: Track) -> Track? {
         let title = clean(track.title, max: maxTextLength)
-        guard !title.isEmpty, isID(track.providerID) else { return nil }
+        guard !title.isEmpty, track.provider != .local, isID(track.providerID) else { return nil }
         var song = Track(providerID: track.providerID, provider: track.provider, title: title)
         song.artists = track.artists.prefix(30).compactMap { artist in
             let name = clean(artist.name, max: maxTextLength)

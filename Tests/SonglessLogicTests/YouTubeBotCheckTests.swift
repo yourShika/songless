@@ -83,6 +83,25 @@ import Testing
         #expect(!YouTubeBotCheck.extrasAreResting)
     }
 
+    /// Fixtures/own-matching.json, requests: what the listener's own files are shares a Canvas's budget.
+    @Test func ownSongsAndCanvasShareABudget() throws {
+        struct Cases: Decodable {
+            struct Step: Decodable { var at: Double, kind: String, asks: Int, granted: Int }
+            struct Case: Decodable { var name: String, steps: [Step] }
+            var requests: [Case]
+        }
+        let kinds: [String: YouTubeExtra] = ["canvas": .canvas, "listBeats": .listBeats, "ownSongs": .ownSongs]
+        for c in try JSONDecoder().decode(Cases.self, from: fixture("own-matching")).requests {
+            YouTubeRequests.reset()
+            let start = Date(timeIntervalSince1970: 1_798_000_000)
+            for step in c.steps {
+                YouTubeBotCheck.now = { start.addingTimeInterval(step.at) }
+                let kind = try #require(kinds[step.kind])
+                #expect((0..<step.asks).filter { _ in YouTubeRequests.tryExtra(kind) }.count == step.granted, "\(c.name), \(step.at) s")
+            }
+        }
+    }
+
     @Test func extrasHaveABudget() {
         let clock = Clock()
         #expect((0..<20).filter { _ in YouTubeRequests.tryExtra(.canvas) }.count == YouTubeRequests.extrasShort)

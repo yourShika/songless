@@ -1,0 +1,126 @@
+import Foundation
+
+/// What was found for a file.
+public struct OwnAnswer: Sendable, Equatable {
+    public enum Kind: String, Sendable {
+        case sure, unsure, none
+        /// No service could be asked, or not all answered and none was sure.
+        case failed
+    }
+
+    public var kind: Kind
+    /// With `sure`.
+    public var song: Track?
+    /// With `unsure`: at most five, the best first.
+    public var maybe: [Track] = []
+    /// Every service that could be asked answered and none was sure: the song rests for a month.
+    public var isLooked = false
+}
+
+/// Which song of a service one of the listener's files is (docs/own-files.md, "Matching").
+/// Port: windows/src/OpenMusic.Core/Library/Own/OwnMatching.cs; both run Fixtures/own-matching.json.
+public enum OwnMatching {
+    public static let maxMaybe = 5
+    /// A song nobody was sure of rests that long (seconds).
+    public static let rest: Int64 = 30 * 86_400
+    /// The order the services are asked in, Spotify only when signed in. The first sure answer ends it.
+    public static let order: [ProviderID] = [.spotify, .youtubeMusic, .soundcloud]
+
+    /// What one service's search results say about a song.
+    /// - Parameter isrc: the file's.
+    public static func answer(_ candidates: [Track], _ song: Track, isrc: String? = nil) -> OwnAnswer {
+        let (ranked, confidence) = SongMatching.rank(candidates, for: song)
+        if song.artists.contains(where: { isName($0.name) }) {
+            if let code = code(isrc), let same = candidates.first(where: { $0.isPlayable && Self.code($0.extra["isrc"]) == code && isAsLong($0, song) }) {
+                return OwnAnswer(kind: .sure, song: same)
+            }
+            if confidence == .confident, let best = ranked.first?.track, isAsLong(best, song) { return OwnAnswer(kind: .sure, song: best) }
+        }
+        let maybe = ranked.filter { $0.score.value >= SongMatching.candidateScore }.prefix(maxMaybe).map(\.track)
+        return OwnAnswer(kind: maybe.isEmpty ? .none : .unsure, maybe: maybe)
+    }
+
+    /// Asks the services in turn until one is sure. Throws only when it is cancelled.
+    /// - Parameter services: the ones that can be asked now, each with its search. An error or a refusal is no answer.
+    public static func ask(_ song: Track, isrc: String?,
+                           _ services: [ProviderID: @Sendable (_ query: String) async throws -> [Track]]) async throws -> OwnAnswer {
+        let query = SongMatching.query(for: song)
+        var maybe: [Track] = [], hasAsked = false, hasFailed = false
+        for search in order.compactMap({ services[$0] }) {
+            try Task.checkCancellation()
+            hasAsked = true
+            do {
+                let answer = answer(try await search(query), song, isrc: isrc)
+                if answer.kind == .sure { return answer }
+                maybe += answer.maybe
+            } catch {
+                try Task.checkCancellation()
+                hasFailed = true
+            }
+        }
+        let isLooked = hasAsked && !hasFailed
+        guard !maybe.isEmpty else { return OwnAnswer(kind: isLooked ? .none : .failed, isLooked: isLooked) }
+        // Sorting keeps the services' order among equals.
+        let best = maybe.map { ($0, SongMatching.scoreByName($0, for: song).value) }.enumerated()
+            .sorted { ($1.element.1, $0.offset) < ($0.element.1, $1.offset) }.prefix(maxMaybe).map(\.element.0)
+        return OwnAnswer(kind: .unsure, maybe: best, isLooked: isLooked)
+    }
+
+    private static func isName(_ text: String) -> Bool { text.contains { !$0.isWhitespace } }
+
+    private static func isAsLong(_ candidate: Track, _ song: Track) -> Bool {
+        guard let a = candidate.duration, let b = song.duration, a > 0, b > 0 else { return false }
+        return abs(a - b) <= SameSongs.sameLength
+    }
+
+    private static func code(_ isrc: String?) -> String? {
+        let code = (isrc ?? "").filter { $0.isASCII && ($0.isLetter || $0.isNumber) }.uppercased()
+        return code.isEmpty ? nil : code
+    }
+
+    // MARK: Whom to ask for
+
+    /// A song may be looked for by itself: its file is here, it has an artist and no match, and wasn't looked for in the last
+    /// month.
+    /// - Parameter now: Unix seconds.
+    public static func mayAsk(_ song: OwnSong, now: Int64) -> Bool { song.link == nil && hasNames(song) && !isResting(song.looked, now) }
+
+    private static func hasNames(_ song: OwnSong) -> Bool { song.isHere && song.shownArtists.contains(where: isName) }
+
+    /// A time ahead comes from a wrong clock and doesn't count.
+    private static func isResting(_ at: Int64?, _ now: Int64) -> Bool { at.map { $0 <= now && now - $0 < rest } ?? false }
+
+    /// The first song that may be looked for; nil: none.
+    /// - Parameter songs: `OwnLibrary.shown`.
+    public static func next(_ songs: [OwnSong], now: Int64) -> OwnSong? { songs.first { mayAsk($0, now: now) } }
+
+    /// Get Covers and Lyrics: the songs to look for because of their picture. One an album; none for an album that has a
+    /// picture or a match, or one of whose songs was looked for in the last month.
+    public static func forCovers(_ songs: [OwnSong], now: Int64) -> [OwnSong] {
+        var groups: [[OwnSong]] = [], byAlbum: [String: Int] = [:]
+        for song in songs {
+            if let key = albumKey(song) {
+                if let group = byAlbum[key] {
+                    groups[group].append(song)
+                    continue
+                }
+                byAlbum[key] = groups.count
+            }
+            groups.append([song])
+        }
+        return groups.compactMap { group in
+            group.contains { $0.cover != nil || $0.link?.song != nil || isResting($0.looked, now) } ? nil : group.first { mayAsk($0, now: now) }
+        }
+    }
+
+    /// Get Covers and Lyrics: the songs LRCLIB is asked for.
+    public static func forLyrics(_ songs: [OwnSong], now: Int64) -> [OwnSong] {
+        songs.filter { $0.text == nil && hasNames($0) && !isResting($0.textLooked, now) }
+    }
+
+    /// The same album: its name, and its artist (else the song's first). Nil without an album.
+    static func albumKey(_ song: OwnSong) -> String? {
+        guard let album = song.album, !album.isEmpty else { return nil }
+        return "\(album)\n\(song.albumArtist ?? song.artists.first ?? "")".folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).lowercased()
+    }
+}

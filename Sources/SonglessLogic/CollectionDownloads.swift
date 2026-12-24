@@ -1,6 +1,7 @@
 import Foundation
 
-/// How an album's or playlist's downloads stand: what the row under Play and Shuffle says.
+/// How an album's or playlist's downloads stand: what the row under Play and Shuffle says. The listener's own files don't
+/// count (docs/own-files.md, "Downloads").
 public struct CollectionDownloads: Hashable, Sendable {
     /// What has become of one song.
     public enum Song: Hashable, Sendable { case none, waiting, saved, failed }
@@ -38,6 +39,16 @@ public struct CollectionDownloads: Hashable, Sendable {
             }
         }
     }
+
+    /// The same for songs that can be the listener's own files. Nil when there is nothing else: no row and no menu item then.
+    public init?(_ tracks: [Track], isPartial: Bool = false, total: Int? = nil, standing: (Track) -> Song) {
+        let others = Self.downloadable(tracks)
+        guard !others.isEmpty || tracks.isEmpty else { return nil }
+        self.init(others.map(standing), isPartial: isPartial, total: total)
+    }
+
+    /// The songs Download and Keep Downloaded may put into the queue: no own ones, and none that stands in for one.
+    public static func downloadable(_ tracks: [Track]) -> [Track] { tracks.filter { !OwnShare.isOwnOrFor($0) } }
 
     public var state: State {
         if busy > 0 { return .downloading }
