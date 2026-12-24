@@ -67,6 +67,10 @@ internal static class CantPlayChecks
             if (said != L.T(wanted)) return $"{song.Provider}, {error.GetType().Name} \"{error.Message}\": \"{said}\"";
             if (L.Culture.TwoLetterISOLanguageName != "en" && said == wanted) return $"not translated: \"{said}\"";
         }
+        // Without a connection nobody could be asked for a copy: neither is there none, nor would another version help.
+        var offline = new PlayerController.LoadFailure(soundCloud, "elsewhere", new PlaysElsewhereException("elsewhere"), IsNetwork: true, Skipped: false) { HasNoCopy = true };
+        if (model.WhyNot(offline) != L.T("You're offline. Check your connection and try again.")) return $"no connection: \"{model.WhyNot(offline)}\"";
+        if (AppModel.IsTheSongsFault(offline) || !AppModel.IsTheSongsFault(offline with { IsNetwork = false })) return "another version is offered without a connection, or not with one";
         // "No copy" isn't true where none may be looked for.
         model.SetSource(ProviderId.SoundCloud, SongSource.OwnOnly);
         return model.WhyNot(soundCloud, Gone, Gone.Message, noCopy: true) == L.T("SoundCloud can't play this song.") ? null : "SoundCloud Only: it says no copy was found";

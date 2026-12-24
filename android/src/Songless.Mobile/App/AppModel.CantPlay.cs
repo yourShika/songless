@@ -91,7 +91,7 @@ public sealed partial class AppModel
     /// itself is why.</summary>
     private void TellCantPlay(LoadFailure failure)
     {
-        var why = WhyNot(failure.Track, failure.Error, failure.Message, failure.HasNoCopy);
+        var why = WhyNot(failure);
         var text = L.F(failure.Skipped ? "Skipped %@: %@" : "Couldn't play %@: %@", failure.Track.DisplayTitle, why);
         if (IsTheSongsFault(failure)) Show(text, "nosign", L.T("Choose Another Version"), () => ChooseVersion(failure.Track));
         else Show(text, NetworkErrors.Is(failure.Error) || failure.IsNetwork ? "wifi.slash" : "exclamationmark.triangle");
@@ -128,7 +128,12 @@ public sealed partial class AppModel
     /// <summary>Whether another version of the song could help: it isn't the connection, YouTube's check for bots, or a
     /// sign-in.</summary>
     internal static bool IsTheSongsFault(LoadFailure failure) =>
-        failure.Error is PlaysElsewhereException || LoadFailures.IsFinal(failure.Error) && (failure.HasNoCopy || failure.Track.Provider != ProviderId.Spotify || SpotifyTrouble(failure.Error) is null);
+        !failure.IsNetwork && (failure.Error is PlaysElsewhereException || LoadFailures.IsFinal(failure.Error) && (failure.HasNoCopy || failure.Track.Provider != ProviderId.Spotify || SpotifyTrouble(failure.Error) is null));
+
+    /// <summary>The same for a failure: without a connection nobody could be asked for a copy, so it isn't said that there is none.</summary>
+    internal string WhyNot(LoadFailure failure) => failure.IsNetwork && !YouTubeBotCheck.IsBotCheck(failure.Message)
+        ? L.T("You're offline. Check your connection and try again.")
+        : WhyNot(failure.Track, failure.Error, failure.Message, failure.HasNoCopy);
 
     /// <summary>Why <paramref name="song"/> can't play, in the listener's language: from the kind of failure, and whether
     /// another service had no copy either (<paramref name="noCopy"/>), never a service's own words.</summary>
