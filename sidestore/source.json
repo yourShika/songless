@@ -25,6 +25,19 @@
       ],
       "versions": [
         {
+          "version": "1.185.00",
+          "buildVersion": "210",
+          "date": "2026-12-24",
+          "downloadURL": "https://github.com/yourShika/songless/releases/download/ios-v1.185.00/Songless-1.185.00.ipa",
+          "size": 13021885,
+          "minOSVersion": "26.0",
+          "localizedDescription": "Choose any place in both songs for a transition, beats that meet, and a player that closes with one swipe. Goes with Songless for Windows 1.177.00; Android follows.\n\n• The transition editor shows both songs whole: choose where the first one leaves and the next one comes in, also in the middle\n• Every length from 1 to 64 beats, and steps of a bar, a beat, a quarter beat or 10 milliseconds. The music rests while the editor is open\n• The transition mark on the progress bar moves softly instead of popping up\n• Songless hears far better which half of the beat the kick is on, so many transitions that ran half a beat apart meet\n• Now Playing closes with the first swipe down\n• Lyrics go to the right line after seeking\n• Next starts the next song at its beginning, also while it waits for its transition",
+          "songlessNotes": {
+            "de": "Übergänge an jeder Stelle beider Songs, Beats, die zusammenpassen, und „Jetzt läuft“ schließt mit einem Wisch. Passt zu Songless für Windows 1.177.00, Android folgt.\n\n• Der Übergangs-Editor zeigt beide Songs ganz: Du wählst, wo der erste aufhört und der nächste einsetzt, auch mitten im Song\n• Jede Länge von 1 bis 64 Beats und Schritte von einem Takt, einem Beat, einem Viertelbeat oder 10 Millisekunden. Die Musik pausiert, solange der Editor offen ist\n• Die Übergangsanzeige auf dem Fortschrittsbalken bewegt sich sanft, statt plötzlich zu erscheinen\n• Songless erkennt viel besser, auf welcher Hälfte des Beats der Bass liegt. Viele Übergänge, die einen halben Beat versetzt liefen, passen jetzt zusammen\n• „Jetzt läuft“ schließt beim ersten Wisch nach unten\n• Der Songtext springt nach dem Spulen zur richtigen Zeile\n• „Weiter“ startet den nächsten Song von vorn, auch wenn er gerade auf seinen Übergang wartet",
+            "pl": "Przejścia w dowolnym miejscu obu utworów, zgodne uderzenia i ekran odtwarzania, który zamyka się jednym przesunięciem. Pasuje do Songless dla Windows 1.177.00, Android pojawi się później.\n\n• Edytor przejść pokazuje oba utwory w całości: wybierasz, gdzie pierwszy się kończy, a następny zaczyna, także w środku\n• Każda długość od 1 do 64 uderzeń oraz kroki o takt, uderzenie, ćwierć uderzenia lub 10 milisekund. Muzyka milknie, gdy edytor jest otwarty\n• Znacznik przejścia na pasku postępu porusza się płynnie, zamiast nagle się pojawiać\n• Songless znacznie lepiej rozpoznaje, na której połowie uderzenia jest stopa, więc wiele przejść przesuniętych o pół uderzenia teraz się zgadza\n• Ekran odtwarzania zamyka się pierwszym przesunięciem w dół\n• Po przewinięciu tekst trafia do właściwego wersu\n• „Dalej” zaczyna następny utwór od początku, także gdy czeka on na swoje przejście"
+          }
+        },
+        {
           "version": "1.184.00",
           "buildVersion": "209",
           "date": "2026-12-23",
