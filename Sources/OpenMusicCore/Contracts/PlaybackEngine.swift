@@ -41,11 +41,15 @@ public protocol PlaybackEngine: AnyObject {
     /// bent towards the last one's beat. Nil at the song's own tempo, and for engines that never bend (the default). Read
     /// by the controller with every event (`PlayerController.heardRate`).
     var heardRate: Double? { get }
+    /// The song that took over by itself at the end of the last one (a crossfade, Flow, a gapless handover) and waits for the
+    /// controller's load of it to adopt it; nil when none (the default).
+    var handedOffTrackID: String? { get }
 }
 
 public extension PlaybackEngine {
     var failedForConnection: Bool { false }
     var heardRate: Double? { nil }
+    var handedOffTrackID: String? { nil }
 }
 
 /// Engines that know where the current song starts for the listener (Skip Silence leaves out a silent intro), for

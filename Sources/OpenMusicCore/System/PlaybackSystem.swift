@@ -84,6 +84,9 @@ public final class PlaybackSystem {
         AVPlaybackEngine.hasOwnTransition = { a, b in
             settings.transition(after: a) != nil || b.map { settings.transition(from: a, to: $0) != nil } ?? false
         }
+        player.entersAtPlace = { a, b in
+            AVPlaybackEngine.flowWanted && AVPlaybackEngine.transition(AVPlaybackEngine.flowID(a), AVPlaybackEngine.flowID(b))?.inAt != nil
+        }
         player.autoplay = settings.autoplay
         if player.volume != settings.volume { player.volume = settings.volume }
         applyOutputDevice()

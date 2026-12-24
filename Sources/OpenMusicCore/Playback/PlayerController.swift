@@ -257,7 +257,7 @@ public final class PlayerController {
     // MARK: Wiring
 
     @ObservationIgnored private var providers: [ProviderID: any MusicProvider] = [:]
-    @ObservationIgnored private var activeEngine: (any PlaybackEngine)?
+    @ObservationIgnored private(set) var activeEngine: (any PlaybackEngine)?
     @ObservationIgnored private let scheduler: any PlaybackScheduler
     @ObservationIgnored private var changeHandlers: [UUID: @MainActor (PlayerChange) -> Void] = [:]
 
@@ -317,6 +317,10 @@ public final class PlayerController {
     /// Long sets' spots, oldest first, and the long one playing now (`LongSets.swift`).
     @ObservationIgnored var longSpotOrder: [(key: String, at: TimeInterval)] = []
     @ObservationIgnored var longNow: (key: String, at: TimeInterval, length: TimeInterval)?
+    /// Whether a transition from the one song goes into the other at a place the listener chose. Set by `PlaybackSystem`.
+    @ObservationIgnored public var entersAtPlace: (@MainActor (Track, Track) -> Bool)?
+    /// What was handed to the engine as the next song left out one that starts where it was left.
+    @ObservationIgnored private var leftForSpot = false
     /// The sleep timer's last minute: the music fades out instead of stopping at once.
     @ObservationIgnored private var sleepFadeStep: ScheduledAction?
     @ObservationIgnored private var sleepFade: Float = 1
@@ -1098,7 +1102,8 @@ public final class PlayerController {
         guard syncGate == nil, songSettings.softNext, state == .playing, pendingLoad == nil, !needsLoad, let engine = activeEngine as? any SongAdjustingEngine,
               let next = nextIndex(wrapping: repeatMode == .all) else { return }
         let track = queue[next].track
-        guard providers[track.provider]?.playbackEngine === engine else { return }
+        // (A long set left in the middle starts there, also when it was made ready for the place chosen in it.)
+        guard providers[track.provider]?.playbackEngine === engine, !hasSpot(track) else { return }
         _ = engine.blend(into: track, over: Self.softNextSeconds)
     }
 
@@ -1343,7 +1348,13 @@ public final class PlayerController {
             break
         }
         diag("player", "load \(track.provider.displayName): \(track.title) – \(track.artistLine)")
-        makeCurrent(index, position: startAt, reason: reason)
+        // The engine went into it by itself already, with Flow maybe somewhere in its middle: shown where it is, not at 0 first
+        // (the lyrics would open at their top and jump).
+        var position = startAt
+        if startAt <= 0, let engine = activeEngine, engine.handedOffTrackID == track.id, providers[track.provider]?.playbackEngine === engine {
+            position = engine.currentTime
+        }
+        makeCurrent(index, position: position, reason: reason)
         needsLoad = false
         discoveryTries = 0
         loadAutoplays = autoplay
@@ -1853,11 +1864,22 @@ public final class PlayerController {
     }
 
     /// What Flow plans a transition with was changed (`AVPlaybackEngine.flowChanged`). Only the engine that plays shows one.
-    func flowChanged() { (activeEngine as? AVPlaybackEngine)?.flowChanged() }
+    func flowChanged() {
+        transitionsChanged()
+        (activeEngine as? AVPlaybackEngine)?.flowChanged()
+    }
+
+    /// A transition was changed: a long set left in the middle may be one to go into now, or not any more.
+    func transitionsChanged() {
+        guard !longSpotOrder.isEmpty, repeatMode != .one, !stopsAfterThisSong,
+              let n = nextIndex(wrapping: repeatMode == .all), n != currentIndex, startsWhereLeft(queue[n].track) != leftForSpot else { return }
+        updatePrepareNext()
+    }
 
     /// Tell the engine what will play after the current entry so it can resolve and buffer it early.
     private func updatePrepareNext() {
         guard let engine = activeEngine, !needsLoad else { return }
+        leftForSpot = false
         var next: Track?
         var elsewhere = false
         if repeatMode == .one {
@@ -1878,6 +1900,7 @@ public final class PlayerController {
         }
         // A long set left in the middle loads at its spot: prepared, the engine would go into its beginning first.
         if let n = next, startsWhereLeft(n) {
+            leftForSpot = true
             engine.prepareNext(nil)
             return
         }

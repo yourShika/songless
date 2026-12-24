@@ -2,8 +2,8 @@ import Foundation
 
 /// Long sets and mixes pick up where they were left: a song of at least `longSetSeconds`, left in the middle for something
 /// else, starts at that spot when it's played again. Played to the end, or started over by hand (Previous on it), it starts
-/// from the beginning again. The spots travel in the saved queue (`PlayerSnapshot.longSpots`). LongSets.cs on Windows and
-/// Android.
+/// from the beginning again. A place the listener chose in it for a transition goes before its spot (`entersAtPlace`). The
+/// spots travel in the saved queue (`PlayerSnapshot.longSpots`). LongSets.cs on Windows and Android.
 extension PlayerController {
     public nonisolated static let longSetSeconds: TimeInterval = 20 * 60
     /// Less than this from the start or the end isn't worth a spot.
@@ -41,13 +41,20 @@ extension PlayerController {
             }
             if was.key == key { return startAt }
         }
+        // A transition went into it already, at the place chosen for it: it plays on from there.
+        if startAt <= 0, activeEngine?.handedOffTrackID == next.id { return startAt }
         guard startAt <= 0, let spot = longSpotOrder.last(where: { $0.key == key }) else { return startAt }
         return spot.at
     }
 
     /// The song starts at a spot of its own when it comes next (not the long one playing now, which starts over):
     /// the engine doesn't prepare it, as a crossfade or Flow would go into its beginning (audit 2026-12-20, BUG-20).
+    /// Unless a transition goes into it at a place the listener chose.
     func startsWhereLeft(_ next: Track) -> Bool {
+        hasSpot(next) && !(currentEntry.map { entersAtPlace?($0.track, next) == true } ?? false)
+    }
+
+    func hasSpot(_ next: Track) -> Bool {
         let key = Self.longSpotKey(next)
         return longNow?.key != key && longSpotOrder.contains { $0.key == key }
     }
