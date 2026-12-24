@@ -27,7 +27,8 @@ public sealed partial class ExoEngine
     private string? _lastSong, _wrong;
     private bool _begunBefore;
     private bool _toldStood, _toldQuiet, _toldWrong;
-    private int _troubles;
+    private int _troubles, _slides;
+    private ((string, string) Key, double Start) _counted;
     private double _longestBoth;
     private (string? Song, float Volume, float Level) _lastLevel;
 
@@ -112,6 +113,16 @@ public sealed partial class ExoEngine
         }
         else _quietSince = -1;
 
+        // The countdown falls: a start that moves back again and again never comes.
+        if (plays && FlowMarker.Mark is { Begun: false } shown)
+        {
+            var key = (shown.TrackId, shown.NextId);
+            if (_counted.Key == key && shown.Start - _counted.Start > 0.15 && now > _expectUntil && ++_slides == 3) Trouble(FormattableString.Invariant($"the transition's start slides, now to {shown.Start:F1} s"));
+            if (_counted.Key != key) _slides = 0;
+            _counted = (key, shown.Start);
+        }
+        else (_counted, _slides) = (default, 0);
+
         // The mark, told only when it stays wrong: the engine and the controller hear of a new song a moment apart.
         var wrong = MarkTrouble(player, plays);
         if (wrong is null) (_wrongSince, _toldWrong) = (-1, false);
@@ -136,7 +147,7 @@ public sealed partial class ExoEngine
         if (FlowWanted?.Invoke() != true) return "shown with Flow off";
         if (mark.TrackId != current) return "is another song's";
         var next = player.RepeatMode == RepeatMode.One ? current
-            : player.UpNext.Count > 0 ? player.UpNext[0].Track.Id
+            : AppModel.Current.Following is { } following ? following.Track.Id
             : player.RepeatMode == RepeatMode.All ? player.Queue[0].Track.Id : null;
         if (mark.NextId != next) return "goes into a song that isn't next";
         if (Duration is { } length && mark.Start > length) return "lies past the end";

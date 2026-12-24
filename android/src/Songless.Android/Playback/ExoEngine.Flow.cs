@@ -32,6 +32,9 @@ public sealed partial class ExoEngine
     /// <summary>After a missed start: the transition begins no sooner than this.</summary>
     private double? _flowEarliest;
     private int _flowRetries;
+    /// <summary>Where the plain fade begins that takes the place of a transition that can't be met, and the end it was made for:
+    /// set once, else it would move along ahead of the song and never begin.</summary>
+    private (double Start, double End)? _fadeSet;
     private FlowRun? _flowRun;
     /// <summary>The places someone chose in the two songs, as far as they count now. One that was passed (a seek past it, a
     /// next song that wasn't there in time) leaves the transition to Flow, at the song's end.</summary>
@@ -83,16 +86,24 @@ public sealed partial class ExoEngine
     {
         if (_wants || !_opened || _flowRun is not null) return;
         FlowMark? mark = null;
+        double? opens = null;
         if (!InTime && _track is { } current && _next is { } next && Duration is { } length && FlowTransition(current, next, _nextRepeats) is { } choice)
         {
             PlanFor(current, next);
             choice = Held(current, next, choice, EndOf(length), pausing: true);
             // A start this plan would have missed counts for nothing: what is picked next in the pause may begin later, and
             // Play plans from there anyway.
-            var before = (_flowEarliest, _flowRetries);
+            var before = (_flowEarliest, _flowRetries, _fadeSet);
             if (choice.OutAt is not null) (_flowEarliest, _flowRetries) = (null, 0);
-            if (PlanFromHere(current, next, choice, EndOf(length), CurrentTime) is { } made) mark = FlowMark.Of(made.Plan, current.Id, next.Id, PaceOf(Active, current));
-            (_flowEarliest, _flowRetries) = before;
+            var end = EndOf(length);
+            if (PlanFromHere(current, next, choice, end, CurrentTime) is { } made)
+            {
+                if (Stands(next, made, CurrentTime, PaceOf(Active, current))) mark = FlowMark.Of(made.Plan, current.Id, next.Id, PaceOf(Active, current));
+                opens = OpenLead(FlowLead(made.Plan, end, PaceOf(Active, current)));
+            }
+            (_flowEarliest, _flowRetries, _fadeSet) = before;
+            // Near enough to its transition the next song is opened in the pause too, else nothing would be shown of it.
+            if (opens is { } lead) OpenStandbyIfDue(next, (end - CurrentTime) / PaceOf(Active, current), lead);
         }
         FlowMarker.Mark = mark;
     }
@@ -102,7 +113,7 @@ public sealed partial class ExoEngine
     {
         var pair = FlowSettings.PairKey(current.Id, next.Id);
         if (_flowPlanFor == pair) return;
-        (_flowPlanFor, _flowPlan, _flowPlanReady, _flowEarliest, _flowRetries) = (pair, null, false, null, 0);
+        (_flowPlanFor, _flowPlan, _flowPlanReady, _flowEarliest, _flowRetries, _fadeSet) = (pair, null, false, null, 0, null);
         MeasurePlaces([]);
     }
 
@@ -214,12 +225,11 @@ public sealed partial class ExoEngine
         var rate = PaceOf(Active, current);
         choice = Held(current, next, choice, end);
         // What was missed at a place says nothing of Flow's own ending, and the other way round.
-        if (_places.Changed) (_flowEarliest, _flowRetries) = (null, 0);
+        if (_places.Changed) (_flowEarliest, _flowRetries, _fadeSet) = (null, 0, null);
         MeasurePlaces(current, next, choice);
-        var made = PlanFromHere(current, next, choice, end, now);
-        var lead = Math.Max(75, CrossfadeDuration + 10);
-        if (made is { } early) lead = Math.Max(lead, (end - early.Plan.OutStart) / rate + 15);
-        OpenStandbyIfDue(next, left, OpenLead(lead));
+        // A song that can't play has no transition (its beat "can't be measured" either: that must not make a plan ready).
+        var made = _cannotPlay ? null : PlanFromHere(current, next, choice, end, now);
+        OpenStandbyIfDue(next, left, OpenLead(FlowLead(made?.Plan, end, rate)));
         if (made is not { } chosen)
         {
             (_flowPlan, _flowPlanReady) = (null, false);
@@ -227,15 +237,15 @@ public sealed partial class ExoEngine
             FlowMarker.Mark = null;
             return;
         }
-        var (plan, ready) = chosen;
-        if (_flowPlan?.SameTiming(plan) != true || ready != _flowPlanReady)
+        var (plan, ready, isFade) = chosen;
+        // (The fade for a song that isn't open yet moves along with the song: said once it stands.)
+        if ((_flowPlan?.SameTiming(plan) != true || ready != _flowPlanReady) && (!isFade || StandbyIs(next)))
         {
             Log.Info(FormattableString.Invariant($"flow: {PairTitles(current, next, _nextRepeats)}: {plan.Recipe?.RawValue() ?? plan.Score?.Blend.RawValue() ?? plan.Style.RawValue()} at {plan.OutStart:F2} s for {plan.Length:F2} s, tempo ×{plan.Rate:F3}, in at {plan.InStart:F2} s{(ready ? "" : ", next song still being measured")}{(plan.Why is { } why ? $"; why: {why}" : "")}"));
             Log.Info($"flow: planned {FlowPlanner.Trace(plan, EdgesOf(current, next, end).EndFor(choice), Beats?.Cached(AudioOf(current)), Beats?.Cached(NextAudioOf(next)), choice)}");
         }
         (_flowPlan, _flowPlanReady) = (plan, ready);
-        // The next song isn't open and the run-up should be on: it can't begin there, and a mark would only move along ahead.
-        FlowMarker.Mark = StandbyIs(next) || (plan.OutStart - now) / rate > RunUp ? FlowMark.Of(plan, current.Id, next.Id, rate) : null;
+        FlowMarker.Mark = Stands(next, chosen, now, rate) ? FlowMark.Of(plan, current.Id, next.Id, rate) : null;
         if (ready && StandbyIs(next) && (plan.OutStart - now) / rate <= RunUp + 0.3) StartFlow(plan.LeadingFrom(_flowLeads == plan.OutStart ? plan.LeadStart : now), current, next, rate, choice);
         else
         {
@@ -244,15 +254,24 @@ public sealed partial class ExoEngine
         }
     }
 
+    /// <summary>Only a transition that will come is shown (<see cref="FlowMark.Stands"/>), in a pause too.</summary>
+    private bool Stands(Track next, (FlowPlan Plan, bool Ready, bool IsFade) made, double now, double rate) =>
+        FlowMark.Stands(StandbyIs(next), _openFailed, made.IsFade, (made.Plan.OutStart - now) / rate);
+
+    /// <summary>How long before the song's end the next one is opened for a transition (s by the clock).</summary>
+    private double FlowLead(FlowPlan? plan, double end, double rate) =>
+        Math.Max(Math.Max(75, CrossfadeDuration + 10), plan is null ? 0 : (end - plan.OutStart) / rate + 15);
+
     /// <summary><see cref="PlanFlow"/>, planned anew when its start can't be made any more from here.</summary>
-    private (FlowPlan Plan, bool Ready)? PlanFromHere(Track current, Track next, TransitionChoice choice, double end, double now)
+    private (FlowPlan Plan, bool Ready, bool IsFade)? PlanFromHere(Track current, Track next, TransitionChoice choice, double end, double now)
     {
         var rate = PaceOf(Active, current);
         // The run-up belongs to the transition: what begins sooner than that can't be met any more.
         var made = PlanFlow(current, next, choice, end, now);
         // (One at a chosen place is met, or it was passed: <see cref="Held"/>.)
         if (made is not { } missed || choice.OutAt is not null || (missed.Plan.OutStart - now) / rate >= StartNeeds) return made;
-        if (!StandbyIs(next)) _flowRetries = Math.Max(_flowRetries + 1, 2);
+        // Not open yet: whenever it does open, there is time for a fade only.
+        if (!StandbyIs(next)) _flowRetries = 2;
         else _flowRetries++;
         _flowEarliest = _flowRetries > 3 ? end : now + (RunUp + 0.5) * rate;
         return PlanFlow(current, next, choice, end, now);
@@ -301,8 +320,9 @@ public sealed partial class ExoEngine
         if (Active.Sound.Position > _flowLeadFrom && _opened) Active.SeekTo(Active.Seconds);
     }
 
-    /// <summary>The transition as far as it can be known now, and whether it may start.</summary>
-    private (FlowPlan Plan, bool Ready)? PlanFlow(Track current, Track next, TransitionChoice choice, double end, double now)
+    /// <summary>The transition as far as it can be known now, whether it may start, and whether it is the plain
+    /// fade that is left of a missed one.</summary>
+    private (FlowPlan Plan, bool Ready, bool IsFade)? PlanFlow(Track current, Track next, TransitionChoice choice, double end, double now)
     {
         if (Beats is not { } beats) return null;
         var (audioA, audioB) = (AudioOf(current), NextAudioOf(next));
@@ -314,9 +334,8 @@ public sealed partial class ExoEngine
         var (rateA, rateB) = (PaceOf(Active, current), RateOf(next));
         var ownIn = OwnStart(next, StandbyIs(next) ? Other.Length : next.Duration);
         var plainIn = ownIn ?? (Style.SkipSilence ? Silence?.Cached(audioB)?.IntroSkip ?? 0 : 0);
-        var fallback = FlowTempo.FallbackFade(end, Math.Max(_flowEarliest ?? 0, now + 0.5), choice.InAt / 1000.0 ?? plainIn, rateA, rateB);
         // Its beat couldn't be met twice, or can't be: a fade.
-        if (_flowRetries >= 2 || !choice.HasPlace && (Active.LandedRoughly || StandbyIs(next) && Other.LandsRoughly)) return fallback is { } fade ? (ByClock(fade, Active, StandbyIs(next) ? Other : null), true) : null;
+        if (_flowRetries >= 2 || !choice.HasPlace && (Active.LandedRoughly || StandbyIs(next) && Other.LandsRoughly)) return PlainFade();
         var isKnownB = beats.Cached(audioB) is not null;
         var b = isKnownB ? (entered.Info with { Sung = Sung?.Invoke(next) }).StartingAt(ownIn) : new FlowInfo { Lead = plainIn, Place = entered.Info.Place };
         var taste = Taste?.Invoke(choice);
@@ -329,12 +348,28 @@ public sealed partial class ExoEngine
             : (choice.OutAt is not null ? left.IsReady : left.Info.Tail is not null) && (choice.InAt is not null ? entered.IsReady : entered.Info.Intro is not null);
         // Planned once at the song's own tempo, and the same every round.
         var plan = (!repeats ? Make() : _repeatPlan.Plan(new RepeatPlan.Basis(audioA == audioB ? audioA : $"{audioA}>{audioB}", choice, taste, true, rateA, ownIn, OwnEnd(Duration), left.Stretch, entered.Stretch),
-            beats.Cached(audioA) ?? new FlowInfo(), end, _flowEarliest is null && _flowRetries == 0, Make, isKnown)) ?? fallback;
-        if (plan is null) return null;
+            beats.Cached(audioA) ?? new FlowInfo(), end, _flowEarliest is null && _flowRetries == 0, Make, isKnown));
+        if (plan is null) return PlainFade();
+        _fadeSet = null;
         plan = ByClock(plan, Active, StandbyIs(next) ? Other : null);
         var isMeasured = (isKnownB || beats.HasFailed(next, audioB)) && left.IsReady && entered.IsReady
             && (choice.OutAt is null || beats.Cached(audioA) is not null || beats.HasFailed(current, audioA));
-        return (plan, isMeasured || (plan.OutStart - now) / rateA <= RunUp + 1);
+        return (plan, isMeasured || (plan.OutStart - now) / rateA <= RunUp + 1, false);
+
+        // The plain fade instead. Its start is set once the next song is open, and doesn't move then: worked out anew at every
+        // look it ran ahead of the song and never came. Passed without having begun, the songs just follow each other.
+        (FlowPlan, bool, bool)? PlainFade()
+        {
+            if (_fadeSet is not { } set || Math.Abs(set.End - end) > 0.05)
+            {
+                if (Made(Math.Max(_flowEarliest ?? 0, now + 0.5)) is not { } first) return null;
+                set = (first.OutStart, end);
+                if (StandbyIs(next)) _fadeSet = set;
+            }
+            if (now > set.Start + 0.25 * rateA || Made(set.Start) is not { } fade) return null;
+            return (ByClock(fade, Active, StandbyIs(next) ? Other : null), true, true);
+        }
+        FlowPlan? Made(double earliest) => FlowTempo.FallbackFade(end, earliest, choice.InAt / 1000.0 ?? plainIn, rateA, rateB);
     }
 
     /// <summary>The plan by the two players' own clocks (<see cref="Deck.Off"/>): what is heard at each place is what was
