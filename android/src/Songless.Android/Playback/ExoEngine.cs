@@ -1,4 +1,5 @@
 using Android.Content;
+using Android.Runtime;
 using AndroidX.Media3.Common;
 using AndroidX.Media3.DataSource;
 using AndroidX.Media3.ExoPlayer;
@@ -743,14 +744,31 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
         private static double LeadOf(Format? format)
         {
             if (format is { EncoderDelay: > 0, SampleRate: > 0 }) return (double)format.EncoderDelay / format.SampleRate;
-            if (format?.SampleMimeType != Opus || format.InitializationData is not { Count: > 0 } data) return 0;
-            var head = data[0] switch
+            if (format?.SampleMimeType != Opus) return 0;
+            try
             {
-                IEnumerable<byte> bytes => bytes.ToArray(),
-                Java.Lang.Object array => Android.Runtime.JNIEnv.GetArray<byte>(array.Handle),
-                _ => null,
-            };
-            return head is { Length: >= 12 } ? (head[10] | head[11] << 8) / 48000.0 : 0;
+                if (format.InitializationData is not { Count: > 0 } data) return 0;
+                // By hand: the binding knows no list of byte arrays, taking one out of it throws.
+                var list = JNIEnv.FindClass("java/util/List");
+                var first = JNIEnv.CallObjectMethod(((IJavaObject)data).Handle, JNIEnv.GetMethodID(list, "get", "(I)Ljava/lang/Object;"), new JValue(0));
+                try
+                {
+                    var head = new byte[JNIEnv.GetArrayLength(first)];
+                    JNIEnv.CopyArray(first, head);
+                    return head.Length >= 12 ? (head[10] | head[11] << 8) / 48000.0 : 0;
+                }
+                finally
+                {
+                    JNIEnv.DeleteLocalRef(first);
+                    JNIEnv.DeleteGlobalRef(list);
+                }
+            }
+            catch (Exception error)
+            {
+                // A few milliseconds; the song plays without them.
+                Log.Info($"engine: no lead read from Opus: {error.Message}");
+                return 0;
+            }
         }
         private const string Opus = "audio/opus";
 
