@@ -115,7 +115,17 @@
     { "name": "A known artist is never left out of it", "song": { "title": "Some Longer Song", "artists": ["Artist"], "seconds": 200 },
       "hits": [{ "title": "Some Longer Song", "artists": ["Somebody"], "seconds": 200, "type": "ATV" }], "plays": null },
     { "name": "Without a length: the same name by the same artist", "song": { "title": "Some Song", "artists": ["Artist"] },
-      "hits": [{ "title": "Some Song Too", "artists": ["Artist"], "seconds": 200, "type": "ATV" }, { "title": "Some Song", "artists": ["Artist"], "seconds": 200, "type": "ATV" }], "plays": 1 }
+      "hits": [{ "title": "Some Song Too", "artists": ["Artist"], "seconds": 200, "type": "ATV" }, { "title": "Some Song", "artists": ["Artist"], "seconds": 200, "type": "ATV" }], "plays": 1 },
+    { "name": "The other way round, what stands behind the artist belongs to the song: none", "song": { "title": "Some Song - Artist (Remix)", "artists": ["user 123"], "uploader": true, "seconds": 200 },
+      "hits": [{ "title": "Some Song", "artists": ["Artist"], "seconds": 201, "type": "ATV" }], "plays": null },
+    { "name": "So the same version plays", "song": { "title": "Some Song - Artist (Sped Up)", "artists": ["user 123"], "uploader": true, "seconds": 200 },
+      "hits": [{ "title": "Some Song", "artists": ["Artist"], "seconds": 200, "type": "ATV" }, { "title": "Some Song (Sped Up)", "artists": ["Artist"], "seconds": 201, "type": "ATV" }], "plays": 1 },
+    { "name": "Somebody's remix of it isn't the song by Somebody", "song": { "title": "Some Song - Somebody Remix", "artists": ["user 123"], "uploader": true, "seconds": 200 },
+      "hits": [{ "title": "Some Song", "artists": ["Somebody"], "seconds": 201, "type": "ATV" }], "plays": null },
+    { "name": "Nor is one with its artist", "song": { "title": "Artist - Some Song - Somebody Remix", "artists": ["user 123"], "uploader": true, "seconds": 200 },
+      "hits": [{ "title": "Some Song", "artists": ["Artist"], "seconds": 201, "type": "ATV" }, { "title": "Some Song - Artist", "artists": ["Somebody"], "seconds": 200, "type": "ATV" }], "plays": null },
+    { "name": "The noise of an upload is no part of the name, also without brackets", "song": { "title": "Artist - Some Song Free DL", "artists": ["user 123"], "uploader": true, "seconds": 200 },
+      "hits": [{ "title": "Some Song", "artists": ["Artist"], "seconds": 207, "type": "ATV" }], "plays": 0 }
   ],
   "descriptions": [
     { "text": "Artist - Some Song (8D Audio)\nUse headphones", "versions": ["eightD"] },

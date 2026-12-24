@@ -68,12 +68,12 @@ JSON array of numbers, `secondsByID` a JSON object of unix seconds by UUID, `kep
 | `playback.sleepTimerMinutes` | number | | The sleep timer's last length. |
 | `playback.volume` | number | Windows | This PC's volume, 0 to 1. The iPhone neither writes nor takes it (its volume is the system's). |
 | `playback.outputDeviceUID` | text | Windows | This PC's speakers; taken only if it's a Windows device id. |
-| `playback.youtubeStandIn` | bool | | Play from YouTube Music instead. |
-| `playback.soundCloudStandIn` | bool | | Play from SoundCloud instead. |
+| `playback.youtubeStandIn` | bool | | Spotify songs that can't play come from YouTube Music. |
+| `playback.soundCloudStandIn` | bool | | YouTube Music songs that can't play come from SoundCloud. |
 | `playback.soundCloudFallback` | bool | | SoundCloud songs that can't play come from YouTube Music. Older files have none: the device's stays. |
 | `playback.keepScreenOn` | number | | Minutes; 0 off, -1 always (Windows: anything but 0 is on). |
 | `playback.keepScreenOnWithLyrics` | bool | iPhone, Android | The screen also stays on while the lyrics are shown. On by default. |
-| `playback.shownOnly` | strings | | Services whose songs always play from YouTube Music: `spotify`, `soundcloud` (Windows: Spotify's "Always YouTube Music" and SoundCloud's switch). Taken over as it is. |
+| `playback.shownOnly` | strings | | Services whose songs always play from YouTube Music: `spotify`, `soundcloud` ("Always YouTube Music" under When a Song Can't Play). Taken over as it is. |
 | `playback.playedSongsLimit` | number | | Keep Played Songs: what songs heard may take, in MB; 0 is off. |
 | `autoMode.opens` | bool | iPhone, Android | Auto Mode opens when a chosen car or speaker connects. Off by default. Which ones stays on the phone. |
 | `autoMode.resumes` | bool | iPhone, Android | The music goes on then. |

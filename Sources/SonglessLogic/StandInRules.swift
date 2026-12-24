@@ -267,10 +267,13 @@ public enum StandInRules {
         // what it says about itself.
         let listed = track.provider == .soundcloud ? people.dropLast() : []
         // The brackets belong to the song, wherever they are: "Song - Artist (sped up)".
-        let extras = bracketed(cut.after)
-        return [Reading(people: listed + [cut.before], name: cut.after),
-                Reading(people: [SongMatching.withoutBrackets(cut.after)], name: ([cut.before] + extras).joined(separator: " ")),
-                Reading(people: people, name: title)]
+        let extras = bracketed(cut.after), other = SongMatching.withoutBrackets(cut.after)
+        var readings = [Reading(people: listed + [cut.before], name: cut.after), Reading(people: people, name: title)]
+        // "Song - Somebody Remix" names no artist: read as one, what it says about the recording would be lost.
+        if SongMatching.parts(other).versions.isEmpty {
+            readings.insert(Reading(people: [other], name: ([cut.before] + extras).joined(separator: " ")), at: 1)
+        }
+        return readings
     }
 
     /// A stand-in as the copy it plays: with its own title.

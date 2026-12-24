@@ -506,6 +506,14 @@ public static class SongMatching
             return name;
         }
 
+        /// <summary>Folded words without "free dl" and the like; a name that is nothing else stays.</summary>
+        internal static List<string> WithoutJunk(List<string> words)
+        {
+            var junk = JunkPositions(words);
+            var kept = words.Where((_, i) => !junk.Contains(i)).ToList();
+            return kept.Count == 0 ? words : kept;
+        }
+
         private static HashSet<int> JunkPositions(List<string> words)
         {
             var output = new HashSet<int>();

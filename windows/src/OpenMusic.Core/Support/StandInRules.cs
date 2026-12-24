@@ -105,14 +105,21 @@ public static partial class StandInRules
     private static List<string> Names(IEnumerable<string> names) =>
         [.. names.SelectMany(n => SongMatching.Upload.Split(n).Append(n)).Select(SongMatching.Normalize).Where(n => n.Length > 0).Distinct(StringComparer.Ordinal)];
 
+    /// <summary>Nobody but the uploader is named: neither beside it nor in the title ("Artist - Song").</summary>
+    private static bool NamesNobody(Track song) => NamesUploader(song)
+        && (SongMatching.Cut(SongMatching.OwnName(OwnTitle(song), song.Artists)) is not var (_, after) || after.Length == 0 || SongMatching.IsNote(after));
+
     private static List<Reading> ReadingsOf(Track song)
     {
         var title = SongMatching.OwnName(OwnTitle(song), song.Artists);
         var artists = Names(song.Artists.Select(a => a.Name));
         if (SongMatching.Cut(title) is not var (before, after) || after.Length == 0 || SongMatching.IsNote(after)) return [new(title, artists)];
         if (!NamesUploader(song)) return [new(title, artists)];
-        // "X - Y": X made it, or the title is the other way round.
-        return [new(after, Names([SongMatching.WithoutBrackets(before)])), new(before, Names([SongMatching.WithoutBrackets(after)]))];
+        // "X - Y": X made it, or the title is the other way round. The brackets belong to the song, wherever they are, and
+        // "Song - Somebody Remix" names no artist.
+        var byX = new Reading(after, Names([SongMatching.WithoutBrackets(before)]));
+        var byY = SongMatching.WithoutBrackets(after);
+        return SongMatching.Parts(byY).Versions.Count > 0 ? [byX] : [byX, new(before + BracketsOf(after), Names([byY]))];
     }
 
     /// <summary>A title's name without its artist, and what stands in brackets or as a note behind a dash.</summary>
@@ -132,7 +139,8 @@ public static partial class StandInRules
             if (name.IndexOf(marker, StringComparison.Ordinal) is var at and > 0) name = name[..at];
         // "Song sped up": the version words aren't its name.
         var plain = SongMatching.Parts(name.Replace(" - ", " ")).Base;
-        return (plain.Length > 0 ? plain : string.Join(' ', SongMatching.Words(SongMatching.Fold(title))), extras);
+        var words = SongMatching.Words(plain.Length > 0 ? plain : SongMatching.Fold(title));
+        return (string.Join(' ', SongMatching.Upload.WithoutJunk(words)), extras);
     }
 
     [GeneratedRegex(@"[(\[{][^)\]}]*[)\]}]")]
@@ -219,7 +227,7 @@ public static partial class StandInRules
         if (!artistKnown)
         {
             // Only the name is known: a real one, the artist's own song, and as long.
-            if (reading.Artists.Count > 0 && !(NamesUploader(song) && ReadingsOf(song).Count == 1)) return null;
+            if (reading.Artists.Count > 0 && !(NamesNobody(song))) return null;
             if (!sameName || !IsOwnSong(copy) || !(difference <= TitleOnlyLength)) return null;
             if (wanted.Split(' ').Length < TitleOnlyWords || wanted.Count(char.IsLetter) < TitleOnlyLetters) return null;
         }
@@ -276,7 +284,7 @@ public static partial class StandInRules
         var want = NameOf(reading.Title).Name;
         if (have.Length == 0 || want.Length == 0) return false;
         var sameName = have == want || (Rest(have, want) is not null && (double)Math.Min(have.Length, want.Length) / Math.Max(have.Length, want.Length) >= 0.5);
-        if (NamesUploader(song) && ReadingsOf(song).Count == 1)
+        if (NamesNobody(song))
             return sameName || copy.Artists.Select(a => SongMatching.Normalize(a.Name)).Any(a => Glued(want) == Glued(a) + Glued(have) || Glued(want) == Glued(have) + Glued(a));
         return sameName && (reading.Artists.Count == 0 || IsNamed(reading.Artists, copy));
     });
