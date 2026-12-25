@@ -29,6 +29,8 @@ import Testing
             var current: Int, to: Int
             /// Songs passed over because they can't play.
             var stay: [String]?
+            /// Songs another device sent on.
+            var sent: [String]?
             var order: [String]
             var currentAfter: Int
             var moved: [String]
@@ -60,6 +62,16 @@ import Testing
             var currentAfter: Int
             var moved: [String]
         }
+        struct Restore: Decodable {
+            var name: String
+            /// The order before the removal, from the song on that played then.
+            var before: [String]
+            var removed: [Item], upNext: [Item]
+            var current: String
+            var moved: [String]
+            var sent: [String]?
+            var order: [String], movedAfter: [String]
+        }
         var starts: [Start]
         var jumps: [Jump]
         var pages: [Page]
@@ -67,6 +79,7 @@ import Testing
         var sent: [Page]
         var reached: [Reach]
         var unshuffles: [Unshuffle]
+        var restores: [Restore]
     }
 
     private static func cases() throws -> Cases {
@@ -92,7 +105,7 @@ import Testing
         #expect(!cases.isEmpty)
         for test in cases {
             let result = QueueOrder.jumped(items(test.items), current: test.current < 0 ? nil : test.current, to: test.to,
-                                           stay: Set(test.stay ?? []))
+                                           stay: Set(test.stay ?? []), sent: Set(test.sent ?? []))
             #expect(result.order == test.order, "\(test.name)")
             #expect(result.current == test.currentAfter, "\(test.name)")
             #expect(result.moved == test.moved, "\(test.name)")
@@ -173,6 +186,33 @@ import Testing
             #expect(result.order == test.order, "\(test.name)")
             #expect(result.current == test.currentAfter, "\(test.name)")
             #expect(result.moved == test.moved, "\(test.name)")
+        }
+    }
+
+    @Test func aRemovalIsUndoneNextToTheSongsItStoodWith() throws {
+        let cases = try Self.cases().restores
+        #expect(!cases.isEmpty)
+        for test in cases {
+            let result = QueueOrder.restored(items(test.removed), to: items(test.upNext), before: test.before, current: test.current,
+                                             moved: Set(test.moved), sent: Set(test.sent ?? []))
+            #expect(result.order == test.order, "\(test.name)")
+            #expect(result.moved == Set(test.movedAfter), "\(test.name)")
+        }
+    }
+
+    /// Undo right away brings back exactly the order from before; later nothing gets lost, and what waited keeps its order.
+    @Test func undoKeepsTheOrderOfWhatWaits() {
+        var random = Seeded(state: 3)
+        let kinds: [QueueOrder.Kind] = [.own, .own, .queued, .discovery, .autoplay]
+        for _ in 0..<3000 {
+            let list = (0..<Int.random(in: 2...12, using: &random)).map { QueueOrder.Item(id: $0, kind: kinds.randomElement(using: &random)!) }
+            let upNext = Array(list.dropFirst()), before = list.map(\.id)
+            let removed = upNext.filter { _ in Bool.random(using: &random) }, left = upNext.filter { !removed.contains($0) }
+            #expect(QueueOrder.restored(removed, to: left, before: before, current: 0, moved: []).order == upNext.map(\.id))
+            let mixed = left.shuffled(using: &random) + [.init(id: 99, kind: .queued)]
+            let order = QueueOrder.restored(removed, to: mixed, before: before, current: 0, moved: []).order
+            #expect(order.sorted() == (upNext + mixed.suffix(1)).map(\.id).sorted())
+            #expect(order.filter { id in mixed.contains { $0.id == id } } == mixed.map(\.id))
         }
     }
 
@@ -282,6 +322,19 @@ import Testing
         // The song that comes next stays next (it may be prepared already).
         #expect(adding(page, to: "5", shuffled: true).first == "5")
         #expect(Set(adding(page, to: "", shuffled: true)) == Set(page))
+    }
+
+    /// Songs another device sent on count as the list's while shuffling, not as put next.
+    @Test func aPageIsMixedInAmongSongsThatWereSentOn() {
+        let sent = (0..<20).map { "q\($0)" }, page = (0..<20).map { "p\($0)" }
+        var random = Seeded(state: 5)
+        let order = QueueOrder.adding(page, to: items((["qx"] + sent + ["a1"]).joined(separator: " ")), sent: Set(sent), shuffled: true, using: &random)
+        #expect(order.first == "qx")
+        #expect(order.last == "a1")
+        #expect(order.filter(sent.contains) == sent)
+        #expect(order.prefix(21).contains(where: page.contains))
+        // In order it still goes before what was added by hand, and those can't be told apart there.
+        #expect(QueueOrder.adding(["p"], to: items("1 q1"), sent: ["q1"], shuffled: false, using: &random) == ["1", "p", "q1"])
     }
 
     private struct Seeded: RandomNumberGenerator {

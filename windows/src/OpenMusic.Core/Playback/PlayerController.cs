@@ -484,9 +484,9 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     /// went off behind them: its later pages go before them. Once one of them plays, the ones after it are the list going on
     /// and leave them (<see cref="MovedReached"/>). Only in memory, for as long as pages can come.</summary>
     private readonly HashSet<Guid> _moved = [];
-    /// <summary>What another device sent on (<see cref="AddSent"/>). In the queue those count as queued by the listener, but
-    /// when shuffle goes off they return to their places like the list's own, until the listener moves one by hand. Only in
-    /// memory; a removed one stays here, for Undo.</summary>
+    /// <summary>What another device sent on (<see cref="AddSent"/>). The queue shows those as queued by the listener, but a jump
+    /// and shuffle treat them like the list's own, until the listener moves one by hand. Only in memory; a removed one stays
+    /// here, for Undo.</summary>
     private readonly HashSet<Guid> _sentHere = [];
 
     private Task? _loadTask;
@@ -987,7 +987,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         else
         {
             // After the songs the listener queued, which are never shuffled.
-            while (start < end && _queue[start].IsUserQueued) start++;
+            while (start < end && IsPutNext(_queue[start])) start++;
             MutateQueue(q =>
             {
                 foreach (var entry in entries) q.Insert(Random.Shared.Next(start, ++end), entry);
@@ -997,6 +997,9 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         QueueDidChange();
         return true;
     }
+
+    /// <summary>Queued by the listener on this device, or moved by hand: shuffle leaves it where it is.</summary>
+    private bool IsPutNext(QueueEntry entry) => entry.IsUserQueued && !_sentHere.Contains(entry.Uid);
 
     /// <summary>Later songs of the list, added while shuffling: in the order from before the shuffle too they go behind the
     /// list, before what waits behind its end.</summary>
@@ -1112,7 +1115,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     {
         /// <summary>The removed entries, in queue order, flags and context unchanged.</summary>
         public IReadOnlyList<QueueEntry> Entries { get; }
-        /// <summary>Every entry after the current one before the clear, removed or kept, in order.</summary>
+        /// <summary>The current entry and every one after it before the clear, removed or kept, in order.</summary>
         internal IReadOnlyList<Guid> Order { get; }
         /// <summary>The removed entries' places in the order from before shuffle was turned on, if it was on.</summary>
         internal IReadOnlyDictionary<Guid, int> Ranks { get; }
@@ -1153,8 +1156,8 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     /// to put them back.</summary>
     private ClearedUpNext? ClearUpNextWhere(Func<QueueEntry, bool> include)
     {
-        var after = UpNext.ToList();
-        var removed = after.Where(include).ToList();
+        var before = _queue.Skip(Math.Max(0, _currentIndex ?? 0)).Select(e => e.Uid).ToList();
+        var removed = UpNext.Where(include).ToList();
         if (removed.Count == 0) return null;
         var doomed = removed.Select(e => e.Uid).ToHashSet();
         var ranks = _originalRank?.Where(kv => doomed.Contains(kv.Key)).ToDictionary() ?? [];
@@ -1164,13 +1167,14 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         CurrentIndex = currentUid is { } uid ? IndexOf(uid) : null;
         // No radio fetch here: Autoplay carries on as it was, and Undo gets back exactly the queue from before.
         QueueDidChange();
-        return new ClearedUpNext(removed, after.Select(e => e.Uid).ToList(), ranks, _queueGeneration);
+        return new ClearedUpNext(removed, before, ranks, _queueGeneration);
     }
 
     /// <summary>
-    /// Undo <see cref="ClearUpNext"/>: the removed entries go back after the current song, each in its old place relative
-    /// to the entries still queued from before; songs queued since stay in their group. The current song isn't touched.
-    /// Entries already back in the queue are skipped, and nothing comes back once a new album or playlist replaced the queue.
+    /// Undo <see cref="ClearUpNext"/>: the removed entries go back after the current song, each next to the ones it stood with
+    /// (<see cref="QueueOrder.Restored"/>); what still waits and what was queued since keeps its order. The current song isn't
+    /// touched. Entries already back in the queue are skipped, and nothing comes back once a new album or playlist replaced
+    /// the queue.
     /// </summary>
     public void RestoreUpNext(ClearedUpNext cleared)
     {
@@ -1178,36 +1182,18 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         var present = _queue.Select(e => e.Uid).ToHashSet();
         var missing = cleared.Entries.Where(e => !present.Contains(e.Uid)).ToList();
         if (missing.Count == 0) return;
-        var byUid = new Dictionary<Guid, QueueEntry>();
-        foreach (var e in missing) byUid.TryAdd(e.Uid, e);
-        var start = UpNextStartIndex;
-        var head = _queue.Take(start).ToList();
-        var tail = _queue.Skip(start).ToList();
-        var tailByUid = new Dictionary<Guid, QueueEntry>();
-        foreach (var e in tail) tailByUid.TryAdd(e.Uid, e);
-        // The old order, with what is still queued and what comes back; anything queued since goes after it.
-        var rebuilt = new List<QueueEntry>();
-        var placed = new HashSet<Guid>();
-        foreach (var uid in cleared.Order)
+        var (upNext, moved) = QueueOrder.Restored(missing, [.. UpNext], cleared.Order, CurrentEntry?.Uid, _shuffleEnabled ? new HashSet<Guid>() : _moved, _sentHere);
+        ReplaceQueue([.. _queue.Take(UpNextStartIndex), .. upNext]);
+        if (!_shuffleEnabled)
         {
-            if (byUid.TryGetValue(uid, out var entry) || tailByUid.TryGetValue(uid, out entry))
-            {
-                rebuilt.Add(entry);
-                placed.Add(uid);
-            }
+            _moved.Clear();
+            _moved.UnionWith(moved);
         }
-        // Songs queued since stay in their group: the listener's before autoplay's, new autoplay songs at the end.
-        var since = tail.Where(e => !placed.Contains(e.Uid)).ToList();
-        var firstAuto = rebuilt.FindIndex(e => e.IsAutoplay);
-        if (firstAuto < 0) firstAuto = rebuilt.Count;
-        rebuilt.InsertRange(firstAuto, since.Where(e => !e.IsAutoplay));
-        rebuilt.AddRange(since.Where(e => e.IsAutoplay));
-        ReplaceQueue([.. head, .. rebuilt]);
         if (_originalRank is not null)
         {
-            foreach (var (uid, rank) in cleared.Ranks)
+            foreach (var entry in missing)
             {
-                if (byUid.ContainsKey(uid)) _originalRank[uid] = rank;
+                if (cleared.Ranks.TryGetValue(entry.Uid, out var rank)) _originalRank[entry.Uid] = rank;
             }
         }
         QueueDidChange();
@@ -1312,7 +1298,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
 
     /// <summary>Songs passed over stay where they are, and keep saying why.</summary>
     private (List<QueueEntry> Entries, int Current, List<Guid> Moved) JumpOrder(int to) =>
-        QueueOrder.Jumped(_queue, _currentIndex, to, stay: e => IsPassedOver(e.Uid));
+        QueueOrder.Jumped(_queue, _currentIndex, to, stay: e => IsPassedOver(e.Uid), sent: _sentHere);
 
     // MARK: Transport
 
@@ -2605,7 +2591,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         var start = UpNextStartIndex;
         var head = _queue.Take(start).ToList();
         var tail = _queue.Skip(start).ToList();
-        var pinned = tail.TakeWhile(e => e.IsUserQueued).ToList();
+        var pinned = tail.TakeWhile(IsPutNext).ToList();
         var rest = tail.Skip(pinned.Count).ToList();
         var autoEntries = rest.Where(e => e.IsAutoplay).ToList();
         var body = rest.Where(e => !e.IsAutoplay).ToList();
@@ -2662,7 +2648,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     {
         if (LeavesQueueToOthers || !_discovers || !_shuffleEnabled || _currentIndex is not { } index || index < 0 || index >= _queue.Count || RepeatsPlaylist) return;
         var start = UpNextStartIndex;
-        var places = _queue.Skip(start).Select(e => e.IsUserQueued ? ShuffleDiscovery.Place.Queued : e.IsDiscovery ? ShuffleDiscovery.Place.Discovery : ShuffleDiscovery.Place.Own).ToList();
+        var places = _queue.Skip(start).Select(e => IsPutNext(e) ? ShuffleDiscovery.Place.Queued : e.IsDiscovery ? ShuffleDiscovery.Place.Discovery : ShuffleDiscovery.Place.Own).ToList();
         var since = 0;
         for (var i = index; i >= 0 && since < 2 && !_queue[i].IsDiscovery; i--) since++;
         var heard = _recentlyPlayed.Select(p => p.Track).ToList();

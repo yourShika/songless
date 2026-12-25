@@ -364,9 +364,8 @@ public final class PlayerController {
     /// The list's songs that were put behind its end (`QueueOrder`): its later pages go before them. Once one of
     /// them plays, the ones after it are the list going on and leave them (`movedReached`). Not saved.
     @ObservationIgnored private var movedBehind: Set<UUID> = []
-    /// What another device sent on (`addSent`). In the queue those count as queued by the listener, but when shuffle goes off
-    /// they return to their places like the list's own, until the listener moves one by hand. Not saved; a removed one stays
-    /// here, for Undo.
+    /// What another device sent on (`addSent`). The queue shows those as queued by the listener, but a jump and shuffle treat
+    /// them like the list's own, until the listener moves one by hand. Not saved; a removed one stays here, for Undo.
     @ObservationIgnored private var sentHere: Set<UUID> = []
     /// The front of the list started last on another device, until its later pages are there (`listEnded`).
     @ObservationIgnored private var frontElsewhere: [Track] = []
@@ -884,8 +883,8 @@ public final class PlayerController {
         guard !entries.isEmpty else { return }
         rankAsTheListsNext(entries.map(\.uid))
         var random = SystemRandomNumberGenerator()
-        let order = QueueOrder.adding(entries.map(\.uid), to: upNext.map(Self.orderItem), moved: movedBehind, shuffled: shuffleEnabled,
-                                      using: &random)
+        let order = QueueOrder.adding(entries.map(\.uid), to: upNext.map(Self.orderItem), moved: movedBehind, sent: sentHere,
+                                      shuffled: shuffleEnabled, using: &random)
         queue = Array(queue[..<upNextStartIndex]) + Self.entries(Array(upNext) + entries, in: order)
         queueDidChange()
         addDiscoveries()
@@ -1004,7 +1003,7 @@ public final class PlayerController {
     public struct ClearedUpNext: Sendable {
         /// The removed entries, in queue order, flags and context unchanged.
         public let entries: [QueueEntry]
-        /// Every entry after the current one before the clear, removed or kept, in order: where to put them back.
+        /// The current entry and every one after it before the clear, removed or kept, in order: where to put them back.
         let order: [UUID]
         /// The removed entries' places in the order from before shuffle was turned on, if it was on.
         let ranks: [UUID: Int]
@@ -1031,8 +1030,8 @@ public final class PlayerController {
 
     /// Removes the Up Next entries `include` picks (never the current one), keeping what's needed to put them back.
     private func clearUpNext(where include: (QueueEntry) -> Bool) -> ClearedUpNext? {
-        let after = Array(upNext)
-        let removed = after.filter(include)
+        let before = queue[max(0, currentIndex ?? 0)...].map(\.uid)
+        let removed = upNext.filter(include)
         guard !removed.isEmpty else { return nil }
         let doomed = Set(removed.map(\.uid))
         let ranks = originalRank?.filter { doomed.contains($0.key) } ?? [:]
@@ -1043,7 +1042,7 @@ public final class PlayerController {
         // No radio fetch here: Autoplay carries on as it was (and fills up as usual when the song ends), and Undo
         // gets back exactly the queue from before.
         queueDidChange()
-        return ClearedUpNext(entries: removed, order: after.map(\.uid), ranks: ranks, generation: queueGeneration)
+        return ClearedUpNext(entries: removed, order: before, ranks: ranks, generation: queueGeneration)
     }
 
     private func blocks(_ track: Track) -> Bool { isBlocked?(track) == true }
@@ -1056,8 +1055,8 @@ public final class PlayerController {
         return clearUpNext { !$0.isUserQueued && ($0.isAutoplay || $0.isDiscovery || $0.context?.kind == .radio) && blocks($0.track) }
     }
 
-    /// Undo `clearUpNext`: the removed entries go back after the current song, each in its old place relative to
-    /// the entries still queued from before; songs queued since stay in their group. The current song isn't
+    /// Undo `clearUpNext`: the removed entries go back after the current song, each next to the ones it stood with
+    /// (`QueueOrder.restored`); what still waits and what was queued since keeps its order. The current song isn't
     /// touched. Entries already back in the queue (by `uid`) are skipped, so restoring twice adds nothing, and
     /// nothing comes back once a new album or playlist replaced the queue.
     public func restoreUpNext(_ cleared: ClearedUpNext) {
@@ -1065,29 +1064,12 @@ public final class PlayerController {
         let present = Set(queue.map(\.uid))
         let missing = cleared.entries.filter { !present.contains($0.uid) }
         guard !missing.isEmpty else { return }
-        let byUID = Dictionary(missing.map { ($0.uid, $0) }, uniquingKeysWith: { a, _ in a })
-        let start = upNextStartIndex
-        let head = Array(queue[..<start])
-        let tail = Array(queue[start...])
-        let tailUIDs = Set(tail.map(\.uid))
-        // The old order, with what is still queued and what comes back; anything queued since goes after it.
-        var rebuilt: [QueueEntry] = []
-        var placed = Set<UUID>()
-        let tailByUID = Dictionary(tail.map { ($0.uid, $0) }, uniquingKeysWith: { a, _ in a })
-        for uid in cleared.order {
-            if let entry = byUID[uid] ?? (tailUIDs.contains(uid) ? tailByUID[uid] : nil) {
-                rebuilt.append(entry)
-                placed.insert(uid)
-            }
-        }
-        // Songs queued since stay in their group: the listener's before autoplay's, new autoplay songs at the end.
-        let since = tail.filter { !placed.contains($0.uid) }
-        let firstAuto = rebuilt.firstIndex(where: \.isAutoplay) ?? rebuilt.count
-        rebuilt.insert(contentsOf: since.filter { !$0.isAutoplay }, at: firstAuto)
-        rebuilt += since.filter(\.isAutoplay)
-        queue = head + rebuilt
+        let restored = QueueOrder.restored(missing.map(Self.orderItem), to: upNext.map(Self.orderItem), before: cleared.order,
+                                           current: currentEntry?.uid, moved: shuffleEnabled ? [] : movedBehind, sent: sentHere)
+        queue = Array(queue[..<upNextStartIndex]) + Self.entries(Array(upNext) + missing, in: restored.order)
+        if !shuffleEnabled { movedBehind = restored.moved }
         if originalRank != nil {
-            for (uid, rank) in cleared.ranks where byUID[uid] != nil { originalRank?[uid] = rank }
+            for entry in missing { if let rank = cleared.ranks[entry.uid] { originalRank?[entry.uid] = rank } }
         }
         queueDidChange()
     }
@@ -1165,7 +1147,8 @@ public final class PlayerController {
     private func orderAfterJump(to uid: UUID) -> (order: [UUID], current: Int, moved: [UUID])? {
         guard let i = queue.firstIndex(where: { $0.uid == uid }) else { return nil }
         // Songs passed over stay where they are, and keep saying why.
-        return QueueOrder.jumped(queue.map(Self.orderItem), current: currentIndex, to: i, stay: Set(skips.keys.filter { passedOver($0) != nil }))
+        return QueueOrder.jumped(queue.map(Self.orderItem), current: currentIndex, to: i, stay: Set(skips.keys.filter { passedOver($0) != nil }),
+                                 sent: sentHere)
     }
 
     /// Plays an entry of the queue. Songs skipped on the way down aren't left behind: they follow behind what comes after it.
@@ -2642,7 +2625,7 @@ public final class PlayerController {
         let start = upNextStartIndex
         let head = Array(queue[..<start])
         let tail = Array(queue[start...])
-        let pinned = Array(tail.prefix { $0.isUserQueued })
+        let pinned = Array(tail.prefix(while: isPutNext))
         let rest = tail.dropFirst(pinned.count)
         let autoEntries = rest.filter(\.isAutoplay)
         let body = rest.filter { !$0.isAutoplay }
@@ -2668,6 +2651,9 @@ public final class PlayerController {
         }
         queueDidChange()
     }
+
+    /// Queued by the listener on this device, or moved by hand: shuffle leaves it where it is.
+    private func isPutNext(_ entry: QueueEntry) -> Bool { entry.isUserQueued && !sentHere.contains(entry.uid) }
 
     private static func orderItem(_ entry: QueueEntry) -> QueueOrder.Item<UUID> {
         .init(id: entry.uid, kind: entry.isAutoplay ? .autoplay : entry.isDiscovery ? .discovery : entry.isUserQueued ? .queued : .own)
@@ -2705,7 +2691,7 @@ public final class PlayerController {
         guard !leavesQueueToOthers, discovers, shuffleEnabled, let index = currentIndex, queue.indices.contains(index), !repeatsPlaylist else { return }
         let start = upNextStartIndex
         let places = upNext.map { entry -> ShuffleDiscovery.Place in
-            entry.isUserQueued ? .queued : entry.isDiscovery ? .discovery : .own
+            isPutNext(entry) ? .queued : entry.isDiscovery ? .discovery : .own
         }
         let since = queue[...index].reversed().prefix { !$0.isDiscovery }.prefix(2).count
         let spots = ShuffleDiscovery.spots(in: places, since: since) { Int.random(in: 1...2) }

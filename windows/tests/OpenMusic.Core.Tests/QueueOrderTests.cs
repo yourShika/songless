@@ -42,7 +42,9 @@ public class QueueOrderTests
         var item = Case("jumps", name);
         var queue = Entries(item["items"]);
         var stay = item["stay"] is { } names ? Names(names) : [];
-        var (order, current, moved) = QueueOrder.Jumped(queue, (int)item["current"]! is >= 0 and var at ? at : null, (int)item["to"]!, e => stay.Contains(e.Track.ProviderID));
+        var sent = item["sent"] is { } others ? Names(others) : [];
+        var (order, current, moved) = QueueOrder.Jumped(queue, (int)item["current"]! is >= 0 and var at ? at : null, (int)item["to"]!, e => stay.Contains(e.Track.ProviderID),
+            queue.Where(e => sent.Contains(e.Track.ProviderID)).Select(e => e.Uid).ToHashSet());
         Assert.Equal(Names(item["order"]), Names(order));
         Assert.Equal((int)item["currentAfter"]!, current);
         Assert.Equal(Names(item["moved"]).Order(), Names(moved, queue));
@@ -88,6 +90,22 @@ public class QueueOrderTests
         Assert.Equal(Names(item["order"]), Names(order));
         Assert.Equal((int)item["currentAfter"]!, current);
         Assert.Equal(Names(item["moved"]).Order(), Names(moved, queue));
+    }
+
+    [Theory, MemberData(nameof(Cases), "restores")]
+    public void ARemovalIsUndone(string name)
+    {
+        var item = Case("restores", name);
+        List<QueueEntry> removed = Entries(item["removed"]), upNext = Entries(item["upNext"]);
+        var all = removed.Concat(upNext).ToDictionary(e => e.Track.ProviderID);
+        // (Songs that have played since, or are gone for good, have ids of their own.)
+        foreach (var id in Names(item["before"]).Concat(Names(item["moved"])).Append((string)item["current"]!))
+            all.TryAdd(id, new QueueEntry(MakeTracks(1)[0] with { ProviderID = id }));
+        HashSet<Guid> These(JsonNode? names) => names is null ? [] : Names(names).Select(id => all[id].Uid).ToHashSet();
+        var (order, moved) = QueueOrder.Restored(removed, upNext, Names(item["before"]).ConvertAll(id => all[id].Uid), all[(string)item["current"]!].Uid,
+            These(item["moved"]), These(item["sent"]));
+        Assert.Equal(Names(item["order"]), Names(order));
+        Assert.Equal(Names(item["movedAfter"]).Order(), Names(moved, [.. all.Values]));
     }
 
     [Fact]
@@ -327,6 +345,108 @@ public class QueueOrderTests
         // Further down again, now among the added songs right behind it.
         Jump(player, "t200");
         Assert.Equal(Enumerable.Range(200, 100), player.Queue.Skip(player.CurrentIndex!.Value).Take(100).Select(e => int.Parse(e.Track.ProviderID[1..])));
+        await player.SettleAsync();
+    });
+
+    private static int[] Numbers(PlayerController player) => [.. player.Queue.Select(e => int.Parse(e.Track.ProviderID[1..]))];
+
+    private static IEnumerable<int> Songs(int from, int to) => Enumerable.Range(from, to - from + 1);
+
+    /// <summary>A picked song is followed by the rest of the playlist, whether its later songs came as pages or from another
+    /// device, and wherever those stand: right behind the current song they aren't what the listener put next.</summary>
+    [Fact]
+    public void SongsSentOnAreNoneThatTheListenerPutNext() => OnMain(async () =>
+    {
+        var songs = MakeTracks(300);
+        foreach (var sent in new[] { false, true })
+        {
+            async Task<PlayerController> Started()
+            {
+                var player = Player();
+                player.Play([.. songs.Take(100)], shuffled: false, context: Context);
+                await player.SettleAsync();
+                return player;
+            }
+            void Rest(PlayerController player)
+            {
+                if (sent) player.AddSent([.. songs.Skip(100)]);
+                else Assert.True(player.Append([.. songs.Skip(100)], player.Started, Context));
+            }
+            // Into the later songs, then one from above.
+            var player = await Started();
+            Rest(player);
+            Jump(player, "t150");
+            var there = player.QueueForJump(player.Queue.Single(e => e.Track.ProviderID == "t10").Uid);
+            Jump(player, "t10");
+            Assert.Equal([0, 150, .. Songs(10, 149), .. Songs(151, 299), .. Songs(1, 9)], Numbers(player));
+            Assert.Equal(there?.Queue.Select(e => e.Uid), player.Queue.Select(e => e.Uid));
+            // What this jump skipped waits behind the list's end, the later songs too.
+            player.AddSent(MakeTracks(1, "y"));
+            Assert.Equal([.. Songs(10, 149), 0, 151], Numbers(player).Skip(2).Take(142));
+
+            // The last of the list's own songs plays, or one of the later ones: theirs come right behind it.
+            foreach (var last in new[] { 99, 110 })
+            {
+                player = await Started();
+                Jump(player, "t60");
+                Rest(player);
+                while (player.Current?.ProviderID != $"t{last}") player.Next();
+                Jump(player, "t10");
+                Assert.Equal([0, .. Songs(60, last), .. Songs(10, 59), .. Songs(last + 1, 299), .. Songs(1, 9)], Numbers(player));
+                await player.SettleAsync();
+            }
+        }
+    });
+
+    /// <summary>Shuffle mixes the songs another device sent on wherever they stand. Only what the listener put next stays.</summary>
+    [Theory]
+    [InlineData(10)]
+    [InlineData(60)]
+    public void ShuffleMixesWhatWasSentOn(int picked) => OnMain(async () =>
+    {
+        var player = Player();
+        var songs = MakeTracks(300);
+        player.Play([.. songs.Take(100)], shuffled: false, context: Context);
+        Jump(player, $"t{picked}");
+        player.AddSent([.. songs.Skip(100).Take(100)]);
+        while (player.Current?.ProviderID != "t99") player.Next();
+        player.PlayNext(MakeTracks(1, "x"));
+        // One of them put next by hand counts as such.
+        player.MoveUpNext([50], 1);
+        player.Shuffle = true;
+        Assert.Equal(["x0", "t149"], Names(player.UpNext.Take(2)));
+        var mixed = Names(player.UpNext.Skip(2));
+        var inOrder = Songs(100, 199).Where(i => i != 149).Concat(Songs(1, picked - 1)).Select(i => $"t{i}").ToList();
+        Assert.Equal(inOrder.Order(), mixed.Order());
+        Assert.NotEqual(inOrder.Take(99), mixed.Take(99));
+        // A later page is mixed in among them, not behind them.
+        Assert.True(player.Append([.. songs.Skip(200)], player.Started, Context));
+        Assert.Equal(["x0", "t149"], Names(player.UpNext.Take(2)));
+        Assert.Contains(player.UpNext.Take(100), e => songs.IndexOf(e.Track) >= 200);
+        await player.SettleAsync();
+    });
+
+    /// <summary>Undo after a jump: the picked song keeps the rest of the list behind it, the song comes back to those it stood
+    /// with, and a later page still goes behind the list's end.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(5)]
+    [InlineData(61)]
+    [InlineData(70)]
+    [InlineData(99)]
+    public void UndoOfARemovalAfterAJump(int removed) => OnMain(async () =>
+    {
+        var player = Player();
+        var undo = new UndoStack();
+        var songs = MakeTracks(120);
+        player.Play([.. songs.Take(100)], shuffled: false, context: Context);
+        player.RemoveUpNext([player.Queue[removed].Uid], undo);
+        Jump(player, "t60");
+        undo.Undo();
+        Assert.Equal([0, .. Songs(60, 99), .. Songs(1, 59)], Numbers(player));
+        Assert.Equal(1, player.CurrentIndex);
+        Assert.True(player.Append([.. songs.Skip(100)], player.Started, Context));
+        Assert.Equal([0, .. Songs(60, 119), .. Songs(1, 59)], Numbers(player));
         await player.SettleAsync();
     });
 

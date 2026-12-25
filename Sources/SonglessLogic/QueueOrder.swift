@@ -27,6 +27,11 @@ public enum QueueOrder {
         }
     }
 
+    /// What another device `sent` on is shown as queued, but most of it is the rest of a list: its order treats it as the list's own.
+    private static func asTheLists<ID>(_ items: [Item<ID>], _ sent: Set<ID>) -> [Item<ID>] {
+        sent.isEmpty ? items : items.map { $0.kind == .queued && sent.contains($0.id) ? Item(id: $0.id, kind: .own) : $0 }
+    }
+
     /// A list started at `index`: from that song to the end, then its front. `moved` is that front.
     public static func started<ID>(_ list: [ID], at index: Int) -> (order: [ID], moved: [ID]) {
         guard list.indices.contains(index) else { return (list, []) }
@@ -35,7 +40,8 @@ public enum QueueOrder {
     }
 
     /// The song at `index` is picked in the queue. Further down than the current one it comes next, and what is skipped still
-    /// plays. The run is what the listener put next: the queued songs right behind the current one.
+    /// plays. The run is what the listener put next: the queued songs right behind the current one, not those that another
+    /// device `sent` on.
     ///
     /// - Picked behind the run: the run's skipped songs, then all that followed the picked one (what was added at the end
     ///   too), then the other skipped songs in their order, then Autoplay's, its skipped ones last. The list's own among the
@@ -43,9 +49,11 @@ public enum QueueOrder {
     /// - Picked in the run: the rest of the run, the run's skipped songs, then what stood behind the run.
     /// - Skipped songs that `stay` (they can't play, and say why) stay where they are, before the picked one.
     ///
-    /// A whole album added by hand, and all that another device sends on for a list, is queued as well: there too the songs
-    /// after the picked one follow it. Going back changes nothing. `current` is nil when nothing has started yet.
-    public static func jumped<ID>(_ items: [Item<ID>], current: Int?, to index: Int, stay: Set<ID> = []) -> (order: [ID], current: Int, moved: [ID]) {
+    /// A whole album added by hand is queued as well: there too the songs after the picked one follow it. Going back changes
+    /// nothing. `current` is nil when nothing has started yet.
+    public static func jumped<ID>(_ items: [Item<ID>], current: Int?, to index: Int, stay: Set<ID> = [],
+                                  sent: Set<ID> = []) -> (order: [ID], current: Int, moved: [ID]) {
+        let items = asTheLists(items, sent)
         let start = current.map { $0 + 1 } ?? 0
         guard items.indices.contains(index), start >= 0, index > start else { return (items.map(\.id), index, []) }
         let run = start + items[start...].prefix { $0.kind == .queued }.count
@@ -119,7 +127,7 @@ public enum QueueOrder {
     /// Without ranks nothing is known about the order before, and the queue stays as it is.
     public static func unshuffled<ID>(_ items: [Item<ID>], current: Int, ranks: [ID: Int], moved were: Set<ID> = [],
                                       sent: Set<ID> = []) -> (order: [ID], current: Int, moved: [ID]) {
-        let items = items.map { $0.kind == .queued && sent.contains($0.id) ? Item(id: $0.id, kind: .own) : $0 }
+        let items = asTheLists(items, sent)
         let order = items.map(\.id)
         guard items.indices.contains(current), items.contains(where: { ranks[$0.id] != nil }) else {
             return (order, current, order.filter(were.contains))
@@ -221,17 +229,18 @@ public enum QueueOrder {
     /// In order: after the last of the list's songs still waiting, before what the listener added after them and
     /// before Autoplay's. Songs that wait behind the list's end (`moved`: the front of a list started further down, songs
     /// skipped by a jump) and all after them don't count, so the page goes before those. Shuffled: mixed in among the
-    /// list's waiting songs, which keep their order; the song that comes next stays next, and the places Shuffle &
-    /// Discover chose stay as they are.
-    public static func adding<ID>(_ page: [ID], to upNext: [Item<ID>], moved: Set<ID> = [], shuffled: Bool,
+    /// list's waiting songs and those another device `sent` on, which keep their order; the song that comes next stays next,
+    /// and the places Shuffle & Discover chose stay as they are.
+    public static func adding<ID>(_ page: [ID], to upNext: [Item<ID>], moved: Set<ID> = [], sent: Set<ID> = [], shuffled: Bool,
                                   using random: inout some RandomNumberGenerator) -> [ID] {
-        let queuedFirst = upNext.prefix { $0.kind == .queued }.count
         let ids = upNext.map(\.id)
         guard shuffled else {
             let place = listEnd(upNext.prefix { !moved.contains($0.id) })
             return Array(ids[..<place]) + page + ids[place...]
         }
 
+        let upNext = asTheLists(upNext, sent)
+        let queuedFirst = upNext.prefix { $0.kind == .queued }.count
         let end = listEnd(upNext[...])
         let lastDiscovery = upNext.lastIndex { $0.kind == .discovery }.map { $0 + 1 } ?? 0
         let start = min(end, max(1, queuedFirst, lastDiscovery))
@@ -243,5 +252,109 @@ public enum QueueOrder {
             mixed.append(takeNew ? new.removeFirst() : waiting.removeFirst())
         }
         return Array(ids[..<start]) + mixed + ids[end...]
+    }
+
+    /// Undo of a removal: Up Next with the `removed` songs in it again. The others keep the order they have now, a jump may
+    /// have changed it. `before` is the order from before the removal, from the song on that played then. A song goes back
+    /// between the two around it that still wait. When those aren't side by side any more: behind the nearest earlier one of
+    /// its kind (the list's, put next by hand, Autoplay's), else before the nearest later one, else where that kind begins.
+    /// What followed the `current` song follows it again, not what was skipped before it, and the first of those that wait
+    /// behind the list's end stays behind all that came before that end since.
+    ///
+    /// The result's `moved` are the songs that wait behind the list's end then: a song of the list next to one of `moved`
+    /// waits there too. (While shuffling none does.)
+    public static func restored<ID>(_ removed: [Item<ID>], to upNext: [Item<ID>], before: [ID], current: ID?, moved: Set<ID>,
+                                    sent: Set<ID> = []) -> (order: [ID], moved: Set<ID>) {
+        let all = asTheLists(upNext + removed, sent).map { $0.kind == .discovery ? Item(id: $0.id, kind: .own) : $0 }
+        let number = Dictionary(all.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a })
+
+        // The order as a ring; `ends` stands before the first and behind the last.
+        let ends = all.count
+        var next = Array(repeating: ends, count: ends + 1), previous = next
+        func insert(_ song: Int, behind: Int) {
+            previous[song] = behind
+            next[song] = next[behind]
+            previous[next[song]] = song
+            next[behind] = song
+        }
+        for song in upNext.indices { insert(song, behind: previous[ends]) }
+
+        // For each one that comes back: the next song from before that still waits, of any kind and of its own.
+        var later = Array(repeating: (any: ends, kin: ends), count: ends)
+        var any = ends, kin: [Kind: Int] = [:]
+        for id in before.reversed() {
+            guard let song = number[id] else { continue }
+            if song < upNext.count {
+                any = song
+                kin[all[song].kind] = song
+            } else {
+                later[song] = (any, kin[all[song].kind] ?? ends)
+            }
+        }
+
+        // Now forwards, so the ones already back count as earlier ones.
+        any = ends
+        kin = [:]
+        var followsCurrent = false
+        let currentStoodThere = current.map(before.contains) ?? false
+        var waitsBehind = moved
+        func waits(_ song: Int?) -> Bool { song.map { waitsBehind.contains(all[$0].id) } ?? false }
+        func isOfTheList(_ song: Int) -> Bool { song != ends && all[song].kind == .own }
+        func search(_ start: Int, _ on: [Int], _ found: (Int) -> Bool) -> Int {
+            var song = start
+            while song != ends, !found(song) { song = on[song] }
+            return song
+        }
+        for id in before {
+            if id == current {
+                any = ends
+                kin = [:]
+                followsCurrent = true
+            }
+            guard let song = number[id] else { continue }
+            let kind = all[song].kind
+            if song >= upNext.count {
+                let earlier = kin[kind]
+                let waited = kind == .own && waits(song)
+                // (One the current song was picked past belongs to the list's others, not between songs put next.)
+                let sideBySide = next[any] == later[song].any
+                    && (kind != .own || followsCurrent || !currentStoodThere || isOfTheList(any) || isOfTheList(later[song].any))
+                // (Behind the current song the list's next one may have come since, before those that wait behind the end.)
+                let kinAfter = followsCurrent && kind == .own ? search(next[ends], next, isOfTheList) : later[song].kin
+                if sideBySide {
+                    insert(song, behind: any)
+                } else if waited, !waits(earlier) {
+                    let first = search(next[ends], next, waits)
+                    insert(song, behind: first != ends ? previous[first] : search(previous[ends], previous, isOfTheList))
+                } else if let earlier {
+                    insert(song, behind: earlier)
+                } else if kinAfter != ends {
+                    insert(song, behind: previous[kinAfter])
+                } else if kind == .autoplay {
+                    insert(song, behind: search(previous[ends], previous) { all[$0].kind != .autoplay })
+                } else {
+                    insert(song, behind: any)
+                }
+
+                if kind == .own {
+                    let following = search(next[song], next, isOfTheList)
+                    // (With none of the list around it: when the current song was picked past it.)
+                    if !waited, following == ends || waits(following),
+                       earlier != nil || followsCurrent ? waits(earlier) : following != ends || currentStoodThere {
+                        waitsBehind.insert(id)
+                    }
+                }
+            }
+            any = song
+            kin[kind] = song
+        }
+
+        var order: [ID] = []
+        var song = next[ends]
+        while song != ends {
+            order.append(all[song].id)
+            song = next[song]
+        }
+        return (order, waitsBehind)
     }
 }
