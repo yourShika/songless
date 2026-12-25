@@ -31,6 +31,11 @@ struct FlowPace: Sendable, Equatable {
         return FlowPace(match: abs(ratio - 1) <= FlowPlanner.maxBend ? ratio : nil, beatsOfB: beats, set: picked)
     }
 
+    /// By the beats the Tempo row counts with (at a chosen place the one there), for songs that play at a tempo of their own.
+    static func of(_ choice: TransitionChoice, _ a: FlowInfo, _ b: FlowInfo, rateA: Double, rateB: Double) -> FlowPace {
+        of(choice, (choice.outAt == nil ? a.tail : a.place)?.heard(at: rateA), (choice.inAt == nil ? b.intro : b.place)?.heard(at: rateB))
+    }
+
     /// What brings `b` on the beat of `a`, counted in halves or doubles when that is closer. Nil without a beat in both, and for
     /// two so far apart that not even that brings them within what a song is bent.
     static func ratio(_ a: BeatGrid?, _ b: BeatGrid?) -> (rate: Double, beatsOfB: Double)? {

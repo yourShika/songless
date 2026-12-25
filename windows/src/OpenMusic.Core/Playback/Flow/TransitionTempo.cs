@@ -28,6 +28,13 @@ internal readonly record struct FlowPace(double? Match, double BeatsOfB, double?
         return new(Math.Abs(ratio - 1) <= FlowPlanner.MaxBend ? ratio : null, beats, picked, false);
     }
 
+    /// <summary>By the beats the Tempo row counts with (at a chosen place the one there), for songs that play at a tempo of their own.</summary>
+    public static FlowPace Of(TransitionChoice choice, FlowInfo? a, FlowInfo? b, double rateA, double rateB)
+    {
+        var (left, entered) = (choice.OutAt is null ? a?.Tail : a?.Place, choice.InAt is null ? b?.Intro : b?.Place);
+        return Of(choice, left is null ? null : left with { Bpm = left.Bpm * rateA }, entered is null ? null : entered with { Bpm = entered.Bpm * rateB });
+    }
+
     /// <summary>What brings <paramref name="b"/> on the beat of <paramref name="a"/>, counted in halves or doubles when that is
     /// closer. Null without a beat in both, and for two so far apart that not even that brings them within what a song is bent.</summary>
     public static (double Rate, double BeatsOfB)? Ratio(BeatGrid? a, BeatGrid? b)

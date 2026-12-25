@@ -444,15 +444,15 @@ public sealed partial class MediaPlaybackEngine
         var ownIn = OwnStart(next, _standby is { Ready: true } open && open.TrackId == next.Id ? open.Duration : next.Duration);
         var plainIn = ownIn ?? (Style.SkipSilence ? Silence?.Cached(audioB)?.IntroSkip ?? 0 : 0);
         var unmeasuredB = new FlowInfo { Lead = plainIn };
-        // Needs no run-up, so also what is left when the song was moved to its last seconds.
-        FlowPlan? Fallback() => _flowRetries > 2 ? null : _flowFallback.Plan(aEnd, now, choice.InAt / 1000.0 ?? plainIn, rateA, rateB, IsOpen(next));
-        // Its beat couldn't be met twice: a fade.
-        if (_flowRetries >= 2) return Fallback() is { } fade ? (fade, true, true) : null;
         var knownB = analyzer.Cached(audioB);
         var placeB = analyzer.At(knownB ?? unmeasuredB, audioB, choice.InAt / 1000.0, leaving: false, LengthOf(next),
             _streams[1 - _active] is { } other && other.TrackId == next.Id ? other.Stream : null);
-        if (choice.HasPlace) _around = (placeA, placeB);
         var infoB = knownB is not null ? (placeB.Info with { Sung = Sung?.Invoke(next) }).StartingAt(ownIn) : placeB.Info;
+        // Needs no run-up, so also what is left when the song was moved to its last seconds.
+        FlowPlan? Fallback() => _flowRetries > 2 ? null : _flowFallback.Plan(aEnd, now, choice.InAt / 1000.0 ?? plainIn, rateA, rateB, IsOpen(next), choice, infoA, infoB);
+        // Its beat couldn't be met twice: a fade.
+        if (_flowRetries >= 2) return Fallback() is { } fade ? (fade, true, true) : null;
+        if (choice.HasPlace) _around = (placeA, placeB);
         // Automatic varies its ways by the ones it played last (UX-03); a transition someone moved or gave a length plays
         // as the editor showed it, and a song that repeats goes the same way each time round.
         var taste = Taste?.Invoke(choice);
