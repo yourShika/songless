@@ -211,4 +211,13 @@ extension FlowPlanner {
         guard rateA != 1 || rateB != 1 else { return fallbackFade(aEnd: aEnd, earliest: earliest, inStart: inStart) }
         return fallbackFade(aEnd: aEnd / rateA, earliest: earliest / rateA, inStart: inStart / rateB)?.songTime(a: rateA, b: rateB)
     }
+
+    /// The same with what is chosen for the two: the next song comes in at the tempo picked there. On the beat only where both are
+    /// known (`a`, `b`: what is measured of the songs, with the pieces around their places).
+    public static func fallbackFade(aEnd: TimeInterval, earliest: TimeInterval, inStart: TimeInterval, rateA: Double, rateB: Double,
+                                    choice: TransitionChoice, a: FlowInfo, b: FlowInfo) -> FlowPlan? {
+        let pace = FlowPace.of(choice, a, b, rateA: rateA, rateB: rateB)
+        guard rateA != 1 || rateB != 1 else { return fallbackFade(aEnd: aEnd, earliest: earliest, inStart: inStart)?.at(pace) }
+        return fallbackFade(aEnd: aEnd / rateA, earliest: earliest / rateA, inStart: inStart / rateB)?.at(pace).songTime(a: rateA, b: rateB)
+    }
 }

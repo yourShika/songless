@@ -41,12 +41,16 @@ struct TransitionTempoTests {
             var name: String, a: Side, b: Side, edges: TransitionPlacesTests.Edges, choice: TransitionChoice, effects: Bool
             var rateA: Double, rateB: Double, taste: FlowTaste?, expect: Expected, row: Shown
         }
+        struct Fallback: Decodable {
+            var name: String, a: String?, b: String?, choice: TransitionChoice, aEnd: Double, earliest: Double, rateA: Double, rateB: Double
+            var planned: Bool, expect: Expected, row: Shown
+        }
         struct Pick: Decodable, Equatable { var match: Bool, rate: Double? }
         struct Row: Decodable {
             var a: Double?, b: Double?, match: Bool, rate: Double?, now: Double, cut: Bool
             var `do`: String, typed: Double?, pick: Pick, then: Double
         }
-        var kept: [Kept], left: [Left], grids: [String: BeatGrid], plan: [Plan], row: [Row]
+        var kept: [Kept], left: [Left], grids: [String: BeatGrid], plan: [Plan], fallback: [Fallback], row: [Row]
 
         func made(_ c: Plan, instead: TransitionChoice? = nil) -> (plan: FlowPlan?, row: TempoRow) {
             func info(_ side: Side) -> FlowInfo {
@@ -114,16 +118,46 @@ struct TransitionTempoTests {
                 Issue.record("\(c.name): no plan")
                 continue
             }
-            let e = c.expect
-            #expect(plan.style == e.style && plan.recipe == e.recipe && plan.score?.blend == e.blend, "\(c.name): \(plan.way)")
-            #expect(plan.beats == e.beats && plan.leadBeats == e.lead, "\(c.name): \(plan.beats)")
-            #expect(abs(plan.outStart - e.outStart) < 0.0005 && abs(plan.outEnd - e.outEnd) < 0.0005 && abs(plan.inStart - e.inStart) < 0.0005, "\(c.name)")
-            #expect(abs(plan.rate - e.rate) < 1e-6 && plan.runsFree == e.free, "\(c.name): \(plan.rate)")
-            #expect(plan.reasons.map { "\($0)" } == e.reasons ?? [], "\(c.name)")
-            let r = c.row
-            #expect(abs(row.rate - r.rate) < 1e-6 && row.value == r.value && row.isPercent == r.percent && row.from == r.from, "\(c.name): \(row)")
-            #expect(row.mode.rawValue == r.mode && (row.match != nil) == r.canMatch && row.canChange == r.canChange, "\(c.name): \(row)")
+            Self.same(plan, row, c.expect, c.row, c.name)
         }
+    }
+
+    private static func same(_ plan: FlowPlan, _ row: TempoRow, _ e: Shared.Expected, _ r: Shared.Shown, _ name: String) {
+        #expect(plan.style == e.style && plan.recipe == e.recipe && plan.score?.blend == e.blend, "\(name): \(plan.way)")
+        #expect(plan.beats == e.beats && plan.leadBeats == e.lead, "\(name): \(plan.beats)")
+        #expect(abs(plan.outStart - e.outStart) < 0.0005 && abs(plan.outEnd - e.outEnd) < 0.0005 && abs(plan.inStart - e.inStart) < 0.0005, "\(name)")
+        #expect(abs(plan.rate - e.rate) < 1e-6 && plan.runsFree == e.free, "\(name): \(plan.rate)")
+        #expect(plan.reasons.map { "\($0)" } == e.reasons ?? [], "\(name)")
+        #expect(abs(row.rate - r.rate) < 1e-6 && row.value == r.value && row.isPercent == r.percent && row.from == r.from, "\(name): \(row)")
+        #expect(row.mode.rawValue == r.mode && (row.match != nil) == r.canMatch && row.canChange == r.canChange, "\(name): \(row)")
+    }
+
+    /// The plain fade that is left where nothing can be planned, or its moment was missed, runs at the tempo picked too.
+    @Test func thePlainFadeTakesTheTempo() throws {
+        let root = try Self.shared.get()
+        #expect(root.fallback.count >= 16)
+        for c in root.fallback {
+            let grid = { (name: String?) in name.flatMap { root.grids[$0] } }
+            let a = FlowInfo(intro: nil, tail: grid(c.a), lead: 0, length: c.aEnd)
+            var b = FlowInfo(intro: c.choice.inAt == nil ? grid(c.b) : nil, tail: nil, lead: 0.2, length: 200)
+            b.place = c.choice.inAt == nil ? nil : grid(c.b)
+            let inStart = c.choice.inAt.map { Double($0) / 1000 } ?? 0.2
+            let planned = FlowPlanner.plan(a: a, b: b, aEnd: c.aEnd, choice: c.choice, rateA: c.rateA, rateB: c.rateB, edges: Self.whole)
+            #expect((planned != nil) == c.planned, "\(c.name)")
+            var fade = try #require(FlowPlanner.fallbackFade(aEnd: c.aEnd, earliest: c.earliest, inStart: inStart, rateA: c.rateA, rateB: c.rateB,
+                                                             choice: c.choice, a: a, b: b))
+            let row = TempoRow(c.choice, shown: fade, a: a, b: b, rateA: c.rateA, rateB: c.rateB)
+            Self.same(fade, row, c.expect, c.row, c.name)
+            // The row shows what plays, and all but the tempo is as without one.
+            #expect(abs(fade.rate / c.rateB - row.rate) < 1e-9, "\(c.name)")
+            let plain = try #require(FlowPlanner.fallbackFade(aEnd: c.aEnd, earliest: c.earliest, inStart: inStart, rateA: c.rateA, rateB: c.rateB))
+            if row.mode == .automatic { #expect(fade == plain, "\(c.name)") }
+            (fade.rate, fade.runsFree) = (plain.rate, false)
+            #expect(fade == plain, "\(c.name)")
+        }
+        // Too late for one: none, whatever is picked.
+        let none = FlowInfo(intro: nil, tail: nil, lead: 0, length: nil)
+        #expect(FlowPlanner.fallbackFade(aEnd: 180, earliest: 179.2, inStart: 0, rateA: 1, rateB: 1, choice: Self.rate(1.2), a: none, b: none) == nil)
     }
 
     /// What was ordered of them, whatever the fixture was written with.

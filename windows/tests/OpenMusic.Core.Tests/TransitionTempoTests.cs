@@ -134,6 +134,45 @@ public class TransitionTempoTests
         }
     }
 
+    private static (FlowPlan? Planned, FlowPlan? Fade, TempoRow Row) Fallback(JsonNode c, JsonNode grids, TransitionChoice? instead = null)
+    {
+        BeatGrid? Grid(string side) => (string?)c[side] is { } name ? grids[name].Deserialize(FlowJsonContext.Default.BeatGrid) : null;
+        var choice = instead ?? Choice(c["choice"]);
+        double end = (double)c["aEnd"]!, rateA = (double)c["rateA"]!, rateB = (double)c["rateB"]!;
+        FlowInfo a = new() { Tail = Grid("a"), Length = end }, b = new() { Intro = choice.InAt is null ? Grid("b") : null, Place = choice.InAt is null ? null : Grid("b"), Lead = 0.2, Length = 200 };
+        var fade = FlowTempo.FallbackFade(end, (double)c["earliest"]!, choice.InAt / 1000.0 ?? 0.2, rateA, rateB, choice, a, b);
+        return (FlowTempo.Plan(a, b, end, choice, true, null, rateA, rateB, edges: Whole), fade, TempoRow.Of(choice, fade, a, b, rateA, rateB));
+    }
+
+    /// <summary>The plain fade that is left where nothing can be planned, or its moment was missed, runs at the tempo picked too.</summary>
+    [Fact]
+    public void ThePlainFadeTakesTheTempo()
+    {
+        var root = Shared;
+        var cases = root["fallback"]!.AsArray();
+        Assert.True(cases.Count >= 16);
+        foreach (var c in cases)
+        {
+            var name = (string)c!["name"]!;
+            var choice = Choice(c["choice"]);
+            var (planned, fade, row) = Fallback(c, root["grids"]!);
+            Assert.Equal((bool)c["planned"]!, planned is not null);
+            Assert.True(JsonNode.DeepEquals(c["expect"], Again(Expected(fade!))), name + "\n" + c["expect"]!.ToJsonString() + "\n" + Expected(fade!).ToJsonString());
+            Assert.True(JsonNode.DeepEquals(c["row"], Again(Expected(row))), name + "\n" + c["row"]!.ToJsonString() + "\n" + Expected(row).ToJsonString());
+            // The row shows what plays, and all but the tempo is as without one.
+            double rateA = (double)c["rateA"]!, rateB = (double)c["rateB"]!;
+            Assert.True(Math.Abs(fade!.Rate / rateB - row.Rate) < 1e-9, name);
+            var plain = FlowTempo.FallbackFade((double)c["aEnd"]!, (double)c["earliest"]!, choice.InAt / 1000.0 ?? 0.2, rateA, rateB)!;
+            Assert.Equal(plain, fade with { Rate = plain.Rate, RunsFree = false });
+            if (row.Mode == TempoMode.Automatic) Assert.Equal(plain, fade);
+        }
+        // Too late for one: none, whatever is picked.
+        Assert.Null(FlowTempo.FallbackFade(180, 179.2, 0, 1, 1, Rate(1.2), new FlowInfo(), new FlowInfo()));
+        // The one the Windows player settles on starts as before.
+        var start = new FallbackStart();
+        Assert.Equal((174, 1.2), (start.Plan(180, 170, 0, 1, 1, true, Rate(1.2), new FlowInfo(), new FlowInfo())!.OutStart, start.Plan(180, 170.1, 0, 1, 1, true, Rate(1.2), new FlowInfo(), new FlowInfo())!.Rate));
+    }
+
     /// <summary>What the orders say of them, whatever the fixture was written with.</summary>
     [Fact]
     public void ThePlansAreWhatWasAskedFor()
@@ -215,8 +254,8 @@ public class TransitionTempoTests
         grids = Again(grids).AsObject();
         var root = new JsonObject
         {
-            ["about"] = "How fast the next song plays in a transition (TransitionTempo.cs, its Swift port, and what both planners make of it), and the editor's Tempo row. json: read and written. kept: what is left of a choice (fitted: at edges 0-180 / 0-200). left: whether copy is what an older app has of choice. plan: as in transition-places.json; free: the songs run at two tempos on purpose; row: what the row shows of it. row: a and b are the two songs' BPM as heard, now what the plan shown bends the next one by; do up/down/upFine/downFine/typed gives pick, and the row shows then. Made-up measurements; written by TransitionTempoTests.cs (SONGLESS_WRITE_FIXTURES).",
-            ["json"] = JsonCases(), ["kept"] = KeptCases(), ["left"] = LeftCases(), ["grids"] = grids, ["plan"] = PlanCases(grids), ["row"] = RowCases(),
+            ["about"] = "How fast the next song plays in a transition (TransitionTempo.cs, its Swift port, and what both planners make of it), and the editor's Tempo row. json: read and written. kept: what is left of a choice (fitted: at edges 0-180 / 0-200). left: whether copy is what an older app has of choice. plan: as in transition-places.json; free: the songs run at two tempos on purpose; row: what the row shows of it. fallback: the plain fade over the ending song's last seconds (a, b: the beats known where the songs meet), and whether anything else could have been planned. row: a and b are the two songs' BPM as heard, now what the plan shown bends the next one by; do up/down/upFine/downFine/typed gives pick, and the row shows then. Made-up measurements; written by TransitionTempoTests.cs (SONGLESS_WRITE_FIXTURES).",
+            ["json"] = JsonCases(), ["kept"] = KeptCases(), ["left"] = LeftCases(), ["grids"] = grids, ["plan"] = PlanCases(grids), ["fallback"] = FallbackCases(grids), ["row"] = RowCases(),
         };
         File.WriteAllText(path, root.ToJsonString() + "\n");
     }
@@ -342,6 +381,33 @@ public class TransitionTempoTests
         Add("without effects, match", Placed(Match), effects: false);
         Add("moved by beats, match", Match with { OutShift = -4, InShift = 4 });
         Add("moved by beats, 1.2", Rate(1.2) with { OutShift = -4, InShift = 4 });
+        return cases;
+    }
+
+    private static JsonArray FallbackCases(JsonObject grids)
+    {
+        var cases = new JsonArray();
+        void Add(string name, TransitionChoice choice, string? a = "aLoose", string? b = "intro90", double earliest = 0, double rateA = 1, double rateB = 1)
+        {
+            JsonNode c = new JsonObject { ["name"] = name, ["a"] = a, ["b"] = b, ["choice"] = Node(choice), ["aEnd"] = 180, ["earliest"] = earliest, ["rateA"] = rateA, ["rateB"] = rateB };
+            c = Again(c);
+            var (planned, fade, row) = Fallback(c, grids);
+            (c["planned"], c["expect"], c["row"]) = (planned is not null, Expected(fade!), Expected(row));
+            cases.Add(c);
+        }
+        // No beat in the ending song: nothing to echo or cut on.
+        foreach (var style in new[] { TransitionStyle.Echo, TransitionStyle.Cut })
+            foreach (var (name, tempo) in new (string, TransitionChoice)[] { ("no tempo", new()), ("1.2", Rate(1.2)), ("0.7", Rate(0.7)), ("own", Rate(1)), ("match", Match) })
+                Add($"{style.RawValue()}, {name}", tempo with { Style = style });
+        Add("echo, nothing known, 0.8", Rate(0.8) with { Style = TransitionStyle.Echo }, a: null, b: null);
+        Add("echo, a place in the next one, 1.2", Rate(1.2) with { Style = TransitionStyle.Echo, InAt = 60397 }, b: "b90");
+        // Beside the tempos the listener plays the songs at.
+        Add("echo, own tempos, no tempo", new() { Style = TransitionStyle.Echo }, rateA: 0.9, rateB: 1.1);
+        Add("echo, own tempos, 1.2", Rate(1.2) with { Style = TransitionStyle.Echo }, rateA: 0.9, rateB: 1.1);
+        Add("cut, own tempos, own", Rate(1) with { Style = TransitionStyle.Cut }, rateA: 0.9, rateB: 1.1);
+        // Missed: both beats are known.
+        foreach (var (name, tempo) in new (string, TransitionChoice)[] { ("no tempo", new()), ("1.2", Rate(1.2)), ("match", Match), ("0.05 % off it", Rate(1.4007)) }) Add($"missed, {name}", tempo, a: "tail126", earliest: 176.5);
+        Add("missed, own tempos, match", Match, a: "tail126", earliest: 176.5, rateA: 0.9, rateB: 1.1);
         return cases;
     }
 

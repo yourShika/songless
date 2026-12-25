@@ -334,10 +334,10 @@ public sealed partial class ExoEngine
         var (rateA, rateB) = (PaceOf(Active, current), RateOf(next));
         var ownIn = OwnStart(next, StandbyIs(next) ? Other.Length : next.Duration);
         var plainIn = ownIn ?? (Style.SkipSilence ? Silence?.Cached(audioB)?.IntroSkip ?? 0 : 0);
-        // Its beat couldn't be met twice, or can't be: a fade.
-        if (_flowRetries >= 2 || !choice.HasPlace && (Active.LandedRoughly || StandbyIs(next) && Other.LandsRoughly)) return PlainFade();
         var isKnownB = beats.Cached(audioB) is not null;
         var b = isKnownB ? (entered.Info with { Sung = Sung?.Invoke(next) }).StartingAt(ownIn) : new FlowInfo { Lead = plainIn, Place = entered.Info.Place };
+        // Its beat couldn't be met twice, or can't be: a fade.
+        if (_flowRetries >= 2 || !choice.HasPlace && (Active.LandedRoughly || StandbyIs(next) && Other.LandsRoughly)) return PlainFade();
         var taste = Taste?.Invoke(choice);
         // Automatic varies its ways by the ones it played last (UX-03); a song into itself doesn't.
         var repeats = RepeatTransition.IsRepeat(current.Id, next.Id);
@@ -369,7 +369,7 @@ public sealed partial class ExoEngine
             if (now > set.Start + 0.25 * rateA || Made(set.Start) is not { } fade) return null;
             return (ByClock(fade, Active, StandbyIs(next) ? Other : null), true, true);
         }
-        FlowPlan? Made(double earliest) => FlowTempo.FallbackFade(end, earliest, choice.InAt / 1000.0 ?? plainIn, rateA, rateB);
+        FlowPlan? Made(double earliest) => FlowTempo.FallbackFade(end, earliest, choice.InAt / 1000.0 ?? plainIn, rateA, rateB, choice, a, b);
     }
 
     /// <summary>The plan by the two players' own clocks (<see cref="Deck.Off"/>): what is heard at each place is what was

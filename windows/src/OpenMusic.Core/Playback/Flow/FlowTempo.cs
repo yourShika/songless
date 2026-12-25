@@ -179,8 +179,15 @@ public static class FlowTempo
     public static double Behind(double rate) => !(Math.Abs(rate - 1) > 0.000005) ? 0 : (rate > 1 ? 0.049 : 0.038) * rate;
 
     /// <summary><see cref="FlowPlanner.FallbackFade"/> for songs that play at a tempo of their own.</summary>
-    public static FlowPlan? FallbackFade(double aEnd, double earliest, double inStart, double rateA, double rateB) =>
-        rateA == 1 && rateB == 1
-            ? FlowPlanner.FallbackFade(aEnd, earliest, inStart)
-            : FlowPlanner.FallbackFade(aEnd / rateA, earliest / rateA, inStart / rateB)?.SongTime(rateA, rateB);
+    /// <param name="choice">What is chosen for the two: the next song comes in at the tempo picked there. On the beat only where both
+    /// are known (<paramref name="a"/>, <paramref name="b"/>: what is measured of the songs, with the pieces around their
+    /// places).</param>
+    public static FlowPlan? FallbackFade(double aEnd, double earliest, double inStart, double rateA, double rateB,
+        TransitionChoice? choice = null, FlowInfo? a = null, FlowInfo? b = null)
+    {
+        var pace = choice is null ? default : FlowPace.Of(choice, a, b, rateA, rateB);
+        return rateA == 1 && rateB == 1
+            ? FlowPlanner.FallbackFade(aEnd, earliest, inStart)?.At(pace)
+            : FlowPlanner.FallbackFade(aEnd / rateA, earliest / rateA, inStart / rateB)?.At(pace).SongTime(rateA, rateB);
+    }
 }

@@ -1714,9 +1714,11 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         let endingA = placeA.info.ending(at: ownEnd(of: active) ?? LoopedUploads.shared.pass(of: audioA))
         // The next song where it starts without a beat to come in on (its own start; Skip Silence: its first sound).
         let plainIn = startB ?? (Self.style.skipSilence ? (nextSlot?.silence?.introSkip ?? 0) : 0)
-        let fallback = {
+        // (`infoB`: what is known of the next song, for a tempo picked for it.)
+        let fallback = { (infoB: FlowInfo) in
             self.flowFallback.earliest(max(self.flowEarliest ?? 0, now + 0.3), isNextOpen: self.isOpen(nextSlot)).flatMap {
-                FlowPlanner.fallbackFade(aEnd: aEnd, earliest: $0, inStart: choice.inAt.map { Double($0) / 1000 } ?? plainIn, rateA: rateA, rateB: rateB)
+                FlowPlanner.fallbackFade(aEnd: aEnd, earliest: $0, inStart: choice.inAt.map { Double($0) / 1000 } ?? plainIn, rateA: rateA, rateB: rateB,
+                                         choice: choice, a: endingA, b: infoB)
             }
         }
         // (Also the same song twice in the queue, which for all else is a next song like any other: `isItself`.)
@@ -1727,8 +1729,6 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
                              rateA: rateA, rateB: rateB, recent: FlowVariety.shared.recent(for: choice, repeating: repeating),
                              taste: taste, recentBlends: FlowVariety.shared.blends(for: choice, repeating: repeating), edges: edges)
         }
-        // Its beat couldn't be met twice: a fade. (At a chosen place or not at all: `PlaceWatch`.)
-        if flowRetries >= 2, choice.outAt == nil { return fallback().map { (plan: $0, ready: true, isFallback: true) } }
         var infoB: FlowInfo
         let isMeasuredB: Bool, waitsForB: Bool
         switch flowBeat(of: next, slot: nextSlot, stream: nextStream) {
@@ -1739,8 +1739,10 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         }
         if choice.hasPlace, infoB.sung == nil { infoB.sung = Self.sung(next) }
         let placeB = FlowAnalyzer.shared.at(infoB, audioID: audioB, place: choice.inAt.map { Double($0) / 1000 }, leaving: false, length: lengthB, stream: nextStream)
-        if choice.hasPlace { around = (placeA, placeB) }
         let startingB = isMeasuredB ? placeB.info.starting(at: startB) : placeB.info
+        // Its beat couldn't be met twice: a fade. (At a chosen place or not at all: `PlaceWatch`.)
+        if flowRetries >= 2, choice.outAt == nil { return fallback(startingB).map { (plan: $0, ready: true, isFallback: true) } }
+        if choice.hasPlace { around = (placeA, placeB) }
         let plan: FlowPlan?
         if repeating, isMeasuredB || choice.hasPlace {
             // Planned once, then the same each time round.
@@ -1754,7 +1756,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         }
         let isFallback = plan == nil
         if !isFallback { flowFallback.isNotNeeded() }
-        guard let plan = plan ?? fallback() else { return nil }
+        guard let plan = plan ?? fallback(startingB) else { return nil }
         // Too close to wait for a beat any longer: it goes ahead with what is known. At a chosen place the beat there counts, by
         // time without it.
         let isMeasured = !waitsForA && !waitsForB && placeA.isReady && placeB.isReady
