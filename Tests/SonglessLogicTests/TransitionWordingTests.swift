@@ -7,7 +7,7 @@ import Testing
 struct TransitionWordingTests {
     private struct Shared: Decodable {
         struct Case: Decodable {
-            var text: String, pair: Bool, choice: TransitionChoice
+            var text: String, shorter: [String]?, pair: Bool, choice: TransitionChoice
             var blend: FlowBlend?, style: TransitionStyle?, custom: Bool?, beats: Int?, automaticLength: Bool?
         }
         var cases: [Case]
@@ -22,6 +22,7 @@ struct TransitionWordingTests {
             #expect(words == TransitionWording(isOwn: one.pair, blend: one.blend, style: one.style, isCustom: one.custom ?? false, beats: one.beats,
                                                saysAutomaticLength: one.automaticLength ?? false), "\(one.text)")
             #expect(Self.text(words) == one.text)
+            #expect(words.forms.map(Self.text) == [one.text] + (one.shorter ?? []))
         }
     }
 

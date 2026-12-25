@@ -17,6 +17,11 @@ public sealed record TransitionWording(bool IsOwn)
     /// <summary>"Automatic Length" behind a style.</summary>
     public bool SaysAutomaticLength { get; private init; }
 
+    /// <summary>All of it, then shorter for where that doesn't fit: of one made for two songs the length goes first, then the way.
+    /// That it is the listener's own stays, and is what ends in "…" where not even that fits. Anything else has no shorter
+    /// form.</summary>
+    public IEnumerable<TransitionWording> Forms() => IsOwn ? new[] { this, this with { Beats = null }, new(true) }.Distinct() : [this];
+
     /// <param name="isOwn">It was made for the two songs (<see cref="FlowSettings.TransitionBetween"/>), not picked for one song
     /// or for all. Such a one never reads as Flow's: with only a place moved or a curve drawn its style may still be the
     /// automatic one.</param>

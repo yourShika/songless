@@ -373,7 +373,7 @@ internal sealed class FlowSongLine : Panel
             Shrink = 1, Dim = 0.6, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right, Padding = new Thickness(12, 0, 0, 0),
             Child = Ui.Row(4, Ui.Icon(symbol!, 14, _accent), _words, Ui.Icon("chevron.right", 11, _accent)),
             OnTap = () => AppModel.Current.ShowSheet(new TransitionEditor(_track, next)),
-        }.Named(L.T("Edit Transition")));
+        }.Named($"{L.T("Edit Transition")}, {line}")); // (TalkBack says all of it, however short it stands there)
     }
 
     private string[] _lines = [];

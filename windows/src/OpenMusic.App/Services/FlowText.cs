@@ -147,8 +147,14 @@ public static class FlowText
     /// <param name="isOwn">Made for two songs: "Your Transition · Blend · 16 beats" (<see cref="TransitionWording"/>).</param>
     public static string Line(TransitionChoice? choice, bool isOwn = false)
     {
-        if (choice is null) return T("Transition");
-        var words = TransitionWording.Of(choice, isOwn);
+        return choice is null ? T("Transition") : Line(TransitionWording.Of(choice, isOwn));
+    }
+
+    /// <summary>The same, and shorter for where that doesn't fit (<see cref="TransitionWording.Forms"/>).</summary>
+    public static string[] Lines(TransitionChoice choice, bool isOwn) => [.. TransitionWording.Of(choice, isOwn).Forms().Select(Line)];
+
+    private static string Line(TransitionWording words)
+    {
         var way = words.IsCustom ? T("Custom") : words.Blend is { } blend ? Title(blend) : words.Style is { } style ? Title(style) : null;
         var line = !words.IsOwn ? way! : way is null ? T("Your Transition") : $"{T("Your Transition")} · {way}";
         return words.Beats is { } beats ? $"{line} · {Beats(beats)}" : words.SaysAutomaticLength ? F("{0} · Automatic Length", line) : line;

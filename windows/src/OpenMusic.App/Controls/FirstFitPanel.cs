@@ -1,10 +1,13 @@
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Windows.Foundation;
 
 namespace OpenMusic.App.Controls;
 
 /// <summary>Shows the first of its children that fits the width, the longest wording first; when none does, the last one,
-/// shortened. The others lie outside.</summary>
+/// shortened. The others lie outside. With a name of its own (AutomationProperties.Name) it is read out as one text, all of
+/// it however little is shown.</summary>
 public sealed partial class FirstFitPanel : Panel
 {
     private int _shown;
@@ -26,5 +29,13 @@ public sealed partial class FirstFitPanel : Panel
         for (var i = 0; i < Children.Count; i++)
             Children[i].Arrange(i == _shown ? new Rect(default, finalSize) : new Rect(-10000, 0, Children[i].DesiredSize.Width, Children[i].DesiredSize.Height));
         return finalSize;
+    }
+
+    protected override AutomationPeer? OnCreateAutomationPeer() => AutomationProperties.GetName(this).Length > 0 ? new Peer(this) : base.OnCreateAutomationPeer();
+
+    private sealed partial class Peer(FirstFitPanel owner) : FrameworkElementAutomationPeer(owner)
+    {
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Text;
+        protected override string GetClassNameCore() => nameof(FirstFitPanel);
     }
 }

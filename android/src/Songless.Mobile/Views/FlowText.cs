@@ -154,18 +154,17 @@ public static class FlowText
     /// <summary>"Blend · 16 beats"; with an automatic length "Blend · Automatic Length", Flow (Automatic) alone, and a way of
     /// Flow Experimental kept for the songs by its name.</summary>
     /// <param name="isOwn">Made for two songs: "Your Transition · Blend · 16 beats" (<see cref="TransitionWording"/>).</param>
-    public static string Line(TransitionChoice choice, bool isOwn = false)
+    public static string Line(TransitionChoice choice, bool isOwn = false) => Line(TransitionWording.Of(choice, isOwn));
+
+    private static string Line(TransitionWording words)
     {
-        var words = TransitionWording.Of(choice, isOwn);
         var way = words.IsCustom ? L.T("Custom") : words.Blend is { } blend ? Title(blend) : words.Style is { } style ? Title(style) : null;
         var line = !words.IsOwn ? way! : way is null ? L.T("Your Transition") : $"{L.T("Your Transition")} · {way}";
         return words.Beats is { } beats ? L.F("%@ · %lld beats", line, beats) : words.SaysAutomaticLength ? L.F("%@ · Automatic Length", line) : line;
     }
 
-    /// <summary><see cref="Line"/>, and shorter for where that doesn't fit: of one made for two songs the length goes first, then
-    /// the way. That it is the listener's own stays.</summary>
-    public static string[] Lines(TransitionChoice choice, bool isOwn) => !isOwn ? [Line(choice)]
-        : [.. new[] { Line(choice, true), Line(choice with { Beats = TransitionChoice.AutomaticBeats }, true), L.T("Your Transition") }.Distinct()];
+    /// <summary>The same, and shorter for where that doesn't fit (<see cref="TransitionWording.Forms"/>).</summary>
+    public static string[] Lines(TransitionChoice choice, bool isOwn) => [.. TransitionWording.Of(choice, isOwn).Forms().Select(Line)];
 
     /// <summary>The symbol of one made for two songs.</summary>
     public const string OwnSymbol = "slider.horizontal.3";

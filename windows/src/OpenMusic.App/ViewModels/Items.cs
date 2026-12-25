@@ -138,6 +138,11 @@ public sealed partial class TrackRow : ObservableObject
     /// <summary>win-flow: the transition made for this song into the next one in the list ("Your Transition · Echo Out · 8 beats").</summary>
     [ObservableProperty]
     public partial string PairLine { get; set; } = "";
+    /// <summary>The same for a narrow row (<see cref="Services.FlowText.Lines"/>), and the least it says.</summary>
+    [ObservableProperty]
+    public partial string PairBrief { get; set; } = "";
+    [ObservableProperty]
+    public partial string PairLeast { get; set; } = "";
 
     /// <summary>win-flow: a song follows this one in the list (it has a transition to edit).</summary>
     [ObservableProperty]

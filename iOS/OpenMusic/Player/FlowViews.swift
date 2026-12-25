@@ -195,11 +195,12 @@ extension PlaybackSettings {
 /// "Blend · 16 beats"; with an automatic length "Blend · Automatic Length", Flow (Automatic) alone, and a way of Flow
 /// Experimental kept for the songs by its name. `isOwn`: made for two songs, "Your Transition · Blend · 16 beats"
 /// (`TransitionChoice.wording`).
-func transitionLine(_ choice: TransitionChoice, isOwn: Bool = false) -> Text {
-    let words = choice.wording(isOwn: isOwn)
+func transitionLine(_ choice: TransitionChoice, isOwn: Bool = false) -> Text { transitionLine(choice.wording(isOwn: isOwn)) }
+
+func transitionLine(_ words: TransitionWording) -> Text {
     let way = words.isCustom ? Text("Custom") : (words.blend?.title ?? words.style?.title).map { Text($0) }
     let own = Text("Your Transition")
-    let line = words.isOwn ? way.map { Text("\(own) · \($0)") } ?? own : way ?? Text(choice.style.title)
+    let line = words.isOwn ? way.map { Text("\(own) · \($0)") } ?? own : way ?? Text(TransitionStyle.auto.title)
     if let beats = words.beats { return Text("\(line) · \(beats) beats") }
     return words.saysAutomaticLength ? Text("\(line) · Automatic Length") : line
 }

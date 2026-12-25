@@ -18,6 +18,7 @@ public class TransitionWordingTests
             var choice = one.GetProperty("choice").Deserialize(FlowJsonContext.Default.TransitionChoice)!;
             var words = TransitionWording.Of(choice, one.GetProperty("pair").GetBoolean());
             Assert.Equal(text, Text(words));
+            Assert.Equal([text, .. one.TryGetProperty("shorter", out var shorter) ? shorter.EnumerateArray().Select(s => s.GetString()) : []], words.Forms().Select(Text));
             string? Raw(string name) => one.TryGetProperty(name, out var value) ? value.GetString() : null;
             bool Says(string name) => one.TryGetProperty(name, out var value) && value.GetBoolean();
             Assert.Equal((Raw("blend"), Raw("style"), one.TryGetProperty("beats", out var beats) ? beats.GetInt32() : null, Says("custom"), Says("automaticLength")),

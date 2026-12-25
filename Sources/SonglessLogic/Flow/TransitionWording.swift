@@ -16,6 +16,15 @@ public struct TransitionWording: Sendable, Hashable {
     public var beats: Int?
     /// "Automatic Length" behind a style.
     public var saysAutomaticLength = false
+
+    /// All of it, then shorter for where that doesn't fit: of one made for two songs the length goes first, then the way. That it
+    /// is the listener's own stays, and is what ends in "…" where not even that fits. Anything else has no shorter form.
+    public var forms: [TransitionWording] {
+        guard isOwn else { return [self] }
+        var timeless = self
+        timeless.beats = nil
+        return [self, timeless, TransitionWording(isOwn: true)].reduce(into: []) { if $0.last != $1 { $0.append($1) } }
+    }
 }
 
 extension TransitionChoice {

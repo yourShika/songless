@@ -1,4 +1,5 @@
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using OpenMusic.Core;
@@ -177,7 +178,11 @@ internal static class OwnTransitionChecks
             var choice = new TransitionChoice { Version = FlowVersion.Experimental, Blend = blend, Beats = 32, OutAt = 90_000 };
             for (var i = 0; i < 3; i++) model.Flow.SetTransition(choice, AppModel.FlowId(mix.Tracks[i]), AppModel.FlowId(mix.Tracks[i + 1]));
             pump(0.1);
-            if ((Collision(shell.Stack.Top) ?? Wasted(shell.Stack.Top, FlowText.Lines(choice, isOwn: true))) is { } problem) return problem;
+            var lines = FlowText.Lines(choice, isOwn: true);
+            if ((Collision(shell.Stack.Top) ?? Wasted(shell.Stack.Top, lines)) is { } problem) return problem;
+            // However little stands there, TalkBack says all of it.
+            var said = ControlAutomationPeer.CreatePeerForElement(shell.Stack.Top.GetVisualDescendants().OfType<FlowSongLine>().First().Children[1]).GetName();
+            if (said != $"{L.T("Edit Transition")}, {lines[0]}") return $"it is read as \"{said}\"";
         }
         return null;
     });
