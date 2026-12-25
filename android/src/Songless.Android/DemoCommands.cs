@@ -105,6 +105,17 @@ internal static class DemoCommands
                         }, AppModel.FlowId(left), AppModel.FlowId(entered));
                     model.Flow.Changed?.Invoke();
                     break;
+                // The next song's tempo in the transition from this one: "pace match", "pace own", "pace 1.25", "pace off".
+                case "pace":
+                    if (player.Current is { } leaves && model.Following?.Track is { } comes)
+                        model.Flow.SetTransition((model.Flow.TransitionBetween(AppModel.FlowId(leaves), AppModel.FlowId(comes)) ?? new TransitionChoice { Version = model.Flow.Version }) with
+                        {
+                            TempoMatch = Word(1) == "match", TempoRate = Word(1) == "own" ? 1 : Number(1) is > 0 and var pace ? pace : null,
+                        }, AppModel.FlowId(leaves), AppModel.FlowId(comes));
+                    model.Flow.Changed?.Invoke();
+                    break;
+                // The planned transition as the editor plays it, n seconds around it.
+                case "hear": if (sound is not null) await sound.TestPreviewAsync(Math.Max(1, Number(1))); break;
                 case "version": model.Flow.Version = Word(1) == "experimental" ? FlowVersion.Experimental : FlowVersion.Classic; model.Flow.Changed?.Invoke(); break;
                 case "repeat": player.RepeatMode = Word(1) switch { "one" => RepeatMode.One, "all" => RepeatMode.All, _ => RepeatMode.Off }; break;
                 // The song that plays once more after itself; "alone": nothing else in the queue.

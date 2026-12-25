@@ -79,6 +79,40 @@ public class AndroidTransitionTests
         }
     }
 
+    /// <summary>What the Tempo row shows is what plays, at the ends of the songs and at places in them, and the other Flow has it
+    /// too. Also where it can only be a plain fade: an echo without a beat to time it by.</summary>
+    [Fact]
+    public void ThePickedTempoIsTheOneThatPlays()
+    {
+        int matched = 0, free = 0, plain = 0;
+        foreach (var (rateA, rateB) in new[] { (1.0, 1.0), (1.1, 0.95) })
+            foreach (var (a, b) in FlowChooserTests.Pairs(25).Concat(Unsure(10)))
+                foreach (var places in new[] { false, true })
+                {
+                    var pair = Measured(a, b, rateA, rateB);
+                    var start = places ? Automatic with { OutAt = 71_234, InAt = 33_321 } : Automatic;
+                    var shown = pair.Plan(start, Taste)!;
+                    var row = pair.Tempo(start, shown);
+                    Assert.Equal(TempoMode.Automatic, row.Mode);
+                    foreach (var pick in new[] { TempoPick.OnBeat, TempoPick.Own, new TempoPick(false, 0.8), new TempoPick(false, 1.31) })
+                        foreach (var (taste, style) in new[] { (Taste, TransitionStyle.Auto), (null, TransitionStyle.Auto), ((FlowTaste?)null, TransitionStyle.Echo) })
+                        {
+                            var choice = start.Paced(shown, pick);
+                            if (taste is null) choice = TransitionPair.Across(Automatic with { Version = FlowVersion.Classic, Style = style }, choice);
+                            Assert.Equal((pick.Match, pick.Rate), (choice.TempoMatch, choice.TempoRate));
+                            var plan = pair.Plan(choice, taste)!;
+                            if (plan.Style == TransitionStyle.Cut) continue;
+                            if (style == TransitionStyle.Echo && plan.Style == TransitionStyle.Fade) plain++;
+                            var now = pair.Tempo(choice, plan);
+                            Assert.Equal(plan.Rate / rateB, now.Rate, 1e-6);
+                            if (pick.Match && row.Match is null) Assert.Equal(TempoMode.Automatic, now.Mode);
+                            else if (pick.Match) { Assert.Equal(row.Match!.Value, now.Rate, 1e-6); matched++; }
+                            else { Assert.True(plan.RunsFree || now.Mode == TempoMode.Match, $"{pick}"); free++; }
+                        }
+                }
+        Assert.True(matched > 40 && free > 100 && plain > 20, $"{matched}, {free}, {plain}");
+    }
+
     [Fact]
     public void AMovePastTheEndStopsThere()
     {

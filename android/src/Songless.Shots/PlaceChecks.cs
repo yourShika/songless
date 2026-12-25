@@ -32,13 +32,13 @@ internal static class PlaceChecks
         ("flow-places-touch", () => Guarded(model, shell, pump, () => Touched(model, shell, pump))),
     ];
 
-    private static (Track A, Track B) Songs(AppModel model)
+    internal static (Track A, Track B) Songs(AppModel model)
     {
         var tracks = model.Providers.OfType<MockProvider>().First(p => p.Id == ProviderId.YouTubeMusic).SampleTracks(5);
         return (tracks[2], tracks[3]);
     }
 
-    private static string? Guarded(AppModel model, Shell shell, Action<double> pump, Func<string?> check)
+    internal static string? Guarded(AppModel model, Shell shell, Action<double> pump, Func<string?> check)
     {
         var flow = model.Flow;
         var (was, (a, b)) = (flow.Version, Songs(model));
@@ -362,7 +362,7 @@ internal static class PlaceChecks
         }
     }
 
-    private static bool Until(Action<double> pump, Func<bool> done)
+    internal static bool Until(Action<double> pump, Func<bool> done)
     {
         // A busy PC takes its time.
         for (var i = 0; i < 600 && !done(); i++) pump(0.05);
@@ -392,7 +392,7 @@ internal static class PlaceChecks
         foreach (var (name, change) in new (string, Action)[]
         {
             ("a step", () => work.Move(true, -1)), ("a length", () => work.Take(12)), ("a variant", work.NextVariant), ("Classic", () => work.Use(FlowVersion.Classic)),
-            ("a style", () => work.Pick(TransitionStyle.Echo)), ("a part", () => work.SetMix(m => m with { Effect = MixEffect.None })), ("Reset", work.Reset),
+            ("a style", () => work.Pick(TransitionStyle.Echo)), ("a part", () => work.SetMix(m => m with { Effect = MixEffect.None })), ("a tempo", () => work.StepTempo(true)), ("Reset", work.Reset),
         })
         {
             plays = 0;

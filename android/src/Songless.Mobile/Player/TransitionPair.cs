@@ -40,7 +40,7 @@ internal sealed class TransitionPair(FlowInfo a, FlowInfo b, double end, double 
         var (from, to) = Infos(choice);
         return FlowTempo.Plan(from, to, end, held, true, null, rateA, rateB, varied ? Recent : null, taste, varied ? RecentBlends : null, Edges)
             // No beat to time it by: a plain fade over the last seconds, as in playback.
-            ?? FlowTempo.FallbackFade(end, 0.5, held.InAt / 1000.0 ?? b.Lead, rateA, rateB);
+            ?? FlowTempo.FallbackFade(end, 0.5, held.InAt / 1000.0 ?? b.Lead, rateA, rateB, held, from, to);
     }
 
     public IReadOnlyList<FlowPlan> Variants(TransitionChoice choice, FlowTaste taste)
@@ -121,13 +121,17 @@ internal sealed class TransitionPair(FlowInfo a, FlowInfo b, double end, double 
     }
 
     /// <summary>What one Flow goes on with when the other one is picked: its own picks (<paramref name="picks"/>), at the
-    /// places and for the length that were chosen in <paramref name="from"/>.</summary>
+    /// places, in the tempo and for the length that were chosen in <paramref name="from"/>.</summary>
     public static TransitionChoice Across(TransitionChoice picks, TransitionChoice from)
     {
         var beats = from.IsAutomaticLength || picks.Style == TransitionStyle.Cut ? picks.Beats : from.Beats;
         // Looked at and back again: as it was.
-        if ((picks.OutAt, picks.InAt, picks.OutShift, picks.InShift, picks.Beats) == (from.OutAt, from.InAt, 0, 0, beats)) return picks;
-        return picks with { OutAt = from.OutAt, InAt = from.InAt, OutShift = 0, InShift = 0, Recipe = null, Beats = beats };
+        if ((picks.OutAt, picks.InAt, picks.OutShift, picks.InShift, picks.Beats, picks.TempoMatch, picks.TempoRate) == (from.OutAt, from.InAt, 0, 0, beats, from.TempoMatch, from.TempoRate)) return picks;
+        return picks with
+        {
+            OutAt = from.OutAt, InAt = from.InAt, OutShift = 0, InShift = 0, Recipe = null, Beats = beats,
+            TempoMatch = from.TempoMatch, TempoRate = from.TempoRate,
+        };
     }
 
     /// <summary>What Save keeps: the way the songs go together now, in the Flow it was made with, and at chosen places its
@@ -143,6 +147,15 @@ internal sealed class TransitionPair(FlowInfo a, FlowInfo b, double end, double 
         }
         if (plan is null || !isKnown) return choice with { Version = version };
         return plan.Score is not null ? plan.Kept(choice) : plan.WithWay(choice with { Version = version, Blend = null });
+    }
+
+    /// <summary>The next song's tempo as the editor's row has it. While the beat at a new place is measured it counts by the one
+    /// known of the song: the number stays, and what is picked by it still meets the beat.</summary>
+    public TempoRow Tempo(TransitionChoice choice, FlowPlan? plan)
+    {
+        var (from, to) = (At(choice, true), At(choice, false));
+        return TempoRow.Of(choice.Fitted(Edges), plan, from.IsReady ? from.Info : from.Info with { Place = from.Info.Place ?? a.Tail },
+            to.IsReady ? to.Info : to.Info with { Place = to.Info.Place ?? b.Intro }, rateA, rateB);
     }
 
     /// <summary>How much the next song's tempo is bent to match: against the tempo it has of its own.</summary>
