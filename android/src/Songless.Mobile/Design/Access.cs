@@ -22,7 +22,7 @@ internal static class Spoken
 /// state of on or off where it switches something (<see cref="Press.IsChecked"/>). Its name is the one given
 /// (<see cref="Ui.Named"/>), else the words on it. What is inside it reads as part of it, except other buttons (a row's
 /// "…"), which stay buttons of their own.</summary>
-public sealed class PressPeer(Press owner) : ControlAutomationPeer(owner), IInvokeProvider, IToggleProvider
+public class PressPeer(Press owner) : ControlAutomationPeer(owner), IInvokeProvider, IToggleProvider
 {
     protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Button;
     protected override bool IsControlElementCore() => owner.OnTap is not null || owner.OnHold is not null;
@@ -80,6 +80,27 @@ public sealed class PressPeer(Press owner) : ControlAutomationPeer(owner), IInvo
 
     public ToggleState ToggleState => owner.IsChecked == true ? ToggleState.On : ToggleState.Off;
     public void Toggle() => Invoke();
+}
+
+/// <summary>A number that a button shows and TalkBack can move.</summary>
+public interface IStepRange
+{
+    bool CanChange { get; }
+    (double Least, double Most) Ends { get; }
+    double Value { get; set; }
+}
+
+/// <summary>A value with minus and plus beside it that opens a menu: a slider by one each time, and a button.</summary>
+public sealed class StepperPeer(Press owner, IStepRange range) : PressPeer(owner), IRangeValueProvider
+{
+    protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Slider;
+    public bool IsReadOnly => !range.CanChange;
+    public double Minimum => range.Ends.Least;
+    public double Maximum => range.Ends.Most;
+    public double Value => range.Value;
+    public double SmallChange => 1;
+    public double LargeChange => 5;
+    public void SetValue(double value) { if (!IsReadOnly) range.Value = Math.Clamp(value, Minimum, Maximum); }
 }
 
 /// <summary>A slider for TalkBack: its name and value. (Avalonia's Android side reads a range but doesn't move it.)</summary>

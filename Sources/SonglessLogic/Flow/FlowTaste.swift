@@ -67,7 +67,7 @@ public struct FlowTaste: Codable, Sendable, Hashable {
     /// without a word on which Flow is from before there were two: it was tuned by hand on Flow Classic's plan, and the
     /// other one's begins elsewhere.
     public static func used(for choice: TransitionChoice, version: FlowVersion, taste: FlowTaste) -> FlowTaste? {
-        let before = choice.blend == nil && (choice.outShift != 0 || choice.inShift != 0 || !choice.isAutomaticLength || choice.hasPlace)
+        let before = choice.blend == nil && (choice.outShift != 0 || choice.inShift != 0 || !choice.isAutomaticLength || choice.hasPlace || choice.hasTempo)
         return (choice.version ?? (before ? .classic : version)) == .experimental ? taste : nil
     }
 

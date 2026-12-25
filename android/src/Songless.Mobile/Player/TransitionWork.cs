@@ -185,8 +185,6 @@ internal sealed class TransitionWork(Track a, Track b)
     /// <summary>One beat of a song, in seconds of the ending song.</summary>
     public double Step(bool first) => _pair?.Step(Choice, Plan, first) ?? 0.5;
 
-    public bool TemposTooFar => TransitionPair.TemposTooFar(FlowLab.Bpm(a), FlowLab.Bpm(b), _rateA, _rateB);
-
     /// <summary>The parts as the editor shows them: picked, else what the style does.</summary>
     public TransitionMix Mix => Choice.Mix ?? Plan?.Parts ?? TransitionMix.Of(Choice.Style);
     /// <summary>A cut has no overlap to shape.</summary>
@@ -214,6 +212,7 @@ internal sealed class TransitionWork(Track a, Track b)
 
     private bool IsOnlyMoved(FlowPlan shown) =>
         _plannedFor is { } before && Choice.HasPlace && before.Style == Choice.Style && before.Mix == Choice.Mix
+        && (before.TempoMatch, before.TempoRate) == (Choice.TempoMatch, Choice.TempoRate)
         && (Choice.IsAutomaticLength ? before.IsAutomaticLength : Choice.Beats == shown.Beats)
         && (Choice.Blend == before.Blend || Choice.Blend == shown.Score?.Blend) && (Choice.Recipe == before.Recipe || Choice.Recipe == shown.Recipe);
 
@@ -349,9 +348,71 @@ internal sealed class TransitionWork(Track a, Track b)
         Snapped?.Invoke(first, (bar - place) / 1000.0);
     }
 
-    public bool CanReset => Choice.HasPlace || Choice.Recipe is not null || Choice is not { OutShift: 0, InShift: 0 };
-    /// <summary>Both songs back to where Flow puts them; style and length stay.</summary>
+    public bool CanReset => Choice.HasPlace || Choice.HasTempo || Choice.Recipe is not null || Choice is not { OutShift: 0, InShift: 0 };
+    /// <summary>Both songs back to where Flow puts them, and the next one to the tempo Flow gives it; style and length
+    /// stay.</summary>
     public void Reset() => Set(Choice.Unpinned());
+
+    // MARK: The next song's tempo
+
+    /// <summary>The Tempo row: the next song's tempo in the transition, and what - and + make of it.</summary>
+    public TempoRow Tempo => _pair?.Tempo(Choice, Plan) ?? new TempoRow(1, null, null, TempoMode.Automatic, false);
+
+    public void Take(TempoPick pick) => Set(Choice.Paced(Plan, pick));
+
+    /// <summary>- (<paramref name="up"/> false) or +.</summary>
+    /// <returns>It came to a tempo to stop at, the one that meets the beat or the song's own: a button that is held goes no
+    /// further.</returns>
+    public bool StepTempo(bool up)
+    {
+        var pick = Tempo.Step(up);
+        Take(pick);
+        return pick.Match || pick.Rate == 1;
+    }
+
+    /// <summary>The menu on its value, the one in use checked. A tempo set by - and + is none of them.</summary>
+    public IReadOnlyList<(string Title, TempoPick Pick, bool IsChecked, bool IsOff)> TempoChoices
+    {
+        get
+        {
+            var row = Tempo;
+            return
+            [
+                (L.T("Automatic"), TempoPick.Automatic, row.Mode == TempoMode.Automatic, false),
+                (L.T("Match the Beat"), TempoPick.OnBeat, row.Mode == TempoMode.Match, row.Match is null),
+                (L.T("Own Tempo"), TempoPick.Own, row.Mode == TempoMode.Own, false),
+            ];
+        }
+    }
+
+    /// <summary>"124 BPM"; "+3 %" where the next song has no beat to count.</summary>
+    public string TempoText => Tempo is { IsPercent: true } row ? row.Value.ToString("+0.#;−0.#;0", L.Culture) + " %" : Bpm(Tempo.Value);
+
+    /// <summary>Beside the next song's title, "90 → 126 BPM". Null: it isn't bent, or has no beat.</summary>
+    public string? TempoChange => Tempo is { From: { } own } row ? L.F("%@ BPM", $"{Number(own)} → {Number(row.Value)}") : null;
+
+    /// <summary>Beside a song's title: its beat as it is heard in the transition, "90 → 126 BPM" where that is another than its own.
+    /// Null: none is known.</summary>
+    public string? BpmOf(bool first)
+    {
+        if (!first && !Tempo.IsPercent) return TempoChange ?? TempoText;
+        if (FlowLab.Bpm(first ? a : b) is not { } own) return null;
+        own *= first ? _rateA : _rateB;
+        // (none where it comes in: by the one known of the song)
+        var (was, now) = (Number(own), Number(first ? own : own * Tempo.Rate));
+        return L.F("%@ BPM", was == now ? now : $"{was} → {now}");
+    }
+
+    /// <summary>For TalkBack: where the row's number can go, and going there.</summary>
+    public (double Least, double Most) TempoEnds => Tempo.Own is { } own ? (own * TransitionChoice.LeastRate, own * TransitionChoice.MostRate)
+        : ((TransitionChoice.LeastRate - 1) * 100, (TransitionChoice.MostRate - 1) * 100);
+    public void SetTempo(double value) { if (Tempo.Typed(value) is { } pick) Take(pick); }
+
+    /// <summary>For TalkBack: the value, and which line of the menu it is.</summary>
+    public string TempoSpoken => TempoChoices.FirstOrDefault(c => c.IsChecked).Title is { } title ? $"{TempoText}, {title}" : TempoText;
+
+    private static string Number(double bpm) => bpm.ToString("0.#", L.Culture);
+    private static string Bpm(double bpm) => L.F("%@ BPM", Number(bpm));
 
     // What is measured around them
 
@@ -578,7 +639,4 @@ internal sealed class TransitionWork(Track a, Track b)
 
     /// <summary>In the box: how long it is, "16 beats · 7.5 s".</summary>
     public string BoxLine => Plan is not { Style: not TransitionStyle.Cut } plan ? "" : Heard.ToString("0.0", L.Culture) is var seconds && NoBeat ? L.F("%@ s", seconds) : L.F("%lld beats · %@ s", plan.Beats, seconds);
-
-    public string TempoLine() => Plan is { } plan && _pair is not null && _pair.Bend(plan) is var bend && Math.Abs(bend - 1) > 0.0005 ? L.F("Matched, next song %@", ((bend - 1) * 100).ToString("+0.0;−0.0", L.Culture) + "\u00A0%")
-        : L.T(TemposTooFar ? "Too far apart to match" : "Same tempo");
 }

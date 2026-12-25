@@ -109,7 +109,24 @@ internal static class EditorShots
         take("editor-none-position", 0.6, () => Open(FlowVersion.Classic, songs[4] with { ProviderID = "none-a", Duration = null }, songs[5] with { ProviderID = "none-b", Duration = null }).Show(EditorTab.Position));
         take("editor-none-sound", 0.6, () => Open(FlowVersion.Classic, songs[4] with { ProviderID = "none-a", Duration = null }, songs[5] with { ProviderID = "none-b", Duration = null }).Show(EditorTab.Sound));
         FlowLab.Sample(b, FlowShots.Song(96, 330, 187));
-        take("editor-far", 0.6, () => Open(FlowVersion.Classic).Show(EditorTab.Position, down: 5000));
+        // Tempos too far apart to be brought together unasked: as Flow leaves them, on the beat, a tempo of one's own, and the menus.
+        take("editor-far", 0.6, () => { editor = Open(FlowVersion.Classic); editor.Show(EditorTab.Position); });
+        take("editor-far-matched", 0.6, () => { editor ??= Open(FlowVersion.Classic); editor.Work.Take(TempoPick.OnBeat); editor.Show(EditorTab.Position); });
+        take("editor-far-set", 0.6, () => { editor ??= Open(FlowVersion.Classic); editor.Work.SetTempo(107); editor.Show(EditorTab.Position); PlaceChecks.Run(0.1); editor.ScrollTo(5000); });
+        foreach (var name in new[] { "Tempo", "Length" })
+            take($"editor-menu-{name.ToLowerInvariant()}", 0.8, () =>
+            {
+                shell.CloseOverlays(); wait(0.5);
+                editor = Open(FlowVersion.Classic);
+                editor.Work.Take(TempoPick.OnBeat);
+                editor.Show(EditorTab.Position); PlaceChecks.Run(0.6);
+                var opens = editor.GetVisualDescendants().OfType<EditorRow>().First(r => r.Opens is { } o && AutomationProperties.GetName(o)!.StartsWith(L.T(name), StringComparison.Ordinal)).Opens!;
+                opens.BringIntoView(); PlaceChecks.Run(0.1);
+                opens.OnTap!();
+            });
+        // The next song has no beat at all.
+        FlowLab.Sample(b, Chord());
+        take("editor-percent", 0.6, () => { editor = Open(FlowVersion.Classic); editor.Work.StepTempo(true); editor.Work.StepTempo(true); editor.Work.StepTempo(true); editor.Show(EditorTab.Position); });
         FlowLab.Sample(b, FlowShots.Song(122, 330, 187));
         take("editor-failed", 0.6, () => { FlowLab.Pretended = () => throw new IOException("made up"); editor = Open(FlowVersion.Classic); editor.Preview(); PlaceChecks.Run(0.5); });
         FlowLab.Pretended = null;
@@ -125,8 +142,18 @@ internal static class EditorShots
         ("editor-points", () => Guarded(model, shell, pump, () => Points(model, shell, pump))),
         ("editor-back", () => Guarded(model, shell, pump, () => Back(model, shell, pump))),
         ("editor-words", () => Guarded(model, shell, pump, () => Words(model, shell, pump))),
+        ("editor-tempo", () => Guarded(model, shell, pump, () => Tempo(model, shell, PlaceChecks.Run))),
+        ("editor-one-accent", () => Guarded(model, shell, pump, () => OneAccent(model, shell, pump))),
         ("editor-tabs", () => Guarded(model, shell, pump, () => Tabs(model, shell, pump))),
     ];
+
+    /// <summary>Sound without a beat.</summary>
+    private static float[] Chord()
+    {
+        var sound = new float[(int)(187 * FlowAnalyzer.Rate)];
+        for (var i = 0; i < sound.Length; i++) sound[i] = (float)(Math.Sin(2 * Math.PI * 330 * i / FlowAnalyzer.Rate) * 0.2);
+        return sound;
+    }
 
     private static (Track A, Track B) Songs(AppModel model)
     {
@@ -312,6 +339,11 @@ internal static class EditorShots
                         }
                     }
                 }
+                // The longest there is to read in the table and beside a title.
+                editor.Work.Take(new TempoPick(false, 1.2));
+                editor.Show(EditorTab.Position);
+                pump(0.4);
+                if (!Soon(pump, () => Cut(editor) is null)) return $"{language}, {wide}x{high}, text {text}, another tempo: {Cut(editor)}";
                 editor.Show(EditorTab.Sound, TransitionPart.Filter);
                 editor.Work.Customize(TransitionPart.Filter);
                 Settle(editor, pump);
@@ -368,6 +400,94 @@ internal static class EditorShots
         pump(0.6);
         if (!Soon(pump, () => shell.IsQuiet)) return "Back doesn't close the editor";
         return Soon(pump, () => ShotPlatform.Kept == edge) ? null : $"closed, it still holds the edge at {ShotPlatform.Kept}";
+    }
+
+    /// <summary>The Tempo row under a finger, in both Flows: what it and the song's title say, plus held stops where the beats meet and
+    /// goes on with a new press, each change is heard by itself, the menu, TalkBack's way, and Reset Positions.</summary>
+    private static string? Tempo(AppModel model, Shell shell, Action<double> pump)
+    {
+        var window = (Window)shell.Parent!;
+        var (a, b) = Songs(model);
+        var plays = 0;
+        try
+        {
+            FlowLab.Pretended = () => { plays++; return new PlaceChecks.Preview(); };
+            FlowLab.Sample(a, FlowShots.Song(126, 220));
+            FlowLab.Sample(b, FlowShots.Song(112, 330));
+            L.Apply("de");
+            foreach (var version in Enum.GetValues<FlowVersion>())
+            {
+                model.Flow.Version = version;
+                if (Open(model, shell, pump) is not { } editor) return $"{version}: no transition";
+                var work = editor.Work;
+                editor.Show(EditorTab.Position);
+                pump(0.5);
+                var row = editor.GetVisualDescendants().OfType<EditorRow>().Last();
+                bool Says(string value, string spoken, string title) => row.Value == value && AutomationProperties.GetName(row.Opens!) == "Tempo, " + spoken
+                    && editor.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == title && t.IsEffectivelyVisible);
+                string Shown() => $"\"{row.Value}\", \"{AutomationProperties.GetName(row.Opens!)}\", \"{work.BpmOf(first: false)}\"";
+                if (!Says("Automatisch · 112 BPM", "112 BPM, Automatisch", "112 BPM")) return $"{version}: opened it says {Shown()}";
+                var before = plays;
+
+                var plus = Named(editor, "Tempo, Schneller")!;
+                plus.BringIntoView();
+                pump(0.1);
+                var at = plus.TranslatePoint(new Point(20, 18), window)!.Value;
+                window.MouseDown(at, MouseButton.Left);
+                if (!Soon(pump, () => work.Tempo.Mode == TempoMode.Match)) return $"{version}: plus held comes to {Shown()}";
+                pump(0.6);
+                window.MouseUp(at, MouseButton.Left);
+                pump(0.1);
+                if (!Says("126 BPM", "126 BPM, An Beat angleichen", "112 → 126 BPM")) return $"{version}: plus held says {Shown()}";
+                if (!Soon(pump, () => plays == before + 1)) return $"{version}: plus held is heard {plays - before} times";
+                if (Tap(window, editor, "Tempo, Schneller") is { } missing) return $"{version}: {missing}";
+                if (!Says("127 BPM", "127 BPM", "112 → 127 BPM")) return $"{version}: one more says {Shown()}";
+                if (!Soon(pump, () => plays == before + 2)) return $"{version}: one more isn't heard";
+                if (Tap(window, editor, "Tempo, Langsamer") is { } none) return $"{version}: {none}";
+                if (work.Tempo.Mode != TempoMode.Match) return $"{version}: back down it says {Shown()}";
+
+                var lines = TransitionSteps.Tempos(work);
+                if (string.Join(", ", lines.Select(l => $"{l.Text}{(l.Checked ? "*" : "")}{(l.IsOff ? "-" : "")}")) != "Automatisch, An Beat angleichen*, Eigenes Tempo") return $"{version}: the menu has {string.Join(", ", lines)}";
+                lines[2].Act!();
+                if (!Says("112 BPM", "112 BPM, Eigenes Tempo", "112 BPM")) return $"{version}: Own Tempo says {Shown()}";
+                if (Avalonia.Automation.Peers.ControlAutomationPeer.CreatePeerForElement(row.Opens!) is not Avalonia.Automation.Provider.IRangeValueProvider { IsReadOnly: false } range) return $"{version}: TalkBack can't move it";
+                range.SetValue(range.Value - range.SmallChange);
+                if (work.TempoText != "111 BPM" || Math.Abs(range.Value - 111) > 1e-6 || range.Minimum >= 111 || range.Maximum <= 126) return $"{version}: moved by TalkBack it says {Shown()}";
+                work.Reset();
+                if (!Says("Automatisch · 112 BPM", "112 BPM, Automatisch", "112 BPM")) return $"{version}: reset it says {Shown()}";
+                if (version == FlowVersion.Experimental) continue;
+                work.Pick(TransitionStyle.Cut);
+                if (row.Opens!.IsEnabled || plus.IsEnabled) return "a cut's tempo can be changed";
+            }
+            return null;
+        }
+        finally { L.Apply("en"); }
+    }
+
+    /// <summary>Whatever is open or drawn, Save is the only filled button.</summary>
+    private static string? OneAccent(AppModel model, Shell shell, Action<double> pump)
+    {
+        if (Open(model, shell, pump) is not { } editor) return "no transition";
+        editor.Work.Take(8);
+        string? Wrong()
+        {
+            var filled = editor.GetVisualDescendants().OfType<Border>().Where(b => b.IsEffectivelyVisible && b.Opacity > 0.3 && b.Background == Look.AccentOnDark && b.FindAncestorOfType<Press>() is not null).ToList();
+            return filled.Count == 1 && AutomationProperties.GetName(filled[0].FindAncestorOfType<Press>()!) == L.T("Save") ? null
+                : $"filled: {string.Join(", ", filled.Select(f => AutomationProperties.GetName(f.FindAncestorOfType<Press>()!)))}";
+        }
+        foreach (var tab in Enum.GetValues<EditorTab>())
+        {
+            editor.Show(tab);
+            pump(0.5);
+            if (Wrong() is { } wrong) return $"{tab}, {wrong}";
+        }
+        editor.Work.Customize(TransitionPart.Volume);
+        pump(0.6);
+        if (Wrong() is { } drawing) return $"drawing, {drawing}";
+        editor.Work.StopDrawing();
+        editor.Work.Use(FlowVersion.Experimental);
+        pump(0.6);
+        return Wrong() is { } other ? $"Flow Experimental, {other}" : null;
     }
 
     /// <summary>It opens on Style; each tab shows its own page and only that, keeps its place and part, and each Flow has its

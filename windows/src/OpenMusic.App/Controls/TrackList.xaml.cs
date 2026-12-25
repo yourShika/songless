@@ -134,8 +134,8 @@ public sealed partial class TrackList : UserControl
         }
         if (_filterBox is null && _filterable)
         {
-            _filterBox = new TextBox { PlaceholderText = Strings.T("Filter"), Width = 240, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 0, 8) };
-            AutomationProperties.SetName(_filterBox, Strings.T("Filter"));
+            _filterBox = new TextBox { PlaceholderText = Strings.T("Filter the List"), Width = 240, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 0, 8) };
+            AutomationProperties.SetName(_filterBox, Strings.T("Filter the List"));
             AutomationProperties.SetAutomationId(_filterBox, "TrackFilter");
             _filterBox.TextChanged += (_, _) =>
             {

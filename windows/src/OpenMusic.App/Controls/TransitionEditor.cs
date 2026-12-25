@@ -23,26 +23,14 @@ namespace OpenMusic.App.Controls;
 /// The transition from one song into the next, as the iPhone's TransitionEditor: both songs as waveforms on one time
 /// line (the ending song on top, the next below, placed as Flow plays them) with their beats behind them and the
 /// overlap as a box. Dragging a song sideways moves it against the other: it follows the pointer and glides from beat
-/// to beat; dragging the box's right edge sets the length. The presets pick a whole style; the pages below take it
-/// apart (volume, EQ, filter, effect, timing), each with its own ways and, for the first three, Customize: the page's
-/// two curves become points to drag in the box. The strips above and below it are the two whole songs: any place in them can
-/// be chosen (TransitionEditor.Places.cs). Preview plays what the deck shows on two players of its own and starts
-/// by itself after a change; Save keeps it for this pair of songs, Reset to Automatic drops it. Flow Experimental has no
-/// presets and pages: the way it chose is named and drawn as it plays, and Another Variant goes through the others.
+/// to beat; dragging the box's right edge sets the length. Under them three tabs (TransitionEditor.Layout.cs): Style picks a
+/// whole way, Position says where, how long and how fast, Sound takes a Classic way apart. The preview plays what the deck
+/// shows on two players of its own and starts by itself after a change; Save keeps it for this pair of songs, Back to
+/// Automatic drops it.
 /// </summary>
 public sealed partial class TransitionEditor
 {
     public static TransitionEditor? Current { get; private set; }
-
-    /// <summary>The deck's width: what the window leaves, 820 at most (<see cref="Fit"/>).</summary>
-    private double _deckWidth = 820;
-    /// <summary>300, less in a low window: the way's name, both songs and the rows under them are seen together.</summary>
-    private double _deckHeight = 300;
-    private double LaneHeight => _deckHeight * 0.36;
-    private double LaneTopA => _deckHeight * 0.1;
-    private double LaneTopB => _deckHeight * 0.9 - LaneHeight;
-    /// <summary>Each song is drawn this much wider on both sides, so it can slide while dragged.</summary>
-    private double Pad => _deckWidth;
 
     private static AppServices S => App.Services;
 
@@ -61,14 +49,7 @@ public sealed partial class TransitionEditor
     private readonly FlowBlend? _keptBlend;
     private FlowPlan? _plan;
     private bool _measured;
-    private TransitionPage _page = TransitionPage.Volume;
-    /// <summary>The page whose curves are being drawn by hand in the deck (Customize).</summary>
-    private TransitionPage? _editing;
-
     private readonly ContentDialog _dialog;
-    private readonly StackPanel _root = new() { Spacing = 10 };
-    private readonly TextBlock _headerA = new() { TextTrimming = TextTrimming.CharacterEllipsis };
-    private readonly TextBlock _headerB = new() { TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly Grid _deck = new() { Background = new SolidColorBrush(Colors.Transparent) };
     private readonly Canvas _back = new() { IsHitTestVisible = false };
     private readonly Canvas _laneA = new() { IsHitTestVisible = false, HorizontalAlignment = HorizontalAlignment.Left };
@@ -77,16 +58,7 @@ public sealed partial class TransitionEditor
     private readonly TranslateTransform _slideB = new();
     private readonly Canvas _over = new() { IsHitTestVisible = false };
     private readonly Rectangle _playhead = new() { Width = 3, Visibility = Visibility.Collapsed, RadiusX = 1.5, RadiusY = 1.5 };
-    private readonly TextBlock _status = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Opacity = 0.75, TextWrapping = TextWrapping.Wrap, MaxWidth = 520, TextAlignment = TextAlignment.Center };
-    private readonly FlowPanel _presets = new() { Spacing = 8, LineSpacing = 8 };
-    private readonly TextBlock _detail = new() { TextWrapping = TextWrapping.Wrap, Style = Ui.Style("CaptionTextBlockStyle"), Opacity = 0.8 };
-    private readonly SelectorBar _tabs = new();
-    private readonly StackPanel _pagePanel = new() { Spacing = 8, MinHeight = 250 };
-    private readonly SelectorBar _versions = new() { Margin = new Thickness(-12, -8, 0, -4) };
-    /// <summary>What belongs to one Flow only.</summary>
-    private readonly StackPanel _classicPart = new() { Spacing = 10 };
-    private readonly StackPanel _experimentalPart = new() { Spacing = 10 };
-    private readonly Button _previewButton = new() { Width = 40, Height = 36, Padding = new Thickness(0) };
+    private readonly Button _previewButton = Quiet("\uE768");
     /// <summary>The self-test's Save or Reset (it closes the dialog itself).</summary>
     private ContentDialogResult? _forced;
     /// <summary>While the editor is open only its preview is heard; the music goes on when it closes.</summary>
@@ -106,20 +78,16 @@ public sealed partial class TransitionEditor
         _rest = new MusicRest(S.Player, StopPreview);
         _dialog = new ContentDialog
         {
-            Title = T("Edit Transition"),
-            Content = new ScrollViewer { Content = _root, Padding = new Thickness(0, 0, 14, 0), Margin = new Thickness(0, 0, -14, 0), HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled },
+            Title = _title,
+            Content = _root,
             PrimaryButtonText = T("Save"),
-            SecondaryButtonText = T("Reset to Automatic"),
             CloseButtonText = T("Cancel"),
             DefaultButton = ContentDialogButton.Primary,
         };
         _dialog.Resources["ContentDialogMaxWidth"] = 900.0;
         _dialog.Resources["ContentDialogMaxHeight"] = 1000.0;
-        // In a narrow window the button's text takes two lines, else its end is cut off.
-        _dialog.SecondaryButtonStyle = new Style(typeof(Button)) { BasedOn = Ui.Style("DefaultButtonStyle") };
-        _dialog.SecondaryButtonStyle.Setters.Add(new Setter(ContentControl.ContentTemplateProperty, Microsoft.UI.Xaml.Markup.XamlReader.Load(
-            """<DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><TextBlock Text="{Binding}" TextWrapping="Wrap" TextAlignment="Center" /></DataTemplate>""")));
         AutomationProperties.SetAutomationId(_dialog, "TransitionEditor");
+        AutomationProperties.SetName(_dialog, T("Edit Transition"));
         // Not before: it may wait for another dialog to close.
         _dialog.Opened += (_, _) =>
         {
@@ -156,7 +124,7 @@ public sealed partial class TransitionEditor
                 var kept = editor.Kept;
                 flow.SetTransition(kept, a, b);
                 var mix = editor._choice.Mix is { } m ? $", parts {m.Volume}/{m.EQ}/{m.Filter}/{m.Effect}{((m.CustomVolume ?? m.CustomEQ ?? m.CustomFilter) is null ? "" : " (custom curves)")}" : "";
-                Log.Info($"flow: transition saved for {from.Title} → {to.Title}: {(kept.Version == FlowVersion.Experimental ? "experimental " + (kept.Blend?.RawValue() ?? "any way") : editor._choice.Style.RawValue())}, {(kept.IsAutomaticLength ? "automatic length" : kept.Beats + " beats")}, shifts {kept.OutShift}/{kept.InShift}, places {PlacesOf(kept)}{mix}");
+                Log.Info($"flow: transition saved for {from.Title} → {to.Title}: {(kept.Version == FlowVersion.Experimental ? "experimental " + (kept.Blend?.RawValue() ?? "any way") : editor._choice.Style.RawValue())}, {(kept.IsAutomaticLength ? "automatic length" : kept.Beats + " beats")}, shifts {kept.OutShift}/{kept.InShift}, places {PlacesOf(kept)}, tempo {(kept.TempoMatch ? "on the beat" : kept.TempoRate is { } rate ? FormattableString.Invariant($"×{rate:F4}") : "automatic")}{mix}");
                 changed?.Invoke();
                 editor.FinishLater(kept, a, b);
             }
@@ -203,141 +171,6 @@ public sealed partial class TransitionEditor
     /// <summary>For the log.</summary>
     private static string PlacesOf(TransitionChoice choice) =>
         choice.HasPlace ? $"{choice.OutAt?.ToString(CultureInfo.InvariantCulture) ?? "-"}/{choice.InAt?.ToString(CultureInfo.InvariantCulture) ?? "-"} ms" : "none";
-
-    // MARK: Layout
-
-    /// <summary>As wide and high as the window allows: its edge, the dialog's own padding and the scroll bar taken off.</summary>
-    private void Fit()
-    {
-        _deckWidth = Math.Clamp(ShellPage.Current.ActualWidth - 100, 300, 820);
-        _root.Width = _deck.Width = _back.Width = _over.Width = _deckWidth;
-        _laneA.Width = _laneB.Width = _deckWidth + 2 * Pad;
-        _deckHeight = Math.Clamp(ShellPage.Current.ActualHeight - 560, 180, 300);
-        _deck.Height = _back.Height = _over.Height = _laneA.Height = _laneB.Height = _deckHeight;
-        _playhead.Height = _deckHeight - 8;
-        EndGlides();
-        _deck.Clip = new RectangleGeometry { Rect = new Rect(0, 0, _deckWidth, _deckHeight) };
-        // Where some ways' sentences take two lines all get them: Another Variant stays under the pointer.
-        _wayDetail.MinHeight = _deckWidth < 760 ? 38 : 0;
-    }
-
-    private void Shell_SizeChanged(object sender, SizeChangedEventArgs e)
-    {
-        var size = (_deckWidth, _deckHeight);
-        EndDrag();
-        Fit();
-        if (size == (_deckWidth, _deckHeight)) return;
-        DrawLanes();
-        DrawOverlay();
-        DrawStrips();
-        ShowPlaces();
-    }
-
-    private void Build()
-    {
-        Fit();
-        foreach (var (version, text) in new[] { (FlowVersion.Classic, "Classic"), (FlowVersion.Experimental, "Experimental") })
-        {
-            var item = new SelectorBarItem { Text = text, Tag = version };
-            AutomationProperties.SetAutomationId(item, "TransitionFlow-" + version);
-            _versions.Items.Add(item);
-            if (version == Version) _versions.SelectedItem = item;
-        }
-        AutomationProperties.SetName(_versions, T("Flow Version"));
-        _versions.SelectionChanged += (_, _) =>
-        {
-            if (_versions.SelectedItem?.Tag is FlowVersion picked) Switch(picked);
-        };
-        _root.Children.Add(_versions);
-        // Above the deck: in a small window it and Another Variant can be seen together.
-        _root.Children.Add(BuildWay());
-        // The first song, with the preview button on the right.
-        var top = new Grid { ColumnSpacing = 10 };
-        top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        _headerA.VerticalAlignment = VerticalAlignment.Center;
-        top.Children.Add(_headerA);
-        _previewButton.Click += (_, _) =>
-        {
-            if (_preview is null) _ = StartPreviewAsync(asked: true);
-            else StopPreview();
-        };
-        AutomationProperties.SetAutomationId(_previewButton, "TransitionPreview");
-        SetPreviewButton(false);
-        Grid.SetColumn(_previewButton, 1);
-        top.Children.Add(_previewButton);
-        _root.Children.Add(top);
-
-        // The deck: dark like the iPhone's, whatever the theme.
-        _laneA.RenderTransform = _slideA;
-        _laneB.RenderTransform = _slideB;
-        _deck.Children.Add(_back);
-        _deck.Children.Add(_laneA);
-        _deck.Children.Add(_laneB);
-        _deck.Children.Add(_over);
-        _deck.Children.Add(_front);
-        _deck.Children.Add(_status);
-        _deck.PointerPressed += Deck_PointerPressed;
-        _deck.PointerMoved += Deck_PointerMoved;
-        _deck.PointerReleased += Deck_PointerReleased;
-        _deck.PointerCaptureLost += (_, _) => EndDrag();
-        BuildPlaces();
-        AutomationProperties.SetName(_deck, T("Drag the upper song to move where the transition starts in it, the lower one to move where the next song comes in."));
-        var frame = new Border
-        {
-            // Each whole song on its side of the deck.
-            Child = new StackPanel { Children = { _overviewA, _deck, _overviewB } },
-            CornerRadius = new CornerRadius(10),
-            Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 20, 20, 22)),
-            RequestedTheme = ElementTheme.Dark,
-        };
-        AutomationProperties.SetAutomationId(frame, "TransitionDeck");
-        _root.Children.Add(frame);
-        _root.Children.Add(_headerB);
-        _root.Children.Add(_hint);
-        _root.Children.Add(_previewNote);
-        _root.Children.Add(_lengthRow);
-        _root.Children.Add(_stepRow);
-        _root.Children.Add(BuildAgain());
-
-        _root.Children.Add(_classicPart);
-        _root.Children.Add(_experimentalPart);
-        BuildExperimental();
-        _classicPart.Children.Add(Section(T("Presets")));
-        _classicPart.Children.Add(_presets);
-        _classicPart.Children.Add(_detail);
-
-        foreach (var page in Enum.GetValues<TransitionPage>())
-        {
-            var item = new SelectorBarItem { Text = PageTitle(page), Tag = page };
-            AutomationProperties.SetAutomationId(item, "TransitionPage-" + page);
-            _tabs.Items.Add(item);
-        }
-        _tabs.SelectedItem = _tabs.Items[0];
-        _tabs.SelectionChanged += (_, _) =>
-        {
-            if (_tabs.SelectedItem?.Tag is TransitionPage p && p != _page)
-            {
-                _page = p;
-                if (_editing is not null && _editing != p) _editing = null;
-                Refresh();
-            }
-        };
-        _classicPart.Children.Add(_tabs);
-        _classicPart.Children.Add(_pagePanel);
-        Refresh();
-    }
-
-    private static TextBlock Section(string text) => new() { Text = text, Style = Ui.Style("BodyStrongTextBlockStyle"), Margin = new Thickness(0, 6, 0, -2) };
-
-    private static string PageTitle(TransitionPage page) => page switch
-    {
-        TransitionPage.Volume => T("Volume"),
-        TransitionPage.EQ => T("EQ"),
-        TransitionPage.Filter => T("Filter"),
-        TransitionPage.Effect => T("Effect"),
-        _ => T("Timing"),
-    };
 
     private static Windows.UI.Color Rgb(double r, double g, double b, double a = 1) =>
         Windows.UI.Color.FromArgb((byte)Math.Round(a * 255), (byte)Math.Round(r * 255), (byte)Math.Round(g * 255), (byte)Math.Round(b * 255));
@@ -458,7 +291,7 @@ public sealed partial class TransitionEditor
     /// <summary>How long a plan is to listen to (s).</summary>
     private double Heard(FlowPlan plan) => plan.Length / RateA;
 
-    /// <summary>The parts as the pages show them: picked, else what the plan (the style) does.</summary>
+    /// <summary>The parts as the tab Sound shows them: picked, else what the plan (the style) does.</summary>
     private TransitionMix Mix => _choice.Mix ?? _plan?.Parts ?? TransitionMix.Of(_choice.Style);
 
     /// <summary>A part changed: the transition is kept part by part from now on (Custom).</summary>
@@ -467,282 +300,6 @@ public sealed partial class TransitionEditor
         _editing = null;
         var style = _choice.Style == TransitionStyle.Auto ? TransitionStyle.Blend : _choice.Style;
         Change(_choice.Styled(_plan, style, change(Mix)));
-    }
-
-    /// <summary>Customize: the page's curves become points to drag in the deck, starting from what the preset does.</summary>
-    private void Customize(TransitionPage part)
-    {
-        if (_plan is not { } plan) return;
-        var mix = _choice.Mix ?? plan.Parts;
-        Func<FlowLayers, (double A, double B)> level = part switch
-        {
-            TransitionPage.EQ => l => (FlowLayers.Level(l.EqA), FlowLayers.Level(l.EqB)),
-            TransitionPage.Filter => l => (FlowLayers.Level(l.FilterA), FlowLayers.Level(l.FilterB)),
-            _ => l => (l.VolumeA, l.VolumeB),
-        };
-        CurvePair Sampled() => new(
-            TransitionCurve.Sampled(x => level(plan.Layers(x * plan.Length)).A),
-            TransitionCurve.Sampled(x => level(plan.Layers(x * plan.Length)).B));
-        mix = part switch
-        {
-            TransitionPage.EQ => mix with { CustomEQ = mix.CustomEQ ?? Sampled() },
-            TransitionPage.Filter => mix with { CustomFilter = mix.CustomFilter ?? Sampled() },
-            _ => mix with { CustomVolume = mix.CustomVolume ?? Sampled() },
-        };
-        _editing = part;
-        var style = _choice.Style == TransitionStyle.Auto ? TransitionStyle.Blend : _choice.Style;
-        if (_choice.Mix != mix || _choice.Style != style) Change(_choice.Styled(_plan, style, mix));
-        else Refresh();
-    }
-
-    private static CurvePair? Curves(TransitionMix mix, TransitionPage part) => part switch
-    {
-        TransitionPage.Volume => mix.CustomVolume,
-        TransitionPage.EQ => mix.CustomEQ,
-        TransitionPage.Filter => mix.CustomFilter,
-        _ => null,
-    };
-
-    private static TransitionMix WithCurves(TransitionMix mix, TransitionPage part, CurvePair pair) => part switch
-    {
-        TransitionPage.EQ => mix with { CustomEQ = pair },
-        TransitionPage.Filter => mix with { CustomFilter = pair },
-        _ => mix with { CustomVolume = pair },
-    };
-
-    // MARK: Refreshing
-
-    private void Refresh()
-    {
-        _headerA.Inlines.Clear();
-        _headerA.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = _a.DisplayTitle, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
-        if (Tempo(InfoA?.Tail ?? InfoA?.Intro) is { } ta) _headerA.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = "   " + ta, Foreground = Solid(Colors.Gray) });
-        _headerB.Inlines.Clear();
-        _headerB.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = _b.DisplayTitle, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
-        if (Tempo(InfoB?.Intro ?? InfoB?.Tail) is { } tb) _headerB.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = "   " + tb, Foreground = Solid(Colors.Gray) });
-        _previewButton.IsEnabled = _again.IsEnabled = _plan is not null;
-        _classicPart.Visibility = Experimental ? Visibility.Collapsed : Visibility.Visible;
-        _wayPart.Visibility = Experimental && (_plan is not null || !_measured) ? Visibility.Visible : Visibility.Collapsed;
-        _experimentalPart.Visibility = _another.Visibility = _variant.Visibility = Experimental ? Visibility.Visible : Visibility.Collapsed;
-        if (Experimental)
-        {
-            RefreshExperimental();
-        }
-        else
-        {
-            RefreshPresets();
-            RefreshPage();
-        }
-        DrawLanes();
-        DrawOverlay();
-        ShowPlaces();
-    }
-
-    private static string? Tempo(BeatGrid? grid) => grid is { IsTrusted: true } g ? FlowText.Bpm(g.Bpm) : grid is null ? null : T("No steady beat");
-
-    private void RefreshPresets()
-    {
-        _presets.Children.Clear();
-        if (_choice.Mix is not null)
-        {
-            var custom = new ToggleButton { IsChecked = true, IsHitTestVisible = false, Padding = new Thickness(14, 6, 14, 7), CornerRadius = new CornerRadius(10) };
-            custom.Content = Labeled("\uE9E9", T("Custom"));
-            _presets.Children.Add(custom);
-        }
-        foreach (var style in TransitionStyles.All)
-        {
-            var s = style;
-            var picked = _choice.Style == s && _choice.Mix is null;
-            var chip = new ToggleButton { IsChecked = picked, Padding = new Thickness(14, 6, 14, 7), CornerRadius = new CornerRadius(10), Content = FlowText.Title(s) };
-            AutomationProperties.SetAutomationId(chip, "TransitionStyle-" + s.RawValue());
-            chip.Click += (_, _) => PickPreset(s);
-            _presets.Children.Add(chip);
-        }
-        _detail.Text = _choice.Mix is not null ? T("Your own mix of volume, EQ, filter and effect.")
-            : _choice.Style == TransitionStyle.Auto && _plan is { Recipe: { } recipe } plan ? $"{FlowText.Detail(_choice.Style)}\n{F("Here: {0}", $"{Named(plan, recipe)}. {FlowText.Detail(recipe)}")}"
-            : FlowText.Detail(_choice.Style);
-    }
-
-    /// <summary>"Dive · 2 s", as the queue and the player announce it (a cut has no length).</summary>
-    private string Named(FlowPlan plan, FlowRecipe recipe) =>
-        Heard(plan) >= 0.5 && recipe != FlowRecipe.Cut ? $"{FlowText.Title(recipe)} · {FlowText.Seconds(Heard(plan))}" : FlowText.Title(recipe);
-
-    /// <summary>A preset: its style as it comes; the automatic one picks the length too (other styles keep it).</summary>
-    private void PickPreset(TransitionStyle style)
-    {
-        _editing = null;
-        var choice = _choice.Styled(_plan, style, null);
-        Change(style == TransitionStyle.Auto ? choice with { Beats = TransitionChoice.AutomaticBeats } : choice);
-        RefreshPresets();
-    }
-
-    private static StackPanel Labeled(string glyph, string text) => new()
-    {
-        Orientation = Orientation.Horizontal,
-        Spacing = 7,
-        Children = { new FontIcon { Glyph = glyph, FontSize = 13 }, new TextBlock { Text = text } },
-    };
-
-    /// <summary>The pages' title rows, with and without Customize: the page below keeps its place.</summary>
-    private const double TitleHeight = 34;
-
-    private void RefreshPage()
-    {
-        _pagePanel.Children.Clear();
-        if (_tabs.SelectedItem?.Tag is not TransitionPage shown || shown != _page)
-            _tabs.SelectedItem = _tabs.Items.First(i => (TransitionPage)i.Tag == _page);
-        if (_page == TransitionPage.Timing) { TimingPage(); return; }
-        var mix = Mix;
-        var locked = _choice.Style == TransitionStyle.Cut && _choice.Mix is null;
-        var custom = Curves(mix, _page) is not null;
-        var editing = _editing == _page;
-
-        // Title row: the page's color, its name, Customize / Done.
-        var row = new Grid { ColumnSpacing = 10, MinHeight = TitleHeight };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.Children.Add(new Ellipse { Width = 12, Height = 12, Fill = Solid(PageColor(_page)), VerticalAlignment = VerticalAlignment.Center });
-        var title = new TextBlock { Text = PageTitle(_page), Style = Ui.Style("SubtitleTextBlockStyle"), VerticalAlignment = VerticalAlignment.Center };
-        Grid.SetColumn(title, 1);
-        row.Children.Add(title);
-        if (_page != TransitionPage.Effect && !locked)
-        {
-            var button = new Button { Content = editing ? T("Done") : T("Customize") };
-            if (editing) button.Style = Ui.Style("AccentButtonStyle");
-            AutomationProperties.SetAutomationId(button, "TransitionCustomize");
-            button.Click += (_, _) =>
-            {
-                if (_editing == _page) { _editing = null; Refresh(); }
-                else Customize(_page);
-            };
-            Grid.SetColumn(button, 2);
-            row.Children.Add(button);
-        }
-        _pagePanel.Children.Add(row);
-
-        if (locked)
-        {
-            _pagePanel.Children.Add(new TextBlock { Text = T("A cut has no overlap to shape."), Opacity = 0.75, TextWrapping = TextWrapping.Wrap });
-            return;
-        }
-        if (editing)
-            _pagePanel.Children.Add(new TextBlock { Text = T("Drag the points in the box: the upper line is this song, the lower one the next. Click the box to add a point, click a point (or right-click it) to remove it."), Opacity = 0.75, TextWrapping = TextWrapping.Wrap });
-        if (_page != TransitionPage.Volume && _page != TransitionPage.Timing && !FlowHost.EffectsAvailable)
-            _pagePanel.Children.Add(new TextBlock { Text = T("Filters and echo aren't available on this PC: only the volume part plays."), Opacity = 0.75, TextWrapping = TextWrapping.Wrap });
-
-        // The ways to do this part, two columns.
-        var grid = new Grid { ColumnSpacing = 8, RowSpacing = 8 };
-        grid.ColumnDefinitions.Add(new ColumnDefinition());
-        grid.ColumnDefinitions.Add(new ColumnDefinition());
-        var options = new List<(string Title, bool Picked, Func<TransitionMix, TransitionMix> Apply, string Id)>();
-        if (custom) options.Add((T("Custom"), true, m => m, "custom"));
-        switch (_page)
-        {
-            case TransitionPage.Volume:
-                foreach (var v in Enum.GetValues<MixVolume>())
-                    options.Add((MixTitle(v), !custom && mix.Volume == v, m => m with { Volume = v, CustomVolume = null }, v.ToString()));
-                break;
-            case TransitionPage.EQ:
-                foreach (var v in Enum.GetValues<MixEQ>())
-                    options.Add((MixTitle(v), !custom && mix.EQ == v, m => m with { EQ = v, CustomEQ = null }, v.ToString()));
-                break;
-            case TransitionPage.Filter:
-                foreach (var v in Enum.GetValues<MixFilter>())
-                    options.Add((MixTitle(v), !custom && mix.Filter == v, m => m with { Filter = v, CustomFilter = null }, v.ToString()));
-                break;
-            case TransitionPage.Effect:
-                foreach (var v in Enum.GetValues<MixEffect>())
-                    options.Add((MixTitle(v), mix.Effect == v, m => m with { Effect = v }, v.ToString()));
-                break;
-        }
-        for (var i = 0; i < options.Count; i++)
-        {
-            var (text, picked, apply, id) = options[i];
-            if (i % 2 == 0) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var option = new ToggleButton
-            {
-                IsChecked = picked,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                HorizontalContentAlignment = HorizontalAlignment.Left,
-                Padding = new Thickness(12, 8, 12, 9),
-                Content = new TextBlock { Text = text, TextTrimming = TextTrimming.CharacterEllipsis },
-            };
-            AutomationProperties.SetAutomationId(option, $"TransitionMix-{_page}-{id}");
-            option.Click += (_, _) =>
-            {
-                if (id == "custom") { option.IsChecked = true; return; }
-                SetMix(apply);
-            };
-            Grid.SetRow(option, i / 2);
-            Grid.SetColumn(option, i % 2);
-            grid.Children.Add(option);
-        }
-        _pagePanel.Children.Add(grid);
-    }
-
-    private void TimingPage()
-    {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, MinHeight = TitleHeight };
-        row.Children.Add(new Ellipse { Width = 12, Height = 12, Fill = Appearance.ThemeBrush("TextFillColorPrimaryBrush"), VerticalAlignment = VerticalAlignment.Center });
-        row.Children.Add(new TextBlock { Text = T("Timing"), Style = Ui.Style("SubtitleTextBlockStyle"), VerticalAlignment = VerticalAlignment.Center });
-        _pagePanel.Children.Add(row);
-
-        // Tempo.
-        _pagePanel.Children.Add(Caption(T("Tempo")));
-        _pagePanel.Children.Add(new TextBlock { Text = TempoText(), TextWrapping = TextWrapping.Wrap });
-        _pagePanel.Children.Add(new TextBlock { Text = WhereText(), TextWrapping = TextWrapping.Wrap, Opacity = 0.75 });
-        _pagePanel.Children.Add(new TextBlock
-        {
-            Text = T("Drag a song sideways to move it, the right edge of the box to change how long they play together."),
-            Opacity = 0.75,
-            TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 6, 0, 0),
-        });
-    }
-
-    private static TextBlock Caption(string text) => new()
-    {
-        Text = text,
-        VerticalAlignment = VerticalAlignment.Center,
-        Style = Ui.Style("CaptionTextBlockStyle"),
-        Opacity = 0.75,
-    };
-
-    /// <summary>A plan's length as the timing page counts it: beats, or seconds when the songs just crossfade.</summary>
-    private string LengthText(FlowPlan plan) => NoBeat
-        ? F("{0} s", Heard(plan).ToString("0.0", CultureInfo.CurrentCulture))
-        : FlowText.Beats(plan.Beats);
-
-    private string TempoText()
-    {
-        if (InfoA is null || InfoB is null || Measuring) return T("Measuring the beat…");
-        if (NoBeat || _plan is null) return T("No steady beat: the songs crossfade.");
-        // Against the tempo the next song has of its own.
-        var rate = _plan.Rate / RateB;
-        if (Math.Abs(rate - 1) < 0.0005) return T("No tempo bend: the next song plays at its own tempo.");
-        var percent = (rate * 100).ToString("0.0", CultureInfo.CurrentCulture);
-        var bend = ((rate - 1) * 100).ToString("+0.0;−0.0", CultureInfo.CurrentCulture);
-        return F("Tempo bend: the next song plays at {0} % ({1} %) to match, then goes back to its own tempo.", percent, bend);
-    }
-
-    private string WhereText()
-    {
-        if (_plan is not { } p) return "";
-        var text = F("Starts at {0} in {1}; {2} comes in from {3}. Lasts {4} s.", Clock(p.OutStart), _a.DisplayTitle, _b.DisplayTitle, Clock(p.InStart),
-            Heard(p).ToString("0.0", CultureInfo.CurrentCulture));
-        // (The iPhone leaves the moves beside the places it writes down; they don't count there.)
-        if (!_choice.HasPlace && _choice is not { OutShift: 0, InShift: 0 })
-            text += " " + (NoBeat || Experimental && _plan.Style != TransitionStyle.Blend
-                ? F("Moved by {0} s and {1} s.", (_choice.OutShift * OutUnit / RateA).ToString("+0.0;−0.0", CultureInfo.CurrentCulture), (_choice.InShift * InUnit / RateB).ToString("+0.0;−0.0", CultureInfo.CurrentCulture))
-                : F("Moved by {0} and {1} beats.", new Counted(_choice.OutShift, _choice.OutShift.ToString("+0;−0", CultureInfo.CurrentCulture)), new Counted(_choice.InShift, _choice.InShift.ToString("+0;−0", CultureInfo.CurrentCulture))));
-        return text;
-    }
-
-    private static string Clock(double seconds)
-    {
-        var m = (int)(seconds / 60);
-        return $"{m}:{(seconds - m * 60).ToString("00.0", CultureInfo.CurrentCulture)}";
     }
 
     internal static string MixTitle(MixVolume v) => v switch
@@ -818,9 +375,6 @@ public sealed partial class TransitionEditor
     {
         _laneA.Children.Clear();
         _laneB.Children.Clear();
-        _status.Text = !_measured ? T("Measuring the beat…")
-            : _plan is null ? T("These two songs can't be measured right now (offline, or the service didn't give the audio).") : "";
-        _status.Visibility = _status.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         if (_plan is not { } plan || InfoA is null || InfoB is null) return;
         var scale = Scale;
         var box = Box;
@@ -932,7 +486,7 @@ public sealed partial class TransitionEditor
         lane.Children.Add(new Microsoft.UI.Xaml.Shapes.Path { Data = dim, Fill = Solid(color, 0.25), RenderTransform = new TranslateTransform { X = Pad } });
     }
 
-    /// <summary>The box, the page's curves over it, the points being customized and the length grip.</summary>
+    /// <summary>The box, the open part's curves over it, the points being customized and the length grip.</summary>
     private void DrawOverlay()
     {
         _back.Children.Clear();
@@ -943,25 +497,24 @@ public sealed partial class TransitionEditor
         Canvas.SetLeft(rect, box.Left);
         _back.Children.Add(rect);
 
-        if (!Experimental)
+        // The preset's volumes, the part that is open, or its points; where it is only about places, just the songs.
+        if (!Experimental && _tab != EditorTab.Position)
         {
             DrawCurves(plan, box);
             DrawHandles(box);
         }
 
-        // How long it is (with "Automatic" when Flow picked it), in the box's top corner by the length grip, where the
-        // ending song's curves have mostly come down.
-        if (plan.Style != TransitionStyle.Cut)
+        // How long it gets, by the edge that is being dragged.
+        if (_drag?.Kind == DragKind.Length)
         {
             var label = new TextBlock
             {
-                Text = _choice.IsAutomaticLength ? $"{T("Automatic")} · {LengthText(plan)}" : LengthText(plan),
+                Text = LengthText(plan),
                 Width = 240,
                 TextAlignment = TextAlignment.Right,
                 FontSize = 11,
                 Foreground = Solid(Colors.White, 0.65),
             };
-            AutomationProperties.SetAutomationId(label, "TransitionLengthLabel");
             Canvas.SetLeft(label, box.Right - 12 - 240);
             Canvas.SetTop(label, 6);
             _over.Children.Add(label);
@@ -985,7 +538,10 @@ public sealed partial class TransitionEditor
         return (top, bottom, (bottom - top) * 0.47);
     }
 
-    /// <summary>The page's curves over the box: the first song's from the top down, the next one's from the bottom up.
+    /// <summary>The part whose curves the deck shows: the volumes, unless the tab Sound is at another one.</summary>
+    private TransitionPage Drawn => _tab == EditorTab.Sound ? _page : TransitionPage.Volume;
+
+    /// <summary>A part's curves over the box: the first song's from the top down, the next one's from the bottom up.
     /// Volume (blue), EQ (yellow), filter (pink) or the echo (purple: the song itself solid, its echo dashed).</summary>
     private void DrawCurves(FlowPlan plan, Rect box)
     {
@@ -998,7 +554,7 @@ public sealed partial class TransitionEditor
             var p = (double)i / steps;
             var l = plan.Layers(p * plan.Length);
             var px = box.Left + p * box.Width;
-            var (va, vb) = _page switch
+            var (va, vb) = Drawn switch
             {
                 TransitionPage.EQ => ((double)FlowLayers.Level(l.EqA), (double)FlowLayers.Level(l.EqB)),
                 TransitionPage.Filter => (FlowLayers.Level(l.FilterA), FlowLayers.Level(l.FilterB)),
@@ -1006,12 +562,12 @@ public sealed partial class TransitionEditor
                 _ => (l.VolumeA * Math.Sqrt(l.EffectA.Dry), (double)l.VolumeB),
             };
             a.Add(new Point(px, top + (1 - va) * reach));
-            // On the effect page the second line is the first song's echo, drawn from the top as well.
-            b.Add(_page == TransitionPage.Effect ? new Point(px, top + (1 - vb) * reach) : new Point(px, bottom - vb * reach));
+            // For the effect the second line is the first song's echo, drawn from the top as well.
+            b.Add(Drawn == TransitionPage.Effect ? new Point(px, top + (1 - vb) * reach) : new Point(px, bottom - vb * reach));
         }
-        var color = Solid(PageColor(_page));
+        var color = Solid(PageColor(Drawn));
         _over.Children.Add(new Polyline { Points = a, Stroke = color, StrokeThickness = 2.5, StrokeLineJoin = PenLineJoin.Round, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round });
-        if (_page == TransitionPage.Effect)
+        if (Drawn == TransitionPage.Effect)
         {
             if (plan.Parts.Effect == MixEffect.None) return;
             _over.Children.Add(new Polyline { Points = b, Stroke = color, StrokeThickness = 2.5, StrokeDashArray = [2, 2.4] });
@@ -1373,7 +929,6 @@ public sealed partial class TransitionEditor
     {
         var label = playing ? T("Stop Preview") : T("Preview Transition");
         _previewButton.Content = new FontIcon { Glyph = playing ? "\uE71A" : "\uE768", FontSize = 14 };
-        _previewButton.Style = playing ? Ui.Style("AccentButtonStyle") : null;
         AutomationProperties.SetName(_previewButton, label);
         ToolTipService.SetToolTip(_previewButton, label);
     }
@@ -1391,8 +946,6 @@ public sealed partial class TransitionEditor
     private bool _previewDue;
     /// <summary>It couldn't play: a change doesn't try again (it would ask the services each time), the button does.</summary>
     private bool _previewFailed;
-    private readonly TextBlock _previewNote = new() { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
-
     /// <summary>After every change. In a group that plays in sync only one that plays already starts over: each would hold up
     /// everybody's music.</summary>
     private void RestartPreview()
@@ -1427,7 +980,7 @@ public sealed partial class TransitionEditor
         var plan = planned with { Rate = FlowTempo.Playable(planned.Rate) };
         _previewDue = false;
         if (asked) _previewFailed = false;
-        _previewNote.Visibility = Visibility.Collapsed;
+        ShowStatus();
         EndRun();
         _rest.PreviewStarts();
         var shown = Margin(plan);
@@ -1480,7 +1033,7 @@ public sealed partial class TransitionEditor
             a.Play();
             Log.Info(FormattableString.Invariant($"flow: preview {_a.Title} → {_b.Title} from {aFrom:F1} s, {shown:F1} s each side ({MediaPlaybackEngine.WayOf(plan)}, {plan.Beats} beats, ×{plan.Rate:F3})"));
             if (_songs is { } shownPair) Log.Info($"flow: preview planned {FlowPlanner.Trace(plan, shownPair.Edges.EndFor(_held ?? _choice), shownPair.A.Info, shownPair.B.Info, _choice)}");
-            _playhead.Visibility = _stripHead.Visibility = Visibility.Visible;
+            _playhead.Visibility = Visibility.Visible;
             var timer = DispatcherQueue.GetForCurrentThread().CreateTimer();
             timer.Interval = TimeSpan.FromMilliseconds(16);
             timer.Tick += (_, _) => PreviewStep(run, songs, runUp);
@@ -1499,8 +1052,7 @@ public sealed partial class TransitionEditor
             _opened = null;
             // The editor stays: the places can be saved all the same.
             _previewFailed = true;
-            _previewNote.Text = T("The preview couldn't play.");
-            _previewNote.Visibility = Visibility.Visible;
+            ShowStatus();
         }
     }
 
@@ -1595,12 +1147,7 @@ public sealed partial class TransitionEditor
             songs.B.Volume = songs.LevelB * fb.Gain;
         }
         if (t > plan.Length && sessionA.PlaybackState == MediaPlaybackState.Playing) songs.A.Pause();
-        if (_plan is not null)
-        {
-            var x = Math.Clamp(X(plan.OutStart + t), 0, _deckWidth) - 1.5;
-            Canvas.SetLeft(_playhead, x);
-            Canvas.SetLeft(_stripHead, x);
-        }
+        if (_plan is not null) Canvas.SetLeft(_playhead, Math.Clamp(X(plan.OutStart + t), 0, _deckWidth) - 1.5);
         if (t >= plan.Length + run.Shown || (t > plan.Length + 1 && run.BStarted && sessionB.PlaybackState != MediaPlaybackState.Playing))
             PreviewOver();
     }
@@ -1630,7 +1177,7 @@ public sealed partial class TransitionEditor
         run.Songs?.Pause();
         FlowHost.Control(SlotA).Clear();
         FlowHost.Control(SlotB).Clear();
-        _playhead.Visibility = _stripHead.Visibility = Visibility.Collapsed;
+        _playhead.Visibility = Visibility.Collapsed;
         SetPreviewButton(false);
         return true;
     }
@@ -1651,8 +1198,8 @@ public sealed partial class TransitionEditor
         }
     }
 
-    /// <summary>"&lt;style&gt;", "beats &lt;n&gt;|auto", "length &lt;more or less&gt;", "place a|b &lt;s&gt;", "step a|b &lt;step&gt; &lt;n&gt;", "settled", "drag length &lt;px&gt;", "move a|b &lt;steps&gt;", "drag a|b &lt;px&gt;", "page &lt;name&gt;",
-    /// "mix &lt;page&gt; &lt;option&gt;", "customize", "point &lt;song&gt; &lt;index&gt; &lt;level&gt;", "done", "preview",
+    /// <summary>"&lt;style&gt;", "beats &lt;n&gt;|auto", "length &lt;more or less&gt;", "tempo auto|match|own|up|down [&lt;n&gt; [fine]]|hold up|down &lt;n&gt;|type &lt;number&gt;|leave", "tab &lt;name&gt;", "menu [tempo|more|close]", "place a|b &lt;s&gt;", "step a|b &lt;step&gt; &lt;n&gt;", "settled", "drag length &lt;px&gt;", "move a|b &lt;steps&gt;", "drag a|b &lt;px&gt;", "page &lt;name&gt;",
+    /// "mix &lt;page&gt; &lt;option&gt;", "customize [reset]", "point &lt;song&gt; &lt;index&gt; &lt;level&gt;", "done", "preview",
     /// "stop", "save", "reset", "cancel", "snap &lt;file&gt;".</summary>
     internal async Task SelfTestAsync(string[] words)
     {
@@ -1671,13 +1218,48 @@ public sealed partial class TransitionEditor
                 if (which == "length") _edge.Pressed(Enum.Parse<Windows.System.VirtualKey>(key, true), false, false);
                 else (which == "a" ? _overviewA : _overviewB).Pressed(Enum.Parse<Windows.System.VirtualKey>(key, true), false, false);
                 break;
+            case ["focus", "none"]: _tabs.Buttons.ElementAt((int)_tab).Focus(FocusState.Pointer); break;
             case ["focus", var which]: (which == "length" ? _edge : which == "a" ? _overviewA : _overviewB).Focus(FocusState.Keyboard); break;
             case ["unmove"]: Change(_choice.Unpinned()); break;
-            case ["menu", "close"]: _lengths.Hide(); break;
+            // "tempo down 3 [fine]" presses that often, "tempo hold up 20" holds the button for so many repeats.
+            case ["tempo", "auto"]: Pace(TempoPick.Automatic); break;
+            case ["tempo", "match"]: Pace(TempoPick.OnBeat); break;
+            case ["tempo", "own"]: Pace(TempoPick.Own); break;
+            case ["tempo", "type", var typed]:
+                _tempoBox.Focus(FocusState.Keyboard);
+                await Task.Delay(100);
+                _tempoBox.Text = typed;
+                TakeTyped();
+                break;
+            case ["tempo", "leave"]: _slower.Focus(FocusState.Programmatic); break;
+            case ["tempo", "hold", var way, var n]:
+                for (var i = int.Parse(n, CultureInfo.InvariantCulture); i > 0; i--) StepTempo(way == "up", false);
+                _tempoRests = false;
+                break;
+            case ["tempo", var way, .. var how] when way is "up" or "down":
+                for (var i = how is [var n, ..] ? int.Parse(n, CultureInfo.InvariantCulture) : 1; i > 0; i--)
+                {
+                    StepTempo(way == "up", how is [_, "fine"]);
+                    _tempoRests = false;
+                }
+                break;
+            case ["menu", "close"]:
+                foreach (var menu in new FlyoutBase[] { _lengths, _tempos, _more.Flyout }) menu.Hide();
+                break;
             // (inside the window, for its picture)
-            case ["menu"]:
-                _lengths.ShouldConstrainToRootBounds = true;
-                _lengths.ShowAt(_length);
+            case ["menu", .. var which]:
+            {
+                var (menu, at) = which switch { ["tempo"] => (_tempos, _tempoMenu), ["more"] => (_more.Flyout, _more), _ => ((FlyoutBase)_lengths, (FrameworkElement)_length) };
+                menu.ShouldConstrainToRootBounds = true;
+                // (there it has nothing behind it but what lies under it)
+                if (menu is MenuFlyout { MenuFlyoutPresenterStyle: null } plain)
+                    plain.MenuFlyoutPresenterStyle = new Style(typeof(MenuFlyoutPresenter)) { BasedOn = Ui.Style("DefaultMenuFlyoutPresenterStyle"), Setters = { new Setter(Control.BackgroundProperty, _dialog.Background) } };
+                menu.ShowAt(at);
+                break;
+            }
+            case ["tab", var tab]:
+                Open(Enum.Parse<EditorTab>(tab, ignoreCase: true));
+                _tabs.Buttons.ElementAt((int)_tab).Focus(FocusState.Pointer);
                 break;
             // Until the beats around the places are known and the waveforms are there.
             case ["settled"]:
@@ -1709,7 +1291,7 @@ public sealed partial class TransitionEditor
                 break;
             case ["drop"]: EndDrag(); break;
             case ["page", var name]:
-                _page = Enum.Parse<TransitionPage>(name, ignoreCase: true);
+                (_tab, _page, _editing) = (EditorTab.Sound, Enum.Parse<TransitionPage>(name, ignoreCase: true), null);
                 Refresh();
                 break;
             case ["mix", var page, var option]:
@@ -1723,6 +1305,7 @@ public sealed partial class TransitionEditor
                 });
                 break;
             case ["customize"]: Customize(_page); break;
+            case ["customize", "reset"]: ResetCurves(); break;
             case ["point", var song, var index, var level] when _editing is { } part && _choice.Mix is { } mix && Curves(mix, part) is { } pair:
             {
                 var s = int.Parse(song, CultureInfo.InvariantCulture);
@@ -1743,17 +1326,15 @@ public sealed partial class TransitionEditor
             case ["remove", var song, var index]:
                 TapPoint(default, (int.Parse(song, CultureInfo.InvariantCulture), int.Parse(index, CultureInfo.InvariantCulture)));
                 break;
-            case ["done"]: _editing = null; Refresh(); break;
+            case ["done"]: EndCustomize(); break;
             case ["version", var name]: Switch(Enum.Parse<FlowVersion>(name, ignoreCase: true)); break;
             case ["variant"]: NextVariant(); break;
             case ["why"]: _why.IsExpanded = !_why.IsExpanded; break;
-            case ["timing"]: _timing.IsExpanded = !_timing.IsExpanded; break;
-            case ["bottom"]: (_dialog.Content as ScrollViewer)?.ChangeView(null, 10000, null, true); break;
-            case ["again"]:
+            case ["bottom"]: _scroll.ChangeView(null, 10000, null, true); break;
             case ["preview"]: await StartPreviewAsync(asked: true); break;
             case ["stop"]: StopPreview(); break;
-            case ["save"]: _forced = ContentDialogResult.Primary; _dialog.Hide(); break;
-            case ["reset"]: _forced = ContentDialogResult.Secondary; _dialog.Hide(); break;
+            case ["save"]: Close(ContentDialogResult.Primary); break;
+            case ["reset"]: Close(ContentDialogResult.Secondary); break;
             case ["cancel"]: _dialog.Hide(); break;
             case ["snap", var file]:
                 await Task.Delay(500); // visual states settle (a chip just checked)
@@ -1762,12 +1343,12 @@ public sealed partial class TransitionEditor
             case [var style] when TransitionStyles.Parse(style) is { } st: PickPreset(st); break;
             default: throw new ArgumentException("unknown flow-editor command " + string.Join(' ', words));
         }
-        Log.Info(FormattableString.Invariant($"selftest: editor {_choice.Style.RawValue()} {(_choice.IsAutomaticLength ? "auto" : _choice.Beats.ToString(CultureInfo.InvariantCulture))} beats, shifts {_choice.OutShift}/{_choice.InShift}, places {PlacesOf(_choice)}, mix {(_choice.Mix is { } m ? $"{m.Volume}/{m.EQ}/{m.Filter}/{m.Effect}" : "style")}, plan {(_plan is { } p ? $"{Version} {MediaPlaybackEngine.WayOf(p)} {p.Beats} beats out {p.OutStart:F2}-{p.OutEnd:F2} in {p.InStart:F2} ×{p.Rate:F3}{(Measuring ? ", measuring" : "")}" : "none")}, {(_preview is null ? _previewDue ? "preview due" : "no preview" : "preview")}"));
+        Log.Info(FormattableString.Invariant($"selftest: editor {_choice.Style.RawValue()} {(_choice.IsAutomaticLength ? "auto" : _choice.Beats.ToString(CultureInfo.InvariantCulture))} beats, shifts {_choice.OutShift}/{_choice.InShift}, places {PlacesOf(_choice)}, mix {(_choice.Mix is { } m ? $"{m.Volume}/{m.EQ}/{m.Filter}/{m.Effect}" : "style")}, plan {(_plan is { } p ? $"{Version} {MediaPlaybackEngine.WayOf(p)} {p.Beats} beats out {p.OutStart:F2}-{p.OutEnd:F2} in {p.InStart:F2} ×{p.Rate:F4}{(Measuring ? ", measuring" : "")}" : "none")}, tempo {_tempo?.Mode}{(_tempoRests ? " rests" : "")} [{TempoValue()}], head [{_bpmA.Text} | {_bpmB.Text}], field [{_tempoBox.Text}], {(_preview is null ? _previewDue ? "preview due" : "no preview" : "preview")}"));
     }
 #else
     internal Task SelfTestAsync(string[] words) => Task.CompletedTask;
 #endif
 }
 
-/// <summary>The pages under the deck.</summary>
-public enum TransitionPage { Volume, EQ, Filter, Effect, Timing }
+/// <summary>The parts of a transition's sound.</summary>
+public enum TransitionPage { Volume, EQ, Filter, Effect }

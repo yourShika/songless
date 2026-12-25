@@ -41,10 +41,17 @@ extension TransitionChoice {
         choice.beats = beats
         return choice
     }
+
+    /// The next song's tempo in the transition.
+    public func paced(_ shown: FlowPlan?, _ pick: TempoPick) -> TransitionChoice {
+        var choice = settled(shown)
+        (choice.tempoMatch, choice.tempoRate) = (pick.match, pick.rate)
+        return choice
+    }
 }
 
 /// What is picked in the editor for the two songs: for Flow Classic and for Flow Experimental, each its own, but the places are
-/// both's, and so is a length someone picked.
+/// both's, and so are a length and a tempo someone picked.
 public struct TransitionDraft: Equatable, Sendable {
     /// The Flow that is shown.
     public private(set) var version: FlowVersion
@@ -68,8 +75,8 @@ public struct TransitionDraft: Equatable, Sendable {
         set { if version == .classic { classic = newValue } else { gentle = newValue } }
     }
 
-    /// The songs aren't where Flow puts them (or how, there).
-    public var isMoved: Bool { current.hasPlace || current.recipe != nil || current.outShift != 0 || current.inShift != 0 }
+    /// The songs aren't where Flow puts them (or how, there), or the next one's tempo was picked.
+    public var isMoved: Bool { current.hasPlace || current.hasTempo || current.recipe != nil || current.outShift != 0 || current.inShift != 0 }
 
     public mutating func place(_ shown: FlowPlan, _ edges: FlowEdges, leaving: Bool, at place: Int, sure: Bool) {
         current = current.placed(shown, edges, leaving: leaving, at: place, sure: sure)
@@ -92,28 +99,35 @@ public struct TransitionDraft: Equatable, Sendable {
         current = current.lengthened(shown, beats == TransitionChoice.automaticBeats ? beats : max(1, min(TransitionChoice.mostBeats, beats)))
     }
 
+    /// The next song's tempo in the transition (`TempoRow`).
+    public mutating func tempo(_ pick: TempoPick, shown: FlowPlan?) {
+        current = current.paced(shown, pick)
+    }
+
     /// Flow Experimental's way.
     public mutating func blend(_ blend: FlowBlend?, shown: FlowPlan?) {
         gentle = gentle.settled(shown)
         gentle.blend = blend
     }
 
-    /// The other Flow with what was picked there, at the same places and as long, unless the length was Flow's.
+    /// The other Flow with what was picked there, at the same places and tempo and as long, unless the length was Flow's.
     public mutating func turn(to version: FlowVersion, shown: FlowPlan?) {
         guard version != self.version else { return }
         let here = current.settled(shown)
         self.version = version
-        // (Nothing was moved or given a length: each stays as it was.)
-        guard shown != nil, here.hasPlace || current.hasPlace || !here.isAutomaticLength else { return }
+        // (Nothing was moved or given a length or a tempo: each stays as it was.)
+        guard shown != nil, here.hasPlace || current.hasPlace || here.hasTempo || current.hasTempo || !here.isAutomaticLength else { return }
         var there = current.unpinned()
         there.recipe = here.hasPlace ? current.recipe : nil
         there.outAt = here.outAt
         there.inAt = here.inAt
+        (there.tempoMatch, there.tempoRate) = (here.tempoMatch, here.tempoRate)
         if !here.isAutomaticLength { there.beats = here.beats }
         current = there
     }
 
-    /// Back to where Flow puts the songs; length and style stay, and a way of Flow Experimental's.
+    /// Back to where Flow puts the songs, and to the tempo it gives the next one; length and style stay, and a way of Flow
+    /// Experimental's.
     public mutating func reset() {
         classic = classic.unpinned()
         gentle = gentle.unpinned()

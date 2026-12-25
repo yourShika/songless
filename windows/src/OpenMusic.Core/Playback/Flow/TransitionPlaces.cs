@@ -69,7 +69,7 @@ public static class TransitionPlaces
     /// <param name="passed">Its place was passed (<see cref="PlaceWatch"/>).</param>
     public static TransitionChoice Fitted(this TransitionChoice choice, FlowEdges edges, double? now = null, double need = 0, bool passed = false)
     {
-        if (!choice.HasPlace) return choice.WithoutPlaces();
+        if (!choice.HasPlace) return choice.Placeless;
         var (outAt, inAt) = (choice.OutAt / 1000.0, choice.InAt / 1000.0);
         if (inAt < edges.StartB - 0.05 - Hair || edges.EndB - inAt < NextBeforeEnd - Hair) inAt = null;
         if (outAt - edges.StartA < AfterStart - Hair || edges.EndA - outAt < BeforeEnd - Hair) outAt = null;
@@ -80,7 +80,7 @@ public static class TransitionPlaces
             OutAt = outAt is null ? null : choice.OutAt, InAt = inAt is null ? null : choice.InAt,
             OutShift = choice.OutAt is null ? choice.OutShift : 0, InShift = choice.InAt is null ? choice.InShift : 0,
         };
-        return !fitted.HasPlace ? fitted.WithoutPlaces() : fitted == choice ? choice : fitted;
+        return !fitted.HasPlace ? fitted.Placeless : fitted == choice ? choice : fitted;
     }
 
     // MARK: What is measured
@@ -108,7 +108,7 @@ public static class TransitionPlaces
     public static TransitionChoice Pinned(this TransitionChoice choice, FlowPlan shown) =>
         choice with { OutAt = choice.OutAt ?? Ms(shown.OutStart), InAt = choice.InAt ?? Ms(shown.InStart), OutShift = 0, InShift = 0 };
 
-    /// <summary>Back to where Flow puts the songs; length and style stay.</summary>
+    /// <summary>Back to where Flow puts the songs, and to the tempo it gives the next one; length and style stay.</summary>
     public static TransitionChoice Unpinned(this TransitionChoice choice) => choice.WithoutPlaces() with { OutShift = 0, InShift = 0 };
 
     /// <summary>The place <paramref name="count"/> steps later (negative: earlier). A step by beats keeps what the place is
@@ -165,8 +165,11 @@ public static class TransitionPlaces
 /// <param name="StartA">Where the ending song starts.</param>
 /// <param name="LastB">Until when the next song may take in the transition, null: not known.</param>
 /// <param name="Recipe">Flow Classic's way kept for them.</param>
-internal sealed record FlowPin(double? Out, double? In, double StartA, double? LastB, FlowRecipe? Recipe)
+/// <param name="Pace">What the next song runs at whatever way is taken (<see cref="FlowPace.Set"/>), null: as the way has it.</param>
+internal sealed record FlowPin(double? Out, double? In, double StartA, double? LastB, FlowRecipe? Recipe, double? Pace = null)
 {
+    public FlowPin At(FlowPace pace) => pace.Set == Pace ? this : this with { Pace = pace.Set };
+
     public static FlowPin? Of(TransitionChoice choice, FlowEdges? edges, double? lengthB, double rateA, double rateB)
     {
         if (!choice.HasPlace) return null;
@@ -177,13 +180,13 @@ internal sealed record FlowPin(double? Out, double? In, double StartA, double? L
     }
 
     /// <summary>The whole beats that fit from here before the ending song's end and the next one's: one at least.</summary>
-    /// <param name="rate">How fast the next song runs against this one.</param>
+    /// <param name="rate">How fast the next song runs against this one, unless its tempo is set (<see cref="Pace"/>).</param>
     /// <param name="inAt">Where it comes in when that isn't chosen.</param>
     public int Room(double aEnd, double period, double rate, double inAt)
     {
         static int Whole(double beats) => (int)Math.Floor(Math.Clamp(beats, 1, 10_000) + 0.001);
         var room = Out is { } start ? Whole((aEnd - start) / period) : 10_000;
-        return LastB is { } last ? Math.Min(room, Whole((last - (In ?? inAt)) / (period * rate))) : room;
+        return LastB is { } last ? Math.Min(room, Whole((last - (In ?? inAt)) / (period * (Pace ?? rate)))) : room;
     }
 
     /// <summary>The beat of a grid nearest to a time.</summary>

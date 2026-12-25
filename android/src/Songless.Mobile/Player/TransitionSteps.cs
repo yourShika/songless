@@ -10,11 +10,10 @@ namespace Songless.Mobile.PlayerViews;
 internal sealed class TransitionSteps : Panel
 {
     private readonly TransitionWork _work;
-    private readonly EditorLine _head, _tempoLine;
-    private readonly EditorRow _length;
-    private readonly Press _shorter, _longer;
+    private readonly EditorLine _head;
+    private readonly EditorRow _length, _tempo;
+    private readonly Press _shorter, _longer, _slower, _faster;
     private readonly Place _ending, _next;
-    private readonly TextBlock _tempo = Ui.Text("", Style.Subheadline, Brushes.White, FontWeight.Medium, lines: 2);
     private PlaceStep _step = PlaceStep.Beat;
 
     public TransitionSteps(TransitionWork work)
@@ -26,8 +25,9 @@ internal sealed class TransitionSteps : Panel
         (_shorter, _longer) = (EditorGrid.Step("minus", L.T("Shorter"), () => By(-1)), EditorGrid.Step("plus", L.T("Longer"), () => By(1)));
         _length = new EditorRow(L.T("Length"), _shorter, _longer, from => Menus.Show(from, Lengths(_work), dark: true)) { Longest = $"{L.T("Automatic")} · {L.F("%lld beats", 16)}" };
         (_ending, _next) = (new Place(this, true), new Place(this, false));
-        _tempoLine = new EditorLine(Ui.Text(L.T("Tempo"), Style.Subheadline, Brushes.White), _tempo);
-        Children.AddRange([_head, _length, _ending.Row, _next.Row, _tempoLine]);
+        (_slower, _faster) = (EditorGrid.Step("minus", $"{L.T("Tempo")}, {L.T("Slower")}", () => Tempo(false)), EditorGrid.Step("plus", $"{L.T("Tempo")}, {L.T("Faster")}", () => Tempo(true)));
+        _tempo = new EditorRow(L.T("Tempo"), _slower, _faster, from => Menus.Show(from, Tempos(_work), dark: true), new TempoRange(_work)) { Longest = $"{L.T("Automatic")} · {L.F("%@ BPM", "188")}" };
+        Children.AddRange([_head, _length, _ending.Row, _next.Row, _tempo]);
     }
 
     protected override Size MeasureOverride(Size available)
@@ -63,6 +63,12 @@ internal sealed class TransitionSteps : Panel
         return true;
     }
 
+    /// <summary>Held, it stops where the beats meet and at the song's own tempo: from there on with a new press.</summary>
+    private bool Tempo(bool up) => !_work.StepTempo(up);
+
+    public static IReadOnlyList<MenuLine> Tempos(TransitionWork work) =>
+        [.. work.TempoChoices.Select(line => new MenuLine(line.Title, null, () => work.Take(line.Pick), Checked: line.IsChecked, IsOff: line.IsOff))];
+
     /// <summary>The lengths of the menu. Any other one is a few steps from one of them.</summary>
     public static readonly int[] Options = [TransitionChoice.AutomaticBeats, 4, 8, 12, 16, 20, 24, 28, 32];
 
@@ -88,7 +94,10 @@ internal sealed class TransitionSteps : Panel
         _length.Opens!.IsEnabled = _work.Choice.Style != TransitionStyle.Cut;
         _shorter.IsEnabled = !cut && plan!.Beats > 1;
         _longer.IsEnabled = !cut && plan!.Beats < _work.Longest;
-        _tempo.Text = plan is null ? "" : _work.TempoLine();
+        var tempo = _work.Tempo;
+        _tempo.Value = tempo.Mode == TempoMode.Automatic ? $"{L.T("Automatic")} · {_work.TempoText}" : _work.TempoText;
+        _tempo.Opens!.Named($"{L.T("Tempo")}, {_work.TempoSpoken}");
+        (_tempo.Opens!.IsEnabled, _slower.IsEnabled, _faster.IsEnabled) = (tempo.CanChange, tempo.CanLower, tempo.CanRaise);
         Places();
     }
 
@@ -97,6 +106,13 @@ internal sealed class TransitionSteps : Panel
     {
         _ending.Write();
         _next.Write();
+    }
+
+    private sealed class TempoRange(TransitionWork work) : IStepRange
+    {
+        public bool CanChange => work.Tempo.CanChange;
+        public (double Least, double Most) Ends => work.TempoEnds;
+        public double Value { get => work.Tempo.Value; set => work.SetTempo(value); }
     }
 
     /// <summary>One song: where the transition is in it, and one step earlier or later.</summary>

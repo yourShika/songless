@@ -18,6 +18,22 @@ public enum TempoPatience {
         return left - wait >= needs ? wait : nil
     }
 
+    /// Further from its own tempo than Flow bends a song unasked (`TransitionChoice.tempoMatch`, `tempoRate`): that isn't kept for
+    /// minutes. When the way back fails the song takes its own at once, with a step that may be heard.
+    public static func isFar(_ bent: Double, own: Double) -> Bool { own > 0 && abs(bent / own - 1) > FlowPlanner.maxBend + 0.005 }
+
+    /// How far ahead the second player is started, try by try (s), and how long it may take to open before: a song that is far from
+    /// its own tempo doesn't wait long.
+    public static func leads(far: Bool) -> [TimeInterval] { far ? [1.5, 2.5] : [1.5, 3, 4.5, 6] }
+    public static func opening(far: Bool) -> TimeInterval { far ? 3 : 8 }
+
+    /// How far beside the first player the second one starts (s of the song), so that the two are at the same place in the middle
+    /// of the time the sound moves over: at two tempos they part again. As near as Flow bends unasked that is a few ms, and they
+    /// start at the same place.
+    public static func beside(_ bent: Double, own: Double) -> TimeInterval { isFar(bent, own: own) ? (bent - own) * middle : 0 }
+    /// From the start of the second player to there: it is looked at first, then the sound takes 80 ms (s by the clock).
+    static let middle: TimeInterval = 0.07
+
     /// Two starts that were off by the same (s): the player takes that long, it wasn't chance.
     static let alike: TimeInterval = 0.006
     /// More than this isn't how long a player takes to start (s).

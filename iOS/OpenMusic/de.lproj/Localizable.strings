@@ -775,7 +775,7 @@
 "The last beat echoes away while the next song starts on the bar." = "Der letzte Beat hallt als Echo aus, während der nächste Song auf dem Takt beginnt.";
 "Straight into the next song, on the beat." = "Direkt in den nächsten Song, auf den Beat.";
 "A plain crossfade, without matching beats." = "Ein einfaches Überblenden, ohne Beats anzugleichen.";
-"Here: %@" = "Hier: %@";
+
 "The next song builds up underneath, and its drop takes over." = "Der nächste Song baut sich darunter auf, und sein Drop übernimmt.";
 "A short mix on one beat, then the next song has the bass." = "Ein kurzer Mix auf gleichem Beat, dann hat der nächste Song den Bass.";
 "Highs, middle and bass pass to the next song one after another." = "Höhen, Mitten und Bass gehen nacheinander an den nächsten Song.";
@@ -2291,3 +2291,6 @@
 "SoundCloud works without an account: search, playlists, artists and playback. Sign in to see your likes, playlists and the songs and artists you follow, and to like songs." = "SoundCloud funktioniert ohne Konto: Suche, Playlists, Künstler und Wiedergabe. Melde dich an, um deine Likes, Playlists und die Künstler, denen du folgst, zu sehen und Songs zu liken.";
 "Your Transition" = "Eigener Übergang";
 "Your Transition at %@" = "Eigener Übergang bei %@";
+"Match the Beat" = "An Beat angleichen";
+"Own Tempo" = "Eigenes Tempo";
+"Drag points. Tap to add or remove." = "Punkte ziehen. Tippen fügt hinzu oder entfernt.";

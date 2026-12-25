@@ -775,7 +775,7 @@
 "The last beat echoes away while the next song starts on the bar." = "The last beat echoes away while the next song starts on the bar.";
 "Straight into the next song, on the beat." = "Straight into the next song, on the beat.";
 "A plain crossfade, without matching beats." = "A plain crossfade, without matching beats.";
-"Here: %@" = "Here: %@";
+
 "The next song builds up underneath, and its drop takes over." = "The next song builds up underneath, and its drop takes over.";
 "A short mix on one beat, then the next song has the bass." = "A short mix on one beat, then the next song has the bass.";
 "Highs, middle and bass pass to the next song one after another." = "Highs, middle and bass pass to the next song one after another.";
@@ -2291,3 +2291,6 @@
 "SoundCloud works without an account: search, playlists, artists and playback. Sign in to see your likes, playlists and the songs and artists you follow, and to like songs." = "SoundCloud works without an account: search, playlists, artists and playback. Sign in to see your likes, playlists and the songs and artists you follow, and to like songs.";
 "Your Transition" = "Your Transition";
 "Your Transition at %@" = "Your Transition at %@";
+"Match the Beat" = "Match the Beat";
+"Own Tempo" = "Own Tempo";
+"Drag points. Tap to add or remove." = "Drag points. Tap to add or remove.";

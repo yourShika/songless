@@ -273,8 +273,7 @@ enum FlowComposer {
         private let songB: FlowChooser.Side?
         private let last: Int, firstB: Int, harmony: Int, bent: Int
         private let earliest: Int?
-        private let rate: Double?
-        private let beatsOfB: Double
+        private let pace: FlowPace
         /// The one's end and the other's start are calm. Whether they are where the songs meet: `isCalm`.
         private let calm: Bool
         private let pin: FlowPin?
@@ -285,7 +284,7 @@ enum FlowComposer {
         private var kept: FlowBlend?
 
         init(a: FlowInfo, b: FlowInfo, aEnd: TimeInterval, choice: TransitionChoice, effects: Bool, earliest: TimeInterval?, taste: FlowTaste, pin: FlowPin?) {
-            (self.a, self.b, self.aEnd, self.choice, self.effects, self.taste, self.pin) = (a, b, aEnd, choice, effects, taste, pin)
+            (self.a, self.b, self.aEnd, self.choice, self.effects, self.taste) = (a, b, aEnd, choice, effects, taste)
             kept = choice.blend
             enters = pin?.into != nil
             let knownA = Self.isMeasured(a, aEnd, pin), gridA = Self.count(a, aEnd, pin)
@@ -302,22 +301,14 @@ enum FlowComposer {
             let last = gridA.beat(atOrBefore: aEnd - 0.05)
             barsA = knownA && gridA.isTrusted
             harmony = taste.harmony ? FlowChooser.harmony(knownA ? gridA.chroma : nil, heardB?.chroma) : 0
-            var rate: Double?, beatsOfB = 1.0
-            if barsA, let gridB {
-                var best = Double.nan
-                for m in [0.5, 1, 2] {
-                    let r = gridA.bpm / (gridB.bpm * m)
-                    if best.isNaN || abs(log(r)) < abs(log(best)) { (best, beatsOfB) = (r, 1 / m) }
-                }
-                if abs(best - 1) <= FlowPlanner.maxBend { rate = best }
-            }
-            bent = rate.map { Int((abs($0 - 1) * 1000).rounded()) } ?? 0
+            let pace = FlowPace.of(choice, barsA ? gridA : nil, gridB)
+            bent = pace.match.map { Int((abs($0 - 1) * 1000).rounded()) } ?? 0
             calm = knownA && songB.map {
                 Self.drumsA(songA, leave, last) < FlowComposer.calmDrums && Self.drums($0, firstB, firstB + 32) < FlowComposer.calmDrums
             } ?? false
             self.earliest = earliest.map { gridA.beat(atOrAfter: $0) }
             (self.knownA, self.gridA, self.gridB, self.heardB, self.firstB, self.songA, self.songB, self.last) = (knownA, gridA, gridB, heardB, firstB, songA, songB, last)
-            (self.rate, self.beatsOfB) = (rate, beatsOfB)
+            (self.pace, self.pin) = (pace, pin?.at(pace))
         }
 
         private static func isMeasured(_ a: FlowInfo, _ aEnd: TimeInterval, _ pin: FlowPin?) -> Bool {
@@ -340,13 +331,13 @@ enum FlowComposer {
         }
 
         /// The next song's beats for one of this one's.
-        private func pace(_ matched: Bool) -> Double { matched ? beatsOfB : heardB.map { gridA.period / $0.period } ?? 1 }
+        private func beatsOfB(_ matched: Bool) -> Double { matched ? pace.beatsOfB : heardB.map { gridA.period / $0.period } ?? 1 }
 
         /// Neither song has a beat to speak of while both play. A quiet ending alone doesn't make a song calm: a long
         /// transition begins before it, over its drums.
         private func isCalm(_ start: Int, _ n: Int, _ into: Int, _ matched: Bool) -> Bool {
             guard calm, let songB else { return false }
-            let endB = into + Int((Double(n) * pace(matched)).rounded(.down))
+            let endB = into + Int((Double(n) * beatsOfB(matched)).rounded(.down))
             return Self.drums(songA, start, start + n) < FlowComposer.calmDrums && Self.drums(songB, into, endB) < FlowComposer.calmDrums
         }
 
@@ -416,7 +407,8 @@ enum FlowComposer {
 
         private func weigh(_ blend: FlowBlend, strict: Bool, _ best: inout [FlowBlend: Candidate], asked: Bool = false, shorter: Bool = false) {
             let (least, most, bend) = FlowComposer.range(blend)
-            let matched = rate != nil && songB != nil && bent <= bend
+            // On one beat because the listener wants it, any way is, as with two songs of one tempo.
+            let matched = pace.match != nil && songB != nil && (pace.isAsked || bent <= bend)
             if !asked {
                 switch blend {
                 case .harmonic: if !(matched && harmony > 0) { return }
@@ -442,7 +434,7 @@ enum FlowComposer {
                 }
             }
             let entries = entries()
-            let pace = pace(matched)
+            let beatsOfB = beatsOfB(matched)
             for n in counts(matched, all: shorter) {
                 let seconds = Double(n) * gridA.period
                 if choice.isAutomaticLength, !shorter, seconds < least || seconds > most || seconds < wantLeast || seconds > wantMost { continue }
@@ -460,14 +452,14 @@ enum FlowComposer {
                     guard let pivot = turns else { continue }
                     for (entry, early) in entries {
                         // An entry that is meant to arrive as this song leaves.
-                        var into = early ? entry - Int(Double(n) * pace) : entry
+                        var into = early ? entry - Int(Double(n) * beatsOfB) : entry
                         if early, let gridB { into = gridB.barStart(atOrAfter: into) }
                         if into < firstB { continue }
                         // Coming in later, the next song would run out in the transition.
                         if into > firstB, let runsOut = pin?.lastB, let heardB,
-                           heardB.time(ofBeat: into) + seconds * (matched ? rate ?? 1 : 1) > runsOut { continue }
+                           heardB.time(ofBeat: into) + seconds * (pin?.pace ?? (matched ? pace.match ?? 1 : 1)) > runsOut { continue }
                         if !asked, blend == .ambient || (blend == .layered && !matched), !isCalm(start, n, into, matched) { continue }
-                        func inB(_ i: Double) -> Int { into + Int((i * pace).rounded(.down)) }
+                        func inB(_ i: Double) -> Int { into + Int((i * beatsOfB).rounded(.down)) }
                         let end = inB(Double(n))
                         let levelA = Self.db(Self.power(toneA, start - 8, start)), levelB = Self.db(Self.power(toneB, end, end + 8))
                         let apart = levelA - levelB
@@ -480,7 +472,7 @@ enum FlowComposer {
                             shape = Shape(FlowComposer.make(blend, beats: n, seconds: seconds, pivot: Double(pivot) / Double(n), apart: Double(step), taste: taste, effects: effects), n)
                             shapes[pivot * 100 + step] = shape
                         }
-                        let (points, ease) = points(blend, start, n, into, matched, shape, pace: pace, levelA, levelB)
+                        let (points, ease) = points(blend, start, n, into, matched, shape, pace: beatsOfB, levelA, levelB)
                         // The later one when two are as good: more of the song.
                         if let was = best[blend], points.total <= was.points.total { continue }
                         var score = shape.score
@@ -493,7 +485,7 @@ enum FlowComposer {
 
         /// The lengths to weigh: with a place, only what fits there.
         private func counts(_ matched: Bool, all: Bool) -> [Int] {
-            let room = pin?.room(aEnd: aEnd, period: gridA.period, rate: matched ? rate ?? 1 : 1, inAt: heardB?.time(ofBeat: firstB) ?? b.lead) ?? .max
+            let room = pin?.room(aEnd: aEnd, period: gridA.period, rate: matched ? pace.match ?? 1 : 1, inAt: heardB?.time(ofBeat: firstB) ?? b.lead) ?? .max
             if all { return [min(room, choice.isAutomaticLength ? FlowComposer.lengths.last ?? 0 : choice.beats)] }
             if choice.isAutomaticLength { return FlowComposer.lengths.filter { $0 <= room } }
             // At its end, one that isn't among the lengths of old takes what was measured.
@@ -553,7 +545,7 @@ enum FlowComposer {
             case .invisible: 5 + (alike ? 2 : 0) + (quietA || quietB ? 1 : 0)
             case .bridge: 6 + min(4, Int(apart - 4))
             case .rhythm: 9 + (harmony < 0 ? 1 : 0)
-            case .separation: 4 + (harmony < 0 ? 2 : 0) + (bassA && bassB && rate == nil ? 3 : 0)
+            case .separation: 4 + (harmony < 0 ? 2 : 0) + (bassA && bassB && self.pace.match == nil ? 3 : 0)
             case .ambient: 10
             }
             p.way = way + FlowComposer.liking(taste.character, blend)
@@ -704,18 +696,18 @@ enum FlowComposer {
             let outEnd = leave == nil ? gridA.time(ofBeat: start + c.beats) : outStart + Double(c.beats) * gridA.period
             // (what the parts of the editor show for a way that isn't made of them: an even fade)
             var plan = FlowPlan(style: c.matched ? .blend : .fade, outStart: outStart, outEnd: min(outEnd, aEnd),
-                                inStart: max(0, inStart), rate: c.matched ? rate ?? 1 : 1, beat: gridA.period, beats: c.beats, mix: TransitionMix(volume: .even))
+                                inStart: max(0, inStart), rate: c.matched ? pace.match ?? 1 : 1, beat: gridA.period, beats: c.beats, mix: TransitionMix(volume: .even))
             plan.score = c.score
             plan.why = explain(c)
             plan.reasons = reasons(c)
-            return plan
+            return plan.at(pace)
         }
 
         /// What the points were made of, for the log.
         private func explain(_ c: Candidate) -> String {
             func signed(_ x: Int) -> String { x > 0 ? "+\(x)" : "\(x)" }
             let p = c.points, tenths = Int((Double(c.beats) * gridA.period * 10).rounded())
-            let beat = c.matched ? " on beat x\(String(format: "%.3f", rate ?? 1))" : ""
+            let beat = c.matched ? " on beat x\(String(format: "%.3f", pace.match ?? 1))" : ""
             return "\(c.blend.rawValue) \(c.beats) (\(tenths / 10).\(tenths % 10) s)\(beat) at beat \(c.start), in at \(c.entry): "
                 + "way \(signed(p.way)), together \(signed(p.together)), voices \(signed(p.singing)), loudness \(signed(p.loudness)), "
                 + "length \(signed(p.length)), leaving \(signed(p.leaving)), entry \(signed(p.coming)), sure \(signed(p.trust)) = \(p.total)"
@@ -731,9 +723,9 @@ enum FlowComposer {
             if c.blend == .vocal { reasons.append(.voices) }
             if c.blend == .bridge { reasons.append(.levelsApart) }
             if c.matched {
-                reasons.append(.sameBeat)
+                if !pace.isFree { reasons.append(.sameBeat) }
             } else if barsA, gridB != nil, !calm {
-                if rate == nil { reasons.append(.temposApart) }
+                if pace.match == nil { reasons.append(.temposApart) }
             } else if knownA, songB != nil, !calm {
                 reasons.append(.noBeat)
             }

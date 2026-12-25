@@ -13,7 +13,8 @@ namespace OpenMusic.App.Services;
 /// moment soon to come (<see cref="JoinAsync"/>), and there the sound moves over within a few hundredths of a second. A song
 /// that came in at its own tempo but far behind its player's position (<see cref="FlowDelay"/>) goes over in the same way.
 /// When that can't be done (a stream that doesn't open, the end too near), the song keeps the tempo it came in at
-/// (<see cref="KeepTempo"/>): never the single step while it is heard.
+/// (<see cref="KeepTempo"/>): never the single step while it is heard. Only a song far from its own tempo, as the listener may
+/// have set it for the transition, takes that step then (<see cref="TempoPatience.IsFar"/>).
 /// </summary>
 public sealed partial class MediaPlaybackEngine
 {
@@ -35,6 +36,10 @@ public sealed partial class MediaPlaybackEngine
     /// <summary>The longest wait for it; started further apart, the second player starts again.</summary>
     private const double LongestMeet = 4;
     private const double TempoSwap = 0.08;
+    /// <summary>Far from its own tempo it moves over faster: the two part again by up to 0.4 s in a second.</summary>
+    private const double FarSwap = 0.05;
+    /// <summary>So much later (s) nothing more is tried for such a song.</summary>
+    private const double FarTries = 6;
     /// <summary>The second player's sound is held back by about as much at the end (s), and by this at most: what is held back
     /// is lost when the song is moved.</summary>
     private const double TempoHeld = 0.15, MostHeld = 0.5;
@@ -69,6 +74,8 @@ public sealed partial class MediaPlaybackEngine
         var slot = 1 - _active;
         var (old, fresh) = (Active, Other);
         var item = _item;
+        var isFar = TempoPatience.IsFar(old.PlaybackSession.PlaybackRate, RateOf(track));
+        var since = Stopwatch.StartNew();
         if (_streams[_active] is not { } playing || playing.TrackId != track.Id || _standby is not null
             || LeftToPlay() < 15)
         {
@@ -96,7 +103,7 @@ public sealed partial class MediaPlaybackEngine
             _loudness[slot] = _loudness[_active];
             _streams[slot] = playing;
             fresh.Volume = 0;
-            await OpenAsync(fresh, run.Item, token).WaitAsync(TimeSpan.FromSeconds(8), token);
+            await OpenAsync(fresh, run.Item, token).WaitAsync(TimeSpan.FromSeconds(isFar ? TempoPatience.FarOpening : 8), token);
             if (!Current()) return;
             FlowHost.Control(slot).Clear();
             ApplyTempo(slot, track);
@@ -105,6 +112,11 @@ public sealed partial class MediaPlaybackEngine
             var latency = holds ? _returnLatency : _startLatency;
             for (var attempt = 1; attempt <= 5; attempt++)
             {
+                if (attempt > 1 && isFar && since.Elapsed.TotalSeconds > FarTries)
+                {
+                    Fail("it took too long");
+                    return;
+                }
                 if (attempt > 1 && LeftToPlay() < TempoLeaves)
                 {
                     Fail("the next song needs the player");
@@ -116,7 +128,7 @@ public sealed partial class MediaPlaybackEngine
                 if (!Current()) return;
                 if (off.Met is { } met)
                 {
-                    await SwapAsync(run, slot, track, Current, token);
+                    await SwapAsync(run, slot, track, isFar ? FarSwap : TempoSwap, Current, token);
                     if (!ReferenceEquals(_tempoReturn, run)) return;
                     _tempoReturn = null;
                     TempoReturnResult = FormattableString.Invariant($"without a gap, {met * 1000:+0.0;-0.0} ms apart, try {attempt}");
@@ -154,7 +166,8 @@ public sealed partial class MediaPlaybackEngine
         }
     }
 
-    /// <summary>No second player took the song over. It keeps the tempo it came in at (<see cref="_keptBend"/>) until a
+    /// <summary>No second player took the song over. One far from its own tempo takes it here and now: a moment's gap is heard
+    /// less than a song that runs wrong. Any other keeps the tempo it came in at (<see cref="_keptBend"/>) until a
     /// pause, a seek or the next song hides the change, and the way back is tried again while there is time for it: a step
     /// on the player that sounds would be silent.</summary>
     /// <param name="retry">How often it was tried again already.</param>
@@ -163,6 +176,22 @@ public sealed partial class MediaPlaybackEngine
         var slot = _active;
         var control = FlowHost.Control(slot);
         var bent = Active.PlaybackSession.PlaybackRate;
+        if (TempoPatience.IsFar(bent, RateOf(track)))
+        {
+            if (control.Delay > 0)
+            {
+                // (what is held back would be lost, and as much silence come instead, see CancelTempoReturn)
+                var here = Heard(slot);
+                control.Clear();
+                Active.PlaybackSession.Position = TimeSpan.FromSeconds(here);
+            }
+            ApplyTempo(slot, track);
+            WatchSoundAfterFlow(slot);
+            CheckPace(slot, track);
+            TempoReturnResult = FormattableString.Invariant($"at once, from ×{bent:F4} ({why})");
+            Log.Info($"flow: back to the song's own tempo {TempoReturnResult}");
+            return;
+        }
         WatchSoundAfterFlow(slot);
         CheckPace(slot, track);
         if (bent == RateOf(track))
@@ -264,6 +293,10 @@ public sealed partial class MediaPlaybackEngine
         var drift = own - bent;
         var control = FlowHost.Control(slot);
         var behind = FlowTempo.Behind(own);
+        // They are at one place in the middle of the move, and that far apart when it begins: at tempos far apart that counts.
+        var isFar = TempoPatience.IsFar(bent, own);
+        var swap = isFar ? FarSwap : TempoSwap;
+        var begins = isFar ? -drift * swap / 2 : 0;
         // It is measured for a moment, and what its effect does then is heard only when its player gets there.
         const double Look = 0.6, Settle = 0.2;
         const int Rounds = 3;
@@ -297,11 +330,11 @@ public sealed partial class MediaPlaybackEngine
             control.HoldBack(lead);
             var apart = await Task.Run(async () =>
             {
-                await Task.Delay(TimeSpan.FromSeconds(Math.Max(0, meet - TempoSwap / 2 - clock.Elapsed.TotalSeconds)), ct);
+                await Task.Delay(TimeSpan.FromSeconds(Math.Max(0, meet - swap / 2 - clock.Elapsed.TotalSeconds)), ct);
                 var at = fresh.PlaybackSession.Position.TotalSeconds;
-                return at - behind - control.DelayAt(at) - oldAt();
+                return at - behind - control.DelayAt(at) - oldAt() - begins;
             }, ct);
-            if (Math.Abs(apart) < 0.012 + Math.Abs(drift) * TempoSwap) return (apart, late, "");
+            if (Math.Abs(apart) < 0.012 + (isFar ? 0 : Math.Abs(drift) * swap)) return (apart, late, "");
             // One of them was held up meanwhile (a busy PC): measured again.
             if (round == Rounds) return (null, 0, FormattableString.Invariant($"{apart * 1000:+0;-0} ms apart where they should have met"));
         }
@@ -333,14 +366,14 @@ public sealed partial class MediaPlaybackEngine
 
     /// <summary>The sound moves from the player at the bent tempo to the one at the song's own, which is the current one
     /// from then on.</summary>
-    private async Task SwapAsync(TempoReturn run, int slot, Track track, Func<bool> current, CancellationToken ct)
+    private async Task SwapAsync(TempoReturn run, int slot, Track track, double seconds, Func<bool> current, CancellationToken ct)
     {
         var oldSlot = _active;
         var clock = Stopwatch.StartNew();
         run.Swapping = true;
-        while (clock.Elapsed.TotalSeconds < TempoSwap)
+        while (clock.Elapsed.TotalSeconds < seconds)
         {
-            var p = clock.Elapsed.TotalSeconds / TempoSwap;
+            var p = clock.Elapsed.TotalSeconds / seconds;
             // The same sound on both: between a straight line (exactly alike) and equal power (not alike at all).
             _players[slot].Volume = Level(slot, Math.Pow(p, 0.8));
             _players[oldSlot].Volume = Level(oldSlot, Math.Pow(1 - p, 0.8));

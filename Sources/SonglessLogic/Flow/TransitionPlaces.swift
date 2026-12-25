@@ -153,7 +153,7 @@ extension TransitionChoice {
         }
         if outAt != nil { fitted.outShift = 0 }
         if inAt != nil { fitted.inShift = 0 }
-        return fitted.hasPlace ? fitted : fitted.withoutPlaces()
+        return fitted.hasPlace ? fitted : fitted.placeless
     }
 
     // MARK: Moving them
@@ -199,7 +199,7 @@ extension TransitionChoice {
         return placed
     }
 
-    /// Back to where Flow puts the songs; length and style stay.
+    /// Back to where Flow puts the songs, and to the tempo it gives the next one; length and style stay.
     public func unpinned() -> TransitionChoice {
         var choice = withoutPlaces()
         choice.outShift = 0
@@ -237,6 +237,14 @@ struct FlowPin: Sendable, Equatable {
     var lastB: TimeInterval?
     /// Flow Classic's way kept for them.
     var recipe: FlowRecipe?
+    /// What the next song runs at whatever way is taken (`FlowPace.set`), nil: as the way has it.
+    var pace: Double?
+
+    func at(_ pace: FlowPace) -> FlowPin {
+        var pin = self
+        pin.pace = pace.set
+        return pin
+    }
 
     static func of(_ choice: TransitionChoice, _ edges: FlowEdges?, lengthB: TimeInterval?, rateA: Double, rateB: Double) -> FlowPin? {
         guard choice.hasPlace else { return nil }
@@ -252,11 +260,11 @@ struct FlowPin: Sendable, Equatable {
     }
 
     /// The whole beats that fit from here before the ending song's end and the next one's: one at least.
-    /// `rate`: how fast the next song runs against this one. `inAt`: where it comes in when that isn't chosen.
+    /// `rate`: how fast the next song runs against this one, unless its tempo is set (`pace`). `inAt`: where it comes in when that isn't chosen.
     func room(aEnd: TimeInterval, period: Double, rate: Double, inAt: TimeInterval) -> Int {
         func whole(_ beats: Double) -> Int { Int((max(1, min(10_000, beats)) + 0.001).rounded(.down)) }
         let room = out.map { whole((aEnd - $0) / period) } ?? 10_000
-        return lastB.map { min(room, whole(($0 - (into ?? inAt)) / (period * rate))) } ?? room
+        return lastB.map { min(room, whole(($0 - (into ?? inAt)) / (period * (pace ?? rate)))) } ?? room
     }
 
     /// The beat of a grid nearest to a time.

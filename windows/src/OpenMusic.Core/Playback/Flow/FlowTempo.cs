@@ -84,14 +84,14 @@ public static class FlowTempo
     /// fits stays: nothing moves where both beats lie elsewhere now, and only the song whose beat does where one of them does.
     /// Halfway between two beats it goes to the one that puts the bars together, else the next song a little later or this one a
     /// little sooner. Nor does anything move before both songs are measured as this version does, or where no beats run
-    /// together (a fade by time, two tempos).</summary>
+    /// together (a fade by time, two tempos, also when the listener set them so).</summary>
     private static FlowPlan OnBeatsOf(this FlowPlan plan, FlowInfo a, FlowInfo b, double aEnd, double? earliest, double rateA, FlowEdges? edges)
     {
         if (!a.IsCurrent || !b.IsCurrent || a.Tail is not { IsTrusted: true } nowA || b.Intro is not { IsTrusted: true } nowB) return plan;
         BeatGrid wasA = a.TailBefore ?? nowA, wasB = b.IntroBefore ?? nowB;
         if (!wasA.IsTrusted || !wasB.IsTrusted || !Near(nowA.Bpm, wasA.Bpm) || !Near(nowB.Bpm, wasB.Bpm)) return plan;
         var ratio = wasB.Bpm * plan.Rate / (wasA.Bpm * rateA);
-        var runs = Near(ratio, 1) || Near(ratio, 2) || Near(ratio, 0.5);
+        var runs = !plan.RunsFree && (Near(ratio, 1) || Near(ratio, 2) || Near(ratio, 0.5));
         // A cut and an echo go from beat to beat, whatever the tempos.
         var isSudden = plan.Style is TransitionStyle.Cut or TransitionStyle.Echo;
         if (!runs && !isSudden) return plan;
@@ -175,12 +175,25 @@ public static class FlowTempo
     /// <paramref name="rate"/>. At its own tempo not at all; bent, the sound goes through a time stretcher whose delay the
     /// place leaves out. Measured at what the players hand to Windows, against a player at ×1 (seven rates from ×0.93 to
     /// ×1.04): 48 to 50 ms above ×1, 36 to 40 below. Not allowed for, a song that comes in bent plays that much after the
-    /// other one's beat, while every place says it is on it.</summary>
-    public static double Behind(double rate) => !(Math.Abs(rate - 1) > 0.000005) ? 0 : (rate > 1 ? 0.049 : 0.038) * rate;
+    /// other one's beat, while every place says it is on it.
+    /// <para>Further from ×1 than Flow bends unasked (a tempo picked for the transition, or a song's own) it is measured by the
+    /// clicks of a song that comes in on another one's beat: 54 ms at ×0.714, 55 at ×0.8, 38 at ×1.2, 34 to 37 at ×1.4, each click
+    /// up to 6 ms beside that, as the stretcher cuts the sound.</para></summary>
+    public static double Behind(double rate) =>
+        !(Math.Abs(rate - 1) > 0.000005) ? 0
+        : TempoPatience.IsFar(rate, 1) ? 0.0245 + 0.0195 * rate
+        : (rate > 1 ? 0.049 : 0.038) * rate;
 
     /// <summary><see cref="FlowPlanner.FallbackFade"/> for songs that play at a tempo of their own.</summary>
-    public static FlowPlan? FallbackFade(double aEnd, double earliest, double inStart, double rateA, double rateB) =>
-        rateA == 1 && rateB == 1
-            ? FlowPlanner.FallbackFade(aEnd, earliest, inStart)
-            : FlowPlanner.FallbackFade(aEnd / rateA, earliest / rateA, inStart / rateB)?.SongTime(rateA, rateB);
+    /// <param name="choice">What is chosen for the two: the next song comes in at the tempo picked there. On the beat only where both
+    /// are known (<paramref name="a"/>, <paramref name="b"/>: what is measured of the songs, with the pieces around their
+    /// places).</param>
+    public static FlowPlan? FallbackFade(double aEnd, double earliest, double inStart, double rateA, double rateB,
+        TransitionChoice? choice = null, FlowInfo? a = null, FlowInfo? b = null)
+    {
+        var pace = choice is null ? default : FlowPace.Of(choice, a, b, rateA, rateB);
+        return rateA == 1 && rateB == 1
+            ? FlowPlanner.FallbackFade(aEnd, earliest, inStart)?.At(pace)
+            : FlowPlanner.FallbackFade(aEnd / rateA, earliest / rateA, inStart / rateB)?.At(pace).SongTime(rateA, rateB);
+    }
 }

@@ -382,8 +382,8 @@ internal sealed class TransitionEditor : Panel, IDarkSheet, IPages
         _wholes.IsVisible = _work.Plan is not null;
         _steps.Write();
         Tell();
-        Head(_headA, _work.A);
-        Head(_headB, _work.B);
+        Head(_headA, _work.A, _work.BpmOf(first: true));
+        Head(_headB, _work.B, _work.BpmOf(first: false));
         Tabs(_tab);
         Versions();
         About();
@@ -431,14 +431,11 @@ internal sealed class TransitionEditor : Panel, IDarkSheet, IPages
         if (_tell.Goal != (says ? 1 : 0)) _tell.Ease(says ? 1 : 0, 0.2, () => { if (_tell.Goal == 0) (_lost.IsVisible, _byTime.IsVisible) = (false, false); });
     }
 
-    private void Head(Panel into, Track track)
+    private static void Head(Panel into, Track track, string? tempo)
     {
-        var far = _work.TemposTooFar;
-        IBrush ink = far ? Look.Solid(Color.Parse("#FF9F0A")) : Dim;
-        var tempo = FlowLab.Bpm(track) is { } beats ? Ui.Row(4, far ? Ui.Icon("exclamationmark.circle.fill", 14, ink) : null, Ui.Text(L.F("%lld BPM", (int)Math.Round(beats)), Style.Footnote, ink, FontWeight.Medium)) : null;
         into.Children.Clear();
-        into.Children.Add(Ui.Row(10, new ArtworkView(track.Artwork) { CornerRadius = 5 }.Frame(28, 28),
-            Ui.Text(track.DisplayTitle, Style.Subheadline, Brushes.White, FontWeight.Medium).Grow(), tempo).Pad(EditorGrid.Edge, 5, EditorGrid.Edge, 5));
+        into.Children.Add(Ui.Row(10, new ArtworkView(track.Artwork) { CornerRadius = 5 }.Frame(28, 28), Ui.Text(track.DisplayTitle, Style.Subheadline, Brushes.White, FontWeight.Medium).Grow(),
+            tempo is null ? null : Ui.Text(tempo, Style.Footnote, Dim, FontWeight.Medium)).Pad(EditorGrid.Edge, 5, EditorGrid.Edge, 5));
     }
 
     private static Press Round(string icon, double size, string name, Action<Press> tapped)
@@ -646,7 +643,7 @@ internal sealed class TransitionEditor : Panel, IDarkSheet, IPages
             (HorizontalScrollBarVisibility, VerticalScrollBarVisibility) = (ScrollBarVisibility.Disabled, ScrollBarVisibility.Hidden);
             _back = EditorGrid.Small(L.T("Reset"), work.Restore);
             _all = Ui.Column(8, new Titled { Children = { new Fit { Child = _name }, _back, EditorGrid.Small(L.T("Done"), work.StopDrawing) } },
-                Ui.Text(L.T("Drag the points in the box: the upper line is this song, the lower one the next. Tap the box to add a point, tap a point to remove it."), Style.Footnote, Dim, lines: 12)).Pad(EditorGrid.Edge, EditorGrid.Row, EditorGrid.Edge, EditorGrid.Row);
+                Ui.Text(L.T("Drag points. Tap to add or remove."), Style.Footnote, Dim, lines: 4)).Pad(EditorGrid.Edge, EditorGrid.Row, EditorGrid.Edge, EditorGrid.Row);
             Content = _all;
         }
 

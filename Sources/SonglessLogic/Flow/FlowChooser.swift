@@ -125,7 +125,8 @@ enum FlowChooser {
     private static let earlierBars = 16
 
     /// - Parameters:
-    ///   - rate: how far B is bent to A's tempo; nil: too far apart (or no beat in B).
+    ///   - rate: how far B is bent to A's tempo; nil: too far apart (or no beat in B). What the listener set instead is in `pin`
+    ///     alone: it doesn't change the way.
     ///   - beatsOfB: beats of B that go by on one of A's when matched (half and double time).
     ///   - beats: a length someone picked; 0: any.
     ///   - effects: filters can be played (otherwise only ways that need none).
@@ -135,9 +136,11 @@ enum FlowChooser {
     ///   - pin: places chosen in the songs: the only beats weighed there, and how long the transition may be. The music lost by
     ///     them isn't held against a way; the listener wants it so.
     ///   - onlyKept: nothing but the way kept for them.
+    ///   - onBeat: B is on A's beat whatever way is taken: the listener wants it so.
     /// - Returns: nil when nothing fits (too little of A is left, or was measured).
     static func choose(a: FlowInfo, b: FlowInfo, gridA: BeatGrid, gridB: BeatGrid?, aEnd: TimeInterval, rate: Double?, beatsOfB: Double, beats: Int,
-                       effects: Bool, earliest: Int?, recent: [FlowRecipe]? = nil, pin: FlowPin? = nil, onlyKept: Bool = false) -> Choice? {
+                       effects: Bool, earliest: Int?, recent: [FlowRecipe]? = nil, pin: FlowPin? = nil, onlyKept: Bool = false,
+                       onBeat: Bool = false) -> Choice? {
         let leave = pin?.out.map { FlowPin.nearest(gridA, $0) }
         let enters = pin?.into != nil
         let kept = pin?.recipe
@@ -167,7 +170,7 @@ enum FlowChooser {
 
         func points(_ recipe: FlowRecipe, _ start: Int, _ n: Int, _ entry: Int, _ shape: Shape, _ opens: Bool) -> (points: Int, parts: Parts) {
             let end = start + n
-            let matched = recipe.isMatched
+            let matched = recipe.isMatched || onBeat && songB != nil && recipe != .cut
             // B's beat while A is at beat i of the transition (side by side when they aren't matched).
             let step: Double = matched ? beatsOfB : heardB.map { gridA.period / $0.period } ?? 1
             func inB(_ i: Int) -> Int { entry + Int(Double(i) * step) }
@@ -288,6 +291,8 @@ enum FlowChooser {
         for (recipe, lengths) in ways {
             if let kept, recipe != kept { continue }
             if recipe.isMatched, rate == nil || songB == nil { continue }
+            // The listener wants to hear the two on one beat: not a cut, unless that is the way kept.
+            if recipe == .cut, onBeat, kept == nil { continue }
             if recipe == .drop, drop == nil, kept == nil { continue }
             let needsEffects: Set<FlowRecipe> = [.wash, .lift, .dive, .trail, .sink]
             if !effects, needsEffects.contains(recipe) { continue }
@@ -331,7 +336,7 @@ enum FlowChooser {
                     for entry in entries {
                         // Coming in later, the next song would run out in the transition.
                         if let runsOut = pin?.lastB, entry > firstB, let heardB,
-                           heardB.time(ofBeat: entry) + Double(n) * gridA.period * (recipe.isMatched ? rate ?? 1 : 1) > runsOut { continue }
+                           heardB.time(ofBeat: entry) + Double(n) * gridA.period * (pin?.pace ?? (recipe.isMatched ? rate ?? 1 : 1)) > runsOut { continue }
                         let latest = leave ?? gridA.barStart(atOrBefore: last - max(n, 1))
                         for bar in 0...(leave == nil ? earlierBars : 0) {
                             let start = latest - bar * 4
@@ -359,7 +364,7 @@ enum FlowChooser {
         if best == nil, kept != nil, !onlyKept, var pin {
             pin.recipe = nil
             return choose(a: a, b: b, gridA: gridA, gridB: gridB, aEnd: aEnd, rate: rate, beatsOfB: beatsOfB, beats: beats, effects: effects,
-                          earliest: earliest, recent: recent, pin: pin)
+                          earliest: earliest, recent: recent, pin: pin, onBeat: onBeat)
         }
         return best
     }

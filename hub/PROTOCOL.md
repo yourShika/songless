@@ -463,6 +463,11 @@ LibraryRecord = { collection: string(1–32), id: string(1–256), updatedAt: un
   Classic's way kept for the places, as `blend` is Flow Experimental's: `{"style":"auto","beats":16,"exactBeats":14,
   "outAt":90100,"inAt":60397,"recipe":"wash","flow":"classic","fixedLength":true}` (`fixedLength`: automatic style with 16 in `beats` and
   nothing else an older app knows would read as the automatic length there). A value that can't be is left out and costs nothing else.
+  How fast the next song plays in the transition of a pair, against the tempo it plays at otherwise, may be picked too:
+  `tempoMatch: true` (it always meets the first song's beat, counted in halves or doubles where that is nearer) or
+  `tempoRate`, a number from 0.70 to 1.43 (1: its own tempo, not bent; kept to five decimals). Beside a `tempoMatch` the rate
+  doesn't count; with neither the app bends the song where the two are near enough. Only written when picked:
+  `{"style":"auto","beats":0,"tempoRate":1.2}`.
   A pair with shifts and no place (kept before there were places) is counted back from the length the service states for the
   first song in whole seconds, where that is at most 2 s off its real one: the iPhone's player went by it for YouTube's
   files, whose length it reads doubled. On the iPhone itself only for a song that plays from such a file, streamed or kept: HLS, and a
@@ -479,8 +484,8 @@ LibraryRecord = { collection: string(1–32), id: string(1–256), updatedAt: un
   before 2026-12-24 reads only the first ones and plays such a pair as it always did. What the iPhone writes down is where it
   played by this rule. Places already written down stay where they are, whatever beat is found.
   An app from before skips these fields and plays its own transition in the length `beats` says. Once it is updated it reads
-  the library from revision 0 one more time (its state for the hub has no `transitionPlaces` yet), since it took such
-  records without them. Installing an app from before again for a while makes it read once more too. The hub knows nothing
+  the library from revision 0 one more time (its state for the hub has no `transitionPlaces`, or no `transitionTempo`, yet),
+  since it took such records without them. Installing an app from before again for a while makes it read once more too. The hub knows nothing
   of this.
   `updatedAt` is when the transition last changed on the device that sends it. A transition set back to the default
   (no transition of its own) is a removal (`deleted: true`), so the other devices reset it too.
@@ -490,8 +495,8 @@ LibraryRecord = { collection: string(1–32), id: string(1–256), updatedAt: un
   - Taking a record follows the hub's rule: a later `updatedAt` replaces the transition there; on a tie a removal wins,
     and otherwise the hub's copy (the one it sends) is taken. A record taken from the hub isn't sent back, and a change
     made later on the device keeps a later time than any record it took (a clock that runs behind still wins).
-    One exception on a tie: a copy that is what an app from before has left of the transition here (no `outAt`, `inAt`,
-    `exactBeats` and `recipe`, all else equal; a library started again got it from there first) isn't taken. The one
+    One exception on a tie: a copy that is what an app from before has left of the transition here (no `tempoMatch`
+    and `tempoRate`, or neither those nor `outAt`, `inAt`, `exactBeats` and `recipe`, all else equal; a library started again got it from there first) isn't taken. The one
     here gets the time plus 1 ms and is sent.
   - Transitions saved before this existed get `updatedAt` 1000 (just after 1970): they go to the hub once but lose to
     any change made anywhere since. The apps' caps (2000 songs, 5000 pairs) push out the oldest only to make room for

@@ -1268,10 +1268,6 @@
     <value>EQ</value>
     <comment>EQ</comment>
   </data>
-  <data name="T_23ECEF42" xml:space="preserve">
-    <value>Moved by {0} and {1, plural, one {{1} beats} other {{1} beats}}.</value>
-    <comment>Moved by {0} and {1} beats.</comment>
-  </data>
   <data name="T_23F737F6" xml:space="preserve">
     <value>Plays the song from this line</value>
     <comment>Plays the song from this line</comment>
@@ -2044,6 +2040,10 @@
     <value>title without “{0}”</value>
     <comment>title without “{0}”</comment>
   </data>
+  <data name="T_3B1AE127" xml:space="preserve">
+    <value>Match the Beat</value>
+    <comment>Match the Beat</comment>
+  </data>
   <data name="T_3B776649" xml:space="preserve">
     <value>You're offline, and this song isn't downloaded.</value>
     <comment>You're offline, and this song isn't downloaded.</comment>
@@ -2091,6 +2091,10 @@
   <data name="T_3C2DFE59" xml:space="preserve">
     <value>Hidden</value>
     <comment>Hidden</comment>
+  </data>
+  <data name="T_3C5C666C" xml:space="preserve">
+    <value>Filter</value>
+    <comment>Filter the List</comment>
   </data>
   <data name="T_3C7AAC4D" xml:space="preserve">
     <value>Repeat All</value>
@@ -6504,6 +6508,10 @@
     <value>Connect Discord</value>
     <comment>Connect Discord</comment>
   </data>
+  <data name="T_C4EDC9A4" xml:space="preserve">
+    <value>Drag points. Tap to add or remove.</value>
+    <comment>Drag points. Tap to add or remove.</comment>
+  </data>
   <data name="T_C4FA4E07" xml:space="preserve">
     <value>Turn Off Canvas for All Songs</value>
     <comment>Turn Off Canvas for All Songs</comment>
@@ -6699,6 +6707,10 @@
   <data name="T_CAEC6DB7" xml:space="preserve">
     <value>Reduce Vocals</value>
     <comment>Reduce Vocals</comment>
+  </data>
+  <data name="T_CB0EEF50" xml:space="preserve">
+    <value>Own Tempo</value>
+    <comment>Own Tempo</comment>
   </data>
   <data name="T_CB1D68E1" xml:space="preserve">
     <value>This download holds another version of the song.</value>
@@ -7843,10 +7855,6 @@
   <data name="T_EC66E998" xml:space="preserve">
     <value>Open Spotify's Privacy Page</value>
     <comment>Open Spotify's Privacy Page</comment>
-  </data>
-  <data name="T_EC6C5AAD" xml:space="preserve">
-    <value>Here: {0}</value>
-    <comment>Here: {0}</comment>
   </data>
   <data name="T_EC7340B0" xml:space="preserve">
     <value>Character</value>

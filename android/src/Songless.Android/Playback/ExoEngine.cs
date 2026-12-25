@@ -874,6 +874,15 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine,
             if (at is { } place) SeekTo(place);
         }
 
+        /// <summary>Another tempo without the jump, in the pitch it has: the song sounds on without a gap, but where it is can't
+        /// be told any more until it is sent somewhere.</summary>
+        public void TurnTo(double rate)
+        {
+            (_pitch, _rate) = (_pitch == 1 ? 1 : (float)rate, (float)rate);
+            using var parameters = new PlaybackParameters(_rate, _pitch);
+            Player.PlaybackParameters = parameters;
+        }
+
         /// <summary>Waits until it could play from where it was sent.</summary>
         public async Task ReadyAsync(TimeSpan most)
         {
