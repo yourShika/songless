@@ -2324,7 +2324,8 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     /// its sound for a moment: eased back in 16 steps, one a beat, the song was choppy for that long. So it is opened
     /// once more on the free player, at its own tempo and silent, set to be at the same place at an exact moment of the
     /// device clock, and the sound moves over there within a few hundredths of a second. When that can't be done (the end too
-    /// near, a stream that isn't ready, a start that is off each time), it keeps the tempo it has (`keepTempo`).
+    /// near, a stream that isn't ready, a start that is off each time), it keeps the tempo it has (`keepTempo`), unless that is far
+    /// from its own.
     private func returnToOwnTempo(from bent: Double) {
         tempoFailed = 0
         tryOwnTempo(from: bent)
@@ -2337,7 +2338,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
 
     private func tryOwnTempo(from bent: Double) {
         let slot = active
-        let own = slot.tempo
+        let own = slot.tempo, isFar = TempoPatience.isFar(bent, own: own)
         guard wantsToPlay, !inTime, !isLoading, !isRecovering, let spare = standby, let item = slot.item, let track = slot.track,
               let stream = slot.stream, !Self.isExpired(stream), effectiveEnd(of: slot) != nil, leftToPlay > 20 else {
             return keepTempo("no time or no stream for a second player", tryAgain: false)
@@ -2364,14 +2365,14 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
                 return current()
             }
             var why = "the second player wasn't ready"
-            if await waitUntil(8, { spare.item?.status == .readyToPlay && spare.player.status == .readyToPlay }) {
+            if await waitUntil(TempoPatience.opening(far: isFar), { spare.item?.status == .readyToPlay && spare.player.status == .readyToPlay }) {
                 // With the taps the playing one has (the equalizer, Sound Check), so nothing changes in the sound.
                 await spare.vocalTask?.value
                 _ = await waitUntil(1.5) { (slot.fx == nil || spare.fx != nil) && (slot.tapGain == nil || spare.tapGain != nil) }
                 spare.fx?.set(.neutral)
                 // Where it starts has to be loaded first: each try leaves it more time.
                 var late: [TimeInterval] = []
-                for (attempt, lead) in [1.5, 3, 4.5, 6].enumerated() {
+                for (attempt, lead) in TempoPatience.leads(far: isFar).enumerated() {
                     guard current() else { break }
                     guard attempt == 0 || (self?.leftToPlay ?? 0) > 40 else {
                         why = "the next song needs the player"
@@ -2401,13 +2402,14 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     }
 
     /// Starts `spare` (at the song's own tempo) so that it is where `slot` is `lead` seconds from now, told to start by `sooner` before
-    /// that. How far apart they are once both play (s), how late it was (as if it hadn't been told sooner), and whether they
-    /// are together; nil: not ready in time.
+    /// that (a little beside it at tempos far apart: `TempoPatience.beside`). How far apart they are once both play (s), how late
+    /// it was (as if it hadn't been told sooner), and whether they are together; nil: not ready in time.
     private func meet(_ slot: Slot, _ spare: Slot, bent: Double, own: Double, lead: TimeInterval, sooner: TimeInterval,
                       current: @MainActor () -> Bool) async -> (apart: TimeInterval, late: TimeInterval, met: Bool)? {
         let place = slot.player.currentTime().seconds + lead * bent
         guard place.isFinite else { return nil }
-        await spare.player.seek(to: CMTime(seconds: place, preferredTimescale: 48_000), toleranceBefore: .zero, toleranceAfter: .zero)
+        let beside = TempoPatience.beside(bent, own: own)
+        await spare.player.seek(to: CMTime(seconds: max(0, place + beside), preferredTimescale: 48_000), toleranceBefore: .zero, toleranceAfter: .zero)
         guard current() else { return nil }
         _ = await spare.player.preroll(atRate: Float(own))
         guard current() else { return nil }
@@ -2429,10 +2431,10 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         guard current() else { return nil }
         let since = CMTimeGetSeconds(CMTimeSubtract(CMClockGetTime(CMClockGetHostTimeClock()), start))
         let apart = spare.player.currentTime().seconds - slot.player.currentTime().seconds
-        // It gains (or loses) the difference of the tempos since they met.
+        // It gains (or loses) the difference of the tempos since it started.
         // Within 5 ms of where it should be: further apart, a kick sounds twice while the sound moves over.
         guard spare.player.rate > 0, apart.isFinite else { return nil }
-        let off = apart - (own - bent) * since
+        let off = apart - beside - (own - bent) * since
         return (apart, sooner - off / own, abs(off) < 0.005 && abs(apart) < 0.03)
     }
 
@@ -2473,9 +2475,12 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     }
 
     /// The song stays at the tempo it came in at, until another try (`TempoPatience`), or a pause, a seek or the next song
-    /// hides the change. What is planned and shown meanwhile goes by the tempo it has (`Slot.pace`, `heardRate`).
+    /// hides the change. What is planned and shown meanwhile goes by the tempo it has (`Slot.pace`, `heardRate`). Far from its own
+    /// it doesn't: a moment's gap is heard less than a song that runs wrong.
     private func keepTempo(_ why: String, tryAgain: Bool = true) {
-        guard wantsToPlay, !inTime else {
+        let isFar = heardRate.map { TempoPatience.isFar($0, own: active.tempo) } ?? false
+        guard wantsToPlay, !inTime, !isFar else {
+            if isFar, wantsToPlay { diag("flow", "not back to the song's own tempo without a gap (\(why)): it takes it at once") }
             takeOwnTempo()
             return maybePreloadStandby()
         }

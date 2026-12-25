@@ -79,13 +79,13 @@ extension FlowPlan {
     /// nothing moves where both beats lie elsewhere now, and only the song whose beat does where one of them does. Halfway between
     /// two beats it goes to the one that puts the bars together, else the next song a little later or this one a little sooner.
     /// Nor does anything move before both songs are measured as this version does, or where no beats run together (a fade by
-    /// time, two tempos).
+    /// time, two tempos, also when the listener set them so).
     fileprivate func onBeats(of a: FlowInfo, _ b: FlowInfo, aEnd: TimeInterval, earliest: TimeInterval?, rateA: Double, edges: FlowEdges?) -> FlowPlan {
         guard a.isCurrent, b.isCurrent, let nowA = a.tail, nowA.isTrusted, let nowB = b.intro, nowB.isTrusted else { return self }
         let wasA = a.tailBefore ?? nowA, wasB = b.introBefore ?? nowB
         func near(_ x: Double, _ to: Double) -> Bool { abs(x - to) <= to * 0.005 }
         guard wasA.isTrusted, wasB.isTrusted, near(nowA.bpm, wasA.bpm), near(nowB.bpm, wasB.bpm) else { return self }
-        let ratio = wasB.bpm * rate / (wasA.bpm * rateA), runs = near(ratio, 1) || near(ratio, 2) || near(ratio, 0.5)
+        let ratio = wasB.bpm * rate / (wasA.bpm * rateA), runs = !runsFree && (near(ratio, 1) || near(ratio, 2) || near(ratio, 0.5))
         // A cut and an echo go from beat to beat, whatever the tempos.
         let isSudden = style == .cut || style == .echo
         guard runs || isSudden else { return self }

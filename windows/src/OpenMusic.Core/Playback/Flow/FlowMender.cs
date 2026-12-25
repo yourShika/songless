@@ -99,7 +99,7 @@ public sealed class FlowMender(FlowPlan plan, double rateA, FlowFXControl a, Flo
     /// does their distance matter.</summary>
     public static bool OnBeat(FlowPlan plan, double rateA, BeatGrid? gridA, BeatGrid? gridB)
     {
-        if (plan.Style is TransitionStyle.Fade or TransitionStyle.Cut || gridA is not { IsTrusted: true } || gridB is not { IsTrusted: true }) return false;
+        if (plan.RunsFree || plan.Style is TransitionStyle.Fade or TransitionStyle.Cut || gridA is not { IsTrusted: true } || gridB is not { IsTrusted: true }) return false;
         var ratio = gridB.Bpm * plan.Rate / (gridA.Bpm * rateA);
         return new[] { 0.5, 1, 2 }.Any(whole => Math.Abs(ratio / whole - 1) < 0.007);
     }
