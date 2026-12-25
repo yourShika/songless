@@ -348,7 +348,6 @@ struct TransitionEditor: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.verticalSizeClass) private var heightClass
     /// The Flow that is shown, and what is picked for each of the two.
     @State private var draft = TransitionDraft(version: .classic, classic: TransitionChoice(), gentle: TransitionChoice())
@@ -400,13 +399,13 @@ struct TransitionEditor: View {
     private var choice: TransitionChoice { draft.classic }
 
     var body: some View {
-        let plan = moving?.shown ?? currentPlan, tempo = tempo(plan)
+        let plan = moving?.shown ?? currentPlan, next = heardNext(plan)
         VStack(spacing: 0) {
             topBar
             StageLayout(grown: isDrawing ? 1 : 0, isWide: heightClass == .compact) {
                 SongLine(track: a, bpm: (grid(true).flatMap { $0.isTrusted ? $0.bpm : nil } ?? FlowLab.shared.bpm(a)).map { $0 * rates.a })
                 stage(plan)
-                SongLine(track: b, bpm: tempo?.own == nil ? FlowLab.shared.bpm(b).map { $0 * rates.b } : tempo?.value, from: tempo?.from)
+                SongLine(track: b, bpm: next.bpm, from: next.from)
                 notice
                 VStack(spacing: 0) {
                     tabs
@@ -635,7 +634,7 @@ struct TransitionEditor: View {
 
     /// Flow Classic's ways to pick from, all of them in sight. None is marked once the parts were changed one by one: it is Custom then.
     private var presets: some View {
-        ChipGrid(columns: chipColumns) {
+        ChipGrid {
             ForEach(TransitionStyle.allCases, id: \.self) { style in
                 Chip(title: Text(style.title), symbol: style.symbol, isOn: choice.style == style && choice.mix == nil) {
                     // Flow (Automatic) picks the length too; another preset keeps the length as it is.
@@ -646,8 +645,6 @@ struct TransitionEditor: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Presets"))
     }
-
-    private var chipColumns: Int { textSize.isAccessibilitySize ? 1 : 2 }
 
     /// Flow Experimental's other ways.
     @ViewBuilder
@@ -725,22 +722,23 @@ struct TransitionEditor: View {
         }
     }
 
-    /// The ways to do the part that is shown, the one in use marked, and under them the way to curves of one's own.
+    /// The ways to do the part that is shown, the one in use marked, and in the first row's corner the way to curves of one's own: at
+    /// one place for every part, and never to be scrolled to.
     private func ways<Option: Hashable>(_ options: [Option], _ selected: Option, _ title: KeyPath<Option, LocalizedStringKey>, _ mix: TransitionMix,
                                         _ plan: FlowPlan?, _ pick: @escaping (inout TransitionMix, Option) -> Void) -> some View {
         let key = TransitionDeck.curveKey(part), isOwn = key.map { mix[keyPath: $0] != nil } ?? false
-        return VStack(spacing: EditorGrid.group) {
-            ChipGrid(columns: chipColumns) {
-                ForEach(options, id: \.self) { option in
-                    Chip(title: Text(option[keyPath: title]), isOn: option == selected && !isOwn) {
-                        var mix = mix
-                        pick(&mix, option)
-                        // The transition is kept part by part from now on (Custom).
-                        change { draft.mix(mix, shown: currentPlan) }
-                    }
+        return ChipGrid {
+            ForEach(options, id: \.self) { option in
+                Chip(title: Text(option[keyPath: title]), isOn: option == selected && !isOwn) {
+                    var mix = mix
+                    pick(&mix, option)
+                    // The transition is kept part by part from now on (Custom).
+                    change { draft.mix(mix, shown: currentPlan) }
                 }
             }
-            if key != nil, plan != nil { Chip(title: Text("Customize"), symbol: "slider.horizontal.3", isOn: isOwn) { customize(plan) } }
+            if key != nil, plan != nil {
+                Chip(title: Text("Customize"), symbol: "slider.horizontal.3", isOn: isOwn) { customize(plan) }.layoutValue(key: IsInCorner.self, value: true)
+            }
         }
         .sensoryFeedback(.selection, trigger: selected)
     }
@@ -955,7 +953,8 @@ struct TransitionEditor: View {
                 FlowPlanner.plan(a: q.a, b: q.b, aEnd: q.edges.endA, choice: choice, effects: q.effects, rateA: q.rateA, rateB: q.rateB,
                                  recent: varied ? q.ways : nil, taste: q.taste, recentBlends: varied ? q.blends : nil, edges: q.edges)
                     // No beat to time it by: a plain fade over the last seconds, as in playback.
-                    ?? FlowPlanner.fallbackFade(aEnd: q.edges.endA, earliest: 0, inStart: q.choice.inAt.map { Double($0) / 1000 } ?? q.plainIn, rateA: q.rateA, rateB: q.rateB)
+                    ?? FlowPlanner.fallbackFade(aEnd: q.edges.endA, earliest: 0, inStart: q.choice.inAt.map { Double($0) / 1000 } ?? q.plainIn, rateA: q.rateA, rateB: q.rateB,
+                                                choice: choice, a: q.a, b: q.b)
             }
             var answer = Answer()
             answer.variants = q.taste.map {
@@ -1462,6 +1461,16 @@ struct TransitionEditor: View {
         asked.map { TempoRow($0.choice, shown: plan, a: $0.a, b: $0.b, rateA: $0.rateA, rateB: $0.rateB) }
     }
 
+    /// The next song's tempo as it is heard in the transition, and its own one where that is another. By the beat where it comes in,
+    /// else by the one known of the song (its end's), bent as much.
+    private func heardNext(_ plan: FlowPlan?) -> (bpm: Double?, from: Double?) {
+        let row = tempo(plan)
+        if let row, row.own != nil { return (row.value, row.from) }
+        guard let own = FlowLab.shared.bpm(b).map({ $0 * rates.b }) else { return (nil, nil) }
+        let shown = (own * 10).rounded() / 10, heard = (own * (row?.rate ?? 1) * 10).rounded() / 10
+        return (heard, heard == shown ? nil : shown)
+    }
+
     private func setTempo(_ pick: TempoPick) { change { draft.tempo(pick, shown: currentPlan) } }
 
     private func stepTempo(up: Bool) {
@@ -1482,6 +1491,8 @@ struct TransitionEditor: View {
             case .set: nil
             }
             let said = how.map { Text("\($0) · \(fast)") } ?? fast
+            // (Automatic says so beside it.)
+            let longest = Text("\(Text("Automatic")) · \(tempo.isPercent ? Text(verbatim: "+00 %") : Text("\(SmartText.number(188)) BPM"))")
             // Held down, minus and plus stop where the beats meet and at the song's own tempo: from there on with a new press.
             let stops = {
                 let mode = self.tempo(currentPlan)?.mode
@@ -1492,7 +1503,7 @@ struct TransitionEditor: View {
                 option(Text("Match the Beat"), isOn: tempo.mode == .match) { setTempo(.onBeat) }.disabled(tempo.match == nil)
                 option(Text("Own Tempo"), isOn: tempo.mode == .own) { setTempo(.own) }
             } label: {
-                value(tempo.mode == .automatic ? said : fast, opens: true).touchable()
+                value(tempo.mode == .automatic ? said : fast, longest: longest, opens: true).touchable()
             }
             .buttonStyle(.plain)
             .disabled(!tempo.canChange)
@@ -1513,31 +1524,39 @@ struct TransitionEditor: View {
         }
     }
 
-    /// A row of the table: what it is, its value, and minus and plus at the right edge.
+    /// A row of the table: what it is, its value, and minus and plus at the right edge. Where that is too narrow for the words, or the
+    /// text too large, the name stands above, and at last each below the other.
     private func row(_ name: Text, _ value: some View, @ViewBuilder _ buttons: () -> some View) -> some View {
-        let isLarge = textSize.isAccessibilitySize
-        let around = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: EditorGrid.row))
-        let inside = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 0))
-        return around {
-            inside {
-                name.font(.subheadline).lineLimit(isLarge ? nil : 1).minimumScaleFactor(0.75).accessibilityHidden(true)
-                    // (Where it gets narrow, the value is drawn smaller.)
-                    .layoutPriority(1)
-                if !isLarge { Spacer(minLength: 8) }
-                value
+        let name = name.font(.subheadline).accessibilityHidden(true), buttons = HStack(spacing: 8) { buttons() }
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: EditorGrid.row) {
+                HStack(spacing: 8) { name.lineLimit(1).fixedSize(); value.lineLimit(1) }
+                buttons
             }
-            HStack(spacing: 8) { buttons() }
+            VStack(alignment: .leading, spacing: 0) {
+                name.lineLimit(1)
+                HStack(spacing: EditorGrid.row) { value.lineLimit(1); buttons }
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                name
+                value
+                buttons.frame(maxWidth: .infinity, alignment: .trailing)
+            }
         }
         .frame(maxWidth: .infinity, minHeight: EditorGrid.control, alignment: .leading)
     }
 
-    /// Its value; `opens`: a tap on it opens a menu. The room of that sign is kept in every row, so that all values end on one edge.
-    private func value(_ text: Text, opens: Bool = false) -> some View {
+    /// Its value, ending on one edge in every row; `opens`: a tap on it opens a menu, whose sign has its room in every row (`waits`: a
+    /// spinner stands there). `longest`: the most there could be to read, which the row is laid out for: it keeps its shape, and minus
+    /// and plus stay under the finger, whatever is picked. (A little too narrow, the value is drawn smaller.)
+    private func value(_ text: Text, longest: Text, opens: Bool = false, waits: Bool = false) -> some View {
         HStack(spacing: 6) {
-            text.font(.subheadline.weight(.medium)).monospacedDigit().lineLimit(textSize.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.65)
+            longest.font(.footnote.weight(.medium)).monospacedDigit().hidden()
+                .frame(maxWidth: .infinity, minHeight: EditorGrid.control, alignment: .trailing)
+                .overlay(alignment: .trailing) { text.font(.subheadline.weight(.medium)).monospacedDigit().multilineTextAlignment(.trailing).minimumScaleFactor(0.5) }
             Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold)).foregroundStyle(.secondaryText).opacity(opens ? 1 : 0)
+                .overlay { if waits { ProgressView().controlSize(.mini) } }
         }
-        .frame(minHeight: EditorGrid.control)
     }
 
     /// Whether the songs go by time where they were moved to; nil: not known yet, or a finger still moves them.
@@ -1552,11 +1571,12 @@ struct TransitionEditor: View {
         // What plays, also where less fits than was picked. (How many seconds the beats take stands over the box.)
         let long = noBeat ? Text("\(String(format: "%.1f", plan.length / rates.a)) s") : Text("\(plan.beats) beats")
         let shown = isCut ? Text("Automatic") : isAutomatic ? Text("\(Text("Automatic")) · \(long)") : long
+        let longest = Text("\(Text("Automatic")) · \(noBeat ? Text("\(String(format: "%.1f", 16.0)) s") : Text("\(TransitionChoice.mostBeats) beats"))")
         return row(Text("Length"), Menu {
             lengthOption(TransitionChoice.automaticBeats, plan, noBeat: noBeat)
             ForEach(Self.lengths, id: \.self) { lengthOption($0, plan, noBeat: noBeat).disabled($0 > most && $0 != draft.current.beats) }
         } label: {
-            value(shown, opens: true).touchable()
+            value(shown, longest: longest, opens: true).touchable()
         }
         .buttonStyle(.plain)
         .disabled(choice.style == .cut && version == .classic || draft.current.recipe == .cut)
@@ -1608,10 +1628,8 @@ struct TransitionEditor: View {
     /// Where one of the songs is left or comes in.
     private func placeRow(_ plan: FlowPlan, leaving: Bool) -> some View {
         let at = leaving ? plan.outStart : plan.inStart, range = range(leaving), place = TransitionPlaces.ms(at), waits = missing(leaving) != nil
-        return row(Text(title(leaving)), HStack(spacing: 6) {
-            if waits { ProgressView().controlSize(.mini) }
-            value(Text(verbatim: Self.exact(at)))
-        }
+        let length = (leaving ? infos?.a.length : infos?.b.length) ?? at
+        return row(Text(title(leaving)), value(Text(verbatim: Self.exact(at)), longest: Text(verbatim: Self.exact(max(at, length))), waits: waits)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(title(leaving)))
         .accessibilityValue(waits ? Text("Measuring the beat…") : Text(verbatim: Self.exact(at)))) {
@@ -1692,6 +1710,7 @@ private struct Segments<Value: Hashable>: View {
 
 /// One of several ways to pick, or the way to one's own.
 private struct Chip: View {
+    static let edge: CGFloat = 10
     let title: Text
     var symbol: String?
     let isOn: Bool
@@ -1701,10 +1720,9 @@ private struct Chip: View {
         Button(action: act) {
             HStack(spacing: 8) {
                 if let symbol { Image(systemName: symbol).font(.footnote.weight(.semibold)).frame(width: 18) }
-                // (The largest text is drawn smaller before a name is cut off.)
-                title.font(.subheadline.weight(.medium)).lineLimit(3).minimumScaleFactor(0.7).multilineTextAlignment(.leading)
+                title.font(.subheadline.weight(.medium)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.horizontal, 12)
+            .padding(.horizontal, Self.edge)
             .padding(.vertical, 3)
             .frame(maxWidth: .infinity, minHeight: EditorGrid.chip, maxHeight: .infinity, alignment: .leading)
             .background(isOn ? Color.songless.opacity(0.16) : EditorGrid.fill, in: .rect(cornerRadius: EditorGrid.corner))
@@ -1716,32 +1734,49 @@ private struct Chip: View {
     }
 }
 
-/// Chips in columns of one width, those in a row equally high.
-private struct ChipGrid: Layout {
-    let columns: Int
+/// Chips in two columns of one width, those in a row equally high; in one where the longest words wouldn't fit any more.
+private struct ChipGrid<Content: View>: View {
+    @ViewBuilder let content: Content
+    /// About the longest word of a way in the three languages: none is broken.
+    @ScaledMetric(relativeTo: .subheadline) private var word: CGFloat = 132
 
-    private func width(_ all: CGFloat) -> CGFloat { max(0, (all - CGFloat(columns - 1) * EditorGrid.row) / CGFloat(columns)) }
+    var body: some View { ChipLayout(least: word + 2 * Chip.edge) { content } }
+}
 
-    private func heights(_ all: CGFloat, _ subviews: Subviews) -> [CGFloat] {
-        stride(from: 0, to: subviews.count, by: columns).map { first in
-            subviews[first..<min(first + columns, subviews.count)].map { $0.sizeThatFits(ProposedViewSize(width: width(all), height: nil)).height }.max() ?? 0
+/// Stands at the end of the first row, whatever comes after it.
+nonisolated private struct IsInCorner: LayoutValueKey { static let defaultValue = false }
+
+private struct ChipLayout: Layout {
+    /// How wide a column is at least.
+    let least: CGFloat
+
+    private func columns(_ all: CGFloat) -> Int { all >= 2 * least + EditorGrid.row ? 2 : 1 }
+    private func width(_ all: CGFloat) -> CGFloat { max(0, columns(all) == 2 ? (all - EditorGrid.row) / 2 : all) }
+
+    private func rows(_ all: CGFloat, _ subviews: Subviews) -> [(chips: [LayoutSubview], height: CGFloat)] {
+        let count = columns(all), width = width(all)
+        var chips = subviews.filter { !$0[IsInCorner.self] }
+        if let corner = subviews.first(where: { $0[IsInCorner.self] }) { chips.insert(corner, at: min(count - 1, chips.count)) }
+        return stride(from: 0, to: chips.count, by: count).map { first in
+            let row = Array(chips[first..<min(first + count, chips.count)])
+            return (row, row.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }.max() ?? 0)
         }
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let all = proposal.replacingUnspecifiedDimensions(by: CGSize(width: 340, height: 0)).width, heights = heights(all, subviews)
-        return CGSize(width: all, height: heights.reduce(0, +) + CGFloat(max(0, heights.count - 1)) * EditorGrid.row)
+        let all = proposal.replacingUnspecifiedDimensions(by: CGSize(width: 340, height: 0)).width, rows = rows(all, subviews)
+        return CGSize(width: all, height: rows.reduce(0) { $0 + $1.height } + CGFloat(max(0, rows.count - 1)) * EditorGrid.row)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         let width = width(bounds.width)
         var y = bounds.minY
-        for (row, height) in heights(bounds.width, subviews).enumerated() {
-            for column in 0..<columns where row * columns + column < subviews.count {
-                subviews[row * columns + column].place(at: CGPoint(x: bounds.minX + CGFloat(column) * (width + EditorGrid.row), y: y), anchor: .topLeading,
-                                                       proposal: ProposedViewSize(width: width, height: height))
+        for row in rows(bounds.width, subviews) {
+            for (column, chip) in row.chips.enumerated() {
+                chip.place(at: CGPoint(x: bounds.minX + CGFloat(column) * (width + EditorGrid.row), y: y), anchor: .topLeading,
+                           proposal: ProposedViewSize(width: width, height: row.height))
             }
-            y += height + EditorGrid.row
+            y += row.height + EditorGrid.row
         }
     }
 }
