@@ -218,6 +218,11 @@ internal sealed class MockCanvasVideos(string video) : ICanvasVideos
         Extra = official ? new Dictionary<string, string> { ["musicVideoType"] = "MUSIC_VIDEO_TYPE_OMV" } : null!,
     };
 
+    /// <summary>Nothing the mock finds is saved, only what was cut from a choice.</summary>
+    public CanvasClip? Saved(Track track) =>
+        CanvasVideos.Choice(track) is CanvasChoice.Video chosen && YouTubeMusicProvider.ChosenFile(AppServices.CanvasDirectory, chosen) is var file && File.Exists(file)
+            ? new CanvasClip.File(file) : null;
+
     public async Task<CanvasClip?> ClipAsync(Track track, CancellationToken ct)
     {
         switch (CanvasVideos.Choice(track))

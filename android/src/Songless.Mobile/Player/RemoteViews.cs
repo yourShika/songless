@@ -90,6 +90,9 @@ public sealed class RemoteLyricsView : Panel
     private readonly List<(TextBlock Text, ScaleTransform Size)> _lines = [];
     private Lyrics? _lyrics;
     private string? _song;
+    private Track? _track;
+    /// <summary>What shows, with or without times.</summary>
+    private Lyrics? _found;
     private int _at = -2;
     private long _handUntil;
 
@@ -108,6 +111,13 @@ public sealed class RemoteLyricsView : Panel
         _follow.Moved += () => { if (_handUntil > 0) _follow.Leave(); };
         SizeChanged += (_, _) => Again();
         this.While(() => { model.Hub.Changed += Now; Now(); }, () => { model.Hub.Changed -= Now; _tick.Stop(); });
+        this.While(() => model.Lyrics.Changed += AskAgain, () => model.Lyrics.Changed -= AskAgain);
+    }
+
+    /// <summary>After a Private Session, for one of the listener's files: lyrics that show stay until there are others.</summary>
+    private void AskAgain(string id)
+    {
+        if (_track is { } track && track.Id == id && _song is { } song && OpenMusic.Core.Library.OwnShare.IsOwnOrFor(track) && !_model.Lyrics.Knows(track)) Load(track, song, _found);
     }
 
     private void Now()
@@ -115,8 +125,8 @@ public sealed class RemoteLyricsView : Panel
         if (_model.Hub.Remote is not { } remote) return;
         if (HubTracks.Key(remote.Track) != _song)
         {
-            _song = HubTracks.Key(remote.Track);
-            Load(HubTracks.FromHub(remote.Track), _song);
+            (_song, _track, _found) = (HubTracks.Key(remote.Track), HubTracks.FromHub(remote.Track), null);
+            Load(_track, _song);
         }
         Run();
         Follow(false);
@@ -133,13 +143,14 @@ public sealed class RemoteLyricsView : Panel
         Children.Add(view);
     }
 
-    private async void Load(Track? track, string song)
+    private async void Load(Track? track, string song, Lyrics? shown = null)
     {
-        Put(new Spinner { Width = 30, Height = 30, Foreground = Look.White(0.7) }.Center());
-        Lyrics? lyrics = null;
+        if (shown is null) Put(new Spinner { Width = 30, Height = 30, Foreground = Look.White(0.7) }.Center());
+        var lyrics = shown;
         try { if (track is not null) lyrics = await _model.Lyrics.LoadAsync(track); }
         catch (Exception e) { Log.Error("lyrics for another device", e); }
-        if (song != _song) return;
+        if (song != _song || shown is not null && lyrics?.Lines.SequenceEqual(shown.Lines) == true) return;
+        _found = lyrics is { Lines.Count: > 0 } ? lyrics : null;
         if (lyrics is not { Lines.Count: > 0 })
         {
             Put(Ui.Column(10, Ui.Icon("quote.bubble", 44, Look.White(0.5)).Center(), Ui.Text(L.T("No Lyrics"), Style.Title3, Brushes.White, FontWeight.Bold).Centered(),

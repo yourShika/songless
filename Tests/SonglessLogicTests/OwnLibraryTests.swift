@@ -29,7 +29,10 @@ import Testing
             struct Shared: Decodable { var id: String, title: String, artwork: URL? }
             var song: String, standIn: Track?, shared: Shared?
         }
-        var reads: [Read], tracks: [Made], received: [Received], web: [Web], standIns: [StandIn]
+        var reads: [Read], tracks: [Made], received: [Received], web: [Web], standIns: [StandIn], canvases: [Canvas]
+        struct Canvas: Decodable {
+            var name: String, isChosen: Bool, hasArtist: Bool, isRemoved: Bool, looksUp: Bool, isPrivate: Bool, expect: String
+        }
     }
 
     private let files: Files
@@ -91,6 +94,24 @@ import Testing
             #expect(!StandInMatch.hasVersions(OwnShare.standIn(song.track, song.link)), "\(c.song)")
             let shared = OwnShare.shared(song.link)
             #expect(shared?.id == c.shared?.id && shared?.title == c.shared?.title && shared?.artwork?.webURL(minPixels: 600) == c.shared?.artwork, "\(c.song)")
+        }
+    }
+
+    @Test func aCanvasIsLookedForOnlyWhenTheListenerAllowsIt() {
+        #expect(files.canvases.count == 13)
+        for c in files.canvases {
+            let from = OwnShare.canvas(isChosen: c.isChosen, hasArtist: c.hasArtist, isRemoved: c.isRemoved, looksUp: c.looksUp, isPrivate: c.isPrivate)
+            #expect(from.rawValue == c.expect, "\(c.name)")
+        }
+    }
+
+    @MainActor @Test func aLookupEndsWhenNobodyMayBeAskedAnyMore() async throws {
+        // Songs from services: nothing is set, nothing ends.
+        try await OwnLookup.check()
+        try await OwnLookup.$mayAsk.withValue({ true }) { try await OwnLookup.check() }
+        await #expect(throws: OwnLookup.Ended.self) {
+            // Also in a task of its own, as lyrics are asked for.
+            try await OwnLookup.$mayAsk.withValue({ false }) { try await Task { try await OwnLookup.check() }.value }
         }
     }
 

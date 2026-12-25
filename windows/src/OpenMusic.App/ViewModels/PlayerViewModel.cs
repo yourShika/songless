@@ -66,6 +66,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         _player = player;
         _lyrics = lyrics;
         lyrics.Changed += OnLyricsChanged;
+        lyrics.AskAgain += AskAgain;
         _player.PropertyChanged += OnPlayerChanged;
         // Also when only a mark came or went (a song that will be skipped): the queue itself is the same then.
         _player.AddChangeHandler(change =>
@@ -550,10 +551,7 @@ public sealed partial class PlayerViewModel : ObservableObject
             NoLyrics = true;
             return;
         }
-        FoundLyrics = lyrics;
-        ShowLyrics(track, lyrics);
-        HasLyrics = true;
-        LyricsStatus = lyrics.IsSynced ? "" : Strings.T("These lyrics aren't synced");
+        TakeLyrics(track, lyrics);
     }
 
     /// <summary>Asks for the song's lyrics again after a failure (Try Again, or the connection is back).</summary>

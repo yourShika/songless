@@ -23,6 +23,7 @@ extension AppModel {
             return UIImage(cgImage: image.cgImage)
         }
         player.matchOf = { [weak self] track in self?.sharedMatch(of: track) }
+        YouTubeMusicProvider.canvasMayAsk = { [weak self] song in self?.asksForCanvas(song) ?? true }
         player.onAutoplayWithoutMatch = { [weak self] track in
             self?.show(Toast(text: String(localized: "There's no Autoplay after files without a match.", bundle: .app), symbol: "infinity",
                              undo: { self?.ownMatching = track.chosen }, action: String(localized: "Change Match…", bundle: .app)), seconds: 6)
@@ -107,14 +108,54 @@ extension AppModel {
         if player.upNext.contains(where: { $0.track.chosenID == track.id }) { player.chooseCopy(nil, for: track) }
     }
 
-    /// Whether covers, lyrics and Canvas may be looked for for an own song without being asked. Not after Remove Match: what
-    /// was looked up is gone, and stays away.
-    func looksUp(_ track: Track) -> Bool {
-        guard track.provider == .local else { return true }
-        return own.looksUp && !hasNoMatchOnPurpose(track)
+    /// The song on screen: another device's, else the one played here.
+    var shownSong: Track? { hub?.remote.flatMap({ Track(hub: $0.track) }) ?? player.current }
+
+    /// A Private Session began or ended, here or in the group: the Canvas and the lyrics of one of the listener's files, played
+    /// here or shown for another device, are looked at again. A lookup that waits ends, and afterwards it is made up for; a
+    /// saved loop stays (`keepsCanvas`).
+    func ownPrivacyChanged() {
+        guard let shown = shownSong, OwnShare.isOwnOrFor(shown) else { return }
+        canvasRevision += 1
+        askLyricsAgain(shown)
     }
 
-    func hasNoMatchOnPurpose(_ track: Track) -> Bool { match(of: track).map { $0.song == nil } ?? false }
+    /// Where a song's Canvas (`canvasKey`) may come from now: a service's song's from anywhere. `hasArtist`: a lookup that
+    /// runs already has seen to that.
+    func canvasFrom(_ song: String, isChosen: Bool, hasArtist: Bool = true) -> OwnShare.Canvas {
+        guard song.hasPrefix(OwnSong.idPrefix) else { return .look }
+        return OwnShare.canvas(isChosen: isChosen, hasArtist: hasArtist, isRemoved: hasNoMatchOnPurpose(song), looksUp: own.looksUp, isPrivate: isPrivateNow)
+    }
+
+    /// Whether a lookup may go on asking (`YouTubeMusicProvider.canvasMayAsk`).
+    func asksForCanvas(_ song: String) -> Bool { canvasFrom(song, isChosen: CanvasChoices.choice(for: song) != nil) == .look }
+
+    /// Whether the loop on screen is the one saved for one of the listener's files: then it plays on when its Canvas is
+    /// looked at again.
+    func keepsCanvas(_ clip: CanvasClip, of track: Track) -> Bool {
+        guard case .file(let file) = clip, OwnShare.isOwnOrFor(track) else { return false }
+        let key = YouTubeMusicProvider.canvasKey(track), choice = CanvasChoices.choice(for: key)
+        guard canvasFrom(key, isChosen: choice != nil, hasArtist: !track.artists.isEmpty) != .none else { return false }
+        // The match's, saved with its download.
+        if choice == nil, let name = downloads.song(track)?.canvasFile, DownloadStore.shared.fileURL(name) == file { return true }
+        return YouTubeMusicProvider.savedCanvas(key)?.file == file
+    }
+
+    /// After Remove Match (`song`: the file's id): what was looked up is gone, and stays away.
+    func hasNoMatchOnPurpose(_ song: String) -> Bool {
+        (sharedRecords[.own].match(song) ?? own.library.song(song)?.link).map { $0.song == nil } ?? false
+    }
+
+    /// What a lookup of lyrics asks before each request (`OwnLookup`): for one of the listener's files, or what stands in for
+    /// it, nobody is asked in a Private Session or with Look Up Online off. `isChosen`: a version they chose comes with that
+    /// off too. Nil for songs from services.
+    func mayAskForLyrics(_ track: Track, isChosen: Bool = false) -> OwnLookup.MayAsk? {
+        guard OwnShare.isOwnOrFor(track) else { return nil }
+        return { [weak self] in
+            guard let self, !self.isPrivateNow else { return false }
+            return isChosen || (track.provider == .local ? self.own.mayLookUp : self.own.looksUp)
+        }
+    }
 
     /// The item as links have it: the match of one of the listener's songs.
     func shared(_ item: MediaItem) -> MediaItem {
@@ -277,7 +318,7 @@ extension AppModel {
         }.value
         if let timed { return .init(timed) }
         // After Remove Match only what Get Covers and Lyrics found since is shown: the listener asked for that.
-        func hasOnlyItsWords() -> Bool { hasNoMatchOnPurpose(track) && [nil, OwnSong.beside, OwnSong.embedded].contains(own.library.song(track.id)?.text) }
+        func hasOnlyItsWords() -> Bool { hasNoMatchOnPurpose(track.id) && [nil, OwnSong.beside, OwnSong.embedded].contains(own.library.song(track.id)?.text) }
         if hasOnlyItsWords() { return .init(plain) }
 
         var isAsked = false
@@ -287,23 +328,26 @@ extension AppModel {
                     if heard { keepLyrics(there.lyrics, of: track, at: there.at) }
                     return there.lyrics
                 }
-                guard own.mayLookUp else { return nil }
-                let found = try await askForOwnLyrics(track)
+                // Not now: whatever is kept shows, and it is asked the next time.
+                guard own.mayLookUp else { throw OwnLookup.Ended() }
+                let found = try await OwnLookup.$mayAsk.withValue(mayAskForLyrics(track)) { try await askForOwnLyrics(track) }
                 isAsked = true
                 if heard { keepLyrics(found, of: track) }
                 return found
             }
             if hasOnlyItsWords() { return .init(plain) } // the match was removed meanwhile
             if let lyrics = answer.lyrics, !lyrics.lines.isEmpty {
-                if own.library.song(track.id)?.text == nil { own.change { $0.setText(track.id, lyrics.source ?? LRCLibClient.source) } }
+                if own.library.song(track.id)?.text == nil, !isPrivateNow { own.change { $0.setText(track.id, lyrics.source ?? LRCLibClient.source) } }
                 return answer
             }
-            if isAsked, plain == nil { own.change { $0.setTextLooked(track.id, now: OwnCenter.now) } }
+            if isAsked, plain == nil, !isPrivateNow { own.change { $0.setTextLooked(track.id, now: OwnCenter.now) } }
             // Nobody was asked: that is no answer, and it is asked the next time.
             return .init(plain, isStandIn: !isAsked)
         } catch {
+            // The view that asked is gone: its end isn't an answer, and must not take the place of one.
+            if error is CancellationError || Task.isCancelled { throw error }
             own.noteLimit(error)
-            guard let plain else { throw error }
+            guard plain != nil || error is OwnLookup.Ended else { throw error }
             return .init(plain, isStandIn: true)
         }
     }

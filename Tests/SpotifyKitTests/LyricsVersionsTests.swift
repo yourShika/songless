@@ -28,6 +28,29 @@ import Testing
         #expect(try await client.search(text: "sample words").map(\.id) == [8])
     }
 
+    @MainActor private final class Asked {
+        var paths: [String] = []
+    }
+
+    /// A Private Session begins while LRCLIB answers the first request for one of the listener's files.
+    @MainActor @Test func aLookupForAnOwnFileEndsBetweenTwoRequests() async throws {
+        let asked = Asked()
+        let client = LRCLibClient { request in
+            let path = request.url!.path
+            await MainActor.run { asked.paths.append(path) }
+            return (404, Data("{}".utf8))
+        }
+        await #expect(throws: OwnLookup.Ended.self) {
+            try await OwnLookup.$mayAsk.withValue({ asked.paths.isEmpty }) {
+                try await client.lyrics(title: "Test Song", artist: "Test Artist", album: "Test Album", duration: 200)
+            }
+        }
+        #expect(asked.paths == ["/api/get"])
+        // A service's song: both.
+        #expect(try await client.lyrics(title: "Test Song", artist: "Test Artist", album: "Test Album", duration: 200) == nil)
+        #expect(asked.paths == ["/api/get", "/api/get", "/api/search"])
+    }
+
     @MainActor @Test func tracklistsAreKeptButNotPrivateOnes() {
         func list(_ titles: String...) -> Tracklist {
             Tracklist(entries: titles.enumerated().map { TracklistEntry(start: Double($0.offset) * 300, title: $0.element, artist: nil) })

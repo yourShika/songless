@@ -29,6 +29,8 @@ public sealed class PackTests : IAsyncLifetime
         public readonly List<string> Asked = [];
         public readonly List<string> Said = [];
         public bool IsPrivate;
+        /// <summary>Before it looks for what another device asks it for.</summary>
+        public Action? BeforeGiving;
         public HubClient Client = null!;
         public string Canvases => Path.Combine(Folder, "canvas");
         public long Now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -57,6 +59,7 @@ public sealed class PackTests : IAsyncLifetime
         private H.SongPack? Find(string key)
         {
             lock (Asked) Asked.Add(key);
+            BeforeGiving?.Invoke();
             return key.Split(':', 2) switch
             {
                 ["lyrics", var id] => SongPacks.Lyrics(Lyrics, id),
@@ -149,6 +152,35 @@ public sealed class PackTests : IAsyncLifetime
         (_phone.IsPrivate, _pc.IsPrivate) = (false, true);
         Assert.Null(await SongPacks.AskLyricsAsync(_phone.Packs, "youtubeMusic:a", null));
         Assert.Empty(_pc.Asked);
+    }
+
+    [Fact]
+    public async Task No_further_device_is_asked_once_a_private_session_begins()
+    {
+        await using var tablet = new Device(Path.Combine(_directory, "tablet"));
+        await tablet.JoinAsync(_hub, "Tablet", H.DeviceKinds.IPhone);
+        for (var i = 0; i < 100 && _phone.Client.Devices.Count(d => d.Online) < 3; i++) await Task.Delay(50);
+        // It has them, but the PC is asked first.
+        await tablet.Lyrics.KeepAsync(Song("a"), Lines());
+        _pc.BeforeGiving = () => _phone.IsPrivate = true;
+        Assert.Null(await SongPacks.AskLyricsAsync(_phone.Packs, "youtubeMusic:a", null));
+        Assert.Single(_pc.Asked);
+        Assert.Empty(tablet.Asked);
+        (_phone.IsPrivate, _pc.BeforeGiving) = (false, null);
+        Assert.NotNull(await SongPacks.AskLyricsAsync(_phone.Packs, "youtubeMusic:a", null));
+    }
+
+    [Fact]
+    public async Task What_waits_for_its_turn_is_not_asked_for_once_a_private_session_begins()
+    {
+        using var go = new ManualResetEventSlim();
+        _pc.BeforeGiving = () => go.Wait(TimeSpan.FromSeconds(10));
+        // Two at a time.
+        var asks = new[] { "a", "b", "c" }.Select(id => SongPacks.AskLyricsAsync(_phone.Packs, "youtubeMusic:" + id, null)).ToList();
+        _phone.IsPrivate = true;
+        go.Set();
+        await Task.WhenAll(asks);
+        lock (_pc.Asked) Assert.DoesNotContain("lyrics:youtubeMusic:c", _pc.Asked);
     }
 
     // ---- Canvas

@@ -48,6 +48,7 @@ final class SyncSession {
         wasPrivate = now
         if model?.player.isPrivate == false { TracklistStore.shared.dropPrivate() }
         model?.discord?.privacyChanged()
+        model?.ownPrivacyChanged()
     }
 
     static var delayMs: Int { min(maxDelayMs, max(-maxDelayMs, UserDefaults.standard.integer(forKey: delayKey))) }

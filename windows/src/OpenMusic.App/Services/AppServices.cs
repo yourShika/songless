@@ -342,6 +342,8 @@ public sealed partial class AppServices
             Overtone.PrivacyChanged();
             Discord.PrivacyChanged();
             LocalInterface?.PrivacyChanged();
+            Lyrics.PrivacyChanged();
+            Services.CanvasVideos.PrivacyChanged();
         };
         TracklistStore.Shared = new TracklistStore(options.IsDemo ? null : Path.Combine(DataDirectory, "tracklists.json")) { IsPrivate = () => IsPrivateNow };
         LoopedUploads.Shared = new LoopedUploads(options.IsDemo ? null : Path.Combine(DataDirectory, "looped.json")) { IsPrivate = () => IsPrivateNow };
@@ -356,6 +358,8 @@ public sealed partial class AppServices
             Sync.SetPrivate(Private.IsOn);
             Overtone.PrivacyChanged();
             Discord.PrivacyChanged();
+            Lyrics.PrivacyChanged();
+            Services.CanvasVideos.PrivacyChanged();
             SchedulePrivateEnd();
             Log.Info(Private.IsOn ? $"private session until {Private.Until:u}" : "private session off");
         };
@@ -473,6 +477,7 @@ public sealed partial class AppServices
             source.CanvasStoryboardCheck ??= CanvasPicture.StoryboardAsync;
             source.CanvasChoices ??= Services.CanvasVideos.Choices;
             source.CanvasTrim ??= Services.CanvasVideos.TrimAsync;
+            source.CanvasMayAsk ??= MayAskForCanvasAsync;
             source.CanvasElsewhere ??= (song, choice, ct) => SongPacks.AskCanvasAsync(Hub?.Packs, song, choice, ct);
             return _canvasVideos is { } known && known.Source == source ? known.Videos : (_canvasVideos = (source, new YouTubeCanvasVideos(source))).Value.Videos;
         }
@@ -480,18 +485,41 @@ public sealed partial class AppServices
 
     private (YouTubeMusicProvider Source, ICanvasVideos Videos)? _canvasVideos;
 
+    /// <summary>Where the Canvas of one of the listener's files may come from: with Look Up Online off or in a Private Session
+    /// nobody is asked.</summary>
+    internal OpenMusic.Core.Library.OwnCanvas OwnCanvasOf(Track track) => OpenMusic.Core.Library.OwnShare.Canvas(
+        isChosen: Services.CanvasVideos.Choice(track) is not null, hasArtist: track.Artists.Any(a => a.Name.Trim().Length > 0),
+        // What stands in for a file has no match of its own: the file's counts.
+        isRemoved: Own.Links.HasNone(track.Chosen()), looksUp: Own.LooksUp, isPrivate: IsPrivateNow);
+
+    /// <summary>For <see cref="YouTubeMusicProvider.CanvasMayAsk"/>: a lookup of one of the listener's files goes on only while
+    /// such things may be asked. On any thread; matches are read on the UI thread.</summary>
+    private Task<bool> MayAskForCanvasAsync(string song)
+    {
+        if (!song.StartsWith(OpenMusic.Core.Library.OwnSong.IdPrefix, StringComparison.Ordinal)) return Task.FromResult(true);
+        // Without an artist no lookup would have begun.
+        var file = new Track { Provider = ProviderId.Local, ProviderID = song[OpenMusic.Core.Library.OwnSong.IdPrefix.Length..], Title = "", Artists = [new ArtistRef(null, "?")] };
+        var answer = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (!Dispatcher.TryEnqueue(() => answer.TrySetResult(OwnCanvasOf(file) == OpenMusic.Core.Library.OwnCanvas.Look))) answer.TrySetResult(false);
+        return answer.Task;
+    }
+
     /// <summary>The Canvas for a song from any service: a short loop of its music video on YouTube, or null (none, or
     /// off). The demo has none unless run with --live-canvas.</summary>
     public async Task<CanvasClip?> CanvasAsync(Track track, CancellationToken ct)
     {
         if (!Settings.Values.Canvas || CanvasVideos is not { } videos) return null;
-        // One of the listener's files: only when they want such things looked up, not after Remove Match, and never without an
-        // artist, or it would be the video of any song of that name. A Canvas they chose is another matter.
-        if (track.IsOwn && Services.CanvasVideos.Choice(track) is null)
+        if (OpenMusic.Core.Library.OwnShare.IsOwnOrFor(track))
         {
-            if (!Own.LooksUp || Own.Links.HasNone(track) || track.Artists.All(a => a.Name.Trim().Length == 0)) return null;
+            switch (OwnCanvasOf(track))
+            {
+                case OpenMusic.Core.Library.OwnCanvas.None: return null;
+                // The match's, saved with its download, counts too.
+                case OpenMusic.Core.Library.OwnCanvas.Saved: return videos.Saved(track)
+                    ?? (Services.CanvasVideos.Choice(track) is null && DownloadCenter.Shared.Store.CanvasPath(track) is { } saved ? new CanvasClip.File(saved) : null);
+            }
             // A match on YouTube Music is the better thing to start from than a search.
-            if (Own.Links.Of(track) is { Song.Provider: ProviderId.YouTubeMusic } match) track = OpenMusic.Core.Library.OwnShare.StandIn(track, match) ?? track;
+            if (track.IsOwn && Services.CanvasVideos.Choice(track) is null && Own.Links.Of(track) is { Song.Provider: ProviderId.YouTubeMusic } match) track = OpenMusic.Core.Library.OwnShare.StandIn(track, match) ?? track;
         }
         try
         {

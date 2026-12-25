@@ -64,8 +64,8 @@ struct LyricsPane: View {
             }
         }
         .frame(maxHeight: .infinity)
-        // Again when the listener chose another version.
-        .task(id: model.lyricsID(track)) {
+        // Again when the listener chose another version, or another match for their file.
+        .task(id: model.lyricsLoadID(track)) {
             if model.knowsLyrics(track) { return }
             phase = .loading
             do { phase = .loaded(try await model.lyrics(for: track)) } catch is CancellationError {} catch { phase = .failed(error.localizedDescription) }
@@ -81,7 +81,11 @@ struct LyricsPane: View {
     }
 
     /// What is known goes first: it moves with the timing the listener sets.
-    private var resolved: LoadPhase<Lyrics?> { model.cachedLyrics(track).map { .loaded($0) } ?? phase }
+    private var resolved: LoadPhase<Lyrics?> {
+        // Read in any case: it tells the view when the answer came for lyrics that only stood in.
+        let phase = phase
+        return model.cachedLyrics(track).map { .loaded($0) } ?? phase
+    }
 
     private func message(title: LocalizedStringKey, detail: Text) -> some View {
         VStack(spacing: 8) {

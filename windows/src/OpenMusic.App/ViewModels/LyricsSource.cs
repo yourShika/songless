@@ -72,6 +72,31 @@ public sealed partial class PlayerViewModel : ILyricsSource
         ShowLyrics(track, FoundLyrics);
     }
 
+    /// <summary>What shows only stood in for the answer (<see cref="LyricsService.AskAgain"/>). Lyrics stay until there are
+    /// others.</summary>
+    private async void AskAgain()
+    {
+        if (_player.Current is not { } track || !_lyrics.IsProvisional(track)) return;
+        if (FoundLyrics is null)
+        {
+            _ = LoadLyrics(track);
+            return;
+        }
+        var request = ++_lyricsRequest;
+        var lyrics = await _lyrics.LoadAsync(track);
+        if (request != _lyricsRequest) return;
+        if (lyrics is { Lines.Count: > 0 }) TakeLyrics(track, lyrics);
+        else if (!_lyrics.IsProvisional(track)) _ = LoadLyrics(track);
+    }
+
+    private void TakeLyrics(Track track, Lyrics lyrics)
+    {
+        FoundLyrics = lyrics;
+        ShowLyrics(track, lyrics);
+        HasLyrics = true;
+        LyricsStatus = lyrics.IsSynced ? "" : Strings.T("These lyrics aren't synced");
+    }
+
     private void ShowLyrics(Track track, Lyrics found)
     {
         var shown = _lyrics.Shown(track, found);
@@ -99,6 +124,7 @@ public sealed partial class RemoteLyrics : ObservableObject, ILyricsSource
     public RemoteLyrics()
     {
         App.Services.Lyrics.Changed += OnLyricsChanged;
+        App.Services.Lyrics.AskAgain += AskAgain;
         _tick = DispatcherQueue.GetForCurrentThread().CreateTimer();
         _tick.Interval = TimeSpan.FromMilliseconds(150);
         _tick.Tick += (_, _) => UpdateIndex();
@@ -123,6 +149,36 @@ public sealed partial class RemoteLyrics : ObservableObject, ILyricsSource
             return;
         }
         ShowLyrics(track, FoundLyrics);
+    }
+
+    /// <summary>As for this PC's own song (<see cref="PlayerViewModel"/>).</summary>
+    private async void AskAgain()
+    {
+        var service = App.Services.Lyrics;
+        if (_track is not { } track || _asked is null || !service.IsProvisional(track)) return;
+        if (!_shown)
+        {
+            _asked = null;
+            return;
+        }
+        if (FoundLyrics is null)
+        {
+            _ = LoadAsync(track);
+            return;
+        }
+        var request = ++_request;
+        var lyrics = await service.LoadAsync(track);
+        if (request != _request) return;
+        if (lyrics is { Lines.Count: > 0 }) Take(track, lyrics);
+        else if (!service.IsProvisional(track)) _ = LoadAsync(track);
+    }
+
+    private void Take(Track track, Lyrics lyrics)
+    {
+        FoundLyrics = lyrics;
+        ShowLyrics(track, lyrics);
+        LyricsStatus = lyrics.IsSynced ? "" : Strings.T("These lyrics aren't synced");
+        HasLyrics = true;
     }
 
     private void ShowLyrics(Track track, Lyrics found)
@@ -214,10 +270,7 @@ public sealed partial class RemoteLyrics : ObservableObject, ILyricsSource
             LyricsStatus = Strings.T("No lyrics for this song");
             return;
         }
-        FoundLyrics = lyrics;
-        ShowLyrics(track, lyrics);
-        LyricsStatus = lyrics.IsSynced ? "" : Strings.T("These lyrics aren't synced");
-        HasLyrics = true;
+        Take(track, lyrics);
     }
 
     public void RetryLyrics()

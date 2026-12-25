@@ -22,6 +22,8 @@ internal sealed record CanvasEditorSource(string VideoId, double Length, Uri Pre
 internal interface ICanvasVideos
 {
     Task<CanvasClip?> ClipAsync(Track track, CancellationToken ct);
+    /// <summary>The one that is on this device already; nobody is asked.</summary>
+    CanvasClip? Saved(Track track);
     Task<IReadOnlyList<Track>> SearchAsync(string query, CancellationToken ct);
     Task<CanvasEditorSource> SourceAsync(Track video, CancellationToken ct);
     Task<string> CutAsync(CanvasChoice.Video choice, CanvasEditorSource source, CancellationToken ct);
@@ -35,6 +37,9 @@ internal interface ICanvasVideos
 internal sealed class YouTubeCanvasVideos(YouTubeMusicProvider youtube) : ICanvasVideos
 {
     public Task<CanvasClip?> ClipAsync(Track track, CancellationToken ct) => youtube.CanvasClipAsync(track, AppServices.CanvasDirectory, ct);
+
+    public CanvasClip? Saved(Track track) =>
+        youtube.SavedCanvas(YouTubeMusicProvider.CanvasKey(track), AppServices.CanvasDirectory) is { } saved ? new CanvasClip.File(saved.Path) : null;
 
     public Task<IReadOnlyList<Track>> SearchAsync(string query, CancellationToken ct) => youtube.SearchCanvasVideosAsync(query, ct);
 
@@ -75,6 +80,15 @@ internal static class CanvasVideos
     {
         YouTubeMusicProvider.ForgetCanvas(song, AppServices.CanvasDirectory);
         if (App.Services.Player.Current is { } now && YouTubeMusicProvider.CanvasKey(now) == song) ChoicesChanged?.Invoke();
+    }
+
+    /// <summary>A Private Session began or ended while one of the listener's files plays: Canvas views look again, but for a
+    /// saved loop that shows. A lookup that waits ends, and afterwards it is made up for.</summary>
+    public static event Action? PrivacyTurned;
+
+    public static void PrivacyChanged()
+    {
+        if (App.Services.Player.Current is { } now && OpenMusic.Core.Library.OwnShare.IsOwnOrFor(now)) PrivacyTurned?.Invoke();
     }
 
     /// <summary>The listener's other devices get it: the song whose Canvas was chosen here, and the choice (null: back to

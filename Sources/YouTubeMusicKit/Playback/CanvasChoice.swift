@@ -174,12 +174,14 @@ extension YouTubeMusicProvider {
     }
 
     /// Cuts a chosen stretch exactly (and its portrait slice, when moved off the middle) and returns the file. With no
-    /// `source`, asks YouTube for the video first (a choice whose clip was cleared from the cache).
-    public func cutChosenCanvas(id: String, start: TimeInterval, length: TimeInterval, pan: Double, source: CanvasSource? = nil) async throws -> URL {
+    /// `source`, asks YouTube for the video first (a choice whose clip was cleared from the cache). `song`: its `canvasKey`,
+    /// when a lookup cuts it and not the listener.
+    public func cutChosenCanvas(id: String, start: TimeInterval, length: TimeInterval, pan: Double, source: CanvasSource? = nil, song: String? = nil) async throws -> URL {
         let file = Self.chosenFile(id: id, start: start, length: length, pan: pan)
         if FileManager.default.fileExists(atPath: file.path) { return file }
         let resolved: CanvasSource
         if let source { resolved = source } else { resolved = try await canvasSource(videoID: id) }
+        if let song, !Self.mayAskCanvas(song) { throw CancellationError() }
         let source = resolved
         guard let url = source.format.url else { throw ProviderError.unplayable("no video link") }
         let folder = Self.canvasFolder
@@ -202,6 +204,8 @@ extension YouTubeMusicProvider {
                 done = (try? await CanvasCutter.export(AVURLAsset(url: partial), start: saved.offset, length: length, pan: pan, to: staged)) != nil
             }
             if !done {
+                // Another attempt at YouTube.
+                if let song, await !Self.mayAskCanvas(song) { throw CancellationError() }
                 try await CanvasCutter.export(url, userAgent: agent, start: start, length: length, pan: pan, to: staged, timeout: 60)
             }
             try? FileManager.default.removeItem(at: file)

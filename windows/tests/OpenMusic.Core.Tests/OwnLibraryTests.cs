@@ -137,6 +137,16 @@ public sealed class OwnLibraryTests : IDisposable
         }
     }
 
+    [Fact]
+    public void ACanvasIsLookedForOnlyWhenTheListenerAllowsIt()
+    {
+        foreach (var c in Cases("own-files", "canvases", 13))
+        {
+            bool Is(string name) => (bool)c![name]!;
+            Assert.True((string)c!["expect"]! == OwnShare.Canvas(Is("isChosen"), Is("hasArtist"), Is("isRemoved"), Is("looksUp"), Is("isPrivate")).ToString().ToLowerInvariant(), (string)c["name"]!);
+        }
+    }
+
     // MARK: own-scan.json
 
     private static OwnPlace Place(JsonNode node) => new((string)node["root"]!, (string)node["path"]!, (long?)node["size"] ?? 0, (long?)node["changed"] ?? 0);

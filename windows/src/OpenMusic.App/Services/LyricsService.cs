@@ -67,6 +67,25 @@ public sealed class LyricsService
     /// <summary>A song's lyrics are shown differently from now on (its id), or everyone's (null: a setting).</summary>
     public event Action<string?>? Changed;
 
+    /// <summary>A Private Session ended: what only stood in for an answer (<see cref="IsProvisional"/>) is worth asking for
+    /// again.</summary>
+    public event Action? AskAgain;
+
+    private bool? _wasPrivate;
+
+    /// <summary>A Private Session began or ended, here or in the group that plays in sync.</summary>
+    internal void PrivacyChanged()
+    {
+        if (IsPrivate() is var now && now == _wasPrivate) return;
+        _wasPrivate = now;
+        if (now) StopAsking();
+        else AskAgain?.Invoke();
+    }
+
+    /// <summary>One of the listener's files, or what stands in for it, whose lyrics nobody could be asked for: what shows, or
+    /// that there are none, is no answer.</summary>
+    public bool IsProvisional(Track track) => OwnShare.IsOwnOrFor(track) && Choice(track) != LyricsChoice.Off && !_cache.ContainsKey(Key(track));
+
     /// <summary>The last request for this song's lyrics failed (no "no lyrics" then).</summary>
     public bool Failed(Track track) => _failed == track.Id;
 
@@ -82,13 +101,15 @@ public sealed class LyricsService
     public string Key(Track track) => Choice(track) is { } choice ? $"{track.Id}|{choice.Text}" : HasOnlyItsWords(track) ? track.Id + "|file" : track.Id;
 
     /// <summary>One of the listener's files without a match on purpose: only its own lyrics count.</summary>
-    private bool HasOnlyItsWords(Track track) => track.IsOwn && Own?.Links.HasOnlyItsWords(track) == true;
+    private bool HasOnlyItsWords(Track track) => OwnShare.IsOwnOrFor(track) && Own?.Links.HasOnlyItsWords(track.Chosen()) == true;
 
     /// <summary>One of the listener's files has another match: its lyrics are looked for anew.</summary>
     internal void MatchChanged(string id)
     {
         _cache.Remove(id);
         Changed?.Invoke(id);
+        // What plays in its place.
+        if (_player.Current is { IsOwn: false } now && SongKey.Of(now) == id) Changed?.Invoke(now.Id);
     }
 
     /// <summary>Moves the lyrics. False when it couldn't be saved (too many songs with their own settings).</summary>
@@ -137,7 +158,7 @@ public sealed class LyricsService
         if (choice == LyricsChoice.Off) return null;
         var key = Key(track);
         if (_cache.TryGetValue(key, out var hit)) return hit;
-        Task<LyricsLookup.Answer> Find() => track.IsOwn && Own is { } own ? OwnAsync(track, own) : LyricsLookup.FoundAsync(track.Id, Library, async () =>
+        Task<LyricsLookup.Answer> Find() => Own is { } own && OwnShare.IsOwnOrFor(track) ? track.IsOwn ? OwnAsync(track, own) : StandInAsync(track, own) : LyricsLookup.FoundAsync(track.Id, Library, async () =>
         {
             if (_player.Provider(track.Provider) is not { } provider || !provider.Capabilities.HasFlag(ProviderCapabilities.Lyrics)) return null;
             if (await SongPacks.AskLyricsAsync(Packs, track.Id, null) is { } there) return Keep(track, there.Lyrics, null, there.At);
@@ -146,15 +167,19 @@ public sealed class LyricsService
             return lyrics;
         }, renews: !IsPrivate());
         LyricsLookup.Answer? answer = null;
+        var held = false;
         try
         {
             answer = choice?.LrcLib is not { } id ? await Find() : await LyricsLookup.ChosenAsync(track.Id, choice.Text, Library, async () =>
             {
                 if (await SongPacks.AskLyricsAsync(Packs, track.Id, choice.Text) is { } there) return Keep(track, there.Lyrics, choice.Text, there.At);
+                // For one of the listener's files it isn't fetched in a Private Session; it is the next time after that.
+                if (held = IsPrivate() && OwnShare.IsOwnOrFor(track)) return null;
                 if (await Client().GetAsync(id) is not { } record || LrcLibClient.LyricsFrom(record) is not { } lyrics) return null;
                 Keep(track, lyrics, choice.Text);
                 return lyrics;
             }, Find, renews: !IsPrivate());
+            if (held) answer = answer with { IsStandIn = true };
         }
         catch (Exception e)
         {
@@ -183,22 +208,82 @@ public sealed class LyricsService
             var found = await LyricsLookup.FoundAsync(track.Id, Library, async () =>
             {
                 if (await SongPacks.AskLyricsAsync(Packs, track.Id, null) is { } there) return Keep(track, there.Lyrics, null, there.At);
-                if (asked = own.MayAskLyrics(track))
+                if (!(asked = own.MayAskLyrics(track))) return null;
+                // By now it may be allowed again.
+                var stop = Asks;
+                try
                 {
                     if (await own.LyricsOnlineAsync(track) is { } online) return online;
-                    if (own.MatchOf(track) is { Provider: ProviderId.YouTubeMusic } match && _player.Provider(match.Provider) is { } provider
-                        && provider.Capabilities.HasFlag(ProviderCapabilities.Lyrics) && await provider.LyricsAsync(match) is { } theirs) return Keep(track, theirs, null);
                 }
-                return null;
+                catch (OperationCanceledException) when (stop.IsCancellationRequested || !own.MayAsk)
+                {
+                    asked = false;
+                    return null;
+                }
+                if (own.MatchOf(track) is not { Provider: ProviderId.YouTubeMusic } match || _player.Provider(match.Provider) is not { } provider
+                    || !provider.Capabilities.HasFlag(ProviderCapabilities.Lyrics)) return null;
+                (var theirs, asked) = await FromServiceAsync(provider, match, own);
+                return theirs is null ? null : Keep(track, theirs, null);
             }, renews: !IsPrivate());
             if (own.Links.HasOnlyItsWords(track)) return new(plain); // the match was removed meanwhile
-            // Not asked (offline, Look Up Online off): the next time it may be.
-            return found.Lyrics is null ? new(plain, IsStandIn: !asked) : found;
+            if (asked || found.Lyrics is not null) return found.Lyrics is null ? new(plain) : found;
+            // Not asked (offline, Look Up Online off): what is kept, of any age. The next time it may be.
+            return new(await Library.StandInAsync(track.Id, renews: !IsPrivate()) ?? plain, IsStandIn: true);
         }
         catch (Exception e) when (plain is not null && e is not OperationCanceledException)
         {
             return new(plain, IsStandIn: true);
         }
+    }
+
+    /// <summary>For a service's song that stands in for one of the listener's files: looked for as any song's, but as with the file
+    /// no service is asked with Look Up Online off or in a Private Session, and after Remove Match only the file's own words
+    /// count.</summary>
+    private async Task<LyricsLookup.Answer> StandInAsync(Track track, OwnFiles own)
+    {
+        var file = track.Chosen();
+        if (!own.Links.HasOnlyItsWords(file))
+        {
+            var asked = true;
+            var found = await LyricsLookup.FoundAsync(track.Id, Library, async () =>
+            {
+                if (_player.Provider(track.Provider) is not { } provider || !provider.Capabilities.HasFlag(ProviderCapabilities.Lyrics)) return null;
+                if (!(asked = MayAskFor(own))) return null;
+                if (await SongPacks.AskLyricsAsync(Packs, track.Id, null) is { } there) return Keep(track, there.Lyrics, null, there.At);
+                (var lyrics, asked) = await FromServiceAsync(provider, track, own);
+                return lyrics is null ? null : Keep(track, lyrics, null);
+            }, renews: !IsPrivate());
+            if ((asked || found.Lyrics is not null) && !own.Links.HasOnlyItsWords(file)) return found;
+            // Its service wasn't asked: what is kept of it, of any age.
+            if (!own.Links.HasOnlyItsWords(file) && await Library.StandInAsync(track.Id, renews: !IsPrivate()) is { } kept) return new(kept, IsStandIn: true);
+        }
+        // Else as the file itself, whose lyrics the listener's other devices may have.
+        var its = await OwnAsync(file, own);
+        return own.Links.HasOnlyItsWords(file) ? its : its with { IsStandIn = true };
+    }
+
+    private bool MayAskFor(OwnFiles own) => own.LooksUp && !IsPrivate();
+
+    private CancellationTokenSource _asks = new();
+
+    /// <summary>Until <see cref="StopAsking"/>.</summary>
+    internal CancellationToken Asks => _asks.Token;
+
+    /// <summary>A Private Session began, or Look Up Online was turned off: what is still asked about the listener's files ends
+    /// there. (One lookup can be several requests.)</summary>
+    internal void StopAsking()
+    {
+        _asks.Cancel();
+        _asks = new();
+    }
+
+    /// <returns>Asked: false when that isn't allowed, or wasn't any more on the way.</returns>
+    private async Task<(Lyrics? Lyrics, bool Asked)> FromServiceAsync(IMusicProvider provider, Track song, OwnFiles own)
+    {
+        if (!MayAskFor(own)) return (null, false);
+        var stop = Asks;
+        try { return (await provider.LyricsAsync(song, stop), true); }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested) { return (null, false); }
     }
 
     /// <summary>Lyrics found for a song that doesn't play now (Get Covers and Lyrics).</summary>

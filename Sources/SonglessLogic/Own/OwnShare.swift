@@ -1,7 +1,7 @@
 import Foundation
 
 /// The service's song a file is matched to, where the file itself can't go (docs/own-files.md, "Matching").
-/// Port: windows/src/OpenMusic.Core/Library/Own/OwnShare.cs; both run Fixtures/own-files.json, standIns.
+/// Port: windows/src/OpenMusic.Core/Library/Own/OwnShare.cs; both run Fixtures/own-files.json, standIns and canvases.
 public enum OwnShare {
     /// The match's id in an own song's `Track.extra`: what a device that knows nothing else falls back on.
     public static let linkKey = "own.link"
@@ -32,6 +32,24 @@ public enum OwnShare {
         return OwnMatch(song: Track(providerID: id, provider: service, title: song.title, artists: song.artists.map { ArtistRef(name: $0.name) },
                                     album: song.album.map { AlbumRef(title: $0.title) }, duration: song.duration,
                                     artwork: pictures.isEmpty ? nil : Artwork(images: pictures)), byHand: false, at: 0)
+    }
+
+    /// Where the Canvas of one of the listener's files (or of what stands in for one) may come from.
+    public enum Canvas: String, Sendable {
+        /// Nowhere: there is none.
+        case none
+        /// Only from this device: nobody is asked.
+        case saved
+        /// Looked for as for any song.
+        case look
+    }
+
+    /// `isChosen`: the listener chose one. `hasArtist`: without one the video of any song of that name would be found.
+    /// `isRemoved`: they took the match away. `looksUp`: Look Up Online is on.
+    public static func canvas(isChosen: Bool, hasArtist: Bool, isRemoved: Bool, looksUp: Bool, isPrivate: Bool) -> Canvas {
+        if !isChosen, !hasArtist || isRemoved { return .none }
+        if isPrivate { return .saved }
+        return isChosen || looksUp ? .look : .saved
     }
 
     /// One of the listener's files, or a service's song that stands in for one: neither is ever downloaded.

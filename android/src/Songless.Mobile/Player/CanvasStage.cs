@@ -38,6 +38,7 @@ public sealed class CanvasStage
         Hole.OnPlayer(Follow, nameof(PlayerController.Current), nameof(PlayerController.IsPlaying));
         Hole.OnPlayer(LookAhead, nameof(PlayerController.CurrentTime));
         Hole.While(() => _model.Canvases.Changed += Again, () => _model.Canvases.Changed -= Again);
+        Hole.While(() => { _isPrivate = _model.IsPrivateNow; _model.PrivacyChanged += PrivacyChanged; }, () => _model.PrivacyChanged -= PrivacyChanged);
     }
 
     private static DispatcherTimer Once(TimeSpan after, Action then)
@@ -86,6 +87,20 @@ public sealed class CanvasStage
     {
         _song = null;
         Follow();
+    }
+
+    private bool _isPrivate;
+
+    /// <summary>A Private Session began or ended: the Canvas of one of the listener's files is looked at again, but for a saved
+    /// loop that shows. A lookup that waits ends, and afterwards it is made up for, the next song's too.</summary>
+    private void PrivacyChanged()
+    {
+        // Also told when only its end moved.
+        if (_isPrivate == _model.IsPrivateNow) return;
+        _isPrivate = !_isPrivate;
+        if (_model.Following?.Track is { } next && OpenMusic.Core.Library.OwnShare.IsOwnOrFor(next)) _ahead = false;
+        if (_model.Player.Current is not { } now || !OpenMusic.Core.Library.OwnShare.IsOwnOrFor(now)) return;
+        if (_clip is not CanvasClip.File || State == CanvasState.None) Again();
     }
 
     /// <summary>The song, the player, the page or the setting changed.</summary>

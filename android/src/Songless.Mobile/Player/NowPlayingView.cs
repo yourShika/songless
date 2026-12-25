@@ -239,7 +239,8 @@ public sealed partial class NowPlayingView : Panel
             beside.Children.Clear();
             beside.Children.Add(none ? new QueueView(_model) : new LyricsView(_model));
         }
-        _beside = Beside;
+        // One of the listener's files: its lyrics may be asked for again.
+        _beside = () => { if (_player.Current is { } t && OpenMusic.Core.Library.OwnShare.IsOwnOrFor(t)) Find(); else Beside(); };
         async void Find()
         {
             Beside();

@@ -112,6 +112,8 @@ internal sealed class PackExchange(string folder, Func<HubClient?> client, Func<
         {
             foreach (var device in givers)
             {
+                // A Private Session may have begun while it waited for its turn, or while the device before was asked.
+                if (client() is null) return false;
                 using var time = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 time.CancelAfter(first);
                 var answered = false;

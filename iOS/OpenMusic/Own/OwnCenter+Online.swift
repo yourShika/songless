@@ -180,8 +180,10 @@ extension OwnCenter {
             let id = provider.id
             services[id] = { @MainActor query in
                 try await asking.ask(id) { @MainActor in
+                    // Gone private since the service before was asked.
+                    guard self.mayLookUp else { throw OwnLookup.Ended() }
                     // It never takes the one try YouTube gets during a bot-check pause.
-                    try await YouTubeBotCheck.$background.withValue(true) { try await provider.search(query, scope: .songs).tracks }
+                    return try await YouTubeBotCheck.$background.withValue(true) { try await provider.search(query, scope: .songs).tracks }
                 }
             }
         }
@@ -257,6 +259,8 @@ extension OwnCenter {
                             asking = Asking()
                             continue
                         }
+                        // It ended halfway (a Private Session): the rest is asked once it may be.
+                        if !mayLookUp, library.song(id)?.link == nil { continue }
                         if answer.kind == .sure, library.picture(of: id) != nil { found.covers += 1 }
                     }
                     asking = Asking()
@@ -271,7 +275,7 @@ extension OwnCenter {
                         } catch {
                             try Task.checkCancellation()
                             noteLimit(error)
-                            if isResting { continue }
+                            if isResting || error is OwnLookup.Ended { continue }
                         }
                     }
                     left.lyrics = left.lyrics.dropFirst()
@@ -292,7 +296,11 @@ extension OwnCenter {
     /// Asks LRCLIB for a song's lyrics and keeps them. Returns whether there were any.
     private func fetchLyrics(_ song: OwnSong) async throws -> Bool {
         let track = song.track
-        let lyrics = try await LRCLibClient().lyrics(title: track.title, artist: track.artistLine, album: track.album?.title, duration: track.duration)
+        let lyrics = try await OwnLookup.$mayAsk.withValue({ [weak self] in self?.mayLookUp ?? false }) {
+            try await LRCLibClient().lyrics(title: track.title, artist: track.artistLine, album: track.album?.title, duration: track.duration)
+        }
+        // Gone private meanwhile: nothing is written, and it is asked again afterwards.
+        guard model?.isPrivateNow != true else { throw OwnLookup.Ended() }
         guard library.song(song.id)?.text == nil else { return false }
         guard let lyrics, !lyrics.lines.isEmpty, let model else {
             change { $0.setTextLooked(song.id, now: Self.now) }

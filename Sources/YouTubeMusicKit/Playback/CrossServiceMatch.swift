@@ -173,13 +173,18 @@ extension YouTubeMusicProvider {
     nonisolated(unsafe) public static var canvasAfter: TimeInterval = 8
 
     /// The wait before a lookup's `first` request, then one request from the Canvas budget; false when nothing may be asked
-    /// now (the song was left, YouTube's bot check, or enough was asked lately).
+    /// now (the song was left, `canvasMayAsk`, YouTube's bot check, or enough was asked lately).
     private static func mayAskForCanvas(_ track: Track, first: Bool) async -> Bool {
+        guard mayAskCanvas(canvasKey(track)) else { return false }
         guard !YouTubeBotCheck.isPaused, !YouTubeBotCheck.extrasAreResting else {
             diag("canvas", "\(track.title): YouTube refused lately, not looking now")
             return false
         }
-        if first, (try? await Task.sleep(for: .seconds(canvasAfter))) == nil { return false }
+        if first {
+            if (try? await Task.sleep(for: .seconds(canvasAfter))) == nil { return false }
+            // A Private Session may have begun meanwhile.
+            guard mayAskCanvas(canvasKey(track)) else { return false }
+        }
         if YouTubeRequests.tryExtra(.canvas) { return true }
         diag("canvas", "\(track.title): not asking YouTube now (\(YouTubeRequests.summary))")
         return false
@@ -210,7 +215,7 @@ extension YouTubeMusicProvider {
             if let clip = await Self.canvasFromElsewhere(key, chosen: CanvasChoices.choice(for: key)) { return clip }
             guard await Self.mayAskForCanvas(track, first: true) else { return nil }
             do {
-                return .file(try await cutChosenCanvas(id: id, start: start, length: length, pan: pan))
+                return .file(try await cutChosenCanvas(id: id, start: start, length: length, pan: pan, song: key))
             } catch {
                 diag("canvas", "\(track.title): cutting the chosen Canvas \(id) again failed (\(error.localizedDescription))")
                 return nil
@@ -221,12 +226,14 @@ extension YouTubeMusicProvider {
         // A song played before: its clip straight from the phone, no lookup. Clips saved before visualizers were
         // turned down are checked once more (one request), and a visualizer goes.
         var askedPlayer = false
-        if let known = CanvasIndex.videoID(for: key), !CanvasIndex.isChecked(known), !YouTubeBotCheck.isPaused,
+        if let known = CanvasIndex.videoID(for: key), !CanvasIndex.isChecked(known), !YouTubeBotCheck.isPaused, Self.mayAskCanvas(key),
            FileManager.default.fileExists(atPath: folder.appendingPathComponent("\(known).mp4").path), YouTubeRequests.tryExtra(.canvas),
            let info = try? await client.player(videoId: known, profile: .visionOS) {
             if info.status == "OK" {
                 askedPlayer = true
-                if let why = await Self.notACanvas(info, videoID: known, for: track) {
+                // Its thumbnails are another request: not now, then it is checked another time.
+                let mayLook = Self.mayAskCanvas(key)
+                if mayLook, let why = await Self.notACanvas(info, videoID: known, for: track) {
                     diag("canvas", "\(track.title): the saved clip of \(known) \(why); another is looked for on a later play")
                     CanvasStills.remember(known)
                     CanvasIndex.forget(song: key)
@@ -234,7 +241,7 @@ extension YouTubeMusicProvider {
                     // That was this lookup's one player request.
                     return nil
                 }
-                CanvasIndex.markChecked(known)
+                if mayLook { CanvasIndex.markChecked(known) }
             } else if !YouTubeBotCheck.note(info.reason ?? info.status) {
                 // Refused for the video itself (age gate, removed, blocked here): the saved clip stays, and isn't checked
                 // again. The bot check (now noted) checks it once the pause is over.
@@ -300,7 +307,7 @@ extension YouTubeMusicProvider {
         // More than that are left: the next play goes on with them.
         var rests = complete && untried.count <= Self.canvasTries
         for pick in untried.prefix(Self.canvasTries) {
-            if Task.isCancelled { return nil }
+            if Task.isCancelled || !Self.mayAskCanvas(key) { return nil }
             let id = pick.video.providerID
             if await client.recentPlayer(videoId: id, profile: .visionOS) == nil,
                !FileManager.default.fileExists(atPath: folder.appendingPathComponent("\(id).mp4").path) {
@@ -325,7 +332,7 @@ extension YouTubeMusicProvider {
                 return nil
             }
         }
-        guard rests else { return nil }
+        guard rests, Self.mayAskCanvas(key) else { return nil }
         CanvasMisses.remember(key)
         diag("canvas", "no music video for \(track.title) (\(candidates.count) candidates); not looking again for 3 days")
         return nil
@@ -402,7 +409,10 @@ extension YouTubeMusicProvider {
             if YouTubeBotCheck.note(why) { return .failed(why) }
             return .refused("isn't given by YouTube (\(why))")
         }
+        // Before its thumbnails, and before the clip: `.failed` is no miss.
+        guard Self.mayAskCanvas(key) else { return .failed("not to be asked any more") }
         if checkStill, let why = await Self.notACanvas(info, videoID: videoID, for: track) { return .still(why) }
+        guard Self.mayAskCanvas(key) else { return .failed("not to be asked any more") }
         // No H.264 video with a plain link in this answer: nothing to cut now.
         guard let format = Self.canvasFormat(info, small: Self.canvasOnExpensiveNetwork), let url = format.url else { return .noVideo("has no H.264 video") }
         let length = info.lengthSeconds ?? track.duration ?? 180
@@ -414,12 +424,14 @@ extension YouTubeMusicProvider {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             // Not tied to Now Playing: skipping to the next song while it cuts still leaves the clip saved for later.
             let cutting = Task.detached {
-                try await Self.saveClip(format: format, url: url, userAgent: agent, start: start, length: Self.canvasLength, to: partial)
+                try await Self.saveClip(format: format, url: url, userAgent: agent, start: start, length: Self.canvasLength, to: partial, song: key)
             }
             try await cutting.value
         } catch {
             diag("canvas", "\(track.title): cutting \(videoID) failed (\(error.localizedDescription)), streaming instead")
             try? FileManager.default.removeItem(at: partial)
+            // Streaming it would ask YouTube anew.
+            guard Self.mayAskCanvas(key) else { return .failed(error.localizedDescription) }
             return .clip(.stream(url, start: start, length: Self.canvasLength, userAgent: agent))
         }
         if checkStill, let measure = await CanvasStill.measure(AVURLAsset(url: partial), length: Self.canvasLength) {
@@ -464,8 +476,10 @@ extension YouTubeMusicProvider {
     }
 
     /// Saves `length` seconds from `start` into `file`: the few DASH segments needed, else an export over the network.
-    /// iOS stops an export when the app leaves the foreground (waking Spotify does): tried three times.
-    static func saveClip(format: PlayerInfo.Format, url: URL, userAgent: String, start: TimeInterval, length: TimeInterval, to file: URL) async throws {
+    /// iOS stops an export when the app leaves the foreground (waking Spotify does): tried three times, `pause` seconds apart,
+    /// as long as `song` (its `canvasKey`) may still be asked for.
+    static func saveClip(format: PlayerInfo.Format, url: URL, userAgent: String, start: TimeInterval, length: TimeInterval, to file: URL,
+                         song: String, pause: TimeInterval = 3) async throws {
         var attempt = 0
         while true {
             do {
@@ -480,7 +494,8 @@ extension YouTubeMusicProvider {
                 attempt += 1
                 guard attempt < 3 else { throw error }
                 try? FileManager.default.removeItem(at: file)
-                try await Task.sleep(for: .seconds(3))
+                try await Task.sleep(for: .seconds(pause))
+                guard mayAskCanvas(song) else { throw error }
             }
         }
     }

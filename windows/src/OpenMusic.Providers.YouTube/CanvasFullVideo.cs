@@ -82,7 +82,7 @@ public sealed partial class YouTubeMusicProvider
             System.IO.File.SetLastWriteTimeUtc(file, DateTime.UtcNow);
             return new CanvasFullVideo(file, videoId, LengthOf(full, videoId), same, known is null ? SavedSound(intro, tail, tailStartFile) : null, known);
         }
-        if (!mayFetch || YouTubeBotCheck.IsPaused || YouTubeBotCheck.ExtrasAreResting) return null;
+        if (!mayFetch || YouTubeBotCheck.IsPaused || YouTubeBotCheck.ExtrasAreResting || !await StillMayAskAsync(playing, ct).ConfigureAwait(false)) return null;
         Playback.PlayerInfo info;
         try
         {
@@ -113,6 +113,7 @@ public sealed partial class YouTubeMusicProvider
             Diag($"{playing.Title}: {videoId} has no H.264 video to play along");
             return null;
         }
+        if (!await StillMayAskAsync(playing, ct).ConfigureAwait(false)) return null;
         var ua = InnerTubeProfile.VisionOS.UserAgent;
         Directory.CreateDirectory(full);
         var partial = Path.Combine(full, $"{videoId}.{Guid.NewGuid():N}.part.mp4");
@@ -123,6 +124,7 @@ public sealed partial class YouTubeMusicProvider
             await System.IO.File.WriteAllTextAsync(Path.Combine(full, videoId + ".length.txt"), covered.ToString("0.###", CultureInfo.InvariantCulture), ct).ConfigureAwait(false);
             Diag($"{playing.Title}: saved the whole video {videoId} itag {video.Itag} ({new FileInfo(file).Length / 1_000_000} MB, {(int)covered} s)");
             CanvasFullVideo.Sound? sound = null;
+            if (known is null && !await StillMayAskAsync(playing, ct).ConfigureAwait(false)) return null;
             if (known is null && info.BestDirectAudio is { Url: { } audio, InitRange: { } aInit, IndexRange: { } aSidx })
             {
                 await CanvasSegments.SaveAsync(audio, ua, aInit, aSidx, 0, CanvasVideoAlign.VideoPiece, intro, ct).ConfigureAwait(false);

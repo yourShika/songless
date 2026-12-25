@@ -25,6 +25,8 @@ public sealed class LiveLyrics
             if (e.PropertyName is nameof(PlayerController.CurrentTime)) Update();
         };
         model.Player.AddChangeHandler(_ => Update());
+        // Those of one of the listener's files are asked for again after a Private Session.
+        model.Lyrics.Changed += id => { if (id == _asked && model.Player.Current is { } now && OpenMusic.Core.Library.OwnShare.IsOwnOrFor(now)) _asked = null; };
     }
 
     public bool IsOn => _model.Settings.LiveLyrics;
@@ -42,7 +44,7 @@ public sealed class LiveLyrics
         if (IsOn && _model.Player.Current is { } track)
         {
             if (_model.Lyrics.Cached(track) is { } lyrics) line = lyrics.LiveLine(_model.Player.CurrentTime - _model.Lyrics.Offset(track) / 1000.0);
-            else if (_asked != track.Id && !_model.Lyrics.Knows(track))
+            if (_asked != track.Id && !_model.Lyrics.Knows(track))
             {
                 _asked = track.Id;
                 _ = Fetch(track);

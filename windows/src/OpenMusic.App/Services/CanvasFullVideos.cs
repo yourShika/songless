@@ -71,11 +71,14 @@ internal static class CanvasFullVideos
     {
         if (!CanvasVideo.Allowed(playing)) return Task.FromResult(new Outcome(null, T("The whole video doesn't play along with Spotify's sound.")));
         if (App.Services.CanvasVideos is not { } videos) return Task.FromResult(new Outcome(null, null));
-        return ShareAsync(videos, playing, ct);
+        // One of the listener's files, and nobody may be asked now: only a video that is saved. (Matches are read here, on the
+        // UI thread.)
+        var asks = !OpenMusic.Core.Library.OwnShare.IsOwnOrFor(playing) || App.Services.OwnCanvasOf(playing) == OpenMusic.Core.Library.OwnCanvas.Look;
+        return ShareAsync(videos, playing, asks, ct);
     }
 
     /// <summary>One lookup for all who ask; it goes on until the last of them stops waiting (the song changed).</summary>
-    private static async Task<Outcome> ShareAsync(ICanvasVideos videos, Track playing, CancellationToken ct)
+    private static async Task<Outcome> ShareAsync(ICanvasVideos videos, Track playing, bool asks, CancellationToken ct)
     {
         var key = YouTubeMusicProvider.CanvasHeardKey(playing);
         Lookup? lookup;
@@ -84,7 +87,7 @@ internal static class CanvasFullVideos
             if (!Running.TryGetValue(key, out lookup) || lookup.Cancel.IsCancellationRequested)
             {
                 var cancel = new CancellationTokenSource();
-                Running[key] = lookup = new Lookup(Task.Run(() => FindAsync(videos, playing, cancel.Token), CancellationToken.None), cancel);
+                Running[key] = lookup = new Lookup(Task.Run(() => FindAsync(videos, playing, asks, cancel.Token), CancellationToken.None), cancel);
             }
             lookup.Waiting++;
         }
@@ -105,12 +108,12 @@ internal static class CanvasFullVideos
         }
     }
 
-    private static async Task<Outcome> FindAsync(ICanvasVideos videos, Track playing, CancellationToken ct)
+    private static async Task<Outcome> FindAsync(ICanvasVideos videos, Track playing, bool asks, CancellationToken ct)
     {
         try
         {
             var metered = Metered;
-            if (await videos.FullVideoAsync(playing, !metered, ct) is not { } full)
+            if (await videos.FullVideoAsync(playing, !metered && asks, ct) is not { } full)
                 return new(null, metered ? T("The whole video isn't loaded on a metered connection.") : T("There's no whole video for this song now."));
             if (full.KnownOffset is { } known)
                 return known.Offset is { } offset

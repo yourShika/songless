@@ -8,6 +8,12 @@ extension YouTubeMusicProvider {
     /// Songless finds). Set by the app.
     nonisolated(unsafe) public static var canvasElsewhere: (@Sendable (_ song: String, _ choice: String?) async -> CanvasPiece?)?
 
+    /// Whether a song's Canvas (`canvasKey`) may still be looked for: asked before every request to YouTube or the other
+    /// devices, also after the wait. False ends the lookup without a clip, and that is no miss. Nil: always. Set by the app.
+    public static var canvasMayAsk: (@MainActor @Sendable (_ song: String) -> Bool)?
+
+    static func mayAskCanvas(_ song: String) -> Bool { canvasMayAsk?(song) ?? true }
+
     /// The song's Canvas as it is saved here, for another device; nil when there is none, or it has to be looked for.
     public nonisolated static func savedCanvas(_ song: String) -> SavedCanvas? {
         switch CanvasChoices.choice(for: song) {
@@ -34,7 +40,7 @@ extension YouTubeMusicProvider {
 
     /// The clip from another device, saved as if it had been cut here.
     nonisolated static func canvasFromElsewhere(_ key: String, chosen: CanvasChoice?) async -> CanvasClip? {
-        guard let ask = canvasElsewhere else { return nil }
+        guard let ask = canvasElsewhere, await mayAskCanvas(key) else { return nil }
         var target: URL?, pan = 0.0, wanted: String?
         if case .video(let id, let start, let length, let slice)? = chosen {
             target = chosenFile(id: id, start: start, length: length, pan: slice)

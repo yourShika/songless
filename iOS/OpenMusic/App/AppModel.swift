@@ -122,7 +122,8 @@ final class AppModel {
     @ObservationIgnored var spotifyWaker: SpotifyWaker?
     @ObservationIgnored var canvasMisses: [String: Date] = [:]
     @ObservationIgnored var canvasCache: [String: CanvasClip?] = [:]
-    /// Bumped when the listener chooses a song's Canvas (or turns it off, or back to automatic): Now Playing loads it again.
+    /// Bumped when the listener chooses a song's Canvas (or turns it off, or back to automatic), or a Private Session begins
+    /// or ends: Now Playing loads it again.
     var canvasRevision = 0
     /// A newer Songless in the SideStore source (`UpdateCheck`).
     var availableUpdate: AvailableUpdate?
@@ -288,6 +289,9 @@ final class AppModel {
     private var likeAnswers: [String: (liked: Bool, date: Date)] = [:]
     /// See `hasNoLyrics`.
     private(set) var tracksWithoutLyrics: Set<String> = []
+    /// Bumped when the lyrics of one of the listener's files were forgotten, or asked for again after a Private Session: what
+    /// shows them loads again (`lyricsLoadID`).
+    private(set) var lyricsRevision = 0
     /// The listener's own timing and version of lyrics, what is kept of them, and their translation.
     let lyricsTools: LyricsTools
     /// Like state the provider answered for this session, so Now Playing asks once per track.
@@ -470,6 +474,7 @@ final class AppModel {
             self.player.isPrivate = self.privateSession.isOn
             self.hub?.sync.privacyChanged()
             self.discord?.privacyChanged()
+            self.ownPrivacyChanged()
             if self.privateSession.isOn { self.hideFromSearch() } else {
                 self.lyricsTools.dropUnsaved()
                 if !self.player.isPrivate { TracklistStore.shared.dropPrivate() }
@@ -1853,27 +1858,47 @@ final class AppModel {
     /// The lyrics Songless finds by itself, as their source times them. `heard` false: for a download, so they aren't kept
     /// among the songs listened to, and nothing stands in for them.
     func foundLyrics(for track: Track, heard: Bool = true) async throws -> LyricsLookup.Answer {
-        if let hit = settledLyrics(track.id) { return .init(hit) }
+        if let hit = settledLyrics(lyricsKey(track)) { return .init(hit) }
         if track.provider == .local { return noteLyrics(try await ownLyrics(for: track, renews: heard && !player.isPrivate, heard: heard), for: track) }
+        let renews = heard && !player.isPrivate
+        // What stands in for one of the listener's files is treated like the file: after Remove Match only its own words.
+        let isForOwn = OwnShare.isOwnOrFor(track)
+        if isForOwn, hasNoMatchOnPurpose(track.chosenID) {
+            return noteLyrics(try await ownLyrics(for: track.chosen, renews: renews, heard: heard), for: track)
+        }
         // Saved with a download: works offline and needs no lookup.
         if let saved = downloads.song(track), saved.lyricsSaved {
             return noteLyrics(.init(saved.lyrics), for: track)
         }
-        let renews = heard && !player.isPrivate
         guard let provider = provider(track.provider), provider.capabilities.contains(.lyrics) else {
             guard let kept = await lyricsTools.library.usable(track.id, choice: nil, renews: renews) else { return .init(nil) }
             return noteLyrics(.init(kept), for: track)
         }
         // Heard here before: kept on this iPhone. Else the service, and kept ones again when it can't be reached.
-        let answer = try await LyricsLookup.found(track.id, in: lyricsTools.library, renews: renews, standsIn: heard) {
-            if let there = await SongPacks.askLyrics(packs, track.id, choice: nil) {
-                if heard { keepLyrics(there.lyrics, of: track, at: there.at) }
-                return there.lyrics
+        let mayAsk = mayAskForLyrics(track), asks = mayAsk?() ?? true
+        let answer: LyricsLookup.Answer
+        do {
+            answer = try await LyricsLookup.found(track.id, in: lyricsTools.library, renews: renews, standsIn: heard && asks) {
+                try await OwnLookup.$mayAsk.withValue(mayAsk) { () async throws -> Lyrics? in
+                    try await OwnLookup.check()
+                    if let there = await SongPacks.askLyrics(packs, track.id, choice: nil) {
+                        if heard { keepLyrics(there.lyrics, of: track, at: there.at) }
+                        return there.lyrics
+                    }
+                    let lyrics = try await askForLyrics(track, provider)
+                    if heard { keepLyrics(lyrics, of: track) }
+                    return lyrics
+                }
             }
-            let lyrics = try await askForLyrics(track, provider)
-            if heard { keepLyrics(lyrics, of: track) }
-            return lyrics
+        } catch is OwnLookup.Ended {
+            // The service wasn't to be asked: what the file itself would show (with only Look Up Online off the listener's
+            // other devices are asked for that), else what is kept of any age. It is asked the next time.
+            let file = try await ownLyrics(for: track.chosen, renews: renews, heard: heard)
+            let kept = heard && file.isStandIn ? await lyricsTools.library.standIn(track.id, renews: renews) : nil
+            answer = .init(kept ?? file.lyrics, isStandIn: true)
         }
+        // The match was removed meanwhile.
+        if isForOwn, hasNoMatchOnPurpose(track.chosenID) { return try await foundLyrics(for: track, heard: heard) }
         return noteLyrics(answer, for: track)
     }
 
@@ -1881,7 +1906,7 @@ final class AppModel {
         // One request per song: the pane opening while Now Playing's prefetch runs waits for that one. The request
         // is cancelled once every caller waiting on it is cancelled (skipping songs quickly), so abandoned songs
         // don't keep fetching.
-        let id = track.id
+        let id = lyricsKey(track)
         let request: LyricsRequest
         if let running = lyricsInflight[id], !running.task.isCancelled {
             request = running
@@ -1906,15 +1931,21 @@ final class AppModel {
 
     /// What was found goes: it is looked for again when it is next needed.
     func forgetLyrics(of track: Track) {
-        lyricsCache.removeAll { $0 == track.id }
-        lyricsStandIns.remove(track.id)
-        tracksWithoutLyrics.remove(track.id)
+        // Also those of what stands in for it (`lyricsKey`).
+        func isIts(_ key: String) -> Bool { key == track.id || key.hasSuffix("|" + track.id) }
+        lyricsCache.removeAll { isIts($0) }
+        lyricsStandIns = lyricsStandIns.filter { !isIts($0) }
+        tracksWithoutLyrics = tracksWithoutLyrics.filter { !isIts($0) }
+        lyricsRevision += 1
     }
 
     private func noteLyrics(_ answer: LyricsLookup.Answer, for track: Track) -> LyricsLookup.Answer {
-        rememberLyrics(answer, for: track.id)
-        // Observed by Now Playing's lyrics button (crossed out when a song has none).
-        if answer.lyrics?.lines.isEmpty ?? true { tracksWithoutLyrics.insert(track.id) } else { tracksWithoutLyrics.remove(track.id) }
+        let key = lyricsKey(track)
+        rememberLyrics(answer, for: key)
+        // Observed by Now Playing's lyrics button (crossed out when a song has none). What only stands in for an answer doesn't
+        // say that, unless Look Up Online is off: then nothing else will come.
+        let isLasting = !answer.isStandIn || (OwnShare.isOwnOrFor(track) && !own.looksUp)
+        if isLasting, answer.lyrics?.lines.isEmpty ?? true { tracksWithoutLyrics.insert(key) } else { tracksWithoutLyrics.remove(key) }
         return answer
     }
 
@@ -1935,6 +1966,27 @@ final class AppModel {
     func prefetchLyrics(_ track: Track) async {
         guard hasLyricsSource(track), !knowsLyrics(track) else { return }
         _ = try? await lyrics(for: track)
+    }
+
+    /// A Private Session ended while one of the listener's files (or what stands in for it) is on: lyrics that only stood in
+    /// for an answer are asked for now. Lines that show stay until it comes.
+    func askLyricsAgain(_ track: Track) {
+        guard !isPrivateNow, !knowsLyrics(track) else { return }
+        // Forgotten, or not there yet: only an open view asks.
+        guard cachedLyrics(track) != nil else {
+            lyricsRevision += 1
+            return
+        }
+        // Nothing to show: it goes, so an open view loads, and says so when that fails.
+        for key in [lyricsKey(track), lyricsID(track)] where lyricsStandIns.contains(key) {
+            if let lines = (peekLyrics(key) ?? nil)?.lines, !lines.isEmpty { continue }
+            lyricsStandIns.remove(key)
+            lyricsCache.removeAll { $0 == key }
+        }
+        Task {
+            await prefetchLyrics(track)
+            if shownSong?.id == track.id { lyricsRevision += 1 }
+        }
     }
 
     // MARK: Feedback

@@ -76,6 +76,7 @@ public sealed class CanvasCenter
             youtube.CanvasLog = text => Log.Info(text);
             youtube.CanvasAfter = TimeSpan.FromSeconds(8);
             youtube.CanvasChoices = Choices;
+            youtube.CanvasMayAsk = MayAskAsync;
             youtube.CanvasElsewhere = (song, choice, ct) => SongPacks.AskCanvasAsync(Packs, song, choice, ct);
             youtube.CanvasCheck = async (path, official, ct) => official ? null : await StillAsync(path, ct);
             youtube.CanvasStoryboardCheck = StoryboardAsync;
@@ -91,11 +92,16 @@ public sealed class CanvasCenter
     public async Task<CanvasClip?> FindAsync(Track track, CancellationToken ct)
     {
         if (!IsOn) return null;
-        // A file's Canvas is its match's; without one it is looked for by name, unless the listener doesn't want that.
-        if (track.IsOwn && Choice(track) is null)
+        // A file's Canvas is its match's; without one it is looked for by name. With Look Up Online off or in a Private Session
+        // nobody is asked.
+        if (OpenMusic.Core.Library.OwnShare.IsOwnOrFor(track))
         {
-            if (!_model.Own.LooksUp || _model.Own.Links.HasNone(track) || track.Artists.All(a => a.Name.Trim().Length == 0)) return null;
-            if (_model.Own.MatchOf(track) is { Provider: ProviderId.YouTubeMusic } match) track = OpenMusic.Core.Library.OwnShare.StandIn(track, new OpenMusic.Core.Library.OwnMatch(match, false, 0)) ?? track;
+            switch (OwnCanvasOf(track))
+            {
+                case OpenMusic.Core.Library.OwnCanvas.None: return null;
+                case OpenMusic.Core.Library.OwnCanvas.Saved: return Saved(track);
+            }
+            if (track.IsOwn && Choice(track) is null && _model.Own.MatchOf(track) is { Provider: ProviderId.YouTubeMusic } match) track = OpenMusic.Core.Library.OwnShare.StandIn(track, new OpenMusic.Core.Library.OwnMatch(match, false, 0)) ?? track;
         }
         if (Mock is not null)
         {
@@ -116,6 +122,26 @@ public sealed class CanvasCenter
             return null;
         }
     }
+
+    private OpenMusic.Core.Library.OwnCanvas OwnCanvasOf(Track track) => OpenMusic.Core.Library.OwnShare.Canvas(
+        isChosen: Choice(track) is not null, hasArtist: track.Artists.Any(a => a.Name.Trim().Length > 0),
+        // What stands in for a file has no match of its own: the file's counts.
+        isRemoved: _model.Own.Links.HasNone(track.Chosen()), looksUp: _model.Settings.OwnLookup, isPrivate: _model.IsPrivateNow);
+
+    /// <summary>For <see cref="YouTubeMusicProvider.CanvasMayAsk"/>: a lookup of one of the listener's files goes on only while
+    /// such things may be asked. On any thread; matches are read on the UI thread.</summary>
+    private async Task<bool> MayAskAsync(string song)
+    {
+        if (!song.StartsWith(OpenMusic.Core.Library.OwnSong.IdPrefix, StringComparison.Ordinal)) return true;
+        // Without an artist no lookup would have begun.
+        var file = new Track { Provider = ProviderId.Local, ProviderID = song[OpenMusic.Core.Library.OwnSong.IdPrefix.Length..], Title = "", Artists = [new ArtistRef(null, "?")] };
+        return await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => OwnCanvasOf(file) == OpenMusic.Core.Library.OwnCanvas.Look);
+    }
+
+    /// <summary>The one that is on this phone already (the match's, saved with its download, counts too); nobody is asked.</summary>
+    private CanvasClip? Saved(Track track) =>
+        Mock is not null ? null : YouTube?.SavedCanvas(YouTubeMusicProvider.CanvasKey(track), Folder) is { } saved ? new CanvasClip.File(saved.Path)
+        : Choice(track) is null && _model.Downloads.Store.CanvasPath(track) is { } path ? new CanvasClip.File(path) : null;
 
     private string? MockOf(string id)
     {

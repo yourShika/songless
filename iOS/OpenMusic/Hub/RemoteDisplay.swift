@@ -165,11 +165,13 @@ struct RemoteDisplay: View {
             return
         }
         loops.removeAll { !$0.ready && $0.trackID != song.id }
-        let leaving = loops.map(\.id)
-        let clip = await model.canvas(for: song)
+        // The saved loop of one of the listener's files plays on when a Private Session begins or ends.
+        let staying = loops.last { $0.trackID == song.id && model.keepsCanvas($0.clip, of: song) }?.id
+        let leaving = loops.map(\.id).filter { $0 != staying }
+        let clip = staying == nil ? await model.canvas(for: song) : nil
         guard !Task.isCancelled else { return }
-        if let clip {
-            loops.append(Loop(clip: clip, trackID: song.id))
+        if let clip { loops.append(Loop(clip: clip, trackID: song.id)) }
+        if clip != nil || staying != nil {
             // The last loop goes when the new one shows (`ready`), or after a moment if it doesn't.
             try? await Task.sleep(for: .seconds(6))
             guard !Task.isCancelled else { return }

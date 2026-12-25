@@ -108,8 +108,18 @@ extension AppModel {
         return false
     }
 
-    /// Changes whenever other lyrics belong to the song: what views load by.
+    /// The lyrics that belong to the song, by the version the listener chose.
     func lyricsID(_ track: Track) -> String { track.id + "|" + (lyricsRecord(track)?.choice ?? "") }
+
+    /// Changes whenever other lyrics belong to the song: what views load by. For one of the listener's files (and what stands
+    /// in for it) also when its match changed, or a Private Session ended.
+    func lyricsLoadID(_ track: Track) -> String { isOwn(track) ? lyricsID(track) + "|\(lyricsRevision)" : lyricsID(track) }
+
+    /// What the lyrics Songless finds are remembered under. What stands in for one of the listener's files has its own: after
+    /// Remove Match it shows other words than the service's song.
+    func lyricsKey(_ track: Track) -> String {
+        track.provider != .local && OwnShare.isOwnOrFor(track) ? track.id + "|" + track.chosenID : track.id
+    }
 
     /// The lyrics to show, at the times the listener set, when they are known already. `.some(nil)`: the song has none.
     func cachedLyrics(_ track: Track) -> Lyrics?? {
@@ -118,7 +128,7 @@ extension AppModel {
         switch LyricsChoice(record?.choice) {
         case .off: return .some(nil)
         case .lrclib: found = peekLyrics(lyricsID(track))
-        case nil: found = peekLyrics(track.id)
+        case nil: found = peekLyrics(lyricsKey(track))
         }
         guard let found else { return nil }
         return .some(found?.moved(ms: LyricsOffset.clamped(record?.offsetMs ?? 0)))
@@ -130,7 +140,7 @@ extension AppModel {
         switch LyricsChoice(lyricsRecord(track)?.choice) {
         case .off: true
         case .lrclib: settledLyrics(lyricsID(track)) != nil
-        case nil: settledLyrics(track.id) != nil
+        case nil: settledLyrics(lyricsKey(track)) != nil
         }
     }
 
@@ -147,21 +157,28 @@ extension AppModel {
     }
 
     /// The version chosen by hand: kept here, else from LRCLIB. Gone there, what Songless finds shows again; while LRCLIB
-    /// can't be reached too.
+    /// can't be reached too, and for one of the listener's files during a Private Session.
     private func chosenLyrics(_ id: Int, for track: Track) async throws -> LyricsLookup.Answer {
         let choice = LyricsChoice.lrclib(id).text, key = track.id + "|" + choice
         if let hit = settledLyrics(key) { return .init(hit) }
-        let answer = try await LyricsLookup.chosen(track.id, choice: choice, in: lyricsTools.library, renews: !player.isPrivate) {
-            if let there = await SongPacks.askLyrics(packs, track.id, choice: choice) {
-                keepLyrics(there.lyrics, of: track, choice: choice, at: there.at)
-                return there.lyrics
+        let answer: LyricsLookup.Answer
+        do {
+            answer = try await LyricsLookup.chosen(track.id, choice: choice, in: lyricsTools.library, renews: !player.isPrivate) {
+                try await OwnLookup.$mayAsk.withValue(mayAskForLyrics(track, isChosen: true)) { () async throws -> Lyrics? in
+                    if let there = await SongPacks.askLyrics(packs, track.id, choice: choice) {
+                        keepLyrics(there.lyrics, of: track, choice: choice, at: there.at)
+                        return there.lyrics
+                    }
+                    let client = LyricsVersions.client(sample: options.mock || options.demo)
+                    guard let record = try await client.get(id: id), let lyrics = LRCLibClient.lyrics(from: record) else { return nil }
+                    keepLyrics(lyrics, of: track, choice: choice)
+                    return lyrics
+                }
+            } found: {
+                try await foundLyrics(for: track)
             }
-            guard let record = try await LyricsVersions.client(sample: options.mock || options.demo).get(id: id),
-                  let lyrics = LRCLibClient.lyrics(from: record) else { return nil }
-            keepLyrics(lyrics, of: track, choice: choice)
-            return lyrics
-        } found: {
-            try await foundLyrics(for: track)
+        } catch is OwnLookup.Ended {
+            answer = .init(nil, isStandIn: true)
         }
         rememberLyrics(answer, for: key)
         return answer
@@ -170,7 +187,7 @@ extension AppModel {
     /// Lyrics that were just loaded stay on this iPhone, unless the listener doesn't want that or listens privately.
     /// `at`: when they were found, if another device did.
     func keepLyrics(_ lyrics: Lyrics?, of track: Track, choice: String? = nil, at: Date? = nil) {
-        guard let lyrics, lyricsTools.keeps, !player.isPrivate else { return }
+        guard let lyrics, lyricsTools.keeps, !player.isPrivate, !(isPrivateNow && OwnShare.isOwnOrFor(track)) else { return }
         let library = lyricsTools.library
         Task { await library.keep(track, lyrics: lyrics, choice: choice, at: at) }
     }
@@ -189,12 +206,12 @@ extension AppModel {
     }
 
     /// Songs whose lyrics were looked up and the service has none, or whose listener wants none. A failed lookup (no
-    /// network) doesn't count.
+    /// network) doesn't count, nor one that nobody was to be asked for.
     func hasNoLyrics(_ track: Track) -> Bool {
         switch LyricsChoice(lyricsRecord(track)?.choice) {
         case .off: true
         case .lrclib: false
-        case nil: tracksWithoutLyrics.contains(track.id)
+        case nil: tracksWithoutLyrics.contains(lyricsKey(track))
         }
     }
 

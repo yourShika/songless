@@ -68,7 +68,11 @@ public sealed partial class OwnFiles
         if (_model.Settings.OwnLookup == on) return;
         _model.Settings.OwnLookup = on;
         _model.Settings.Save();
-        if (!on) StopRun();
+        if (!on)
+        {
+            StopRun();
+            _model.Lyrics.StopAsking();
+        }
         Tell();
     }
 
@@ -270,15 +274,21 @@ public sealed partial class OwnFiles
     {
         foreach (var song in songs)
         {
-            await UntilAsync(ct);
             var (cover, text) = (false, false);
-            try { (cover, text) = await look(song, ct); }
-            catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
+            CancellationToken session;
+            do
             {
-                // Offline or a break: it waits before the next one. This song has its turn the next time.
-                Log.Info($"own files: not looked for ({e.GetType().Name})");
-            }
-            ct.ThrowIfCancellationRequested();
+                await UntilAsync(ct);
+                session = _model.Lyrics.Asks;
+                try { (cover, text) = await look(song, ct); }
+                catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
+                {
+                    // Offline or a break: it waits before the next one. This song has its turn the next time.
+                    Log.Info($"own files: not looked for ({e.GetType().Name})");
+                }
+                ct.ThrowIfCancellationRequested();
+                // A Private Session began on the way, so nothing was written: the same song once more after it.
+            } while (session.IsCancellationRequested && !text);
             if (Run is { } run) SetRun(run with { Done = run.Done + 1, Covers = run.Covers + (cover ? 1 : 0), Lyrics = run.Lyrics + (text ? 1 : 0) });
         }
     }
@@ -307,6 +317,8 @@ public sealed partial class OwnFiles
 
     private async Task<bool> KeepAsync(OwnSong song, Lyrics lyrics)
     {
+        // Found as a Private Session began: the next time.
+        if (_model.IsPrivateNow) return false;
         if (!_model.IsDemo) await _model.Lyrics.Library.KeepAsync(song.Track, lyrics);
         return true;
     }
@@ -322,10 +334,17 @@ public sealed partial class OwnFiles
         var hadNone = Links.HasNone(song.Track);
         try
         {
-            var lyrics = await PaceOf("lrclib").RunAsync(() => LyricsForChecks is { } asked ? asked(song)
-                : _model.Lyrics.Client().LyricsAsync(song.ShownTitle, artist, song.Album, song.Seconds > 0 ? song.Seconds : null, ct), ct);
+            var lyrics = await PaceOf("lrclib").RunAsync(async () =>
+            {
+                // It may have waited its turn; and LRCLIB may be asked twice for it.
+                if (!CanAsk) throw new OperationCanceledException("not now");
+                using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct, _model.Lyrics.Asks);
+                return LyricsForChecks is { } asked ? await asked(song)
+                    : await _model.Lyrics.Client().LyricsAsync(song.ShownTitle, artist, song.Album, song.Seconds > 0 ? song.Seconds : null, stop.Token);
+            }, ct);
             // Remove Match came in between: what was found then isn't for it any more.
             if (!hadNone && Links.HasNone(song.Track)) return null;
+            if (_model.IsPrivateNow) return lyrics is { Lines.Count: > 0 } ? lyrics : null;
             if (lyrics is { Lines.Count: > 0 })
             {
                 if (song.Text is null) Library.SetText(song.Id, LrcLibClient.Source);

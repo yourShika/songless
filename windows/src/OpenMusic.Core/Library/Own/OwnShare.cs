@@ -1,6 +1,17 @@
 namespace OpenMusic.Core.Library;
 
-// Port of Sources/SonglessLogic/Own/OwnShare.swift; both run Fixtures/own-files.json, standIns.
+// Port of Sources/SonglessLogic/Own/OwnShare.swift; both run Fixtures/own-files.json, standIns and canvases.
+
+/// <summary>Where an own song's Canvas may come from (<see cref="OwnShare.Canvas"/>).</summary>
+public enum OwnCanvas
+{
+    /// <summary>Nowhere: there is none.</summary>
+    None,
+    /// <summary>Only from this device: nobody is asked.</summary>
+    Saved,
+    /// <summary>Looked for as for any song.</summary>
+    Look,
+}
 
 /// <summary>The service's song a file is matched to, where the file itself can't go (docs/own-files.md, "Matching").</summary>
 public static class OwnShare
@@ -40,6 +51,18 @@ public static class OwnShare
             Provider = service, ProviderID = link[(colon + 1)..], Title = song.Title, Artists = [.. song.Artists.Select(a => new ArtistRef(null, a.Name))],
             Album = song.Album is { } album ? new AlbumRef(null, album.Title) : null, Duration = song.Duration, Artwork = pictures.Count > 0 ? new Artwork(pictures) : null,
         }, ByHand: false, At: 0);
+    }
+
+    /// <summary>Where the Canvas of one of the listener's files (or of what stands in for one) may come from.</summary>
+    /// <param name="isChosen">The listener chose one.</param>
+    /// <param name="hasArtist">Without one the video of any song of that name would be found.</param>
+    /// <param name="isRemoved">They took the match away.</param>
+    /// <param name="looksUp">Look Up Online is on.</param>
+    public static OwnCanvas Canvas(bool isChosen, bool hasArtist, bool isRemoved, bool looksUp, bool isPrivate)
+    {
+        if (!isChosen && (!hasArtist || isRemoved)) return OwnCanvas.None;
+        if (isPrivate) return OwnCanvas.Saved;
+        return isChosen || looksUp ? OwnCanvas.Look : OwnCanvas.Saved;
     }
 
     /// <summary>One of the listener's files, or a service's song that stands in for one: neither is ever downloaded.</summary>

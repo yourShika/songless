@@ -171,7 +171,14 @@ service's song as it is, for links, `.songless` files, Discord and Overtone. Wit
 
 **Lyrics**, the first there are: what the listener chose, those beside the file (`.lrc`, with times or without), timed ones in it, kept ones and
 the other devices', LRCLIB, the match on YouTube Music, plain ones in the file. **Canvas**: a chosen one, else found as for any song, starting from
-the match when that is on YouTube Music; never without an artist. Look Up Online off or a Private Session: only what is on the device.
+the match when that is on YouTube Music; never without an artist (`OwnShare.canvas`).
+
+**What may be asked**, for a file and for the song that stands in for it alike:
+- **Private Session**, here or on a device that plays in sync: only what is on the device, however old. That holds for a lookup that has begun too: it asks
+  again before each request, and nothing is written down. When the session ends, lyrics and Canvas of the song that plays are looked for after all.
+- **Look Up Online off**: no Canvas is looked for, and lyrics only on the listener's other devices. What they chose themselves, a Canvas or a version of
+  the lyrics, is still fetched when it isn't saved any more.
+- What the listener looks for by hand always asks.
 
 **Remove Match** (`none`) takes along what came with the match: names taken from it, looked-up lyrics, the clip found for it. After it only the file's own
 lyrics count and there is no Canvas, unless the listener chooses one or has lyrics fetched with Get Covers and Lyrics. Match Automatically starts from the beginning.

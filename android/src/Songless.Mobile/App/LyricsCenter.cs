@@ -17,7 +17,12 @@ public sealed partial class LyricsCenter(AppModel model, string directory)
     /// <summary>As their source times them, by <see cref="Key"/>.</summary>
     private readonly Dictionary<string, Lyrics?> _known = [];
     /// <summary>What stands in for the answer (offline, nobody could be asked) while its song plays.</summary>
-    private readonly Dictionary<string, Lyrics?> _standIns = [];
+    private readonly Dictionary<string, StandIn> _standIns = [];
+    /// <param name="IsOwn">For one of the listener's files, or what stands in for it.</param>
+    /// <param name="IsOver">A Private Session ended since: it still shows, and is asked for again.</param>
+    private sealed record StandIn(string Song, Lyrics? Lyrics, bool IsOwn, bool IsOver = false);
+    /// <summary>How many Private Sessions ended.</summary>
+    private int _ended;
     private readonly Dictionary<string, Task<Lyrics?>> _running = [];
     /// <summary>Set in a Private Session: gone with it.</summary>
     private readonly Dictionary<string, LyricsRecord> _unsaved = [];
@@ -49,11 +54,21 @@ public sealed partial class LyricsCenter(AppModel model, string directory)
         };
         model.PrivacyChanged += () =>
         {
-            if (model.IsPrivateNow) return;
+            if (model.IsPrivateNow)
+            {
+                StopAsking();
+                return;
+            }
+            _ended++;
             var ids = _unsaved.Keys.ToList();
             _unsaved.Clear();
             _made.Clear();
-            foreach (var id in ids) Changed?.Invoke(id);
+            foreach (var (key, held) in _standIns.Where(s => s.Value is { IsOwn: true, IsOver: false }).ToList())
+            {
+                _standIns[key] = held with { IsOver = true };
+                ids.Add(held.Song);
+            }
+            foreach (var id in ids.Distinct()) Changed?.Invoke(id);
         };
         return records;
     }
@@ -65,7 +80,10 @@ public sealed partial class LyricsCenter(AppModel model, string directory)
     public int Offset(Track track) => LyricsOffset.Clamped(Record(track)?.OffsetMs ?? 0);
 
     /// <summary>Which lyrics belong to the song: the same key, the same lyrics.</summary>
-    private string Key(Track track) => Choice(track) is { } choice ? $"{track.Id}|{choice.Text}" : track.Id;
+    private string Key(Track track) => Choice(track) is { } choice ? $"{track.Id}|{choice.Text}" : IsForOnlyItsWords(track) ? track.Id + "|file" : track.Id;
+
+    /// <summary>It stands in for one of the listener's files without a match on purpose: only the file's own lyrics count.</summary>
+    private bool IsForOnlyItsWords(Track track) => !track.IsOwn && OwnShare.IsOwnOrFor(track) && model.Own.Links.HasOnlyItsWords(track.Chosen());
 
     /// <summary>One of the listener's files has another match: its lyrics are looked for anew.</summary>
     internal void MatchChanged(string id)
@@ -73,6 +91,8 @@ public sealed partial class LyricsCenter(AppModel model, string directory)
         _known.Remove(id);
         _standIns.Remove(id);
         Changed?.Invoke(id);
+        // What plays in its place.
+        if (model.Player.Current is { IsOwn: false } now && SongKey.Of(now) == id) Changed?.Invoke(now.Id);
     }
 
     public void SetOffset(Track track, int milliseconds) =>
@@ -110,10 +130,13 @@ public sealed partial class LyricsCenter(AppModel model, string directory)
 
     // MARK: Finding them
 
-    public bool Knows(Track track) => Choice(track) == LyricsChoice.Off || Key(track) is var key && (_known.ContainsKey(key) || _standIns.ContainsKey(key));
+    public bool Knows(Track track) => Choice(track) == LyricsChoice.Off || Key(track) is var key && (_known.ContainsKey(key) || _standIns.GetValueOrDefault(key) is { IsOver: false });
+
+    /// <summary>It is known that the song has none; that nobody could be asked doesn't say so.</summary>
+    public bool HasNone(Track track) => Choice(track) == LyricsChoice.Off || _known.TryGetValue(Key(track), out var known) && known is null;
 
     /// <summary>As their source times them; <see cref="Shown"/> has them as the listener wants them.</summary>
-    public Lyrics? Cached(Track track) => Choice(track) == LyricsChoice.Off ? null : Key(track) is var key && _known.TryGetValue(key, out var known) ? known : _standIns.GetValueOrDefault(key);
+    public Lyrics? Cached(Track track) => Choice(track) == LyricsChoice.Off ? null : Key(track) is var key && _known.TryGetValue(key, out var known) ? known : _standIns.GetValueOrDefault(key)?.Lyrics;
 
     /// <summary>As their source times them. Throws when they couldn't be asked for.</summary>
     public async Task<Lyrics?> LoadAsync(Track track)
@@ -127,8 +150,8 @@ public sealed partial class LyricsCenter(AppModel model, string directory)
 
     private async Task<Lyrics?> FindAsync(Track track, string key)
     {
-        var renews = !model.IsPrivateNow;
-        Task<LyricsLookup.Answer> Found() => track.IsOwn ? FoundForOwnAsync(track, renews) : LyricsLookup.FoundAsync(track.Id, Library, async () =>
+        var (renews, ended) = (!model.IsPrivateNow, _ended);
+        Task<LyricsLookup.Answer> Found() => track.IsOwn ? FoundForOwnAsync(track, renews) : OwnShare.IsOwnOrFor(track) ? FoundForStandInAsync(track, renews) : LyricsLookup.FoundAsync(track.Id, Library, async () =>
         {
             if (model.Provider(track.Provider) is not { } provider || !provider.Capabilities.HasFlag(ProviderCapabilities.Lyrics)) return null;
             if (await SongPacks.AskLyricsAsync(Packs, track.Id, null) is { } there) return Keep(track, there.Lyrics, null, there.At);
@@ -136,15 +159,22 @@ public sealed partial class LyricsCenter(AppModel model, string directory)
             if (lyrics is not null) Keep(track, lyrics, null);
             return lyrics;
         }, renews);
+        var held = false;
         var answer = Choice(track) is not { LrcLib: { } id } choice ? await Found() : await LyricsLookup.ChosenAsync(track.Id, choice.Text, Library, async () =>
         {
             if (await SongPacks.AskLyricsAsync(Packs, track.Id, choice.Text) is { } there) return Keep(track, there.Lyrics, choice.Text, there.At);
+            // For one of the listener's files it isn't fetched in a Private Session; it is the next time after that.
+            if (held = model.IsPrivateNow && OwnShare.IsOwnOrFor(track)) return null;
             if (await Client().GetAsync(id) is not { } record || LrcLibClient.LyricsFrom(record) is not { } lyrics) return null;
             Keep(track, lyrics, choice.Text);
             return lyrics;
         }, Found, renews);
+        if (held) answer = answer with { IsStandIn = true };
+        // A Private Session ended on the way.
+        if (answer.IsStandIn && ended != _ended && OwnShare.IsOwnOrFor(track) && Key(track) == key) return await FindAsync(track, key);
         // What only stands in for the answer isn't remembered for long: coming back to the song asks again.
-        (answer.IsStandIn ? _standIns : _known)[key] = answer.Lyrics;
+        if (answer.IsStandIn) _standIns[key] = new(track.Id, answer.Lyrics, OwnShare.IsOwnOrFor(track));
+        else _known[key] = answer.Lyrics;
         if (_known.Count > 60) _known.Remove(_known.Keys.First());
         return answer.Lyrics;
     }
@@ -164,19 +194,83 @@ public sealed partial class LyricsCenter(AppModel model, string directory)
             {
                 if (await SongPacks.AskLyricsAsync(Packs, track.Id, null) is { } there) return Keep(track, there.Lyrics, null, there.At);
                 if (!(asked = model.Own.MayAskNow)) return null;
-                var lyrics = await model.Own.LyricsFromLrcLibAsync(track);
+                Lyrics? lyrics;
+                // By the time it ends it may be allowed again.
+                var stop = Asks;
+                try { lyrics = await model.Own.LyricsFromLrcLibAsync(track); }
+                catch (OperationCanceledException) when (stop.IsCancellationRequested || !model.Own.MayAskNow)
+                {
+                    asked = false;
+                    return null;
+                }
                 if (lyrics is null && model.Own.MatchOf(track) is { } match && model.Provider(match.Provider) is { } provider && provider.Capabilities.HasFlag(ProviderCapabilities.Lyrics))
-                    lyrics = await provider.LyricsAsync(match);
+                    (lyrics, asked) = await FromServiceAsync(provider, match);
                 return lyrics is { Lines.Count: > 0 } ? Keep(track, lyrics, null) : null;
             }, renews);
             if (model.Own.Links.HasOnlyItsWords(track)) return new(plain); // the match was removed meanwhile
-            // Nobody was asked: that is no answer, and it is asked the next time.
-            return found.Lyrics is null ? new(plain, IsStandIn: !asked) : found;
+            if (asked || found.Lyrics is not null) return found.Lyrics is null ? new(plain) : found;
+            // Nobody was asked: what is kept, of any age. That is no answer, and it is asked the next time.
+            return new(await Library.StandInAsync(track.Id, renews) ?? plain, IsStandIn: true);
         }
         catch (Exception e) when (plain is not null && e is not OperationCanceledException)
         {
             return new(plain, IsStandIn: true);
         }
+    }
+
+    /// <summary>For a service's song that stands in for one of the listener's files: looked for as any song's, but as with the file
+    /// no service is asked with Look Up Online off or in a Private Session, and after Remove Match only the file's own words
+    /// count.</summary>
+    private async Task<LyricsLookup.Answer> FoundForStandInAsync(Track track, bool renews)
+    {
+        var file = track.Chosen();
+        if (!model.Own.Links.HasOnlyItsWords(file))
+        {
+            var asked = true;
+            var found = await LyricsLookup.FoundAsync(track.Id, Library, async () =>
+            {
+                if (model.Provider(track.Provider) is not { } provider || !provider.Capabilities.HasFlag(ProviderCapabilities.Lyrics)) return null;
+                if (!(asked = model.Own.LooksUp)) return null;
+                if (await SongPacks.AskLyricsAsync(Packs, track.Id, null) is { } there) return Keep(track, there.Lyrics, null, there.At);
+                (var lyrics, asked) = await FromServiceAsync(provider, track);
+                return lyrics is null ? null : Keep(track, lyrics, null);
+            }, renews);
+            if ((asked || found.Lyrics is not null) && !model.Own.Links.HasOnlyItsWords(file)) return found;
+            // Its service wasn't asked: what is kept of it, of any age.
+            if (!model.Own.Links.HasOnlyItsWords(file) && await Library.StandInAsync(track.Id, renews) is { } kept) return new(kept, IsStandIn: true);
+        }
+        // Else as the file itself, whose lyrics the listener's other devices may have.
+        var its = await FoundForOwnAsync(file, renews);
+        return model.Own.Links.HasOnlyItsWords(file) ? its : its with { IsStandIn = true };
+    }
+
+    private CancellationTokenSource _asks = new();
+
+    /// <summary>Until <see cref="StopAsking"/>.</summary>
+    internal CancellationToken Asks
+    {
+        get
+        {
+            _ = Records; // from here on it hears of Private Sessions
+            return _asks.Token;
+        }
+    }
+
+    /// <summary>A Private Session began, or Look Up Online was turned off: what is still asked about the listener's files ends
+    /// there. (One lookup can be several requests.)</summary>
+    internal void StopAsking()
+    {
+        _asks.Cancel();
+        _asks = new();
+    }
+
+    /// <returns>Asked: false when that isn't allowed, or wasn't any more on the way.</returns>
+    private async Task<(Lyrics? Lyrics, bool Asked)> FromServiceAsync(IMusicProvider provider, Track song)
+    {
+        if (!model.Own.LooksUp) return (null, false);
+        var stop = Asks;
+        try { return (await provider.LyricsAsync(song, stop), true); }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested) { return (null, false); }
     }
 
     /// <summary>They stay on the phone, unless the listener doesn't want that or listens privately.</summary>

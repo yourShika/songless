@@ -91,11 +91,8 @@ internal sealed class CanvasLayer
             if (LightsWanted) _lights?.ShowColors(palette);
         };
         WindowSight.Changed += Resume;
-        CanvasVideos.ChoicesChanged += () => host.DispatcherQueue.TryEnqueue(() =>
-        {
-            _trackId = null;
-            if (Wanted) Refresh(force: true);
-        });
+        CanvasVideos.ChoicesChanged += () => host.DispatcherQueue.TryEnqueue(LookAgain);
+        CanvasVideos.PrivacyTurned += () => host.DispatcherQueue.TryEnqueue(PrivacyTurned);
         // The zoomed picture stays inside the view.
         ElementCompositionPreview.GetElementVisual(host).Clip = ElementCompositionPreview.GetElementVisual(host).Compositor.CreateInsetClip();
         host.SizeChanged += (_, _) => Place();
@@ -340,6 +337,35 @@ internal sealed class CanvasLayer
         _ = LoadAsync(track, lookup.Token);
     }
 
+    /// <summary>What was found, or is being looked for, doesn't count any more. Out of sight the lookup only ends: the song is
+    /// looked up on the way back.</summary>
+    private void LookAgain()
+    {
+        _trackId = null;
+        if (Wanted)
+        {
+            Refresh(force: true);
+            return;
+        }
+        _lookup?.Cancel();
+        _fullLookup?.Cancel();
+    }
+
+    /// <summary>A Private Session began or ended while one of the listener's files plays. A saved loop on screen stays; a whole
+    /// video that isn't there yet is looked for anew, by what may be asked now.</summary>
+    private void PrivacyTurned()
+    {
+        if (_clip is not CanvasClip.File || _phase == Phase.None)
+        {
+            LookAgain();
+            return;
+        }
+        if (_fullLookup is null || _fullFound) return;
+        ClearFull();
+        _videoNote = null;
+        UpdatePlayback();
+    }
+
     private async Task LoadAsync(Track track, CancellationToken ct)
     {
         var clip = await App.Services.CanvasAsync(track, ct);
@@ -460,6 +486,8 @@ internal sealed class CanvasLayer
     private Track? _fullTrack;
     /// <summary>The whole video's lookup for this song: set once it started, so it runs once per song.</summary>
     private CancellationTokenSource? _fullLookup;
+    /// <summary>That lookup brought the video, also when it was given up since.</summary>
+    private bool _fullFound;
     /// <summary>The whole video is on screen over the loop.</summary>
     private bool _fullShown;
     /// <summary>Why the whole video isn't on screen (the menu says it), or null.</summary>
@@ -520,6 +548,7 @@ internal sealed class CanvasLayer
     private void OpenFull(Track playing, CanvasFullVideos.Ready ready)
     {
         ClearFull(keepLookup: true);
+        _fullFound = true;
         _fullVideo = ready;
         _fullTrack = playing;
         var sync = new CanvasVideoSync(ready.Offset + CanvasFullVideos.Nudge(playing, ready.VideoId), ready.Length > 0 ? ready.Length : double.MaxValue);
@@ -693,6 +722,7 @@ internal sealed class CanvasLayer
         {
             _fullLookup?.Cancel();
             _fullLookup = null;
+            _fullFound = false;
         }
         var (media, element) = (_full, _fullElement);
         (_full, _fullElement, _sync, _fullVideo, _fullTrack, _fullBars, _lastSong) = (null, null, null, null, null, null, null);

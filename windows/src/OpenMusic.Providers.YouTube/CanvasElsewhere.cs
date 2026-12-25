@@ -55,7 +55,7 @@ public sealed partial class YouTubeMusicProvider
     /// <summary>The clip from another device, saved as if it had been cut here.</summary>
     private async Task<CanvasClip?> CanvasFromElsewhereAsync(Track track, string key, CanvasChoice.Video? chosen, string folder, CancellationToken ct)
     {
-        if (CanvasElsewhere is not { } ask) return null;
+        if (CanvasElsewhere is not { } ask || !await StillMayAskAsync(track, ct).ConfigureAwait(false)) return null;
         var partial = Path.Combine(folder, $"elsewhere-{Guid.NewGuid():N}.part.mp4");
         try
         {

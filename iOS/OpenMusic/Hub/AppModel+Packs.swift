@@ -15,6 +15,11 @@ extension AppModel {
             folder: caches.appendingPathComponent("Packs", isDirectory: true),
             givers: { [weak self] gives in await self?.packGivers(gives) ?? [] },
             ask: { [weak self] ask in
+                // The next device, for one of the listener's files or what stands in for it, when a Private Session began meanwhile.
+                if ask.offset == 0 {
+                    try await OwnLookup.check()
+                    if ask.song.contains(":" + OwnSong.idPrefix), await self?.isPrivateNow == true { throw HubError.disconnected }
+                }
                 guard let client = await self?.hub?.client else { throw HubError.disconnected }
                 return try await client.askSong(ask)
             },

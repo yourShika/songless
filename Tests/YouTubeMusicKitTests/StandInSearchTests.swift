@@ -158,6 +158,65 @@ private extension InnerTubeClient {
         #expect(SearchStub.searches.count == 2)
     }
 
+    // MARK: The Canvas of one of the listener's files
+
+    @MainActor private final class Asked {
+        var hook: [String] = [], devices: [String] = []
+    }
+
+    /// `answers`: what the hook says, one after the other, then no.
+    private func canvasOfAFile(_ id: String, answers: [Bool]) async -> (clip: CanvasClip?, asked: Asked) {
+        let asked = Asked(), wait = YouTubeMusicProvider.canvasAfter
+        YouTubeMusicProvider.canvasAfter = 0.01
+        YouTubeMusicProvider.canvasElsewhere = { song, _ in
+            await MainActor.run { asked.devices.append(song) }
+            return nil
+        }
+        YouTubeMusicProvider.canvasMayAsk = { song in
+            asked.hook.append(song)
+            return asked.hook.count <= answers.count && answers[asked.hook.count - 1]
+        }
+        defer {
+            YouTubeMusicProvider.canvasAfter = wait
+            YouTubeMusicProvider.canvasElsewhere = nil
+            YouTubeMusicProvider.canvasMayAsk = nil
+        }
+        SearchStub.reset { _ in (200, SearchStub.nothing) }
+        let file = Track(providerID: id, provider: .local, title: "Quiet Harbour", artists: [ArtistRef(name: "Lena Fuchs")], duration: 200)
+        return (await provider().canvasClip(for: file), asked)
+    }
+
+    @Test func aCanvasIsntLookedForOnceNobodyMayBeAsked() async {
+        // From the start: not the other devices either.
+        var (clip, asked) = await canvasOfAFile("canvas-a", answers: [])
+        #expect(clip == nil && asked.devices.isEmpty && SearchStub.searches.isEmpty)
+        #expect(asked.hook.allSatisfy { $0 == "local:canvas-a" } && !asked.hook.isEmpty)
+        // A Private Session begins during the wait: before the devices and before the wait it was fine.
+        (clip, asked) = await canvasOfAFile("canvas-b", answers: [true, true])
+        #expect(clip == nil && asked.devices == ["local:canvas-b"] && SearchStub.searches.isEmpty)
+        // Neither is a miss: it is looked for again afterwards.
+        #expect(!CanvasMisses.isResting("local:canvas-a") && !CanvasMisses.isResting("local:canvas-b"))
+    }
+
+    /// Cutting fails (there is no such file), and a Private Session begins before the third attempt.
+    @MainActor @Test func aClipIsntTriedAgainOnceNobodyMayBeAsked() async {
+        let asked = Asked()
+        YouTubeMusicProvider.canvasMayAsk = { song in
+            asked.hook.append(song)
+            return asked.hook.count < 2
+        }
+        defer { YouTubeMusicProvider.canvasMayAsk = nil }
+        let gone = FileManager.default.temporaryDirectory.appendingPathComponent("no-such-clip-\(UUID().uuidString).mp4")
+        let format = PlayerInfo.Format(itag: 137, mimeType: "video/mp4", bitrate: 1, url: gone, isCiphered: false, contentLength: nil, loudnessDb: nil,
+                                       audioTrackDefault: false, initRange: 0...9, indexRange: 10...19)
+        await #expect(throws: (any Error).self) {
+            try await YouTubeMusicProvider.saveClip(format: format, url: gone, userAgent: "test", start: 0, length: 8,
+                                                    to: gone.appendingPathExtension("part"), song: "local:canvas-c", pause: 0.01)
+        }
+        // Before the second attempt and before the third.
+        #expect(asked.hook == ["local:canvas-c", "local:canvas-c"])
+    }
+
     // MARK: The text under an upload
 
     private func resolver(description: String) async throws -> YouTubeStreamResolver {

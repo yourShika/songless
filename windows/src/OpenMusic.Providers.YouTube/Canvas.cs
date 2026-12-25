@@ -42,12 +42,25 @@ public sealed partial class YouTubeMusicProvider
     /// A clip that is saved already shows at once.</summary>
     public TimeSpan CanvasAfter { get; set; }
 
+    /// <summary>Whether YouTube and the listener's other devices may (still) be asked about a song (<see cref="CanvasKey"/>):
+    /// asked after the wait and before every request, so a Private Session that begins meanwhile ends the lookup, and nothing
+    /// is noted. Set by the app, which is asked on any thread; without it every song may be looked for.</summary>
+    public Func<string, Task<bool>>? CanvasMayAsk { get; set; }
+
+    private async Task<bool> StillMayAskAsync(Track track, CancellationToken ct)
+    {
+        if (CanvasMayAsk is not { } may || await may(CanvasKey(track)).WaitAsync(ct).ConfigureAwait(false)) return true;
+        Diag("nobody may be asked about this song now");
+        return false;
+    }
+
     /// <summary>The wait before the first request, then one request from the Canvas budget; false when nothing may be asked
-    /// now (YouTube's bot check, or enough was asked lately).</summary>
+    /// now (YouTube's bot check, enough was asked lately, or <see cref="CanvasMayAsk"/> says no).</summary>
     private async Task<bool> MayAskForCanvasAsync(Track track, bool first, CancellationToken ct)
     {
         if (YouTubeBotCheck.IsPaused || YouTubeBotCheck.ExtrasAreResting) return false;
         if (first && CanvasAfter > TimeSpan.Zero) await Task.Delay(CanvasAfter, ct).ConfigureAwait(false);
+        if (!await StillMayAskAsync(track, ct).ConfigureAwait(false)) return false;
         if (YouTubeRequests.TryExtra(YouTubeExtra.Canvas)) return true;
         Diag($"{track.Title}: not asking YouTube now ({YouTubeRequests.Summary()})");
         return false;
@@ -155,7 +168,9 @@ public sealed partial class YouTubeMusicProvider
                 if (!await MayAskForCanvasAsync(track, true, ct).ConfigureAwait(false)) return null;
                 try
                 {
-                    return new CanvasClip.File(await CutChosenCanvasAsync(video, folder, null, ct).ConfigureAwait(false));
+                    var source = System.IO.File.Exists(chosen) ? null : await CanvasSourceAsync(video.Id, ct).ConfigureAwait(false);
+                    if (!await StillMayAskAsync(track, ct).ConfigureAwait(false)) return null;
+                    return new CanvasClip.File(await CutChosenCanvasAsync(video, folder, source, ct).ConfigureAwait(false));
                 }
                 catch (Exception e) when (e is ProviderException or HttpRequestException or IOException or InvalidDataException)
                 {
@@ -234,7 +249,7 @@ public sealed partial class YouTubeMusicProvider
         Unfit,
         /// <summary>The answer had no video to cut.</summary>
         Empty,
-        /// <summary>The network, or the bot check: worth trying again on a later play.</summary>
+        /// <summary>The network, the bot check, or nobody may be asked any more: worth trying again on a later play.</summary>
         Failed,
     }
 
@@ -268,6 +283,7 @@ public sealed partial class YouTubeMusicProvider
             checkedText.Remember("refused", videoId);
             return (null, NoClip.Unfit);
         }
+        if (!await StillMayAskAsync(track, ct).ConfigureAwait(false)) return (null, NoClip.Failed);
         if (!official && CanvasStoryboardCheck is { } look && info.StoryboardSpec is { } spec
             && CanvasStoryboard.Parse(spec, info.LengthSeconds ?? track.Duration ?? 180, maxSheets: 1) is { } board
             && await look(board, ct).ConfigureAwait(false) is { } still)
@@ -287,6 +303,8 @@ public sealed partial class YouTubeMusicProvider
             Diag($"{track.Title}: {videoId} has no H.264 video");
             return (null, NoClip.Empty);
         }
+        // The thumbnails took a moment.
+        if (!await StillMayAskAsync(track, ct).ConfigureAwait(false)) return (null, NoClip.Failed);
         var length = info.LengthSeconds ?? track.Duration ?? 180;
         // Past the intro, where most videos are in full swing.
         var start = Math.Max(0, Math.Min(length * 0.35, length - CanvasLength - 5));
@@ -309,6 +327,7 @@ public sealed partial class YouTubeMusicProvider
                     catch (Exception e) when (attempt < 3 && e is (HttpRequestException or IOException or UnauthorizedAccessException or InvalidDataException or TaskCanceledException))
                     {
                         await Task.Delay(3000, CancellationToken.None).ConfigureAwait(false);
+                        if (!await StillMayAskAsync(track, CancellationToken.None).ConfigureAwait(false)) throw;
                     }
                 }
                 try
@@ -323,11 +342,7 @@ public sealed partial class YouTubeMusicProvider
                 Trim(folder);
                 index.Remember(videoId, key);
             }, partial, e => Diag($"{track.Title}: cutting {videoId} failed after the skip ({e.Message})"), ct).ConfigureAwait(false);
-            if (failure is not null)
-            {
-                Diag($"{track.Title}: cutting {videoId} failed ({failure.Message}), streaming instead");
-                return (new CanvasClip.Stream(url, start, CanvasLength), NoClip.None);
-            }
+            if (failure is not null) return await StreamedAsync(failure).ConfigureAwait(false);
             Diag($"{track.Title}: cut {videoId} itag {format.Itag} from {(int)start} s");
             if (await TurnedDownAsync(videoId, official, file, track, checkedText, ct).ConfigureAwait(false))
             {
@@ -338,8 +353,15 @@ public sealed partial class YouTubeMusicProvider
         }
         catch (Exception e) when (!ct.IsCancellationRequested && e is (HttpRequestException or IOException or UnauthorizedAccessException or InvalidDataException or TaskCanceledException))
         {
-            Diag($"{track.Title}: cutting {videoId} failed ({e.Message}), streaming instead");
-            return (new CanvasClip.Stream(url, start, CanvasLength), NoClip.None);
+            return await StreamedAsync(e).ConfigureAwait(false);
+        }
+
+        async Task<(CanvasClip? Clip, NoClip Why)> StreamedAsync(Exception failure)
+        {
+            // Streaming it would ask YouTube anew.
+            var may = await StillMayAskAsync(track, ct).ConfigureAwait(false);
+            Diag($"{track.Title}: cutting {videoId} failed ({failure.Message}){(may ? ", streaming instead" : "")}");
+            return may ? (new CanvasClip.Stream(url, start, CanvasLength), NoClip.None) : (null, NoClip.Failed);
         }
     }
 

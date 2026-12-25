@@ -76,13 +76,17 @@ public sealed partial class OwnFiles
             if (Values.OwnLookup == value) return;
             Values.OwnLookup = value;
             _services.Settings.Save();
-            if (!value) StopFetching();
+            if (!value)
+            {
+                StopFetching();
+                _services.Lyrics.StopAsking();
+            }
             Tell();
         }
     }
 
     /// <summary>Whether a service may be asked now without the listener asking for this song.</summary>
-    private bool MayAsk => LooksUp && !_services.IsPrivateNow && DownloadCenter.Shared.IsOnline;
+    internal bool MayAsk => LooksUp && !_services.IsPrivateNow && DownloadCenter.Shared.IsOnline;
 
     private static long Now => DateTimeOffset.UtcNow.ToUnixTimeSeconds();
 
@@ -130,7 +134,7 @@ public sealed partial class OwnFiles
         var noRoom = false;
         var answer = await OwnMatching.AskAsync(song.Track, song.Isrc, Searches(e => noRoom |= e is NoRoomException), song.IsGuessed, ct);
         // The listener may have chosen meanwhile, or gone private.
-        if (Library.Song(song.Id) is not { Link: null }) return answer;
+        if (_services.IsPrivateNow || Library.Song(song.Id) is not { Link: null }) return answer;
         if (answer is { Kind: OwnAnswerKind.Sure, Song: { } found })
         {
             Links.Found(song.Id, found);
@@ -152,6 +156,8 @@ public sealed partial class OwnFiles
                 {
                     return await LaneOf(id).AskAsync(async () =>
                     {
+                        // It waited its turn, and the service before was asked: that may not be wanted any more.
+                        if (!MayAsk) throw new OperationCanceledException("not now");
                         if (id == ProviderId.YouTubeMusic && !YouTubeRequests.TryExtra(YouTubeExtra.OwnSongs)) throw new NoRoomException();
                         using (YouTubeBotCheck.Background()) return (await provider.SearchAsync(query, SearchScope.Songs, ct)).Tracks;
                     }, ct);
@@ -331,10 +337,17 @@ public sealed partial class OwnFiles
                 await ReadyAsync(null, ct);
                 // Matched while it waited, by playing or by another device.
                 if (Library.Song(listed.Id) is not { } song || !OwnMatching.MayAsk(song, Now)) break;
+                var session = _services.Lyrics.Asks;
                 var answer = await FindAsync(song, ct);
                 if (answer is null)
                 {
                     await Task.Delay(BudgetWait, ct);
+                    continue;
+                }
+                // A Private Session began on the way: the same song once more after it.
+                if (session.IsCancellationRequested)
+                {
+                    tries--;
                     continue;
                 }
                 if (answer.Kind != OwnAnswerKind.Failed || tries >= 2) break;
@@ -353,14 +366,23 @@ public sealed partial class OwnFiles
             {
                 await ReadyAsync(null, ct);
                 if (Library.Song(listed.Id) is not { Text: null } song) break;
+                var session = _services.Lyrics.Asks;
                 try
                 {
-                    found = await LrcLibAsync(song, ct) is not null;
+                    var lyrics = await LrcLibAsync(song, ct);
+                    // In a Private Session nothing was written: the same song once more after it.
+                    if (_services.IsPrivateNow)
+                    {
+                        tries--;
+                        continue;
+                    }
+                    found = lyrics is not null;
                     break;
                 }
                 catch (Exception e) when (e is not OperationCanceledException { CancellationToken.IsCancellationRequested: true })
                 {
-                    await ReadyAsync(Rest([_lrclib]) ?? DateTimeOffset.UtcNow + BudgetWait, ct);
+                    if (session.IsCancellationRequested) tries--;
+                    else await ReadyAsync(Rest([_lrclib]) ?? DateTimeOffset.UtcNow + BudgetWait, ct);
                 }
             }
             Count(lyrics: found ? 1 : 0);
@@ -373,9 +395,18 @@ public sealed partial class OwnFiles
     internal bool MayAskLyrics(Track track) =>
         MayAsk && track.Artists.Count > 0 && !(Library.Song(track.Id)?.TextLooked is { } at && at <= Now && Now - at < OwnMatching.Rest);
 
+    /// <summary>LRCLIB may be asked twice for it: not after a Private Session began.</summary>
+    private async Task<Lyrics?> FromLrcLibAsync(Track track, CancellationToken ct)
+    {
+        if (!MayAsk) throw new OperationCanceledException("not now");
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct, _services.Lyrics.Asks);
+        try { return await _services.Lyrics.Client().LyricsAsync(track.Title, track.Artists[0].Name, track.Album?.Title, track.Duration, stop.Token); }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested && !ct.IsCancellationRequested) { throw new OperationCanceledException("not now"); }
+    }
+
     /// <summary>LRCLIB for the song that plays, also for one whose file never was here.</summary>
     internal async Task<Lyrics?> LyricsOnlineAsync(Track track) => Library.Song(track.Id) is { } song ? await LrcLibAsync(song, CancellationToken.None)
-        : await _services.Lyrics.Client().LyricsAsync(track.Title, track.Artists[0].Name, track.Album?.Title, track.Duration);
+        : await FromLrcLibAsync(track, CancellationToken.None);
 
     /// <summary>A song's lyrics from LRCLIB, kept on this PC; null: it has none. Throws when it couldn't be asked.</summary>
     internal async Task<Lyrics?> LrcLibAsync(OwnSong song, CancellationToken ct)
@@ -383,7 +414,7 @@ public sealed partial class OwnFiles
         var track = song.Track;
         if (track.Artists.Count == 0) return null;
         var hadNone = Links.HasNone(track);
-        var lyrics = await _lrclib.AskAsync(() => _services.Lyrics.Client().LyricsAsync(track.Title, track.Artists[0].Name, track.Album?.Title, track.Duration, ct), ct);
+        var lyrics = await _lrclib.AskAsync(() => FromLrcLibAsync(track, ct), ct);
         // Remove Match came in between: what was found then isn't for it any more.
         if (!hadNone && Links.HasNone(track)) return null;
         if (lyrics is not null) await _services.Lyrics.KeepAsync(track, lyrics);

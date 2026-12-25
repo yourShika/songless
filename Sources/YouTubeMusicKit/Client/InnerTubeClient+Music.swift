@@ -313,15 +313,18 @@ extension InnerTubeClient {
         if let liked = lyricsIDs[videoId], let known = await liked.value {
             id = known
         } else {
+            try await OwnLookup.check()
             let next = try await post("next", body: ["videoId": videoId, "isAudioOnly": true], authenticated: false, cacheable: true)
             id = PageParser.watchNext(next).lyricsBrowseId
         }
         guard let browseId = id else { return nil }
+        try await OwnLookup.check()
         // The Android app gets timed lyrics for the same browse id; the web client only gets plain text.
         if let timed = try? await post("browse", body: ["browseId": browseId], profile: .androidMusic, authenticated: false, cacheable: true),
            let lyrics = PageParser.lyrics(timed), lyrics.isSynced {
             return lyrics
         }
+        try await OwnLookup.check()
         let plain = try await post("browse", body: ["browseId": browseId], authenticated: false, cacheable: true)
         return PageParser.lyrics(plain)
     }

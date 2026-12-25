@@ -42,5 +42,21 @@
     {"song": "local:3f0a3f0a3f0a3f0a3f0a3f0a3f0a3f0a3f0a3f0a", "standIn": {"providerID": "yt1", "provider": "youtubeMusic", "title": "Testton 1", "artists": [{"name": "Testkünstler"}], "duration": 12, "artwork": {"images": [{"url": "songless-own://cover/3f0a3f0a3f0a3f0a3f0a3f0a3f0a3f0a3f0a3f0a"}, {"url": "https://i.ytimg.com/vi/yt1/hqdefault.jpg"}]}, "isExplicit": false, "isPlayable": true, "extra": {"substituteFor": "local:3f0a3f0a3f0a3f0a3f0a3f0a3f0a3f0a3f0a3f0a", "substituteFrom": "local", "substituteTitle": "Testton 1 (Official Audio)"}}, "shared": {"id": "youtubeMusic:yt1", "title": "Testton 1 (Official Audio)", "artwork": "https://i.ytimg.com/vi/yt1/hqdefault.jpg"}},
     {"song": "local:1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f", "standIn": null, "shared": null},
     {"song": "local:4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d", "standIn": null, "shared": null}
+  ],
+  "aboutCanvases": "canvas(isChosen, hasArtist, isRemoved, looksUp, isPrivate): where an own song's Canvas may come from. none: there is none; saved: only what is on the device, nobody is asked; look: as for any song.",
+  "canvases": [
+    {"name": "found", "isChosen": false, "hasArtist": true, "isRemoved": false, "looksUp": true, "isPrivate": false, "expect": "look"},
+    {"name": "Private Session", "isChosen": false, "hasArtist": true, "isRemoved": false, "looksUp": true, "isPrivate": true, "expect": "saved"},
+    {"name": "Look Up Online off", "isChosen": false, "hasArtist": true, "isRemoved": false, "looksUp": false, "isPrivate": false, "expect": "saved"},
+    {"name": "both", "isChosen": false, "hasArtist": true, "isRemoved": false, "looksUp": false, "isPrivate": true, "expect": "saved"},
+    {"name": "no artist", "isChosen": false, "hasArtist": false, "isRemoved": false, "looksUp": true, "isPrivate": false, "expect": "none"},
+    {"name": "no artist, Private Session", "isChosen": false, "hasArtist": false, "isRemoved": false, "looksUp": true, "isPrivate": true, "expect": "none"},
+    {"name": "Remove Match", "isChosen": false, "hasArtist": true, "isRemoved": true, "looksUp": true, "isPrivate": false, "expect": "none"},
+    {"name": "Remove Match, Private Session", "isChosen": false, "hasArtist": true, "isRemoved": true, "looksUp": true, "isPrivate": true, "expect": "none"},
+    {"name": "chosen", "isChosen": true, "hasArtist": true, "isRemoved": false, "looksUp": true, "isPrivate": false, "expect": "look"},
+    {"name": "chosen, Look Up Online off", "isChosen": true, "hasArtist": true, "isRemoved": false, "looksUp": false, "isPrivate": false, "expect": "look"},
+    {"name": "chosen, Private Session", "isChosen": true, "hasArtist": true, "isRemoved": false, "looksUp": true, "isPrivate": true, "expect": "saved"},
+    {"name": "chosen, no artist, Remove Match", "isChosen": true, "hasArtist": false, "isRemoved": true, "looksUp": false, "isPrivate": false, "expect": "look"},
+    {"name": "chosen, no artist, Remove Match, Private Session", "isChosen": true, "hasArtist": false, "isRemoved": true, "looksUp": false, "isPrivate": true, "expect": "saved"}
   ]
 }

@@ -719,6 +719,8 @@ public final class YouTubeMusicProvider: MusicProvider {
                     return fallback
                 }
             } catch {
+                // The lookup ended halfway: words without times aren't the answer for good.
+                if error is OwnLookup.Ended { throw error }
                 failure = failure ?? error
             }
         }

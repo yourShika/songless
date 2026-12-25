@@ -78,7 +78,7 @@ public struct LRCLibClient: Sendable {
             URLQueryItem(name: "duration", value: String(Int(duration.rounded()))),
         ]
         items.removeAll { $0.value?.isEmpty ?? true }
-        let (status, data) = try await fetch(request(path: "/api/get", query: items))
+        let (status, data) = try await send(request(path: "/api/get", query: items))
         switch status {
         case 200: return try? JSONDecoder().decode(Record.self, from: data)
         case 404: return nil
@@ -90,7 +90,7 @@ public struct LRCLibClient: Sendable {
     public func search(title: String, artist: String) async throws -> [Record] {
         var items = [URLQueryItem(name: "track_name", value: title)]
         if !artist.isEmpty { items.append(URLQueryItem(name: "artist_name", value: artist)) }
-        let (status, data) = try await fetch(request(path: "/api/search", query: items))
+        let (status, data) = try await send(request(path: "/api/search", query: items))
         switch status {
         case 200: return (try? JSONDecoder().decode([Record].self, from: data)) ?? []
         case 404: return []
@@ -101,7 +101,7 @@ public struct LRCLibClient: Sendable {
 
     /// One record by its id (a version of the lyrics the listener chose). Nil when it is gone.
     public func get(id: Int) async throws -> Record? {
-        let (status, data) = try await fetch(request(path: "/api/get/\(id)", query: []))
+        let (status, data) = try await send(request(path: "/api/get/\(id)", query: []))
         switch status {
         case 200: return try? JSONDecoder().decode(Record.self, from: data)
         case 404: return nil
@@ -112,7 +112,7 @@ public struct LRCLibClient: Sendable {
 
     /// Every version that matches words typed by hand, in title, artist or album.
     public func search(text: String) async throws -> [Record] {
-        let (status, data) = try await fetch(request(path: "/api/search", query: [URLQueryItem(name: "q", value: text)]))
+        let (status, data) = try await send(request(path: "/api/search", query: [URLQueryItem(name: "q", value: text)]))
         switch status {
         case 200: return (try? JSONDecoder().decode([Record].self, from: data)) ?? []
         case 404: return []
@@ -133,6 +133,11 @@ public struct LRCLibClient: Sendable {
             let x = rank(a.element), y = rank(b.element)
             return x == y ? a.offset < b.offset : x < y
         }.map(\.element)
+    }
+
+    private func send(_ request: URLRequest) async throws -> (Int, Data) {
+        try await OwnLookup.check()
+        return try await fetch(request)
     }
 
     private func request(path: String, query: [URLQueryItem]) -> URLRequest {

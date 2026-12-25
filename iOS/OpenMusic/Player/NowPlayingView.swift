@@ -203,7 +203,9 @@ struct NowPlayingView: View {
             // The last song's loop stays while this song's is on its way (it crossfades from it), so the cover doesn't
             // flash between two loops. Not longer: with no loop found within 0.4 s, or one that isn't on screen after
             // 1.5 s, the old song's picture goes, so it never plays on under the new song.
-            let leaving = canvases.map(\.id)
+            // The saved loop of one of the listener's files plays on when a Private Session begins or ends.
+            let staying = canvases.last { $0.trackID == track.id && model.keepsCanvas($0.clip, of: track) }?.id
+            let leaving = canvases.map(\.id).filter { $0 != staying }
             let handOver = Task {
                 try? await Task.sleep(for: .milliseconds(400))
                 if !Task.isCancelled, canvasLookup == .loading { try? await Task.sleep(for: .milliseconds(1100)) }
@@ -214,7 +216,12 @@ struct NowPlayingView: View {
                 }
             }
             defer { handOver.cancel() }
-            await loadCanvas(track)
+            if staying == nil {
+                await loadCanvas(track)
+            } else {
+                canvasLookup = .loading
+                announceMissing = false
+            }
             if !Task.isCancelled, !canvases.contains(where: { !leaving.contains($0.id) }) {
                 // No loop for this song: the cover comes back now.
                 handOver.cancel()

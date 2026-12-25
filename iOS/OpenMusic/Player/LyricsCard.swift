@@ -13,6 +13,8 @@ struct LyricsCard: View {
 
     /// What is known goes first: it moves with the timing the listener sets.
     private var lyrics: Lyrics?? {
+        // Read in any case: it tells the view when the answer came for lyrics that only stood in.
+        let loaded = loaded
         guard let known = model.cachedLyrics(track) else { return loaded }
         return .some(known?.lines.isEmpty == false ? known : nil)
     }
@@ -32,7 +34,7 @@ struct LyricsCard: View {
             }
         }
         .animation(.smooth(duration: 0.4), value: lyrics == nil)
-        .task(id: model.lyricsID(track)) { await load() }
+        .task(id: model.lyricsLoadID(track)) { await load() }
     }
 
     private var card: some View {

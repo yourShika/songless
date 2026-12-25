@@ -395,8 +395,11 @@ extension AppModel {
     func canvas(for track: Track) async -> CanvasClip? {
         guard canvasEnabled, !ProcessInfo.processInfo.isLowPowerModeEnabled else { return nil }
         // Turned off for this song by the listener.
-        let choice = CanvasChoices.choice(for: YouTubeMusicProvider.canvasKey(track))
+        let key = YouTubeMusicProvider.canvasKey(track), choice = CanvasChoices.choice(for: key)
         if choice == .off { return nil }
+        // One of the listener's files: with Look Up Online off or in a Private Session nobody is asked.
+        let from = canvasFrom(key, isChosen: choice != nil, hasArtist: !track.artists.isEmpty)
+        if from == .none { return nil }
         // Saved with a download: kept with it, offline too. A file's match has its own there, and a Canvas chosen for the file is
         // another one.
         let saved = choice != nil && OwnShare.isOwnOrFor(track) ? nil : downloads.song(track)
@@ -410,11 +413,8 @@ extension AppModel {
                 downloads.setCanvas(nil, for: track)
             }
         }
-        // Without an artist the wrong video is found easily; and nothing is looked for when Look Up Online is off.
-        if track.chosen.provider == .local, choice == nil,
-           track.artists.isEmpty || !looksUp(track.chosen) { return nil }
+        if from == .saved { return YouTubeMusicProvider.savedCanvas(key).map { CanvasClip.file($0.file) } }
         guard let youtube else { return nil }
-        let key = track.extra["substituteFor"] ?? track.id
         if let known = canvasCache[key], case .file(let url)? = known, FileManager.default.fileExists(atPath: url.path) { return known }
         // No music video found a little while ago (or the lookup failed): don't search again for every open of Now
         // Playing. A song without one rests three days in `canvasClip` itself.
@@ -427,8 +427,8 @@ extension AppModel {
         // One of the listener's files: its match on YouTube Music is the better thing to start from than a search.
         let match = track.provider == .local ? match(of: track).flatMap { $0.song?.provider == .youtubeMusic ? $0 : nil } : nil
         let clip = await youtube.canvasClip(for: OwnShare.standIn(track, match) ?? track)
-        // Left before the lookup began: nothing was looked for.
-        if clip == nil, Task.isCancelled { return nil }
+        // Left before the lookup began, or a Private Session began: that is no miss.
+        if clip == nil, Task.isCancelled || !asksForCanvas(key) { return nil }
         if clip == nil, !YouTubeBotCheck.isPaused { canvasMisses[key] = Date() }
         // A downloaded song without a Canvas (none found then, or back to automatic) keeps this one for offline.
         if case .file(let url)? = clip, let saved, saved.canvasFile == nil { downloads.setCanvas(url, for: track) }

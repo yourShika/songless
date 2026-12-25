@@ -155,6 +155,87 @@ public sealed class CanvasLookupTests : IDisposable
         Assert.Equal(YouTubeRequests.ExtrasShort, Asked(server, "search", "query").Count);
     }
 
+    /// <summary>One of the listener's files plays from its match, and a Private Session begins somewhere on the way: nothing more is
+    /// asked from there on, and the song is looked for again afterwards.</summary>
+    [Theory]
+    [InlineData(1, 0, 0, 0, 0)] // before the other devices are asked
+    [InlineData(2, 1, 0, 0, 0)] // after the wait
+    [InlineData(3, 1, 1, 0, 0)] // after the search
+    [InlineData(4, 1, 1, 1, 0)] // after YouTube's answer
+    [InlineData(5, 1, 1, 1, 1)] // before the clip is downloaded
+    public async Task NobodyIsAskedOnceTheAppSaysNo(int no, int elsewhere, int searches, int players, int thumbnails)
+    {
+        var (provider, server, _) = Make(_ => Videos(("moving00001", "Young Multi - Młody Manson", "Fan", "2:58", "MUSIC_VIDEO_TYPE_UGC")));
+        var song = Song with { Extra = new Dictionary<string, string>(Song.Extra) { ["substituteFor"] = "local:a" } };
+        var (asks, there, looked) = (0, 0, 0);
+        provider.CanvasElsewhere = (_, _, _) => { there++; return Task.FromResult<CanvasPiece?>(null); };
+        provider.CanvasStoryboardCheck = (_, _) => { looked++; return Task.FromResult<string?>(null); };
+        provider.CanvasMayAsk = key =>
+        {
+            Assert.Equal("local:a", key);
+            return Task.FromResult(++asks < no);
+        };
+        Assert.Null(await provider.CanvasClipAsync(song, _folder));
+        Assert.Equal((elsewhere, searches, players, thumbnails), (there, Asked(server, "search", "query").Count, Asked(server, "player", "videoId").Count, looked));
+        Assert.False(File.Exists(Path.Combine(_folder, "misses-3.json")));
+        provider.CanvasMayAsk = _ => Task.FromResult(true);
+        Assert.Equal("moving00001", VideoOf(await provider.CanvasClipAsync(song, _folder)));
+    }
+
+    /// <summary>Cutting is tried again after a failure, but not once a Private Session began; the video isn't streamed then
+    /// either.</summary>
+    [Fact]
+    public async Task ACutIsNotTriedAgainOnceTheAppSaysNo()
+    {
+        using var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var tries = 0;
+        var accepting = Task.Run(async () =>
+        {
+            while (true)
+            {
+                using var client = await listener.AcceptTcpClientAsync();
+                Interlocked.Increment(ref tries);
+            }
+        });
+        var player = Player("song0000001");
+        var format = player["streamingData"]!["adaptiveFormats"]![0]!;
+        format["url"] = $"http://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}/video";
+        format["initRange"] = new JsonObject { ["start"] = "0", ["end"] = "99" };
+        format["indexRange"] = new JsonObject { ["start"] = "100", ["end"] = "199" };
+        var server = new FakeHandler(r => Task.FromResult(r.Url.AbsolutePath.EndsWith("/player", StringComparison.Ordinal) ? FakeHandler.Json(player)
+            : r.Url.AbsolutePath.Contains("sw.js_data", StringComparison.Ordinal) ? FakeHandler.ServiceWorker() : FakeHandler.Status(HttpStatusCode.NotFound)));
+        var log = new List<string>();
+        var provider = new YouTubeMusicProvider(new YouTubeMusicProviderOptions { Handler = server })
+        {
+            CanvasLog = t => { lock (log) log.Add(t); },
+            CanvasMayAsk = _ => Task.FromResult(Volatile.Read(ref tries) == 0),
+        };
+        var song = Song with { Extra = new Dictionary<string, string> { ["musicVideoType"] = "MUSIC_VIDEO_TYPE_OMV", ["substituteFor"] = "local:a" } };
+        Assert.Null(await provider.CanvasClipAsync(song, _folder));
+        Assert.Equal(1, Volatile.Read(ref tries));
+        Assert.Contains(log, l => l.Contains("cutting song0000001 failed", StringComparison.Ordinal));
+        listener.Stop();
+        await Assert.ThrowsAnyAsync<Exception>(() => accepting);
+    }
+
+    /// <summary>The app is asked after the wait, so what happened in it counts, also for a lookup two views share.</summary>
+    [Fact]
+    public async Task WhatChangesDuringTheWaitCounts()
+    {
+        var (provider, server, _) = Make(_ => Videos(("official001", "Młody Manson", "Young Multi", "2:54", "MUSIC_VIDEO_TYPE_OMV")));
+        provider.CanvasAfter = TimeSpan.FromMilliseconds(300);
+        var may = true;
+        provider.CanvasMayAsk = _ => Task.FromResult(Volatile.Read(ref may));
+        var (first, second) = (provider.CanvasClipAsync(Song, _folder), provider.CanvasClipAsync(Song, _folder));
+        Volatile.Write(ref may, false);
+        Assert.Null(await first);
+        Assert.Null(await second);
+        Assert.Empty(Asked(server, "search", "query"));
+        Volatile.Write(ref may, true);
+        Assert.Equal("official001", VideoOf(await provider.CanvasClipAsync(Song, _folder)));
+    }
+
     [Fact]
     public async Task LeavingOneViewKeepsTheLookupForTheOther()
     {
