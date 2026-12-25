@@ -334,6 +334,9 @@ internal static class EditorShots
                             editor.Show(tab, part);
                             pump(0.4);
                             if (!Soon(pump, () => Cut(editor) is null)) return $"{language}, {wide}x{high}, text {text}, {version}, {tab} {part}: {Cut(editor)}";
+                            // Two chips beside each other at the usual size.
+                            if (text == 1 && wide >= 360 && high >= 560 && editor.GetVisualDescendants().OfType<ChipGrid>().FirstOrDefault(g => g.IsEffectivelyVisible) is { } grid
+                                && grid.Children.Count(c => c.IsVisible && c.Bounds.Y == 0) != 2) return $"{language}, {wide}x{high}, {tab} {part}: the chips stand in one column";
                             // Customize is there without scrolling.
                             if (tab == EditorTab.Sound && part != TransitionPart.Effect && high >= 560 && !Seen(window, Named(editor, L.T("Customize")))) return $"{language}, {wide}x{high}, text {text}, {part}: Customize has to be scrolled to";
                         }

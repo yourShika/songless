@@ -604,10 +604,6 @@
     <value>Als Nächstes läuft nichts.</value>
     <comment>Nothing playing next.</comment>
   </data>
-  <data name="T_0E34D757" xml:space="preserve">
-    <value>Timing</value>
-    <comment>Timing</comment>
-  </data>
   <data name="T_0E7E907D" xml:space="preserve">
     <value>Es spielen nur heruntergeladene Songs, wie offline, und nichts wird heruntergeladen. Für Flüge, das Ausland oder knappes Datenvolumen.</value>
     <comment>Only downloaded songs play, as when you're offline, and nothing downloads. For a flight, abroad or when data runs short.</comment>
@@ -7799,10 +7795,6 @@
   <data name="T_B01927CC" xml:space="preserve">
     <value>Der Rest konnte nicht geladen werden.</value>
     <comment>The rest couldn't be loaded.</comment>
-  </data>
-  <data name="T_B044344B" xml:space="preserve">
-    <value>Nochmal abspielen</value>
-    <comment>Play Again</comment>
   </data>
   <data name="T_B04D8FA4" xml:space="preserve">
     <value>Öffne in einem Browser, der bei music.youtube.com angemeldet ist, die Entwicklertools, kopiere den Cookie-Header einer beliebigen Anfrage an music.youtube.com und füge ihn hier ein. Er wird nur in deinem Schlüsselbund gespeichert.</value>

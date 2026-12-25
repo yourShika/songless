@@ -994,7 +994,6 @@
 /* Transition editor (pages) */
 "Filter" = "Filter";
 "Effect" = "Effect";
-"Timing" = "Timing";
 "A cut has no overlap to shape." = "A cut has no overlap to shape.";
 "Seamless Crossfade" = "Seamless Crossfade";
 "Even Crossfade" = "Even Crossfade";
@@ -1093,7 +1092,6 @@
 "Both songs are calm there." = "Both songs are calm there.";
 "The songs already go together well." = "The songs already go together well.";
 "Not everything could be measured, so it stays simple." = "Not everything could be measured, so it stays simple.";
-"Play Again" = "Play Again";
 "Another Variant" = "Another Variant";
 "Flow found no other way that suits these songs." = "Flow found no other way that suits these songs.";
 "Variant %lld of %lld" = "Variant %1$lld of %2$lld";

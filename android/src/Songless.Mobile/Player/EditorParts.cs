@@ -66,29 +66,35 @@ internal sealed class Chip : Press
     private readonly Border _on = new() { CornerRadius = new CornerRadius(EditorGrid.Corner), Background = Look.AccentOnDark, Opacity = 0.16, IsVisible = false },
         _edge = new() { CornerRadius = new CornerRadius(EditorGrid.Corner), BorderBrush = Look.AccentOnDark, BorderThickness = new Thickness(1.5), IsVisible = false };
 
-    /// <summary>What its longest word takes: narrower it would break.</summary>
-    public double Least { get; }
+    private readonly TextBlock _words;
+    private readonly double _size, _beside, _word;
+
+    /// <summary>How small its words have to be drawn there so that the longest one doesn't break. 1: as they are.</summary>
+    public double Fits(double wide) => Math.Min(1, (wide - _beside) / _word);
+    public double Shrunk { set { if (_words.FontSize != _size * value) _words.FontSize = _size * value; } }
 
     public Chip(string text, string? icon, Action tapped)
     {
         (Shrink, MinHeight, IsChecked) = (0.97, 44, false);
         OnTap = () => { Haptics.Selection(); tapped(); };
-        var words = Ui.Text(text, Style.Subheadline, Brushes.White, FontWeight.Medium, lines: 6);
-        Least = 2 * Side + (icon is null ? 0 : Sign + Gap) + Math.Ceiling(text.Split(' ').Max(word =>
+        _words = Ui.Text(text, Style.Subheadline, Brushes.White, FontWeight.Medium, lines: 6);
+        (_size, _beside) = (_words.FontSize, 2 * Side + (icon is null ? 0 : Sign + Gap));
+        _word = Math.Ceiling(text.Split(' ').Max(word =>
         {
             var one = Ui.Text(word, Style.Subheadline, null, FontWeight.Medium);
             one.Measure(Size.Infinity);
             return one.DesiredSize.Width;
         })) + 1;
         Child = Ui.Layers(new Border { CornerRadius = new CornerRadius(EditorGrid.Corner), Background = EditorGrid.Fill }, _on, _edge,
-            Ui.Row(Gap, icon is null ? null : new Panel { Width = Sign, Children = { Ui.Icon(icon, 16, Brushes.White).Center() } }, words.Grow()).Pad(Side, 4, Side, 4));
+            Ui.Row(Gap, icon is null ? null : new Panel { Width = Sign, Children = { Ui.Icon(icon, 16, Brushes.White).Center() } }, _words.Grow()).Pad(Side, 4, Side, 4));
         this.Named(text);
     }
 
     public bool IsOn { set => (_on.IsVisible, _edge.IsVisible, IsChecked) = (value, value, value); }
 }
 
-/// <summary>Chips in two columns of one width, those in a row equally high; in one where a word would break.</summary>
+/// <summary>Chips in two columns of one width, those in a row equally high; in one where a word would break, or all of them would
+/// have to be written much smaller.</summary>
 internal sealed class ChipGrid : Panel
 {
     private readonly Chip? _corner;
@@ -104,7 +110,9 @@ internal sealed class ChipGrid : Panel
     private (List<Control[]> Rows, double Wide) Lay(double all)
     {
         var half = (all - EditorGrid.Row) / 2;
-        var columns = Children.OfType<Chip>().All(c => c.Least <= half) ? 2 : 1;
+        var fits = Children.OfType<Chip>().Min(c => c.Fits(half));
+        var columns = fits >= 0.88 ? 2 : 1;
+        foreach (var chip in Children.OfType<Chip>()) chip.Shrunk = columns == 2 ? fits : 1;
         var chips = Children.Where(c => c.IsVisible && c != _corner).ToList();
         if (_corner is { IsVisible: true }) chips.Insert(Math.Min(columns - 1, chips.Count), _corner);
         return ([.. chips.Chunk(columns)], columns == 2 ? half : all);
