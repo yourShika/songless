@@ -14,19 +14,21 @@ public static partial class MediaMenus
     public static MenuFlyoutSubItem TransitionMenu(Track track)
     {
         var flow = S.Flow;
-        var own = flow.TransitionAfter(track.Id);
+        // (as playback asks for it: a stand-in counts as the song it stands for)
+        var id = MediaPlaybackEngine.FlowId(track);
+        var own = flow.TransitionAfter(id);
         var current = own ?? flow.FlowDefault;
         var sub = new MenuFlyoutSubItem { Text = T("Transition After This Song"), Icon = new FontIcon { Glyph = TransitionGlyph } };
         AutomationProperties.SetAutomationId(sub, "MenuTransition");
         sub.Items.Add(Radio(flow.Flow ? T("Like All Songs") : T("No Transition"), own is null, "styles", "MenuTransitionDefault",
-            () => flow.SetTransition(null, track.Id)));
+            () => flow.SetTransition(null, id)));
         sub.Items.Add(new MenuFlyoutSeparator());
         foreach (var style in TransitionStyles.All)
         {
             var s = style;
             sub.Items.Add(Radio(FlowText.Title(s), own?.Style == s, "styles", "MenuTransition-" + s.RawValue(),
                 // Flow (Automatic) picks the length too; another style keeps the length as it was.
-                () => flow.SetTransition(new TransitionChoice { Style = s, Beats = s == TransitionStyle.Auto ? TransitionChoice.AutomaticBeats : current.Beats }, track.Id)));
+                () => flow.SetTransition(new TransitionChoice { Style = s, Beats = s == TransitionStyle.Auto ? TransitionChoice.AutomaticBeats : current.Beats }, id)));
         }
         if (own is { Style: not TransitionStyle.Cut })
         {
@@ -38,7 +40,7 @@ public static partial class MediaMenus
                 var auto = n == TransitionChoice.AutomaticBeats;
                 sub.Items.Add(Radio(FlowText.Length(n), auto ? own.IsAutomaticLength : own.Beats == n, "beats",
                     auto ? "MenuTransitionBeats-auto" : "MenuTransitionBeats-" + n,
-                    () => flow.SetTransition(own with { Beats = n }, track.Id)));
+                    () => flow.SetTransition(own with { Beats = n }, id)));
             }
         }
         return sub;

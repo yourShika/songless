@@ -19,6 +19,7 @@ public sealed partial class ExoEngine
     public Func<TransitionChoice, FlowTaste?>? Taste { get; set; }
     public Func<bool>? FlowWanted { get; set; }
     public Func<string, string?, bool>? HasOwnTransition { get; set; }
+    public Func<string, string?, bool>? IsPairTransition { get; set; }
     public Func<bool>? FlowOnForContext { get; set; }
     public Func<bool>? AlbumInOrder { get; set; }
     public Func<Track, IReadOnlyList<SungLine>?>? Sung { get; set; }
@@ -48,11 +49,13 @@ public sealed partial class ExoEngine
     /// <see cref="_nextRepeats"/>'s.</summary>
     private bool NextIsItself => _track is { } current && _next is { } next && RepeatTransition.IsRepeat(current.Id, next.Id);
 
-    private sealed class FlowRun(FlowPlan plan, Deck a, Deck b, Track from, Track to, double rateA, bool atPlace)
+    private sealed class FlowRun(FlowPlan plan, Deck a, Deck b, Track from, Track to, double rateA, bool atPlace, bool isOwn)
     {
         public FlowPlan Plan => plan;
         /// <summary>It starts at a place someone chose: there is no later bar for it.</summary>
         public bool AtPlace => atPlace;
+        /// <summary>It was made for these two songs.</summary>
+        public bool IsOwn => isOwn;
         public Deck A => a;
         public Deck B => b;
         public Track From => from;
@@ -70,6 +73,8 @@ public sealed partial class ExoEngine
 
     /// <summary>The id transitions are kept under: the song as listed (a stand-in plays under its original's id).</summary>
     public static string FlowId(Track track) => track.Extra.GetValueOrDefault("substituteFor") ?? track.Id;
+
+    private bool IsOwnPair(Track current, Track next) => IsPairTransition?.Invoke(FlowId(current), FlowId(next)) == true;
 
     /// <summary>Plans are made again on every tick (Flow's version and settings count from the next one on, a transition that
     /// runs keeps the plan it has); Flow turned off calls off a start that waits. In a pause no tick comes: what is shown
@@ -98,7 +103,7 @@ public sealed partial class ExoEngine
             var end = EndOf(length);
             if (PlanFromHere(current, next, choice, end, CurrentTime) is { } made)
             {
-                if (Stands(next, made, CurrentTime, PaceOf(Active, current))) mark = FlowMark.Of(made.Plan, current.Id, next.Id, PaceOf(Active, current));
+                if (Stands(next, made, CurrentTime, PaceOf(Active, current))) mark = FlowMark.Of(made.Plan, current.Id, next.Id, PaceOf(Active, current), IsOwnPair(current, next));
                 opens = OpenLead(FlowLead(made.Plan, end, PaceOf(Active, current)));
             }
             (_flowEarliest, _flowRetries, _fadeSet) = before;
@@ -245,7 +250,7 @@ public sealed partial class ExoEngine
             Log.Info($"flow: planned {FlowPlanner.Trace(plan, EdgesOf(current, next, end).EndFor(choice), Beats?.Cached(AudioOf(current)), Beats?.Cached(NextAudioOf(next)), choice)}");
         }
         (_flowPlan, _flowPlanReady) = (plan, ready);
-        FlowMarker.Mark = Stands(next, chosen, now, rate) ? FlowMark.Of(plan, current.Id, next.Id, rate) : null;
+        FlowMarker.Mark = Stands(next, chosen, now, rate) ? FlowMark.Of(plan, current.Id, next.Id, rate, IsOwnPair(current, next)) : null;
         if (ready && StandbyIs(next) && (plan.OutStart - now) / rate <= RunUp + 0.3) StartFlow(plan.LeadingFrom(_flowLeads == plan.OutStart ? plan.LeadStart : now), current, next, rate, choice);
         else
         {
@@ -387,7 +392,7 @@ public sealed partial class ExoEngine
     private async void StartFlow(FlowPlan plan, Track from, Track to, double rateA, TransitionChoice choice)
     {
         var atPlace = choice.OutAt is not null;
-        var run = _flowRun = new FlowRun(plan, Active, Other, from, to, rateA, atPlace);
+        var run = _flowRun = new FlowRun(plan, Active, Other, from, to, rateA, atPlace, IsOwnPair(from, to));
         var (a, b) = (run.A, run.B);
         double Left() => (plan.OutStart - a.Seconds) / rateA;
         try
@@ -455,7 +460,7 @@ public sealed partial class ExoEngine
             if (!NextIsItself) FlowVariety.Shared.Played(run.Plan);
             // First: whoever hears of the new song sees the transition at its start, not at the end of the last one (or, with
             // Repeat One, at the end of the same one).
-            FlowMarker.Mark = FlowMark.Of(run.Plan, run.From.Id, run.To.Id, run.RateA) with { Begun = true };
+            FlowMarker.Mark = FlowMark.Of(run.Plan, run.From.Id, run.To.Id, run.RateA, run.IsOwn) with { Begun = true };
             TakeStandby();
             Log.Info(FormattableString.Invariant($"flow: began, {PairTitles(run.From, run.To, repeats)}, next song at {run.B.Seconds:F3} s (planned {run.Plan.InStart + t / run.RateA * run.Plan.Rate:F3})"));
             Raise(PlaybackEvent.Finished.Instance);

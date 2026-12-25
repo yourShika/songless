@@ -93,6 +93,7 @@ public sealed partial class AppModel
             // A long set is gone into at a chosen place, whatever spot it was left at.
             Player.EntersAtPlace = (a, b) => engine.FlowWanted?.Invoke() == true && Flow.ResolvedTransition(FlowId(a), FlowId(b), Player.CurrentContext)?.InAt is not null;
             engine.HasOwnTransition = Flow.HasOwnTransition;
+            engine.IsPairTransition = Flow.IsPairTransition;
             engine.MovesAreShared = () => Hub?.SharesLibrary == true;
             engine.Sung = track => SungLine.Of(Lyrics.Cached(track), Lyrics.Offset(track));
             engine.FlowOnForContext = () => Flow.IsFlowOn(Player.CurrentContext);

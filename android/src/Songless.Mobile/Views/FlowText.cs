@@ -110,8 +110,9 @@ public static class FlowText
         _ => "Not everything could be measured, so it stays simple.",
     });
 
-    /// <summary>The name of the way a transition goes, whichever Flow made it.</summary>
-    public static string Way(FlowMark mark) => mark.Blend is { } blend ? Title(blend) : mark.Recipe is { } recipe ? Title(recipe) : Title(mark.Style);
+    /// <summary>The name of the way a transition goes, whichever Flow made it; one made for the two songs is the listener's own,
+    /// whatever it came from.</summary>
+    public static string Way(FlowMark mark) => mark.IsOwn ? L.T("Your Transition") : mark.Blend is { } blend ? Title(blend) : mark.Recipe is { } recipe ? Title(recipe) : Title(mark.Style);
     public static string Way(FlowPlan plan) => plan.Score is { } score ? Title(score.Blend) : plan.Recipe is { } recipe ? Title(recipe) : Title(plan.Style);
     public static string WayDetail(FlowPlan plan) => plan.Score is { } score ? Detail(score.Blend) : plan.Recipe is { } recipe ? Detail(recipe) : Detail(plan.Style);
 
@@ -150,15 +151,24 @@ public static class FlowText
         _ => "circle.lefthalf.filled",
     };
 
-    /// <summary>"Blend · 16 beats"; with an automatic length "Blend · Automatic Length", and Flow (Automatic) alone.</summary>
-    public static string Line(TransitionChoice choice)
+    /// <summary>"Blend · 16 beats"; with an automatic length "Blend · Automatic Length", Flow (Automatic) alone, and a way of
+    /// Flow Experimental kept for the songs by its name.</summary>
+    /// <param name="isOwn">Made for two songs: "Your Transition · Blend · 16 beats" (<see cref="TransitionWording"/>).</param>
+    public static string Line(TransitionChoice choice, bool isOwn = false)
     {
-        if (choice.Style == TransitionStyle.Cut) return Title(choice.Style);
-        // A way of Flow Experimental kept for the two songs.
-        if (choice is { Style: TransitionStyle.Auto, Mix: null, Blend: { } blend } && AppModel.Current.Flow.TasteFor(choice) is not null) return Title(blend);
-        if (choice.IsAutomaticLength) return choice.Style == TransitionStyle.Auto ? Title(choice.Style) : L.F("%@ · Automatic Length", Title(choice.Style));
-        return L.F("%@ · %lld beats", Title(choice.Style), choice.Beats);
+        var words = TransitionWording.Of(choice, isOwn);
+        var way = words.IsCustom ? L.T("Custom") : words.Blend is { } blend ? Title(blend) : words.Style is { } style ? Title(style) : null;
+        var line = !words.IsOwn ? way! : way is null ? L.T("Your Transition") : $"{L.T("Your Transition")} · {way}";
+        return words.Beats is { } beats ? L.F("%@ · %lld beats", line, beats) : words.SaysAutomaticLength ? L.F("%@ · Automatic Length", line) : line;
     }
+
+    /// <summary><see cref="Line"/>, and shorter for where that doesn't fit: of one made for two songs the length goes first, then
+    /// the way. That it is the listener's own stays.</summary>
+    public static string[] Lines(TransitionChoice choice, bool isOwn) => !isOwn ? [Line(choice)]
+        : [.. new[] { Line(choice, true), Line(choice with { Beats = TransitionChoice.AutomaticBeats }, true), L.T("Your Transition") }.Distinct()];
+
+    /// <summary>The symbol of one made for two songs.</summary>
+    public const string OwnSymbol = "slider.horizontal.3";
 
     public static string Length(int beats) => beats <= TransitionChoice.AutomaticBeats ? L.T("Automatic") : L.F("%lld beats", beats);
 
@@ -227,10 +237,13 @@ public static partial class Menus
 {
     /// <summary>The transition after one song: its own, or the default (Flow) / none (Flow off). As one line that opens
     /// the choices.</summary>
-    public static MenuLine Transition(Track track)
+    /// <param name="next">The song after it: with a transition made for the two, that one plays, whatever is picked here.</param>
+    public static MenuLine Transition(Track track, Track? next = null)
     {
         var flow = Model.Flow;
         var id = AppModel.FlowId(track);
+        if (next is not null && flow.TransitionBetween(id, AppModel.FlowId(next)) is { } pair)
+            return new MenuLine(FlowText.Line(pair, isOwn: true), FlowText.OwnSymbol, More: () => Task.FromResult(Transitions(track)));
         var shown = flow.TransitionAfter(id) ?? (flow.Flow ? FlowText.Default(flow) : null);
         return new MenuLine(shown is null ? L.T("Transition") : FlowText.Line(shown), shown is null ? "arrow.triangle.merge" : FlowText.Symbol(shown.Style),
             More: () => Task.FromResult(Transitions(track)));

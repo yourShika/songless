@@ -135,7 +135,7 @@ public sealed partial class TrackRow : ObservableObject
     [ObservableProperty]
     public partial string FlowLine { get; set; } = "";
 
-    /// <summary>win-flow: the transition picked for this song into the next one in the list ("Echo Out · 8 beats").</summary>
+    /// <summary>win-flow: the transition made for this song into the next one in the list ("Your Transition · Echo Out · 8 beats").</summary>
     [ObservableProperty]
     public partial string PairLine { get; set; } = "";
 

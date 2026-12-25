@@ -33,10 +33,16 @@ internal static class FlowSongs
     }
 
     /// <summary>"Transition at 3:58 · Harmonic Blend · 11 s" (a cut has no length), and shorter for where that doesn't
-    /// fit: the words before the time go first, which the wand says too, then the way's name; when and how long stay.</summary>
+    /// fit: the words before the time go first, which the wand says too, then the way's name; when and how long stay. One made for the
+    /// two songs: "Your Transition at 3:58 · 11 s", and shorter "3:58 · Your Transition · 11 s".</summary>
     public static string[] Words(FlowMark mark)
     {
         var (time, way) = (Ui.Clock(mark.Start), FlowText.Way(mark));
+        if (mark.IsOwn)
+        {
+            var own = L.F("Your Transition at %@", time);
+            return mark.Length >= 0.5 && FlowText.Seconds(mark.Length) is var seconds ? [$"{own} · {seconds}", $"{time} · {way} · {seconds}", $"{time} · {way}", time] : [own, $"{time} · {way}", time];
+        }
         var at = L.F("Transition at %@", time);
         return mark.Length >= 0.5 && FlowText.Seconds(mark.Length) is var length
             ? [$"{at} · {way} · {length}", $"{time} · {way} · {length}", $"{at} · {length}", $"{time} · {way}", at] : [$"{at} · {way}", $"{time} · {way}", at];
