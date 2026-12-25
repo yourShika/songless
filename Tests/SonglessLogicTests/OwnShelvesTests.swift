@@ -30,6 +30,8 @@ struct OwnShelvesTests {
                 albums[key, default: []].append(song.title)
             }
             #expect(order.map { albums[$0]! } == c.expect, "\(c.name)")
+            // Opened from one of its songs or its artist, an album has the key it has in the list of all.
+            #expect(songs.map { OwnShelves.album(of: $0, in: songs) } == OwnShelves.albums(songs), "\(c.name)")
         }
     }
 

@@ -360,7 +360,7 @@ struct OwnSongsPage: View {
                             Text("Album").tag(OwnSort.album)
                         }
                     }
-                    OwnSongsMenu(title: title, tracks: listing.tracks)
+                    OwnSongsMenu(title: title, tracks: listing.tracks, context: context)
                 } label: {
                     Label("More", systemImage: "ellipsis")
                 }
@@ -399,8 +399,8 @@ private struct OwnGroupMenu: View {
         Button("Play", systemImage: "play") { with { model.play($0, from: list.context(title: title)) } }
         Button("Shuffle", systemImage: "shuffle") { with { model.play($0, shuffled: true, from: list.context(title: title)) } }
         Divider()
-        Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") { with { model.playNext($0) } }
-        Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward") { with { model.addToQueue($0) } }
+        Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") { with { model.playNext($0, from: list.context(title: title)) } }
+        Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward") { with { model.addToQueue($0, from: list.context(title: title)) } }
         Menu("Add to Playlist", systemImage: "text.badge.plus") {
             Button("New Playlist…", systemImage: "plus") { with { model.newMix(tracks: $0) } }
             if !model.mixesToAddTo.isEmpty {

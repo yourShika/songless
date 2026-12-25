@@ -1095,15 +1095,15 @@ final class AppModel {
         }
     }
 
-    /// Play Next for songs picked one by one, in their order.
-    func playNext(_ tracks: [Track]) {
-        let added: [UUID] = player.playNext(tracks, from: nil)
+    /// Play Next for songs picked one by one, in their order; a whole list of Your Files says what it is (`context`).
+    func playNext(_ tracks: [Track], from context: PlaybackContext? = nil) {
+        let added: [UUID] = player.playNext(tracks, from: context)
         show(Toast(text: String(localized: "Playing Next", bundle: .app), symbol: "text.line.first.and.arrowtriangle.forward",
                    undo: added.isEmpty ? nil : unqueueAction(added)))
     }
 
-    func addToQueue(_ tracks: [Track]) {
-        let added: [UUID] = player.addToQueue(tracks, from: nil)
+    func addToQueue(_ tracks: [Track], from context: PlaybackContext? = nil) {
+        let added: [UUID] = player.addToQueue(tracks, from: context)
         show(Toast(text: String(localized: "Added to Queue", bundle: .app), symbol: "text.line.last.and.arrowtriangle.forward",
                    undo: added.isEmpty ? nil : unqueueAction(added)))
     }

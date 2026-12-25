@@ -27,11 +27,13 @@ struct OwnMenuItems: View {
 struct OwnSongsMenu: View {
     let title: String
     let tracks: [Track]
+    /// What the page plays from.
+    let context: PlaybackContext
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") { model.playNext(tracks) }
-        Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward") { model.addToQueue(tracks) }
+        Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") { model.playNext(tracks, from: context) }
+        Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward") { model.addToQueue(tracks, from: context) }
         OwnPlaylistMenu(tracks: tracks)
         Button("Select Songs…", systemImage: "checkmark.circle") {
             model.songSelection = SongSelection(title: title, source: .list { AppModel.TrackList(tracks: tracks) })

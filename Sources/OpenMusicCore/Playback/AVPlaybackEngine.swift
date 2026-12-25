@@ -160,7 +160,8 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     /// Flow is on for the playlist (or album) that plays: its songs blend even where Gapless Albums would keep two
     /// songs of one album together.
     public static var flowOnForContext: () -> Bool = { false }
-    /// An album plays, from its first song to its last (not shuffled): its songs may belong together.
+    /// An album plays, not shuffled: its songs may belong together. `GaplessAlbum` leaves out the step from its end to its
+    /// front, which waits there when it was started further down.
     public static var albumInOrder: () -> Bool = { false }
     /// The transition planned for the current and the next song (made again on every tick until it starts, so it
     /// follows what is measured, a seek and the songs), the pair it is for, and whether the next song's beat is known

@@ -34,34 +34,57 @@ public enum QueueOrder {
         return (list[index...] + front, front)
     }
 
-    /// The song at `index` is picked in the queue. Further down than the current one, it comes right after it, and the
-    /// songs skipped still play:
+    /// The song at `index` is picked in the queue. Further down than the current one it comes next, and what is skipped still
+    /// plays. The run is what the listener put next: the queued songs right behind the current one.
     ///
-    /// - The ones the listener put there come right behind the picked one.
-    /// - The list's own (and discoveries) go behind the list's end, before what was added there and before Autoplay's.
-    ///   They are `moved`.
-    /// - Autoplay's go to the very end.
+    /// - Picked behind the run: the run's skipped songs, then all that followed the picked one (what was added at the end
+    ///   too), then the other skipped songs in their order, then Autoplay's, its skipped ones last. The list's own among the
+    ///   skipped (and discoveries) are `moved`.
+    /// - Picked in the run: the rest of the run, the run's skipped songs, then what stood behind the run.
+    /// - Skipped songs that `stay` (they can't play, and say why) stay where they are, before the picked one.
     ///
-    /// Going back changes nothing. `current` is nil when nothing has started yet.
-    public static func jumped<ID>(_ items: [Item<ID>], current: Int?, to index: Int) -> (order: [ID], current: Int, moved: [ID]) {
+    /// A whole album added by hand, and all that another device sends on for a list, is queued as well: there too the songs
+    /// after the picked one follow it. Going back changes nothing. `current` is nil when nothing has started yet.
+    public static func jumped<ID>(_ items: [Item<ID>], current: Int?, to index: Int, stay: Set<ID> = []) -> (order: [ID], current: Int, moved: [ID]) {
         let start = current.map { $0 + 1 } ?? 0
         guard items.indices.contains(index), start >= 0, index > start else { return (items.map(\.id), index, []) }
-        let skipped = items[start..<index], following = Array(items[(index + 1)...])
-        let moved = skipped.filter { $0.kind == .own || $0.kind == .discovery }.map(\.id)
-        let end = listEnd(following)
-        var order = items[..<start].map(\.id)
+        let run = start + items[start...].prefix { $0.kind == .queued }.count
+        var before = items[..<start].map(\.id)
+        var put: [ID] = [], others: [Item<ID>] = [], autoplay: [ID] = []
+        for at in start..<index {
+            let item = items[at]
+            if stay.contains(item.id) {
+                before.append(item.id)
+            } else if at < run {
+                put.append(item.id)
+            } else if item.kind == .autoplay {
+                autoplay.append(item.id)
+            } else {
+                others.append(item)
+            }
+        }
+        let place = before.count
+        let following = items[(index + 1)...]
+        // In the run its rest comes first, else everything before Autoplay's songs.
+        let first = index < run ? following.prefix(run - index - 1) : following.prefix { $0.kind != .autoplay }
+        var order = before
         order.append(items[index].id)
-        order += skipped.filter { $0.kind == .queued }.map(\.id)
-        order += following[..<end].map(\.id)
-        order += moved
-        order += following[end...].map(\.id)
-        order += skipped.filter { $0.kind == .autoplay }.map(\.id)
-        return (order, start, moved)
+        if index < run {
+            order += first.map(\.id)
+            order += put
+        } else {
+            order += put
+            order += first.map(\.id)
+            order += others.map(\.id)
+        }
+        order += following.dropFirst(first.count).map(\.id)
+        order += autoplay
+        return (order, place, others.filter { $0.kind != .queued }.map(\.id))
     }
 
     /// Where the list ends among the songs that wait: after the last of its own, or after Play Next's when none waits.
-    private static func listEnd<ID>(_ upNext: [Item<ID>]) -> Int {
-        upNext.lastIndex { $0.kind == .own || $0.kind == .discovery }.map { $0 + 1 } ?? upNext.prefix { $0.kind == .queued }.count
+    private static func listEnd<ID>(_ upNext: ArraySlice<Item<ID>>) -> Int {
+        upNext.lastIndex { $0.kind == .own || $0.kind == .discovery }.map { $0 + 1 - upNext.startIndex } ?? upNext.prefix { $0.kind == .queued }.count
     }
 
     /// Shuffle goes off: the whole list returns to its order from before (`ranks`), and playback goes on after the
@@ -162,19 +185,20 @@ public enum QueueOrder {
     /// Up Next with a playlist's next page in it.
     ///
     /// In order: after the last of the list's songs still waiting, before what the listener added after them and
-    /// before Autoplay's; but before the first song that waits behind the list's end (`moved`: the front of a list started
-    /// further down, songs skipped by a jump). Shuffled: mixed in among the list's waiting songs, which keep their order;
-    /// the song that comes next stays next, and the places Shuffle & Discover chose stay as they are.
+    /// before Autoplay's. Songs that wait behind the list's end (`moved`: the front of a list started further down, songs
+    /// skipped by a jump) and all after them don't count, so the page goes before those. Shuffled: mixed in among the
+    /// list's waiting songs, which keep their order; the song that comes next stays next, and the places Shuffle &
+    /// Discover chose stay as they are.
     public static func adding<ID>(_ page: [ID], to upNext: [Item<ID>], moved: Set<ID> = [], shuffled: Bool,
                                   using random: inout some RandomNumberGenerator) -> [ID] {
         let queuedFirst = upNext.prefix { $0.kind == .queued }.count
-        let end = listEnd(upNext)
         let ids = upNext.map(\.id)
         guard shuffled else {
-            let place = ids.firstIndex(where: moved.contains) ?? end
+            let place = listEnd(upNext.prefix { !moved.contains($0.id) })
             return Array(ids[..<place]) + page + ids[place...]
         }
 
+        let end = listEnd(upNext[...])
         let lastDiscovery = upNext.lastIndex { $0.kind == .discovery }.map { $0 + 1 } ?? 0
         let start = min(end, max(1, queuedFirst, lastDiscovery))
         var waiting = ids[start..<end]

@@ -10,7 +10,7 @@ public enum OwnShelves {
         var folds: [String: String] = [:]
         func fold(_ name: String) -> String {
             if let known = folds[name] { return known }
-            let folded = SongMatching.Upload.fold(name.trimmingCharacters(in: .whitespacesAndNewlines))
+            let folded = Self.fold(name)
             folds[name] = folded
             return folded
         }
@@ -28,6 +28,23 @@ public enum OwnShelves {
             return "\(key.prefix { $0 != "\n" })\nby \(artist)"
         }
     }
+
+    /// The key of one song's album among `all`, the same `albums` gives it there: only those of its name are looked at.
+    public static func album(of song: OwnSong, in all: [OwnSong]) -> String? {
+        guard let name = song.album.map(fold) else { return nil }
+        // (Told by their spelling first: folding ten thousand names takes a while.)
+        var same: [String: Bool] = [:]
+        let named = all.filter { other in
+            guard let title = other.album else { return false }
+            if let known = same[title] { return known }
+            let isSame = fold(title) == name
+            same[title] = isSame
+            return isSame
+        }
+        return named.firstIndex { $0.id == song.id }.flatMap { albums(named)[$0] }
+    }
+
+    private static func fold(_ name: String) -> String { SongMatching.Upload.fold(name.trimmingCharacters(in: .whitespacesAndNewlines)) }
 
     /// Where the song's first file is; the discs of one album are in it, not beside it. A single file on a PC is a folder of its own,
     /// but songs added one by one may still be one album.

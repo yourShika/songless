@@ -42,12 +42,9 @@ nonisolated struct OwnListing: Sendable {
     var count = 0
     var toFetch = 0
 
-    /// The album a song is in: that takes the others of the same name.
+    /// The album a song is in, with the key it has in the list of all albums.
     static func album(of song: OwnSong, in library: OwnLibrary) -> OwnList? {
-        guard let title = song.album else { return nil }
-        let name = fold(title.trimmingCharacters(in: .whitespaces))
-        let named = library.shown.filter { $0.id == song.id || $0.album.map { fold($0.trimmingCharacters(in: .whitespaces)) == name } == true }
-        guard let at = named.firstIndex(where: { $0.id == song.id }), let key = OwnShelves.albums(named)[at] else { return nil }
+        guard let title = song.album, let key = OwnShelves.album(of: song, in: library.shown) else { return nil }
         return .album(key, title: title)
     }
 

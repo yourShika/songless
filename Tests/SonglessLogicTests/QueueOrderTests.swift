@@ -27,6 +27,8 @@ import Testing
             var name: String
             var items: [Item]
             var current: Int, to: Int
+            /// Songs passed over because they can't play.
+            var stay: [String]?
             var order: [String]
             var currentAfter: Int
             var moved: [String]
@@ -73,10 +75,37 @@ import Testing
         let cases = try Self.cases().jumps
         #expect(!cases.isEmpty)
         for test in cases {
-            let result = QueueOrder.jumped(items(test.items), current: test.current < 0 ? nil : test.current, to: test.to)
+            let result = QueueOrder.jumped(items(test.items), current: test.current < 0 ? nil : test.current, to: test.to,
+                                           stay: Set(test.stay ?? []))
             #expect(result.order == test.order, "\(test.name)")
             #expect(result.current == test.currentAfter, "\(test.name)")
             #expect(result.moved == test.moved, "\(test.name)")
+        }
+    }
+
+    /// Wherever a jump goes, nothing gets lost, only what stays lies between the current song and the picked one, and what was
+    /// put next and the rest of the list keep their order.
+    @Test func aJumpKeepsEverySong() {
+        var random = Seeded(state: 7)
+        let kinds: [QueueOrder.Kind] = [.own, .own, .queued, .discovery, .autoplay]
+        for _ in 0..<3000 {
+            let list = (0..<Int.random(in: 1...12, using: &random)).map { QueueOrder.Item(id: $0, kind: kinds.randomElement(using: &random)!) }
+            let current = Int.random(in: -1..<list.count, using: &random), to = list.indices.randomElement(using: &random)!
+            let stay = Set(list.indices.filter { _ in Int.random(in: 0..<5, using: &random) == 0 })
+            let result = QueueOrder.jumped(list, current: current < 0 ? nil : current, to: to, stay: stay)
+            #expect(result.order.sorted() == list.map(\.id))
+            #expect(result.order[result.current] == to)
+            guard to > current else {
+                #expect(result.order == list.map(\.id))
+                continue
+            }
+            #expect(Array(result.order[..<(current + 1)]) == Array(0..<(current + 1)))
+            let between = result.order[(current + 1)..<result.current]
+            #expect(between.allSatisfy { stay.contains($0) && $0 < to })
+            #expect(result.moved.allSatisfy { $0 > current && $0 < to && !stay.contains($0) && [.own, .discovery].contains(list[$0].kind) })
+            #expect(result.moved == result.moved.sorted())
+            let after = result.order[(result.current + 1)...]
+            #expect(after.filter { $0 > to } == Array((to + 1)..<list.count))
         }
     }
 
@@ -186,6 +215,18 @@ import Testing
     ])
     func aPageGoesOnWhereTheListEnds(upNext: String, expected: String) {
         #expect(adding(["p1", "p2"], to: upNext, shuffled: false).joined(separator: " ") == expected)
+    }
+
+    /// Of the songs that stand before the ones behind the list's end, the page goes after the list's own.
+    @Test func aPageKeepsAheadOfWhatWasAddedByHand() {
+        var random = Seeded(state: 1)
+        func place(_ upNext: String, moved: Set<String>) -> String {
+            QueueOrder.adding(["p"], to: items(upNext), moved: moved, shuffled: false, using: &random).joined(separator: " ")
+        }
+        #expect(place("3 q1 0 1 a1", moved: ["0", "1"]) == "3 p q1 0 1 a1")
+        #expect(place("q1 3 0 q2 1", moved: ["0", "1"]) == "q1 3 p 0 q2 1")
+        // An album added by hand goes on; none of the list's songs waits before the moved ones.
+        #expect(place("q1 q2 1 2", moved: ["1", "2"]) == "q1 q2 p 1 2")
     }
 
     @Test func aPageIsMixedInWhileShuffling() {
