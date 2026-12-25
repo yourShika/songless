@@ -12,14 +12,19 @@ public sealed partial class FirstFitPanel : Panel
 {
     private int _shown;
 
+    /// <summary>What the last, shortest child takes whole, as last measured.</summary>
+    public double LeastWidth { get; private set; }
+
     protected override Size MeasureOverride(Size availableSize)
     {
+        if (Children.Count == 0) return default;
+        Children[^1].Measure(new Size(double.PositiveInfinity, availableSize.Height));
+        LeastWidth = Children[^1].DesiredSize.Width;
         for (_shown = 0; _shown < Children.Count; _shown++)
         {
             Children[_shown].Measure(new Size(double.PositiveInfinity, availableSize.Height));
             if (Children[_shown].DesiredSize.Width <= availableSize.Width) return Children[_shown].DesiredSize;
         }
-        if (Children.Count == 0) return default;
         Children[--_shown].Measure(availableSize);
         return Children[_shown].DesiredSize;
     }
