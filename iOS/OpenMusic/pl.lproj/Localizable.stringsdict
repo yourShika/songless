@@ -1162,41 +1162,6 @@
 			<string>Użyj %lld utworów</string>
 		</dict>
 	</dict>
-	<key>Moved by %lld and %lld beats.</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>Przesunięte o %1$#@first@ i %2$#@second@.</string>
-		<key>first</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>few</key>
-			<string>%lld bity</string>
-			<key>many</key>
-			<string>%lld bitów</string>
-			<key>one</key>
-			<string>%lld bit</string>
-			<key>other</key>
-			<string>%lld bitów</string>
-		</dict>
-		<key>second</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>few</key>
-			<string>%lld bity</string>
-			<key>many</key>
-			<string>%lld bitów</string>
-			<key>one</key>
-			<string>%lld bit</string>
-			<key>other</key>
-			<string>%lld bitów</string>
-		</dict>
-	</dict>
 	<key>and %lld more</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

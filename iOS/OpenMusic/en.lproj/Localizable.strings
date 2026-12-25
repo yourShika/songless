@@ -775,7 +775,6 @@
 "The last beat echoes away while the next song starts on the bar." = "The last beat echoes away while the next song starts on the bar.";
 "Straight into the next song, on the beat." = "Straight into the next song, on the beat.";
 "A plain crossfade, without matching beats." = "A plain crossfade, without matching beats.";
-"Here: %@" = "Here: %@";
 "The next song builds up underneath, and its drop takes over." = "The next song builds up underneath, and its drop takes over.";
 "A short mix on one beat, then the next song has the bass." = "A short mix on one beat, then the next song has the bass.";
 "Highs, middle and bass pass to the next song one after another." = "Highs, middle and bass pass to the next song one after another.";
@@ -973,6 +972,7 @@
 "Volume" = "Volume";
 "EQ" = "EQ";
 "Tempo" = "Tempo";
+"Sound" = "Sound";
 "Matched, next song %@" = "Matched, next song %@";
 "Too far apart to match" = "Too far apart to match";
 "Same tempo" = "Same tempo";

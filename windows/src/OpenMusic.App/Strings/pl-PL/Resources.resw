@@ -316,10 +316,6 @@
     <value>Zakończ połączenie</value>
     <comment>End the Link</comment>
   </data>
-  <data name="T_07CE5359" xml:space="preserve">
-    <value>Brak stałego rytmu: utwory płynnie się przenikają.</value>
-    <comment>No steady beat: the songs crossfade.</comment>
-  </data>
   <data name="T_08115D66" xml:space="preserve">
     <value>Zmierz pobrane utwory</value>
     <comment>Measure Downloaded Songs</comment>
@@ -855,10 +851,6 @@
   <data name="T_12BBA0DD" xml:space="preserve">
     <value>Covery i remiksy</value>
     <comment>Covers and remixes</comment>
-  </data>
-  <data name="T_1304F475" xml:space="preserve">
-    <value>Przesunięte o {0} s i {1} s.</value>
-    <comment>Moved by {0} s and {1} s.</comment>
   </data>
   <data name="T_1305E941" xml:space="preserve">
     <value>Dodawanie utworów w wybranym miejscu playlisty</value>
@@ -1635,10 +1627,6 @@
   <data name="T_23CC1903" xml:space="preserve">
     <value>EQ</value>
     <comment>EQ</comment>
-  </data>
-  <data name="T_23ECEF42" xml:space="preserve">
-    <value>Przesunięte o {0, plural, one {{0} bit} few {{0} bity} many {{0} bitów} other {{0} bitów}} i {1, plural, one {{1} bit} few {{1} bity} many {{1} bitów} other {{1} bitów}}.</value>
-    <comment>Moved by {0} and {1} beats.</comment>
   </data>
   <data name="T_23F737F6" xml:space="preserve">
     <value>Odtwarza utwór od tego wersu</value>
@@ -2460,6 +2448,10 @@
     <value>Ta wersja Songless nie zawiera Discorda.</value>
     <comment>Discord isn't part of this build of Songless.</comment>
   </data>
+  <data name="T_34E9A245" xml:space="preserve">
+    <value>Przeciągaj punkty. Kliknij, aby dodać lub usunąć.</value>
+    <comment>Drag points. Click to add or remove.</comment>
+  </data>
   <data name="T_34ECA435" xml:space="preserve">
     <value>Dzięki Songless Hub ten iPhone i Twój komputer widzą, co gra na drugim urządzeniu, sterują nim i przenoszą odtwarzanie między sobą.</value>
     <comment>With a Songless Hub, this iPhone and your computer see what the other plays, control it, and move playback between them.</comment>
@@ -2708,6 +2700,10 @@
     <value>tytuł bez „{0}”</value>
     <comment>title without “{0}”</comment>
   </data>
+  <data name="T_3B1AE127" xml:space="preserve">
+    <value>Dopasuj do bitu</value>
+    <comment>Match the Beat</comment>
+  </data>
   <data name="T_3B41A68F" xml:space="preserve">
     <value>Język pod wersami</value>
     <comment>The language below the lines</comment>
@@ -2763,6 +2759,10 @@
   <data name="T_3C2DFE59" xml:space="preserve">
     <value>Ukryte</value>
     <comment>Hidden</comment>
+  </data>
+  <data name="T_3C5C666C" xml:space="preserve">
+    <value>Filtruj</value>
+    <comment>Filter the List</comment>
   </data>
   <data name="T_3C7AAC4D" xml:space="preserve">
     <value>Powtarzaj wszystko</value>
@@ -4680,10 +4680,6 @@
     <value>Serwis poprosił o przerwę. Songless wznowi o {0}.</value>
     <comment>A service asked for a break. Songless goes on at {0}.</comment>
   </data>
-  <data name="T_688099C6" xml:space="preserve">
-    <value>Przywróć automatyczne</value>
-    <comment>Reset to Automatic</comment>
-  </data>
   <data name="T_68ACD185" xml:space="preserve">
     <value>Nowa kolejność</value>
     <comment>New Order</comment>
@@ -5307,10 +5303,6 @@
   <data name="T_7700B3D8" xml:space="preserve">
     <value>Usunąć te pobrane?</value>
     <comment>Remove these downloads?</comment>
-  </data>
-  <data name="T_77061A21" xml:space="preserve">
-    <value>Zaczyna się w {0} utworu {1}; {2} wchodzi od {3}. Trwa {4} s.</value>
-    <comment>Starts at {0} in {1}; {2} comes in from {3}. Lasts {4} s.</comment>
   </data>
   <data name="T_77171A3A" xml:space="preserve">
     <value>Przeciągnij utwór za uchwyt. Każda zmiana od razu zapisuje się w {0}.</value>
@@ -7560,10 +7552,6 @@
     <value>Pobrany plik jest pusty.</value>
     <comment>The download came back empty.</comment>
   </data>
-  <data name="T_AACD6F46" xml:space="preserve">
-    <value>Bez zmiany tempa: następny utwór gra we własnym tempie.</value>
-    <comment>No tempo bend: the next song plays at its own tempo.</comment>
-  </data>
   <data name="T_AADA62F3" xml:space="preserve">
     <value>Skopiowano link</value>
     <comment>Link Copied</comment>
@@ -8007,6 +7995,10 @@
   <data name="T_B3B941D2" xml:space="preserve">
     <value>Znajdź muzykę na tym telefonie</value>
     <comment>Find Music on This Phone</comment>
+  </data>
+  <data name="T_B3CA9A34" xml:space="preserve">
+    <value>Dźwięk</value>
+    <comment>Sound</comment>
   </data>
   <data name="T_B40C22BB" xml:space="preserve">
     <value>Tekst niedostępny</value>
@@ -8784,6 +8776,10 @@
     <value>Wczytywanie…</value>
     <comment>Loading…</comment>
   </data>
+  <data name="T_C4EDC9A4" xml:space="preserve">
+    <value>Przeciągaj punkty. Stuknij, aby dodać lub usunąć.</value>
+    <comment>Drag points. Tap to add or remove.</comment>
+  </data>
   <data name="T_C4FA4E07" xml:space="preserve">
     <value>Wyłącz Canvas dla wszystkich utworów</value>
     <comment>Turn Off Canvas for All Songs</comment>
@@ -8823,10 +8819,6 @@
   <data name="T_C562993A" xml:space="preserve">
     <value>tego utworu nie można tam odtworzyć</value>
     <comment>the song can't be played there</comment>
-  </data>
-  <data name="T_C5722234" xml:space="preserve">
-    <value>Zmiana tempa: następny utwór gra z prędkością {0}% ({1}%), żeby pasować, a potem wraca do własnego tempa.</value>
-    <comment>Tempo bend: the next song plays at {0} % ({1} %) to match, then goes back to its own tempo.</comment>
   </data>
   <data name="T_C57AA590" xml:space="preserve">
     <value>Wyszukaj i odtwórz najlepsze trafienie</value>
@@ -9059,6 +9051,10 @@
   <data name="T_CB03DF00" xml:space="preserve">
     <value>Zachowuj teksty na tym komputerze</value>
     <comment>Keep Lyrics on This PC</comment>
+  </data>
+  <data name="T_CB0EEF50" xml:space="preserve">
+    <value>Własne tempo</value>
+    <comment>Own Tempo</comment>
   </data>
   <data name="T_CB1D68E1" xml:space="preserve">
     <value>To pobranie zawiera inną wersję utworu.</value>
@@ -10076,10 +10072,6 @@
     <value>W tekstach Twoich utworów</value>
     <comment>In Your Songs' Lyrics</comment>
   </data>
-  <data name="T_E252C320" xml:space="preserve">
-    <value>Przeciągaj punkty w ramce: górna linia to ten utwór, dolna następny. Kliknij ramkę, aby dodać punkt, a punkt (lub kliknij go prawym przyciskiem), aby go usunąć.</value>
-    <comment>Drag the points in the box: the upper line is this song, the lower one the next. Click the box to add a point, click a point (or right-click it) to remove it.</comment>
-  </data>
   <data name="T_E27F342A" xml:space="preserve">
     <value>Pozycja</value>
     <comment>Position</comment>
@@ -10532,10 +10524,6 @@
     <value>Otwórz stronę prywatności Spotify</value>
     <comment>Open Spotify's Privacy Page</comment>
   </data>
-  <data name="T_EC6C5AAD" xml:space="preserve">
-    <value>Tutaj: {0}</value>
-    <comment>Here: {0}</comment>
-  </data>
   <data name="T_EC7340B0" xml:space="preserve">
     <value>Charakter</value>
     <comment>Character</comment>
@@ -10873,7 +10861,7 @@
     <comment>Unfollow</comment>
   </data>
   <data name="T_F4A9C097" xml:space="preserve">
-    <value>Filtruj</value>
+    <value>Filtr</value>
     <comment>Filter</comment>
   </data>
   <data name="T_F4BE3234" xml:space="preserve">

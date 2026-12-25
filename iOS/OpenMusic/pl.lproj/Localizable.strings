@@ -775,7 +775,6 @@
 "The last beat echoes away while the next song starts on the bar." = "Ostatni bit wybrzmiewa echem, a następny utwór zaczyna się na takcie.";
 "Straight into the next song, on the beat." = "Prosto w następny utwór, na bicie.";
 "A plain crossfade, without matching beats." = "Zwykłe przenikanie, bez dopasowania bitów.";
-"Here: %@" = "Tutaj: %@";
 "The next song builds up underneath, and its drop takes over." = "Następny utwór narasta pod spodem, a jego drop przejmuje.";
 "A short mix on one beat, then the next song has the bass." = "Krótki miks na wspólnym bicie, potem bas przejmuje następny utwór.";
 "Highs, middle and bass pass to the next song one after another." = "Wysokie tony, środek i bas przechodzą kolejno do następnego utworu.";
@@ -973,6 +972,7 @@
 "Volume" = "Głośność";
 "EQ" = "EQ";
 "Tempo" = "Tempo";
+"Sound" = "Dźwięk";
 "Matched, next song %@" = "Dopasowane, następny utwór %@";
 "Too far apart to match" = "Zbyt różne, by je dopasować";
 "Same tempo" = "To samo tempo";

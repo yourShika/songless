@@ -632,6 +632,9 @@ public class FlowTests
         // Rate, and how late it was heard (ms), the player at ×1 beside it being on time.
         foreach (var (rate, late) in new[] { (0.93, 40.0), (0.97, 36), (0.999, 37), (1.005, 48), (1.0157, 48), (1.04, 50) })
             Assert.InRange(FlowTempo.Behind(rate) / rate * 1000 - late, -3, 3);
+        // Far from its own tempo, by clicks on the other song's beat.
+        foreach (var (rate, late) in new[] { (0.714, 54.0), (0.8, 55), (1.2, 38), (1.389, 34), (1.4, 37) })
+            Assert.InRange(FlowTempo.Behind(rate) / rate * 1000 - late, -5, 5);
     }
 
     [Fact]

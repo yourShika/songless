@@ -55,7 +55,7 @@ public sealed record FlowPair(FlowPair.Side A, FlowPair.Side B, FlowEdges Edges,
         var (held, taste) = (choice.Fitted(Edges), App.Services.Flow.TasteFor(choice));
         var (a, b) = Infos(choice);
         return FlowTempo.Plan(a, b, End, held, FlowHost.EffectsAvailable, null, RateA, RateB, varied ? Recent.Ways : null, taste, varied ? Recent.Blends : null, Edges)
-            ?? FlowTempo.FallbackFade(End, 0, held.InAt / 1000.0 ?? PlainIn, RateA, RateB);
+            ?? FlowTempo.FallbackFade(End, 0, held.InAt / 1000.0 ?? PlainIn, RateA, RateB, held, a, b);
     }
 
     /// <summary>Every way Flow Experimental knows for these songs, the best first.</summary>
@@ -64,6 +64,13 @@ public sealed record FlowPair(FlowPair.Side A, FlowPair.Side B, FlowEdges Edges,
         if (App.Services.Flow.TasteFor(choice) is not { } taste) return [];
         var (a, b) = Infos(choice);
         return FlowTempo.Variants(a, b, End, choice.Fitted(Edges), FlowHost.EffectsAvailable, RateA, RateB, taste, Edges);
+    }
+
+    /// <summary>The editor's row Tempo for a choice, planned as <paramref name="shown"/>.</summary>
+    public TempoRow Tempo(TransitionChoice choice, FlowPlan? shown)
+    {
+        var (a, b) = Infos(choice);
+        return TempoRow.Of(choice.Fitted(Edges), shown, a, b, RateA, RateB);
     }
 
     /// <summary>Both songs with the beat at the places of a choice.</summary>
