@@ -25,6 +25,19 @@
       ],
       "versions": [
         {
+          "version": "1.186.01",
+          "buildVersion": "213",
+          "date": "2026-12-25",
+          "downloadURL": "https://github.com/yourShika/songless/releases/download/ios-v1.186.01/Songless-1.186.01.ipa",
+          "size": 13934231,
+          "minOSVersion": "26.0",
+          "localizedDescription": "In a Private Session, nothing is looked up for your own music files any more. Goes with Songless for Windows 1.178.01 and Android 1.52.01.\n\n• Private Session: no Canvas, lyrics or match is looked up for your own files by itself. A search that had already begun stops\n• Afterwards the lyrics and Canvas of the song that plays are looked for after all\n• Saved lyrics of your files always show, also older ones and ones without times\n• Remove Match also counts when the match plays in place of a missing file\n• Autoplay, Shuffle & Discover and covers of matched songs can still ask the services",
+          "songlessNotes": {
+            "de": "In einer privaten Sitzung wird zu deinen eigenen Musikdateien nichts mehr gesucht. Passt zu Songless für Windows 1.178.01 und Android 1.52.01.\n\n• Private Sitzung: Zu deinen eigenen Dateien wird nichts mehr von selbst gesucht, weder Canvas noch Songtext noch Zuordnung. Eine laufende Suche hört auf\n• Danach werden Songtext und Canvas des laufenden Songs nachgeholt\n• Gespeicherte Songtexte deiner Dateien werden immer angezeigt, auch ältere und solche ohne Zeiten\n• Eine gelöste Zuordnung zählt auch dann, wenn der zugeordnete Song statt der fehlenden Datei spielt\n• Autoplay, „Zufällig & Entdecken“ und Cover zugeordneter Songs können die Dienste weiter fragen",
+            "pl": "W sesji prywatnej nic nie jest już wyszukiwane dla Twoich własnych plików muzycznych. Pasuje do Songless dla Windows 1.178.01 i Androida 1.52.01.\n\n• Sesja prywatna: dla Twoich plików nic nie jest wyszukiwane samoczynnie: ani Canvas, ani tekst, ani dopasowanie. Rozpoczęte wyszukiwanie zostaje przerwane\n• Potem tekst i Canvas odtwarzanego utworu są wyszukiwane\n• Zapisane teksty Twoich plików zawsze się wyświetlają, także starsze i bez czasów\n• Usunięte dopasowanie liczy się także wtedy, gdy dopasowany utwór gra zamiast brakującego pliku\n• Autoodtwarzanie, „Losowo i odkrywaj” i okładki dopasowanych utworów nadal mogą pytać serwisy"
+          }
+        },
+        {
           "version": "1.186.00",
           "buildVersion": "212",
           "date": "2026-12-25",
