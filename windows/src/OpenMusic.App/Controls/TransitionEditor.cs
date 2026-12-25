@@ -3,6 +3,8 @@ using Microsoft.UI;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
+using Microsoft.UI.Xaml.Automation.Provider;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
@@ -843,6 +845,8 @@ public sealed partial class TransitionEditor
         public PreviewSongs? Songs { get; set; }
         public CancellationTokenSource Cancel { get; } = new();
         public bool BStarted { get; set; }
+        /// <summary>The next song has its own tempo again since then: seconds from the transition's start, and the clock's.</summary>
+        public (double At, double Since)? Back { get; set; }
         /// <summary>How much sooner than needed B is started, its sound held back by as much (as the engine does it), and
         /// what its position was ahead of its place in the mix since.</summary>
         public double Early { get; set; }
@@ -1107,6 +1111,8 @@ public sealed partial class TransitionEditor
         // Over, or at its player's end (a song held back a little is heard later than that): the next song tells the time.
         if (run.BStarted && sessionA.PlaybackState != MediaPlaybackState.Playing && (t > plan.Length || t > 0 && atA > sessionA.NaturalDuration.TotalSeconds - 0.1))
             t = Math.Max(Math.Min(t, plan.Length), (placeB - controlB.DelayAt(atB) - plan.InStart) / plan.Rate * RateA);
+        // (its player's position means little while it takes its own tempo)
+        if (run.Back is { } back) t = back.At + (run.Clock.Elapsed.TotalSeconds - back.Since) * RateA;
         var clock = t / RateA;
         if (!run.BStarted && clock >= -runUp - run.Early - MediaPlaybackEngine.StartLatency - 0.008)
         {
@@ -1147,8 +1153,20 @@ public sealed partial class TransitionEditor
             songs.B.Volume = songs.LevelB * fb.Gain;
         }
         if (t > plan.Length && sessionA.PlaybackState == MediaPlaybackState.Playing) songs.A.Pause();
+        // Far from its own tempo it is back in that about as soon as in the player: here in one step, which may be heard.
+        if (run.Back is null && t > plan.Length + TempoPatience.FarLeads[0] * RateA && TempoPatience.IsFar(plan.Rate, RateB) && sessionB.PlaybackState == MediaPlaybackState.Playing)
+        {
+            // From where it is heard, with nothing held back: that would be lost, and as much silence come instead.
+            var here = placeB - controlB.DelayAt(atB);
+            run.Back = (t, run.Clock.Elapsed.TotalSeconds);
+            controlB.Clear();
+            sessionB.Position = TimeSpan.FromSeconds(here + FlowTempo.Behind(RateB));
+            sessionB.PlaybackRate = RateB;
+            Log.Info(FormattableString.Invariant($"flow: preview, the next song back at its own tempo {t - plan.Length:F1} s after the transition, from ×{plan.Rate:F4} at {here:F2} s"));
+        }
         if (_plan is not null) Canvas.SetLeft(_playhead, Math.Clamp(X(plan.OutStart + t), 0, _deckWidth) - 1.5);
-        if (t >= plan.Length + run.Shown || (t > plan.Length + 1 && run.BStarted && sessionB.PlaybackState != MediaPlaybackState.Playing))
+        // (while it takes its own tempo it may load for a moment: only one that is at its end stops)
+        if (t >= plan.Length + run.Shown || (t > plan.Length + 1 && run.BStarted && (run.Back is null ? sessionB.PlaybackState != MediaPlaybackState.Playing : sessionB.PlaybackState == MediaPlaybackState.Paused)))
             PreviewOver();
     }
 
@@ -1198,9 +1216,15 @@ public sealed partial class TransitionEditor
         }
     }
 
-    /// <summary>"&lt;style&gt;", "beats &lt;n&gt;|auto", "length &lt;more or less&gt;", "tempo auto|match|own|up|down [&lt;n&gt; [fine]]|hold up|down &lt;n&gt;|type &lt;number&gt;|leave", "tab &lt;name&gt;", "menu [tempo|more|close]", "place a|b &lt;s&gt;", "step a|b &lt;step&gt; &lt;n&gt;", "settled", "drag length &lt;px&gt;", "move a|b &lt;steps&gt;", "drag a|b &lt;px&gt;", "page &lt;name&gt;",
+    private void LogFocus()
+    {
+        var at = FocusManager.GetFocusedElement(_dialog.XamlRoot) as FrameworkElement;
+        Log.Info($"selftest: focus {at?.GetType().Name} {(at is null ? "" : AutomationProperties.GetAutomationId(at))}{(at is RadioButton { IsChecked: true } ? " (picked)" : "")}");
+    }
+
+    /// <summary>"&lt;style&gt;", "beats &lt;n&gt;|auto", "length &lt;more or less&gt;", "tempo auto|match|own|up|down [&lt;n&gt; [fine]]|hold|click up|down &lt;n&gt;|type|typing &lt;number&gt;|leave", "tab &lt;name&gt;", "menu [tempo|more|close]", "place a|b &lt;s&gt;", "step a|b &lt;step&gt; &lt;n&gt;", "settled", "drag length &lt;px&gt;", "move a|b &lt;steps&gt;", "drag a|b &lt;px&gt;", "page &lt;name&gt;",
     /// "mix &lt;page&gt; &lt;option&gt;", "customize [reset]", "point &lt;song&gt; &lt;index&gt; &lt;level&gt;", "done", "preview",
-    /// "stop", "save", "reset", "cancel", "snap &lt;file&gt;".</summary>
+    /// "stop", "next &lt;n&gt;", "focused", "size", "save", "reset", "cancel", "snap &lt;file&gt;".</summary>
     internal async Task SelfTestAsync(string[] words)
     {
         for (var i = 0; i < 100 && (InfoB is null || !_wavesTried && i < 60); i++) await Task.Delay(100);
@@ -1233,15 +1257,41 @@ public sealed partial class TransitionEditor
                 break;
             case ["tempo", "leave"]: _slower.Focus(FocusState.Programmatic); break;
             case ["tempo", "hold", var way, var n]:
-                for (var i = int.Parse(n, CultureInfo.InvariantCulture); i > 0; i--) StepTempo(way == "up", false);
+                for (var i = int.Parse(n, CultureInfo.InvariantCulture); i > 0; i--) StepTempo(way == "up", false, held: true);
                 _tempoRests = false;
                 break;
             case ["tempo", var way, .. var how] when way is "up" or "down":
-                for (var i = how is [var n, ..] ? int.Parse(n, CultureInfo.InvariantCulture) : 1; i > 0; i--)
+                for (var i = how is [var n, ..] ? int.Parse(n, CultureInfo.InvariantCulture) : 1; i > 0; i--) StepTempo(way == "up", how is [_, "fine"], held: false);
+                break;
+            // "tempo typing 11": in the field, not entered yet. "tempo click up 3": the button as a screen reader clicks it.
+            case ["tempo", "typing", var typed]:
+                _tempoBox.Focus(FocusState.Keyboard);
+                await Task.Delay(100);
+                _tempoBox.Text = typed;
+                break;
+            case ["tempo", "click", var way, var n]:
+            {
+                var peer = FrameworkElementAutomationPeer.CreatePeerForElement(way == "up" ? _faster : _slower);
+                for (var i = int.Parse(n, CultureInfo.InvariantCulture); i > 0 && peer.IsEnabled(); i--)
                 {
-                    StepTempo(way == "up", how is [_, "fine"]);
-                    _tempoRests = false;
+                    ((IInvokeProvider)peer.GetPattern(PatternInterface.Invoke)).Invoke();
+                    await Task.Delay(100);
+                    Log.Info($"selftest: tempo {TempoValue()}");
                 }
+                break;
+            }
+            // As the Tab key that often (back with a minus), and where it stops.
+            case ["next", var n]:
+                for (var i = Math.Abs(int.Parse(n, CultureInfo.InvariantCulture)); i > 0; i--)
+                {
+                    FocusManager.TryMoveFocus(n[0] == '-' ? FocusNavigationDirection.Previous : FocusNavigationDirection.Next, new FindNextElementOptions { SearchRoot = _dialog.XamlRoot.Content });
+                    await Task.Delay(50);
+                    LogFocus();
+                }
+                break;
+            case ["focused"]: LogFocus(); break;
+            case ["size"]:
+                Log.Info(FormattableString.Invariant($"selftest: editor's window {ShellPage.Current.ActualWidth:F0}x{ShellPage.Current.ActualHeight:F0}, deck {_deckWidth:F0}x{_deckHeight:F0}, panel {_panelHeight:F0} of {_panels.ActualHeight:F0} (needs {_panelNeeds:F0} to {_panelLeast:F0}), tight {_tight:F2}, scrolls {_scroll.ScrollableHeight:F0}, bar {_scrollBar.Visibility}"));
                 break;
             case ["menu", "close"]:
                 foreach (var menu in new FlyoutBase[] { _lengths, _tempos, _more.Flyout }) menu.Hide();
@@ -1304,7 +1354,11 @@ public sealed partial class TransitionEditor
                     _ => m with { Effect = Enum.Parse<MixEffect>(option, true) },
                 });
                 break;
-            case ["customize"]: Customize(_page); break;
+            // (from its button, as a click)
+            case ["customize"]:
+                _customize.Focus(FocusState.Keyboard);
+                Customize(_page);
+                break;
             case ["customize", "reset"]: ResetCurves(); break;
             case ["point", var song, var index, var level] when _editing is { } part && _choice.Mix is { } mix && Curves(mix, part) is { } pair:
             {

@@ -17,27 +17,34 @@ namespace OpenMusic.App.Controls;
 /// <summary>
 /// How the editor is laid out, from the top: its title with the preview and a menu; the stage, one dark card with the ending
 /// song's line, the deck and the next song's line, which never scrolls; the tabs; and the panel of the one that is open, as
-/// high for every tab, so nothing jumps. Only the panel scrolls, where the window is too low for it. Customize puts one line in
-/// the panel's place and gives the room to the deck.
+/// high for every tab, so nothing jumps. In a low window everything moves closer together first (<see cref="Tighten"/>); only then
+/// the panel scrolls, with a bar that stays. Customize puts one line in the panel's place and gives the room to the deck.
 /// </summary>
 public sealed partial class TransitionEditor
 {
     private enum EditorTab { Style, Position, Sound }
 
-    /// <summary>One height for buttons and rows, the space between rows and between groups, and from the stage to the tabs and
-    /// from them to the panel.</summary>
-    private const double RowHeight = 32, RowGap = 12, GroupGap = 20, PartGap = 16;
+    /// <summary>One height for buttons and rows, the space between rows and between groups.</summary>
+    private const double RowHeight = 32, RowGap = 12, GroupGap = 20;
     /// <summary>A song's line in the stage.</summary>
     private const double LineHeight = 36;
     /// <summary>What the dialog has around its content: its edges, the title and the row of buttons.</summary>
     private const double Around = 174;
-    private const double LeastDeck = 140, MostDeck = 300;
+    /// <summary>The deck: what it keeps before the rest gets tighter, what it keeps at last, and its most.</summary>
+    private const double GoodDeck = 140, LeastDeck = 96, MostDeck = 300;
+    /// <summary>From the stage to the tabs and from them to the panel: usually, and at the tightest.</summary>
+    private const double PartGap = 16, LeastPartGap = 10;
 
     /// <summary>The deck's width: what the window leaves, 820 at most (<see cref="Fit"/>).</summary>
     private double _deckWidth = 820;
     private double _deckHeight = 200;
-    /// <summary>What the panel has beside the deck, and what its highest tab asks for.</summary>
-    private double _panelHeight = 300, _panelNeeds = 300;
+    /// <summary>What the panel has beside the deck, and what its highest tab asks for, usually and at the tightest.</summary>
+    private double _panelHeight = 300, _panelNeeds = 300, _panelLeast = 240;
+    /// <summary>What Customize's line asks for.</summary>
+    private double _customNeeds = RowHeight;
+    /// <summary>How much closer together everything is for a low window: 0 not at all, 1 as far as it goes.</summary>
+    private double _tight;
+    private double _partGap = PartGap;
     private double LaneHeight => _deckHeight * 0.36;
     private double LaneTopA => _deckHeight * 0.1;
     private double LaneTopB => _deckHeight * 0.9 - LaneHeight;
@@ -58,7 +65,15 @@ public sealed partial class TransitionEditor
     /// <summary>The deck's room in the stage: it grows and shrinks, the deck itself is drawn for where it goes.</summary>
     private readonly Grid _stage = new();
     private ChoiceRow<EditorTab> _tabs = null!;
-    private readonly ScrollViewer _scroll = new() { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(4, 0, 14, 0), Margin = new Thickness(-4, 0, -14, 0) };
+    private readonly ScrollViewer _scroll = new() { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Padding = new Thickness(4, 0, 4, 0), Margin = new Thickness(-4, 0, -4, 0) };
+    /// <summary>The panel's own bar, beside its right edge: the usual one hides until the pointer moves, and nothing would say that
+    /// there is more.</summary>
+    private readonly ScrollBar _scrollBar = new()
+    {
+        Orientation = Orientation.Vertical, IndicatorMode = ScrollingIndicatorMode.MouseIndicator, IsTabStop = false,
+        HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, -18, 0), SmallChange = 40, Visibility = Visibility.Collapsed,
+    };
+    private readonly Grid _panels = new();
     private readonly StackPanel _stylePanel = new() { Spacing = GroupGap };
     private readonly StackPanel _positionPanel = new() { Spacing = GroupGap };
     private readonly StackPanel _soundPanel = new() { Spacing = RowGap };
@@ -86,23 +101,42 @@ public sealed partial class TransitionEditor
 
     // MARK: Sizes
 
-    /// <summary>As wide and high as the window allows. The deck takes what the panel leaves; where that is too little for both, the
-    /// panel gets lower and scrolls.</summary>
+    /// <summary>As wide and high as the window allows. The deck takes what the panel leaves; where that is too little for both, all
+    /// moves closer together, and where that isn't enough either the panel gets lower and scrolls.</summary>
     private void Fit()
     {
         _deckWidth = Math.Clamp(ShellPage.Current.ActualWidth - 100, 300, 820);
-        // (16 left above and below the dialog)
-        var room = Math.Max(LeastDeck + 80, ShellPage.Current.ActualHeight - 32 - Around - 2 * LineHeight - RowHeight - 2 * PartGap);
-        var deck = Math.Clamp(room - _panelNeeds, LeastDeck, MostDeck);
-        _panelHeight = Math.Min(_panelNeeds, room - deck);
+        // For the deck, the panel and the space around the tabs (16 left above and below the dialog).
+        var free = ShellPage.Current.ActualHeight - 32 - Around - 2 * LineHeight - RowHeight;
+        double usual = GoodDeck + _panelNeeds + 2 * PartGap, least = LeastDeck + _panelLeast + 2 * LeastPartGap;
+        Tighten(Math.Clamp((usual - free) / Math.Max(1, usual - least), 0, 1));
+        var room = Math.Max(LeastDeck + 80, free - 2 * _partGap);
+        var needs = Math.Ceiling(Tight(_panelNeeds, _panelLeast));
+        var deck = Math.Clamp(room - needs, Tight(GoodDeck, LeastDeck), MostDeck);
+        _panelHeight = Math.Min(needs, room - deck);
         _title.Width = _root.Width = _deck.Width = _back.Width = _over.Width = _deckWidth;
-        _root.Height = 2 * LineHeight + deck + RowHeight + 2 * PartGap + _panelHeight;
+        _root.Height = 2 * LineHeight + deck + RowHeight + 2 * _partGap + _panelHeight;
         _stylePanel.Width = _positionPanel.Width = _soundPanel.Width = _deckWidth;
         _laneA.Width = _laneB.Width = _deckWidth + 2 * Pad;
         if (_presets is not null) _presets.Columns = Narrow ? 2 : 3;
         EndStageMotion();
-        SetDeck(_editing is null ? deck : deck + _panelHeight - RowHeight);
+        SetDeck(_editing is null ? deck : deck + _panelHeight - _customNeeds);
         _stage.Height = _deckHeight;
+    }
+
+    /// <summary>Whole pixels, never more than there is room for.</summary>
+    private double Tight(double usual, double least) => Math.Floor(usual + (least - usual) * _tight);
+
+    /// <summary>The spaces between everything, and the whole songs' strips, for that little room.</summary>
+    private void Tighten(double tight)
+    {
+        _tight = tight;
+        _partGap = Tight(PartGap, LeastPartGap);
+        _tabs.Margin = new Thickness(0, _partGap, 0, _partGap);
+        _stylePanel.Spacing = _positionPanel.Spacing = Tight(GroupGap, 8);
+        _soundPanel.Spacing = Tight(RowGap, 8);
+        _places.RowSpacing = Tight(RowGap, 4);
+        foreach (var overview in new[] { _overviewA, _overviewB }) overview.SetHeight(Tight(32, 24), Tight(44, 30));
     }
 
     /// <summary>The deck as high as that, everything in it placed anew.</summary>
@@ -119,31 +153,60 @@ public sealed partial class TransitionEditor
 
     private void FitAgain()
     {
-        var size = (_deckWidth, _deckHeight, _panelHeight);
+        var size = (_deckWidth, _deckHeight, _panelHeight, _tight);
         EndDrag();
         Fit();
-        if (size == (_deckWidth, _deckHeight, _panelHeight)) return;
+        if (size == (_deckWidth, _deckHeight, _panelHeight, _tight)) return;
         Refresh();
+        // (its texts take other lines)
+        if (size._deckWidth != _deckWidth) MeasurePanels();
     }
 
     /// <summary>What the highest tab asks for, with the text sizes and the language there are. Known once they are in the window.</summary>
     private void MeasurePanels()
     {
-        var needs = 0.0;
-        foreach (var tab in Enum.GetValues<EditorTab>())
-        {
-            var panel = PanelOf(tab);
-            var shown = panel.Visibility;
-            var open = _why.IsExpanded;
-            (panel.Visibility, _why.IsExpanded) = (Visibility.Visible, false);
-            panel.Measure(new Size(_deckWidth, double.PositiveInfinity));
-            needs = Math.Max(needs, panel.DesiredSize.Height);
-            (panel.Visibility, _why.IsExpanded) = (shown, open);
-            panel.InvalidateMeasure();
-        }
-        if (needs < 100 || Math.Abs(needs - _panelNeeds) < 1) return;
-        _panelNeeds = Math.Ceiling(needs);
+        var tight = _tight;
+        Tighten(0);
+        var needs = Highest();
+        Tighten(1);
+        var least = Highest();
+        Tighten(tight);
+        if (_editing is null) DressCustomize(TransitionPage.Volume);
+        var line = _customizing.Visibility;
+        _customizing.Visibility = Visibility.Visible;
+        _customizing.Measure(new Size(_deckWidth, double.PositiveInfinity));
+        var custom = Math.Max(RowHeight, Math.Ceiling(_customizing.DesiredSize.Height));
+        _customizing.Visibility = line;
+        if (needs < 100 || Math.Abs(needs - _panelNeeds) < 1 && Math.Abs(least - _panelLeast) < 1 && custom == _customNeeds) return;
+        (_panelNeeds, _panelLeast, _customNeeds) = (needs, least, custom);
         FitAgain();
+
+        double Highest()
+        {
+            var highest = 0.0;
+            foreach (var tab in Enum.GetValues<EditorTab>())
+            {
+                var panel = PanelOf(tab);
+                var shown = panel.Visibility;
+                var open = _why.IsExpanded;
+                (panel.Visibility, _why.IsExpanded) = (Visibility.Visible, false);
+                panel.Measure(new Size(_deckWidth, double.PositiveInfinity));
+                highest = Math.Max(highest, panel.DesiredSize.Height);
+                (panel.Visibility, _why.IsExpanded) = (shown, open);
+                panel.InvalidateMeasure();
+            }
+            return Math.Ceiling(highest);
+        }
+    }
+
+    /// <summary>The bar beside the panel as far as there is something to scroll to.</summary>
+    private void ShowScrollBar()
+    {
+        var more = _panels.ActualHeight - _scroll.ActualHeight;
+        _scrollBar.Visibility = more >= 1 && _scroll.Visibility == Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
+        if (more < 1) return;
+        (_scrollBar.Maximum, _scrollBar.ViewportSize, _scrollBar.LargeChange) = (more, _scroll.ActualHeight, _scroll.ActualHeight);
+        _scrollBar.Value = _scroll.VerticalOffset;
     }
 
     private Storyboard? _stageMotion;
@@ -158,8 +221,8 @@ public sealed partial class TransitionEditor
     /// <summary>Customize gives the panel's room to the deck, or takes it back: drawn at its new size at once, it grows into it.</summary>
     private void SizeStage()
     {
-        var closed = _root.Height - 2 * LineHeight - RowHeight - 2 * PartGap - _panelHeight;
-        var to = _editing is null ? closed : closed + _panelHeight - RowHeight;
+        var closed = _root.Height - 2 * LineHeight - RowHeight - 2 * _partGap - _panelHeight;
+        var to = _editing is null ? closed : closed + _panelHeight - _customNeeds;
         if (Math.Abs(to - _deckHeight) < 0.5) return;
         var from = _stage.ActualHeight > 0 ? _stage.ActualHeight : _deckHeight;
         EndStageMotion();
@@ -195,15 +258,20 @@ public sealed partial class TransitionEditor
         BuildPlaces();
         BuildTempo();
         BuildSound();
-        Fit();
-
         _tabs = new ChoiceRow<EditorTab>(
             [(EditorTab.Style, T("Style"), "TransitionTab-Style"), (EditorTab.Position, T("Position"), "TransitionTab-Position"), (EditorTab.Sound, T("Sound"), "TransitionTab-Sound")],
             Open, fills: true);
+        Fit();
         var stage = BuildStage();
-        _tabs.Margin = new Thickness(0, PartGap, 0, PartGap);
-        _scroll.Content = new Grid { Children = { _stylePanel, _positionPanel, _soundPanel } };
-        var panel = new Grid { Children = { _scroll, _customizing } };
+        foreach (var part in new[] { _stylePanel, _positionPanel, _soundPanel }) _panels.Children.Add(part);
+        _panels.VerticalAlignment = VerticalAlignment.Top;
+        _scroll.Content = _panels;
+        _panels.SizeChanged += (_, _) => ShowScrollBar();
+        _scroll.SizeChanged += (_, _) => ShowScrollBar();
+        _scroll.ViewChanged += (_, _) => ShowScrollBar();
+        _scrollBar.Scroll += (_, e) => _scroll.ChangeView(null, e.NewValue, null, true);
+        AutomationProperties.SetAccessibilityView(_scrollBar, AccessibilityView.Raw);
+        var panel = new Grid { Children = { _scroll, _scrollBar, _customizing } };
         foreach (var height in new[] { GridLength.Auto, GridLength.Auto, new GridLength(1, GridUnitType.Star) }) _root.RowDefinitions.Add(new RowDefinition { Height = height });
         Grid.SetRow(_tabs, 1);
         Grid.SetRow(panel, 2);
@@ -260,8 +328,6 @@ public sealed partial class TransitionEditor
         _deck.PointerMoved += Deck_PointerMoved;
         _deck.PointerReleased += Deck_PointerReleased;
         _deck.PointerCaptureLost += (_, _) => EndDrag();
-        AutomationProperties.SetName(_deck, T("Drag the upper song to move where the transition starts in it, the lower one to move where the next song comes in."));
-        ToolTipService.SetToolTip(_deck, T("Drag a song sideways to move it, the right edge of the box to change how long they play together."));
         _statusPill.Child = _status;
         _statusPill.Background = new SolidColorBrush(Windows.UI.Color.FromArgb(217, 45, 45, 48));
         AutomationProperties.SetAutomationId(_status, "TransitionStatus");
@@ -336,6 +402,11 @@ public sealed partial class TransitionEditor
         _tabs.Hide(EditorTab.Sound, Experimental);
         foreach (var tab in Enum.GetValues<EditorTab>()) PanelOf(tab).Visibility = tab == _tab ? Visibility.Visible : Visibility.Collapsed;
         _scroll.Visibility = _editing is null ? Visibility.Visible : Visibility.Collapsed;
+        ShowScrollBar();
+        // While a curve is drawn a drag moves its points, and a tooltip would lie over them.
+        ToolTipService.SetToolTip(_deck, _editing is null ? T("Drag a song sideways to move it, the right edge of the box to change how long they play together.") : null);
+        AutomationProperties.SetName(_deck, _editing is null
+            ? T("Drag the upper song to move where the transition starts in it, the lower one to move where the next song comes in.") : T("Drag points. Click to add or remove."));
         _previewButton.IsEnabled = _plan is not null;
         _resetPlaces.IsEnabled = IsMoved;
         RefreshStyle();
@@ -350,7 +421,8 @@ public sealed partial class TransitionEditor
     private void ShowSongs()
     {
         (_titleA.Text, _titleB.Text) = (_a.DisplayTitle, _b.DisplayTitle);
-        _bpmA.Text = GridA is { IsTrusted: true } beat ? Bpm(beat.Bpm * RateA) : InfoA is null ? "" : T("No steady beat");
+        // (while the beat at a new place is measured the one known of the song, as the row Tempo has it)
+        _bpmA.Text = (GridA ?? (_around is { A.IsSettled: false } ? InfoA?.Tail : null)) is { IsTrusted: true } beat ? Bpm(beat.Bpm * RateA) : InfoA is null ? "" : T("No steady beat");
         _bpmB.Text = _tempo is not { } tempo || InfoB is null && !tempo.IsPercent ? ""
             : tempo.IsPercent ? (tempo.Value != 0 ? TempoNumber(tempo) : InfoB is null ? "" : T("No steady beat"))
             : tempo.From is { } own ? $"{Number(own)} \u2192 {TempoNumber(tempo)}" : TempoNumber(tempo);

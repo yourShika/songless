@@ -66,11 +66,13 @@ public sealed record FlowPair(FlowPair.Side A, FlowPair.Side B, FlowEdges Edges,
         return FlowTempo.Variants(a, b, End, choice.Fitted(Edges), FlowHost.EffectsAvailable, RateA, RateB, taste, Edges);
     }
 
-    /// <summary>The editor's row Tempo for a choice, planned as <paramref name="shown"/>.</summary>
+    /// <summary>The editor's row Tempo for a choice, planned as <paramref name="shown"/>. While the beat at a new place is measured it
+    /// counts by the one known of the song: the number stays, and what is picked by it still meets the beat.</summary>
     public TempoRow Tempo(TransitionChoice choice, FlowPlan? shown)
     {
-        var (a, b) = Infos(choice);
-        return TempoRow.Of(choice.Fitted(Edges), shown, a, b, RateA, RateB);
+        var (a, b) = Around(choice);
+        return TempoRow.Of(choice.Fitted(Edges), shown, A.Info with { Place = a.Info.Place ?? (a.IsSettled ? null : A.Info.Tail) },
+            B.Info with { Place = b.Info.Place ?? (b.IsSettled ? null : B.Info.Intro) }, RateA, RateB);
     }
 
     /// <summary>Both songs with the beat at the places of a choice.</summary>
