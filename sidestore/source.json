@@ -25,6 +25,19 @@
       ],
       "versions": [
         {
+          "version": "1.187.00",
+          "buildVersion": "214",
+          "date": "2026-12-25",
+          "downloadURL": "https://github.com/yourShika/songless/releases/download/ios-v1.187.00/Songless-1.187.00.ipa",
+          "size": 14019099,
+          "minOSVersion": "26.0",
+          "localizedDescription": "Transitions are easier to edit, and the next song's tempo can be set. The queue starts with the song you picked. Goes with Songless for Windows 1.179.00 and Android 1.53.00.\n\n• Transition editor in one calm order: the two songs stay in view, below them Style, Position and Sound, with far less text. Customize no longer gets stuck: Done takes you back\n• The next song's tempo can be set for a transition: in BPM, matched to the beat, or the song's own. Afterwards the song goes back to its own tempo\n• Your own transition says so in the playlist, in the queue and at the progress bar\n• Playlists mark a song as playing only when you started it from that playlist\n• The queue starts with the song you picked, then comes the rest of the playlist\n• A queue saved by an older version still shows songs before the current one until you start something new\n• Update Songless on all your devices: older versions don't know the tempo of a transition",
+          "songlessNotes": {
+            "de": "Übergänge lassen sich leichter bearbeiten, und das Tempo des nächsten Songs ist einstellbar. Die Warteschlange beginnt mit dem angetippten Song. Passt zu Songless für Windows 1.179.00 und Android 1.53.00.\n\n• Übergang bearbeiten ist aufgeräumt: Beide Songs bleiben sichtbar, darunter Stil, Position und Klang, mit viel weniger Text. Aus „Anpassen“ kommst du mit „Fertig“ zurück\n• Tempo des nächsten Songs einstellbar: in BPM, an den Beat angeglichen oder das eigene. Danach läuft der Song wieder in seinem Tempo\n• Dein eigener Übergang wird in der Playlist, in der Warteschlange und an der Fortschrittsleiste auch so genannt\n• Playlists zeigen einen Song nur als laufend, wenn du ihn von dort gestartet hast\n• Die Warteschlange beginnt mit dem angetippten Song, danach kommt der Rest der Playlist\n• Eine gespeicherte Warteschlange zeigt noch die alte Reihenfolge, bis du etwas Neues startest\n• Aktualisiere Songless auf allen Geräten: Ältere Versionen kennen das Tempo eines Übergangs nicht",
+            "pl": "Przejścia łatwiej edytować, a tempo następnego utworu można ustawić. Kolejka zaczyna się od wybranego utworu. Pasuje do Songless dla Windows 1.179.00 i Androida 1.53.00.\n\n• Uporządkowana edycja przejścia: oba utwory są stale widoczne, pod nimi styl, pozycja i dźwięk, a tekstu jest znacznie mniej. Z dostosowywania wracasz przyciskiem „Gotowe”\n• Tempo następnego utworu do ustawienia: w BPM, dopasowane do bitu albo własne. Po przejściu utwór wraca do swojego tempa\n• Twoje własne przejście jest tak nazwane na playliście, w kolejce i na pasku postępu\n• Playlista oznacza utwór jako odtwarzany tylko wtedy, gdy został z niej uruchomiony\n• Kolejka zaczyna się od wybranego utworu, potem jest reszta playlisty\n• Zapisana wcześniej kolejka pokazuje starą kolejność, dopóki nie uruchomisz czegoś nowego\n• Zaktualizuj Songless na wszystkich urządzeniach: starsze wersje nie znają tempa przejścia"
+          }
+        },
+        {
           "version": "1.186.01",
           "buildVersion": "213",
           "date": "2026-12-25",
