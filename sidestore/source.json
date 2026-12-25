@@ -25,6 +25,19 @@
       ],
       "versions": [
         {
+          "version": "1.186.00",
+          "buildVersion": "212",
+          "date": "2026-12-25",
+          "downloadURL": "https://github.com/yourShika/songless/releases/download/ios-v1.186.00/Songless-1.186.00.ipa",
+          "size": 13914162,
+          "minOSVersion": "26.0",
+          "localizedDescription": "Your own music files play in Songless now, next to your music services and in the same playlists. Goes with Songless for Windows 1.178.00 and Android 1.52.00.\n\n• Your Files in the library: choose files or a folder from the Files app (MP3, M4A, FLAC, WAV and more)\n• Songless copies the files; your originals are never changed\n• Cover, lyrics and Canvas come from the matching song. You can change or remove every match, or turn it off\n• In the search, in playlists, in the queue and with Flow like any other song\n• When a file isn't on a device, its match plays. A missing or damaged file is skipped\n• Update all your devices: an older Songless leaves your files out of playlists until it is updated",
+          "songlessNotes": {
+            "de": "Deine eigenen Musikdateien spielen jetzt in Songless, neben deinen Musikdiensten und in denselben Playlists. Passt zu Songless für Windows 1.178.00 und Android 1.52.00.\n\n• „Eigene Dateien“ in der Mediathek: Wähle Dateien oder einen Ordner aus der Dateien-App (MP3, M4A, FLAC, WAV und mehr)\n• Songless kopiert die Dateien, deine Originale werden nie verändert\n• Cover, Songtext und Canvas kommen vom passenden Song. Du kannst jede Zuordnung ändern, entfernen oder das Ganze abschalten\n• In der Suche, in Playlists, in der Warteschlange und mit Flow wie jeder andere Song\n• Fehlt eine Datei auf einem Gerät, spielt der zugeordnete Song. Fehlende oder kaputte Dateien werden übersprungen\n• Aktualisiere alle Geräte: Ein älteres Songless lässt deine Dateien in Playlists weg, bis es aktualisiert ist",
+            "pl": "Twoje własne pliki muzyczne grają teraz w Songless, obok serwisów muzycznych i na tych samych playlistach. Pasuje do Songless dla Windows 1.178.00 i Androida 1.52.00.\n\n• „Własne pliki” w bibliotece: wybierz pliki lub folder z aplikacji Pliki (MP3, M4A, FLAC, WAV i inne)\n• Songless kopiuje pliki, oryginały nigdy nie są zmieniane\n• Okładka, tekst i Canvas pochodzą z pasującego utworu. Każde dopasowanie możesz zmienić, usunąć lub wyłączyć tę funkcję\n• W wyszukiwaniu, na playlistach, w kolejce i z Flow jak każdy inny utwór\n• Gdy na urządzeniu brakuje pliku, gra dopasowany utwór. Brakujące lub uszkodzone pliki są pomijane\n• Zaktualizuj wszystkie urządzenia: starsza wersja Songless pomija Twoje pliki na playlistach do czasu aktualizacji"
+          }
+        },
+        {
           "version": "1.185.01",
           "buildVersion": "211",
           "date": "2026-12-24",
