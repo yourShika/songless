@@ -36,6 +36,9 @@ public final class FlowPreview {
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var plan: FlowPlan?
     @ObservationIgnored private var after: TimeInterval = 8
+    /// The next song's own tempo, and from when on it has it again: seconds from the transition's start, and its place then.
+    @ObservationIgnored private var rateB = 1.0
+    @ObservationIgnored private var cameBack: (t: TimeInterval, at: TimeInterval)?
 
     public init() {}
 
@@ -50,6 +53,8 @@ public final class FlowPreview {
         self.after = after
         let rateA = tempoA.rate
         self.rateA = rateA
+        rateB = tempoB.rate
+        cameBack = nil
         task = Task { [weak self] in
             guard let self else { return }
             let openA: Open, openB: Open
@@ -142,7 +147,7 @@ public final class FlowPreview {
             t = ta - plan.outStart
         } else {
             let tb = b.currentTime().seconds
-            t = max(plan.length, (tb - plan.inStart) * rateA / plan.rate)
+            t = max(plan.length, cameBack.map { $0.t + (tb - $0.at) * rateA / rateB } ?? (tb - plan.inStart) * rateA / plan.rate)
         }
         position = t
         if t < 0 {
@@ -164,7 +169,12 @@ public final class FlowPreview {
             // What it was turned up by goes back slowly, as in the player.
             fxB?.hearing = nil
             // B keeps the transition's tempo for the few seconds left: a new rate on a playing player can drop its sound
-            // for a moment (the app itself goes over to a second player, `AVPlaybackEngine.returnToOwnTempo`).
+            // for a moment (the app itself goes over to a second player, `AVPlaybackEngine.returnToOwnTempo`). Not one far from its
+            // own: that is back about as soon as in the app.
+            if cameBack == nil, TempoPatience.isFar(plan.rate, own: rateB), t > plan.length + TempoPatience.leads(far: true)[0] * rateA, b.rate > 0 {
+                cameBack = (t, b.currentTime().seconds)
+                b.rate = Float(rateB)
+            }
         }
         if t > plan.length + after { end() }
     }

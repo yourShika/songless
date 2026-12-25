@@ -6,7 +6,7 @@ import Foundation
 /// port is `TransitionLedger` in windows/src/OpenMusic.Core/Library/TransitionSync.cs (same rules, same tests,
 /// Fixtures/transition-sync.json).
 ///
-/// (What an app updated from one that didn't know places has to read once more: `PlacesCatchUp`.)
+/// (What an app updated from one that didn't know places or tempos has to read once more: `PlacesCatchUp`.)
 ///
 /// The ledger doesn't hold the transitions (PlaybackSettings does). It compares what it saw last with what is there
 /// now (`observe`), so every way a transition changes counts (the menu, the editor, a restored backup), and a record
@@ -190,9 +190,9 @@ public struct TransitionLedger: Sendable, Equatable {
     public mutating func receive(id: String, updatedAt: Int64, deleted: Bool, choice: TransitionChoice?) -> Outcome? {
         guard let (kind, key) = Self.parse(id), updatedAt > 0, deleted || choice != nil,
               Self.takes(updatedAt: updatedAt, deleted: deleted, changed: changes[id], removed: removals[id]) else { return nil }
-        // The same change as it came back from an app that dropped its places or exact length (to a hub that was started
+        // The same change as it came back from an app that dropped its tempo, places or exact length (to a hub that was started
         // again, or to another one): what is here stays, just newer, so the others get it whole again.
-        if !deleted, updatedAt == changes[id], let mine = (kind == .song ? seenSongs : seenPairs)?[key], mine != choice, mine.forOlderApps == choice {
+        if !deleted, updatedAt == changes[id], let mine = (kind == .song ? seenSongs : seenPairs)?[key], let choice, mine.isLeft(by: choice) {
             changes[id] = updatedAt + 1
             return nil
         }
@@ -237,7 +237,8 @@ public struct TransitionLedger: Sendable, Equatable {
     }
 }
 
-/// Whether what is known of a hub was read whole by an app that knows a transition's places, its exact length and its way.
+/// Whether what is known of a hub was read whole by an app that knows a transition's places, its exact length, its way and the
+/// next song's tempo.
 /// One that doesn't takes the record without them and goes on past its revision, so after its update they would never come:
 /// everything is read once more then. Kept (`isKnown`) only once such a pass is through; one that broke off is made again.
 /// Port: `LibrarySync` in windows/src/OpenMusic.Core/Library/LibrarySync.Shared.cs.

@@ -45,4 +45,26 @@ struct TempoPatienceTests {
         }
         #expect(off.map { abs($0) < 0.005 } == [false, false, true, true])
     }
+
+    /// A tempo picked for the transition may be far from the song's own: that way back is short, and what Flow bends unasked goes as
+    /// it did.
+    @Test func farFromItsOwnTempoItDoesntWait() {
+        for bent in [0.92, 0.97, 1, 1.03, 1.08] {
+            #expect(!TempoPatience.isFar(bent, own: 1) && TempoPatience.beside(bent, own: 1) == 0, "\(bent)")
+            #expect(!TempoPatience.isFar(bent * 1.25, own: 1.25), "\(bent)")
+        }
+        for bent in [0.7, 0.9, 1.1, 1.43] { #expect(TempoPatience.isFar(bent, own: 1) && TempoPatience.isFar(bent * 1.25, own: 1.25), "\(bent)") }
+        #expect(!TempoPatience.isFar(1.4, own: 0))
+        #expect(TempoPatience.leads(far: false) == [1.5, 3, 4.5, 6] && TempoPatience.opening(far: false) == 8)
+        #expect(TempoPatience.leads(far: true).reduce(0, +) + TempoPatience.opening(far: true) <= 7)
+    }
+
+    /// The two players are at one place in the middle of the move, and no more than a few ms apart at its ends.
+    @Test func theyMeetWhileTheSoundMoves() {
+        for (bent, own) in [(1.43, 1.0), (0.7, 1), (1.2, 1), (1.6, 1.25)] {
+            func apart(_ since: Double) -> Double { TempoPatience.beside(bent, own: own) + (own - bent) * since }
+            #expect(abs(apart(TempoPatience.middle)) < 1e-9)
+            for since in [TempoPatience.middle - 0.04, TempoPatience.middle + 0.04] { #expect(abs(apart(since)) < 0.018, "\(bent) \(apart(since))") }
+        }
+    }
 }

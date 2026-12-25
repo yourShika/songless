@@ -52,14 +52,14 @@ final class HubLibrarySync {
             UserDefaults.standard.removeObject(forKey: defaultsPrefix + "revision")
             UserDefaults.standard.removeObject(forKey: defaultsPrefix + "mixes")
             UserDefaults.standard.removeObject(forKey: defaultsPrefix + "transitions")
-            UserDefaults.standard.removeObject(forKey: defaultsPrefix + "transitionPlaces")
+            for stage in Self.transitionStages { UserDefaults.standard.removeObject(forKey: defaultsPrefix + stage) }
             UserDefaults.standard.removeObject(forKey: defaultsPrefix + "own.readTo")
         } else if let data = try? Data(contentsOf: memoryURL), let saved = try? JSONDecoder().decode(Memory.self, from: data) {
             memory = saved
         }
         let readTo = (UserDefaults.standard.object(forKey: defaultsPrefix + "own.readTo") as? NSNumber)?.int64Value
         readsOwn = OwnPlaylists.readFrom(revision: revision, readTo: readTo) == revision
-        places = PlacesCatchUp(kept: (UserDefaults.standard.object(forKey: defaultsPrefix + "transitionPlaces") as? NSNumber)?.int64Value, seen: revision)
+        places = PlacesCatchUp(kept: (UserDefaults.standard.object(forKey: defaultsPrefix + Self.transitionStages.last!) as? NSNumber)?.int64Value, seen: revision)
         // Playlists that are as the hub has them, from before this was kept (or after the file was lost).
         let known = self.known
         for mix in model.mixes.mixes where known[mix.id.uuidString] == mix.version && memory.bases[mix.id.uuidString]?.version != mix.version {
@@ -131,13 +131,18 @@ final class HubLibrarySync {
     /// Kept beside `revision` as the same number, like the transitions' places.
     private var readsOwn = true
 
-    /// Whether this iPhone's transitions from the hub came with their places (a version from before took them without).
+    /// Whether this iPhone's transitions from the hub came whole, with their places and the next song's tempo (a version from
+    /// before took them without).
     private var places = PlacesCatchUp(isKnown: false)
+
+    /// What was added to a transition, the latest last: whoever knows it knows the ones before.
+    private static let transitionStages = ["transitionPlaces", "transitionTempo"]
 
     /// Kept beside `revision`, as the same number: a version from before moves only that one on (`PlacesCatchUp.init(kept:seen:)`).
     private func keepPlaces() {
         guard places.isKnown else { return }
-        UserDefaults.standard.set(UserDefaults.standard.object(forKey: defaultsPrefix + "revision"), forKey: defaultsPrefix + "transitionPlaces")
+        let revision = UserDefaults.standard.object(forKey: defaultsPrefix + "revision")
+        for stage in Self.transitionStages { UserDefaults.standard.set(revision, forKey: defaultsPrefix + stage) }
     }
 
     /// The version (seconds) of each playlist the hub has from here or sent here: a playlist newer than that is sent.
@@ -191,10 +196,10 @@ final class HubLibrarySync {
                     if !everything || page.more != true { revision = since }
                     if page.more == true { continue }
                     // A large playlist came without all of its parts (they were seen before Songless was closed, their
-                    // playlist only now), or the transitions came without their places: everything once more, then it is whole.
+                    // playlist only now), or the transitions came without their places or tempo: everything once more, then it is whole.
                     let missesPlaces = transitions != nil && places.needsEverything(seen: revision)
                     guard !inbox.incomplete.isEmpty || missesPlaces, !everything else { break }
-                    if missesPlaces { diag("hub", "library: reading it once more for the places of transitions") }
+                    if missesPlaces { diag("hub", "library: reading it once more for the places and tempos of transitions") }
                     everything = true
                     since = 0
                 }
