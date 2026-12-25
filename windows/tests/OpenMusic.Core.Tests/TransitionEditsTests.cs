@@ -75,6 +75,7 @@ public class TransitionEditsTests
         var exact = choice.Lengthened(Plan(choice), 14);
         var other = version == FlowVersion.Classic ? FlowVersion.Experimental : FlowVersion.Classic;
         var turns = new TransitionTurns(choice, version);
+        turns.PicksLength(14);
         var there = turns.Turn(exact, Plan(exact), other, new TransitionChoice());
         Stays(there, "the other Flow");
         Assert.Equal((14, other, (FlowRecipe?)null, (FlowBlend?)null), (there.Beats, there.Version, there.Recipe, there.Blend));
@@ -82,6 +83,7 @@ public class TransitionEditsTests
         // Only looked at: it is what it was, and plays so.
         Assert.Equal(exact, turns.Turn(there, Plan(there), version, new TransitionChoice()));
         Assert.Equal(there, turns.Turn(exact, Plan(exact), other, new TransitionChoice()));
+        turns.PicksLength(20);
         var back = turns.Turn(longer, Plan(longer), version, new TransitionChoice());
         Stays(back, "back");
         Assert.Equal(20, back.Beats);
@@ -89,15 +91,15 @@ public class TransitionEditsTests
     }
 
     /// <summary>The shared cases (Fixtures/transition-turns.json), which the iPhone runs too: only looking at the other Flow is never
-    /// a change, and a length goes along only once it was picked.</summary>
+    /// a change, and a length goes along only once it was picked: one that a move wrote down never replaces a kept one.</summary>
     [Fact]
     public void TurningBetweenTheFlows()
     {
         var root = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "swift", "transition-turns.json")))!;
-        var shown = new FlowPlan(TransitionStyle.Fade, (double)root["outStart"]!, 180, (double)root["inStart"]!, 1, 0.5, 16);
+        var shown = new FlowPlan(TransitionStyle.Fade, (double)root["outStart"]!, 180, (double)root["inStart"]!, 1, 0.5, (int)root["beats"]!);
         static TransitionChoice Read(JsonNode? json) => json!.Deserialize(FlowJsonContext.Default.TransitionChoice)!;
         var cases = root["cases"]!.AsArray();
-        Assert.True(cases.Count >= 20);
+        Assert.True(cases.Count >= 35);
         foreach (var c in cases)
         {
             var name = (string)c!["name"]!;
@@ -113,10 +115,22 @@ public class TransitionEditsTests
                     version = version == FlowVersion.Classic ? FlowVersion.Experimental : FlowVersion.Classic;
                     (now, other) = (turns.Turn(now, shown, version, Read(c["fresh"])), now);
                 }
-                else if (step["beats"] is { } beats) now = now.Lengthened(shown, (int)beats);
-                else if (step["style"] is { } style) now = now.Styled(shown, TransitionStyles.All.First(s => s.RawValue() == (string)style!), null);
+                else if (step["beats"] is { } beats)
+                {
+                    turns.PicksLength((int)beats);
+                    now = now.Lengthened(shown, (int)beats);
+                }
+                else if (step["style"] is { } style)
+                {
+                    now = now.Styled(shown, TransitionStyles.All.First(s => s.RawValue() == (string)style!), null);
+                    if (now.Style != TransitionStyle.Auto) continue;
+                    // (as the apps do it: Flow's length comes with it)
+                    turns.PicksLength(TransitionChoice.AutomaticBeats);
+                    now = now with { Beats = TransitionChoice.AutomaticBeats };
+                }
+                else if (step["reset"] is not null) now = now.Unpinned();
                 else if (step["tempo"] is { } tempo) now = now.Paced(shown, new TempoPick(false, (double)tempo));
-                else now = now.Placed(shown, Edges, version, leaving: true, (int)step["outAt"]!, sure: false);
+                else now = now.Placed(shown, Edges, version, leaving: true, (int)step["outAt"]!, sure: (bool?)step["sure"] == true);
             }
             Assert.True(now with { Version = null } == Read(c["now"]), $"{name}: {now}");
             Assert.True(other with { Version = null } == Read(c["other"]), $"{name}, the other: {other}");

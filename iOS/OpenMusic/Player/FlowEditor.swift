@@ -459,7 +459,7 @@ struct TransitionEditor: View {
             FlowLab.shared.forgetStreams()
         }
         // Something to be heard; not on opening, which sets it too.
-        .onChange(of: Picked(draft: draft, isOpen: isOpen)) { before, _ in if before.isOpen { changedPreview() } }
+        .onChange(of: Picked(version: version, choice: draft.current, isOpen: isOpen)) { before, _ in if before.isOpen { changedPreview() } }
         .onChange(of: isHeld) { _, held in
             if held { restart?.cancel() } else { letGoOfAll() }
         }
@@ -888,7 +888,7 @@ struct TransitionEditor: View {
     // MARK: State
 
     /// What is picked, and whether that is the listener's doing: opening sets it too.
-    private struct Picked: Equatable { var draft: TransitionDraft, isOpen: Bool }
+    private struct Picked: Equatable { var version: FlowVersion, choice: TransitionChoice, isOpen: Bool }
 
     /// Something was changed since the editor opened: asked before it goes.
     private var edited: Bool { isOpen && draft.isEdited }

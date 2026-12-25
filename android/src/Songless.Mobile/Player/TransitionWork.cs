@@ -238,6 +238,7 @@ internal sealed class TransitionWork(Track a, Track b)
     {
         Editing = null;
         // Flow (Automatic) picks the length too; another preset keeps the length as it is.
+        if (style == TransitionStyle.Auto) _turns?.PicksLength(TransitionChoice.AutomaticBeats);
         Set(Choice with { Style = style, Mix = null, Recipe = null, Beats = style == TransitionStyle.Auto ? TransitionChoice.AutomaticBeats : Choice.Beats });
     }
 
@@ -302,7 +303,12 @@ internal sealed class TransitionWork(Track a, Track b)
     public bool TakesLength => Plan is null ? Choice.Style != TransitionStyle.Cut : _pair!.TakesLength(Choice);
 
     /// <summary>For as many beats, or for as many as fit; <see cref="TransitionChoice.AutomaticBeats"/>: as Flow picks.</summary>
-    public void Take(int beats) => Set(Choice with { Beats = beats <= 0 ? TransitionChoice.AutomaticBeats : Math.Clamp(beats, 1, TransitionChoice.MostBeats) });
+    public void Take(int beats)
+    {
+        beats = beats <= 0 ? TransitionChoice.AutomaticBeats : Math.Min(beats, TransitionChoice.MostBeats);
+        _turns?.PicksLength(beats);
+        Set(Choice with { Beats = beats });
+    }
 
     /// <summary>Moves a song by steps of its own beat; the other one stays.</summary>
     /// <param name="count">Later in the song; negative: earlier.</param>

@@ -77,6 +77,8 @@ public struct TransitionDraft: Equatable, Sendable {
     private var arrived: TransitionChoice
     /// What the other Flow began with, once it was turned to.
     private var looked: TransitionChoice?
+    /// The shown Flow's length was picked since it was turned to. (A song moved writes down the one that is shown.)
+    private var isLengthPicked = false
 
     public init(version: FlowVersion, classic: TransitionChoice, gentle: TransitionChoice) {
         var (classic, gentle) = (classic, gentle)
@@ -109,7 +111,7 @@ public struct TransitionDraft: Equatable, Sendable {
     /// Automatic picks the length too; another preset keeps the length as it is.
     public mutating func style(_ style: TransitionStyle, shown: FlowPlan?) {
         classic = classic.styled(shown, style, nil)
-        if style == .auto { classic.beats = TransitionChoice.automaticBeats }
+        if style == .auto { (classic.beats, isLengthPicked) = (TransitionChoice.automaticBeats, false) }
     }
 
     /// Part by part from now on (Custom).
@@ -118,6 +120,7 @@ public struct TransitionDraft: Equatable, Sendable {
     }
 
     public mutating func beats(_ beats: Int, shown: FlowPlan?) {
+        isLengthPicked = beats != TransitionChoice.automaticBeats
         current = current.lengthened(shown, beats == TransitionChoice.automaticBeats ? beats : max(1, min(TransitionChoice.mostBeats, beats)))
     }
 
@@ -133,7 +136,7 @@ public struct TransitionDraft: Equatable, Sendable {
     }
 
     /// To the other Flow, at the same places and tempo. Its own way stays, a variant without a place too. Its length gives way to one
-    /// that was picked here, not to the one this Flow began with, nor to Flow's.
+    /// that was picked here, not to the one this Flow began with, nor to Flow's, nor to one that only a move wrote down.
     public mutating func turn(to version: FlowVersion, shown: FlowPlan?) {
         guard version != self.version else { return }
         let isAsItWas = looked != nil && current == arrived, here = current.settled(shown)
@@ -144,19 +147,16 @@ public struct TransitionDraft: Equatable, Sendable {
             there.outAt = here.outAt
             there.inAt = here.inAt
             (there.tempoMatch, there.tempoRate) = (here.tempoMatch, here.tempoRate)
-            if !here.isAutomaticLength, here.beats != arrived.beats { there.beats = here.beats }
+            if isLengthPicked, here.beats != arrived.beats { there.beats = here.beats }
             current = there
         }
         if looked == nil { looked = current }
-        arrived = current
+        (arrived, isLengthPicked) = (current, false)
     }
 
     /// Back to where Flow puts the songs, and to the tempo it gives the next one; length and style stay, and a way of Flow
-    /// Experimental's.
-    public mutating func reset() {
-        classic = classic.unpinned()
-        gentle = gentle.unpinned()
-    }
+    /// Experimental's. The other Flow follows when it is turned to, as with every change.
+    public mutating func reset() { current = current.unpinned() }
 
     /// What Save keeps: these songs go together this way again, whichever Flow is on. `sure`: as in `placed`; what isn't sure is
     /// left to Flow.

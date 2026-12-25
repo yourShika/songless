@@ -103,7 +103,12 @@ public sealed partial class TransitionEditor
     {
         _editing = null;
         var choice = _choice.Styled(_plan, style, null);
-        Change(style == TransitionStyle.Auto ? choice with { Beats = TransitionChoice.AutomaticBeats } : choice);
+        if (style == TransitionStyle.Auto)
+        {
+            _turns.PicksLength(TransitionChoice.AutomaticBeats);
+            choice = choice with { Beats = TransitionChoice.AutomaticBeats };
+        }
+        Change(choice);
     }
 
     private IReadOnlyList<FlowPlan> Variants => _songs is { } songs && _plan is { Score: not null } ? songs.Variants(_choice) : [];

@@ -329,7 +329,11 @@ public sealed partial class TransitionEditor
 
     // MARK: Changes
 
-    private void SetLength(int beats) => Change(_choice.Lengthened(_plan, beats == TransitionChoice.AutomaticBeats ? beats : Math.Clamp(beats, 1, _most)));
+    private void SetLength(int beats)
+    {
+        _turns.PicksLength(beats);
+        Change(_choice.Lengthened(_plan, beats == TransitionChoice.AutomaticBeats ? beats : Math.Clamp(beats, 1, _most)));
+    }
 
     /// <summary>Counted from what plays: when less fits than was picked, minus is heard at once.</summary>
     private void LengthBy(int beats)

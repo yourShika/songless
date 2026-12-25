@@ -708,7 +708,7 @@ internal static class EditorShots
     }
 
     /// <summary>Only looking at the other Flow is no change: a variant and a length stay with the Flow they are of, and closing doesn't
-    /// ask. A length that was picked goes along.</summary>
+    /// ask. A length that was picked goes along; one that a moved song only wrote down doesn't replace a kept one.</summary>
     private static string? Looks(AppModel model, Shell shell, Action<double> pump)
     {
         var (a, b) = Songs(model);
@@ -746,7 +746,30 @@ internal static class EditorShots
             if (Open(model, shell, pump) is not { } picked) return "no transition";
             picked.Work.Take(8);
             picked.Work.Use(FlowVersion.Experimental);
-            return picked.Work.Choice.Beats == 8 ? null : "a picked length doesn't go along";
+            if (picked.Work.Choice.Beats != 8) return "a picked length doesn't go along";
+            model.Flow.SetTransition(new TransitionChoice { Style = TransitionStyle.Blend, Beats = 32, OutAt = 90_000, InAt = 12_000, Version = FlowVersion.Classic }, from, to);
+            if (Open(model, shell, pump) is not { } moved) return "no transition";
+            var kept = moved.Work;
+            kept.Use(FlowVersion.Experimental);
+            pump(0.1);
+            if (!kept.Choice.IsAutomaticLength || !Soon(pump, () => !kept.IsMeasuring)) return $"Experimental begins with {kept.Choice}";
+            kept.Move(true, 1);
+            pump(0.1);
+            if (kept.Choice.IsAutomaticLength || kept.Choice.OutAt == 90_000) return $"the song isn't moved: {kept.Choice}";
+            var there = kept.Choice.OutAt;
+            kept.Use(FlowVersion.Classic);
+            if (kept.Choice.Beats != 32 || kept.Choice.OutAt != there) return $"32 beats are {kept.Choice.Beats} after a song was moved in the other Flow";
+            // Picked, then given back with Automatic: what the move writes down is nobody's pick.
+            kept.Take(8);
+            kept.Pick(TransitionStyle.Auto);
+            kept.Move(true, 1);
+            if (kept.Choice.IsAutomaticLength) return "the moved song's length isn't written down";
+            var written = kept.Choice.Beats;
+            kept.Use(FlowVersion.Experimental);
+            pump(0.1);
+            kept.Take(written == 20 ? 24 : 20);
+            kept.Use(FlowVersion.Classic);
+            return kept.Choice.Beats == (written == 20 ? 24 : 20) ? null : "a length picked after a move doesn't go along";
         }
         finally
         {

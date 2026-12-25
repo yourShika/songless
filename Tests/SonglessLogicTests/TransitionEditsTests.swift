@@ -81,7 +81,10 @@ struct TransitionEditsTests {
                 draft.turn(to: next, shown: Self.plan(draft))
                 try check("to \(next)")
             }
+            // Reset: here at once, and there with the next turn.
             draft.reset()
+            #expect(!draft.isMoved)
+            draft.turn(to: draft.version == .classic ? .experimental : .classic, shown: Self.plan(draft))
             #expect(!draft.isMoved && !draft.classic.hasPlace && !draft.gentle.hasPlace)
         }
     }
@@ -152,21 +155,20 @@ struct TransitionEditsTests {
     }
 
     private struct Turns: Decodable {
-        struct Step: Decodable { var turn: Bool?, beats: Int?, style: TransitionStyle?, tempo: Double?, outAt: Int? }
+        struct Step: Decodable { var turn: Bool?, beats: Int?, style: TransitionStyle?, tempo: Double?, outAt: Int?, sure: Bool?, reset: Bool? }
         struct Case: Decodable {
             var name: String, flow: FlowVersion, opened: TransitionChoice, fresh: TransitionChoice, steps: [Step]
             var now: TransitionChoice, other: TransitionChoice, edited: Bool
         }
-        var outStart: Double, inStart: Double, cases: [Case]
+        var outStart: Double, inStart: Double, beats: Int, cases: [Case]
     }
 
     /// The shared cases (Fixtures/transition-turns.json), which Windows runs too: only looking at the other Flow is never a change,
-    /// and a length goes along only once it was picked.
+    /// and a length goes along only once it was picked: one that a move wrote down never replaces a kept one.
     @Test func turningBetweenTheFlows() throws {
         let root = try JSONDecoder().decode(Turns.self, from: fixture("transition-turns"))
-        #expect(root.cases.count >= 20)
-        var shown = try #require(Self.plan(Self.draft()))
-        (shown.outStart, shown.inStart) = (root.outStart, root.inStart)
+        #expect(root.cases.count >= 35)
+        let shown = FlowPlan(style: .fade, outStart: root.outStart, outEnd: 180, inStart: root.inStart, rate: 1, beat: 0.5, beats: root.beats)
         for c in root.cases {
             let isClassic = c.flow == .classic
             var draft = TransitionDraft(version: c.flow, classic: isClassic ? c.opened : c.fresh, gentle: isClassic ? c.fresh : c.opened)
@@ -176,7 +178,8 @@ struct TransitionEditsTests {
                 if let beats = step.beats { draft.beats(beats, shown: shown) }
                 if let style = step.style { draft.style(style, shown: shown) }
                 if let tempo = step.tempo { draft.tempo(TempoPick(match: false, rate: tempo), shown: shown) }
-                if let place = step.outAt { draft.place(shown, Self.edges, leaving: true, at: place, sure: false) }
+                if let place = step.outAt { draft.place(shown, Self.edges, leaving: true, at: place, sure: step.sure == true) }
+                if step.reset != nil { draft.reset() }
             }
             #expect(draft.current == c.now, "\(c.name)")
             #expect((draft.version == .classic ? draft.gentle : draft.classic) == c.other, "\(c.name), the other")

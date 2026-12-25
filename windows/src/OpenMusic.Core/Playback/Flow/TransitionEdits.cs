@@ -66,6 +66,12 @@ public sealed class TransitionTurns(TransitionChoice opened, FlowVersion version
     private TransitionChoice _arrived = opened;
     /// <summary>The Flow that isn't shown, once both were, and what the second one began with.</summary>
     private TransitionChoice? _other, _looked;
+    /// <summary>The shown Flow's length was picked since it was turned to. (A song moved writes down the one that is shown.)</summary>
+    private bool _isLengthPicked;
+
+    /// <summary>A length is picked, for the shown Flow: said with each one, also where automatic comes with a style.</summary>
+    /// <param name="beats"><see cref="TransitionChoice.AutomaticBeats"/>: Flow's.</param>
+    public void PicksLength(int beats) => _isLengthPicked = beats != TransitionChoice.AutomaticBeats;
 
     /// <summary>Turns from <paramref name="now"/> to the other Flow, and says what that one goes on with.</summary>
     /// <param name="shown">What the editor shows for it.</param>
@@ -74,7 +80,7 @@ public sealed class TransitionTurns(TransitionChoice opened, FlowVersion version
     {
         var next = _other is { } other && Same(now, _arrived) ? other : Across(now, shown, to, _other ?? fresh);
         _looked ??= next;
-        (_other, _arrived) = (now, next);
+        (_other, _arrived, _isLengthPicked) = (now, next, false);
         return next;
     }
 
@@ -82,7 +88,7 @@ public sealed class TransitionTurns(TransitionChoice opened, FlowVersion version
     public bool IsEdited(TransitionChoice now, FlowVersion shown) => shown != version || !Same(now, opened) || _other is { } other && !Same(other, _looked!);
 
     /// <summary>The other Flow's own way stays, a variant without a place too. Its length gives way to one that was picked here, not
-    /// to the one this Flow began with, nor to Flow's.</summary>
+    /// to the one this Flow began with, nor to Flow's, nor to one that only a move wrote down.</summary>
     private TransitionChoice Across(TransitionChoice now, FlowPlan? shown, FlowVersion to, TransitionChoice other)
     {
         var here = now.Settled(shown);
@@ -91,7 +97,7 @@ public sealed class TransitionTurns(TransitionChoice opened, FlowVersion version
             Version = to, OutShift = 0, InShift = 0, OutAt = here.OutAt, InAt = here.InAt, TempoMatch = here.TempoMatch, TempoRate = here.TempoRate,
             Recipe = here.HasPlace && to == FlowVersion.Classic ? other.Recipe : null,
             Blend = to == FlowVersion.Experimental ? other.Blend : null,
-            Beats = here.IsAutomaticLength || here.Beats == _arrived.Beats ? other.Beats : here.Beats,
+            Beats = _isLengthPicked && here.Beats != _arrived.Beats ? here.Beats : other.Beats,
         };
     }
 
