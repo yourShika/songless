@@ -62,14 +62,15 @@ internal static class FlowShots
             take(name + "-fresh", 1, () => shown = Open(version));
             take(name + "-start", 1, () => { shown ??= Open(version); Put(shown, 8, 2); });
             take(name + "-middle", 1, () => { shown ??= Open(version); Put(shown, 101, 75); shown.Work.Take(14); });
-            take(name + "-middle-steps", 0.6, () => { shown ??= Open(version); shown.ScrollTo(330); });
+            take(name + "-middle-steps", 0.6, () => { shown ??= Open(version); shown.Show(EditorTab.Position, down: 80); });
             take(name + "-end", 1, () => { shown ??= Open(version); shown.ScrollTo(0); Put(shown, 205, 160); });
-            take(name + "-end-steps", 0.6, () => { shown ??= Open(version); shown.ScrollTo(330); });
+            take(name + "-end-steps", 0.6, () => { shown ??= Open(version); shown.ScrollTo(80); });
             shown = null;
         }
         take("flow-place-dragging", 0.6, () =>
         {
             shown = Open(FlowVersion.Experimental);
+            shown.Show(EditorTab.Position); wait(0.4);
             var strip = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(shown).OfType<SongOverview>().First();
             Point On(double x) => strip.TranslatePoint(new Point(strip.Bounds.Width * x, strip.Bounds.Height / 2), window)!.Value;
             window.MouseDown(On(0.7), MouseButton.Left);
@@ -80,7 +81,7 @@ internal static class FlowShots
         {
             shown = Open(FlowVersion.Experimental);
             Put(shown, 203, 30);
-            shown.ScrollTo(330); wait(0.3);
+            shown.Show(EditorTab.Position, down: 80); wait(0.4);
             Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(shown).OfType<Songless.Mobile.Design.Press>()
                 .First(p => p.IsEffectivelyVisible && Avalonia.Automation.AutomationProperties.GetName(p)?.StartsWith(Songless.Mobile.Design.L.T("Length") + ",") == true).OnTap!();
         });
@@ -118,20 +119,17 @@ internal static class FlowShots
         TransitionEditor? editor = null;
         take("flow-editor", 1.5, () => model.ShowSheet(editor = new TransitionEditor(mix.Tracks[0], mix.Tracks[1])));
         editor ??= new TransitionEditor(mix.Tracks[0], mix.Tracks[1]);
-        take("flow-editor-cards", 1, () => editor.Show(TransitionPart.Volume, 900));
-        take("flow-editor-timing", 1, () => editor.Show(TransitionPart.Timing, 900));
-        take("flow-editor-eq", 1, () => { editor.Show(TransitionPart.EQ); editor.Work.Pick(TransitionStyle.Blend); editor.Work.Customize(TransitionPart.EQ); });
-        take("flow-editor-eq-card", 1, () => editor.Show(TransitionPart.EQ, 900));
+        // The ending song in the picture's upper half, under a finger.
+        var on = new Point(200, 200);
         take("flow-editor-drag", 0.6, () =>
         {
-            editor.Work.StopDrawing();
-            editor.Show(TransitionPart.Effect);
+            editor.Show(EditorTab.Sound, TransitionPart.Effect);
             editor.Work.Pick(TransitionStyle.Echo);
             wait(0.3);
-            window.MouseDown(new Point(200, 250), MouseButton.Left);
-            for (var i = 1; i < 9; i++) window.MouseMove(new Point(200 + i * 8, 250), RawInputModifiers.LeftMouseButton);
+            window.MouseDown(on, MouseButton.Left);
+            for (var i = 1; i < 9; i++) window.MouseMove(on + new Point(i * 8, 0), RawInputModifiers.LeftMouseButton);
         });
-        window.MouseUp(new Point(272, 250), MouseButton.Left);
+        window.MouseUp(on + new Point(72, 0), MouseButton.Left);
         take("flow-editor-dragged", 0.6, () => { });
         take("flow-editor-far", 1.5, () => { shell.CloseOverlays(); wait(0.4); model.ShowSheet(new TransitionEditor(mix.Tracks[2], mix.Tracks[4])); });
         take("flow-editor-none", 1.5, () => { shell.CloseOverlays(); wait(0.4); model.ShowSheet(new TransitionEditor(mix.Tracks[2], mix.Tracks[3])); });

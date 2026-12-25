@@ -95,14 +95,11 @@ internal static class FlowLookShots
             shell.CloseOverlays(); wait(0.5);
             var editor = new TransitionEditor(a, b);
             take("fx-editor-" + name, 1.8, () => model.ShowSheet(editor));
-            take($"fx-editor-{name}-more", 0.8, () => editor.ScrollTo(420));
             if (version == FlowVersion.Experimental)
             {
                 take("fx-editor-variant", 0.8, editor.Work.NextVariant);
                 // The three lines, and under them what is said of width and room: of a way that has them.
-                take("fx-editor-lines", 0.8, () => { Until(editor.Work, s => s.Room == 0 && s.Narrow == 0); editor.ShowLines(); });
-                take("fx-editor-room", 0.8, () => { Until(editor.Work, s => s.Room > 0); editor.ShowLines(); });
-                take("fx-editor-why", 0.8, () => { editor.ShowWhy(); wait(0.3); editor.ScrollTo(5000); });
+                take("fx-editor-room", 0.8, () => { Until(editor.Work, s => s.Room > 0); editor.ShowWhy(); wait(0.3); editor.ScrollTo(5000); });
             }
             shell.CloseOverlays(); wait(0.5);
         }

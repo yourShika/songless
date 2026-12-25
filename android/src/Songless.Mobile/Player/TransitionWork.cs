@@ -5,8 +5,8 @@ using Songless.Mobile.Audio;
 
 namespace Songless.Mobile.PlayerViews;
 
-/// <summary>The parts of a transition, each a page of the editor.</summary>
-internal enum TransitionPart { Volume, EQ, Filter, Effect, Timing }
+/// <summary>The parts a transition's sound is made of.</summary>
+internal enum TransitionPart { Volume, EQ, Filter, Effect }
 
 /// <summary>The transition being edited, without its looks: the choice, the plan it makes of these two songs, and what
 /// moving a song, a length or a curve's point does to it.</summary>
@@ -50,7 +50,8 @@ internal sealed class TransitionWork(Track a, Track b)
     public IReadOnlyList<FlowPlan> Variants { get; private set; } = [];
     /// <summary>What spoke for the way it goes now. One only looked at here isn't kept yet.</summary>
     public IReadOnlyList<FlowReason> Reasons => Plan is not { } plan ? [] : IsChanged ? [.. plan.Reasons.Where(r => r != FlowReason.Kept)] : plan.Reasons;
-    public int Variant => Plan?.Score is { } score ? Math.Max(0, Variants.TakeWhile(p => p.Score?.Blend != score.Blend).Count()) : 0;
+    /// <summary>Which of them is shown; -1 for one that isn't among them.</summary>
+    public int Variant => Plan?.Score is { } score ? Variants.ToList().FindIndex(p => p.Score?.Blend == score.Blend) : -1;
 
     /// <summary>What a pair without a transition of its own gets in this Flow.</summary>
     private TransitionChoice Fresh(FlowVersion version) => version == FlowVersion.Experimental ? new TransitionChoice()
@@ -186,7 +187,7 @@ internal sealed class TransitionWork(Track a, Track b)
 
     public bool TemposTooFar => TransitionPair.TemposTooFar(FlowLab.Bpm(a), FlowLab.Bpm(b), _rateA, _rateB);
 
-    /// <summary>The parts as the pages show them: picked, else what the style does.</summary>
+    /// <summary>The parts as the editor shows them: picked, else what the style does.</summary>
     public TransitionMix Mix => Choice.Mix ?? Plan?.Parts ?? TransitionMix.Of(Choice.Style);
     /// <summary>A cut has no overlap to shape.</summary>
     public bool IsLocked => Choice.Style == TransitionStyle.Cut && Choice.Mix is null;
@@ -473,22 +474,37 @@ internal sealed class TransitionWork(Track a, Track b)
     };
 
     /// <summary>The curves whose points can be dragged now.</summary>
-    public CurvePair? Drawn => Editing == Part && Choice.Mix is { } mix ? Curves(mix, Part) : null;
+    public CurvePair? Drawn => Editing == Part && Choice.Mix is { } mix ? Curves(mix, Part) ?? _preset : null;
 
-    /// <summary>Customize: the part's curves become points, starting from what the preset does.</summary>
-    public void Customize(TransitionPart part)
+    /// <summary>The part's preset as points, while its curves are drawn.</summary>
+    private CurvePair? _preset;
+    public bool CanRestore => Editing is { } part && Choice.Mix is { } mix && Curves(mix, part) is { } drawn && drawn != _preset;
+    /// <summary>Back to the part's preset; its points can still be dragged.</summary>
+    public void Restore()
     {
-        if (Plan is not { } plan) return;
-        var mix = Choice.Mix ?? plan.Parts;
+        if (CanRestore) Set(Choice with { Mix = WithCurves(Choice.Mix!, Part, null) });
+    }
+
+    private static CurvePair Points(FlowPlan plan, TransitionPart part)
+    {
         Func<FlowLayers, (double A, double B)> level = part switch
         {
             TransitionPart.EQ => l => (FlowLayers.Level(l.EqA), FlowLayers.Level(l.EqB)),
             TransitionPart.Filter => l => (FlowLayers.Level(l.FilterA), FlowLayers.Level(l.FilterB)),
             _ => l => (l.VolumeA, l.VolumeB),
         };
-        mix = WithCurves(mix, part, Curves(mix, part) ?? new CurvePair(
-            TransitionCurve.Sampled(x => level(plan.Layers(x * plan.Length)).A), TransitionCurve.Sampled(x => level(plan.Layers(x * plan.Length)).B)));
-        Editing = part;
+        return new CurvePair(TransitionCurve.Sampled(x => level(plan.Layers(x * plan.Length)).A), TransitionCurve.Sampled(x => level(plan.Layers(x * plan.Length)).B));
+    }
+
+    /// <summary>Customize: the part's curves become points, starting from what the preset does.</summary>
+    public void Customize(TransitionPart part)
+    {
+        if (Plan is not { } plan) return;
+        var mix = Choice.Mix ?? plan.Parts;
+        // (drawn before: the preset is what plays without that)
+        _preset = Points(Curves(mix, part) is null ? plan : _pair?.Plan(Choice with { Mix = WithCurves(mix, part, null) }, Taste) ?? plan, part);
+        mix = WithCurves(mix, part, Curves(mix, part) ?? _preset);
+        (Part, Editing) = (part, part);
         var next = Choice with { Style = Choice.Style == TransitionStyle.Auto ? TransitionStyle.Blend : Choice.Style, Mix = mix, Recipe = null };
         if (next == Choice) Changed?.Invoke(false);
         else Set(next);
@@ -557,6 +573,6 @@ internal sealed class TransitionWork(Track a, Track b)
     /// <summary>In the box: how many beats it takes. The seconds stand beside its way.</summary>
     public string Beats => Plan is { Style: not TransitionStyle.Cut } plan && !NoBeat ? L.F("%lld beats", plan.Beats) : "";
 
-    public string TempoLine() => Plan is { } plan && _pair is not null && _pair.Bend(plan) is var bend && Math.Abs(bend - 1) > 0.0005 ? L.F("Matched, next song %@", ((bend - 1) * 100).ToString("+0.0;−0.0", L.Culture) + " %")
+    public string TempoLine() => Plan is { } plan && _pair is not null && _pair.Bend(plan) is var bend && Math.Abs(bend - 1) > 0.0005 ? L.F("Matched, next song %@", ((bend - 1) * 100).ToString("+0.0;−0.0", L.Culture) + "\u00A0%")
         : L.T(TemposTooFar ? "Too far apart to match" : "Same tempo");
 }

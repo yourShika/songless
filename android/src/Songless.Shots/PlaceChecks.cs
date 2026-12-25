@@ -433,6 +433,8 @@ internal static class PlaceChecks
         var work = editor.Work;
         if (!Until(pump, () => !work.IsLoading && work.Plan is not null)) return "no transition";
         pump(0.8);
+        editor.Show(EditorTab.Position);
+        pump(0.4);
         var strips = editor.GetVisualDescendants().OfType<SongOverview>().ToList();
         if (strips.Count != 2) return $"{strips.Count} whole songs to see";
         // Tapped at three quarters of the first, a quarter of the second.
@@ -484,11 +486,10 @@ internal static class PlaceChecks
         // The box's edge: from bar to bar.
         work.Take(14);
         var deck = editor.GetVisualDescendants().OfType<TransitionDeck>().Single();
-        deck.BringIntoView();
         pump(0.3);
         var plan = work.Plan!;
         var scale = deck.Bounds.Width / (plan.Length + 2 * TransitionDeck.Around(plan));
-        var edge = deck.TranslatePoint(new Point(deck.Bounds.Width / 2 + plan.Length / 2 * scale, 165), window)!.Value;
+        var edge = deck.TranslatePoint(new Point(deck.Bounds.Width / 2 + plan.Length / 2 * scale, deck.Bounds.Height / 2), window)!.Value;
         window.MouseDown(edge, MouseButton.Left);
         for (var i = 1; i <= 8; i++) window.MouseMove(edge + new Point(i * plan.Beat * scale * 0.7, 0), RawInputModifiers.LeftMouseButton);
         window.MouseUp(edge + new Point(8 * plan.Beat * scale * 0.7, 0), MouseButton.Left);

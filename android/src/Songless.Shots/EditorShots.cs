@@ -1,0 +1,318 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.VisualTree;
+using OpenMusic.Core;
+using OpenMusic.Core.Mock;
+using Songless.Mobile.App;
+using Songless.Mobile.Audio;
+using Songless.Mobile.Design;
+using Songless.Mobile.PlayerViews;
+
+/// <summary>The transition editor, every tab of it: as pictures (songless-shots folder editor-*), and whether what is drawn by
+/// hand can be reached on every screen.</summary>
+internal static class EditorShots
+{
+    public static void Run(Action<string, double, Action> take, Action<double> wait, AppModel model, Shell shell, IReadOnlyList<Track> songs, Window window)
+    {
+        var a = songs[0];
+        var b = songs.First(t => t.Provider == a.Provider && t.Artwork != a.Artwork);
+        var was = model.Flow.Version;
+        FlowLab.Pretends = true;
+        FlowLab.Sample(a, FlowShots.Song(124, 220, 214));
+        FlowLab.Sample(b, FlowShots.Song(122, 330, 187));
+        TransitionEditor? editor = null;
+        TransitionEditor Open(FlowVersion version, Track? first = null, Track? second = null, bool loaded = true)
+        {
+            shell.CloseOverlays(); wait(0.5);
+            model.Flow.Version = version;
+            editor = new TransitionEditor(first ?? a, second ?? b);
+            model.ShowSheet(editor);
+            for (var i = 0; loaded && i < 400 && editor.Work.IsLoading; i++) PlaceChecks.Run(0.05);
+            wait(0.8);
+            return editor;
+        }
+        foreach (var version in Enum.GetValues<FlowVersion>())
+        {
+            var name = "editor-" + version.ToString().ToLowerInvariant();
+            take(name + "-style", 0.4, () => Open(version));
+            take(name + "-style-end", 0.6, () => { editor ??= Open(version); editor.ScrollTo(5000); });
+            take(name + "-why", 0.6, () => { editor ??= Open(version); editor.ShowWhy(); PlaceChecks.Run(0.1); editor.ScrollTo(260); });
+            take(name + "-why-end", 0.6, () => { editor ??= Open(version); editor.ShowWhy(); PlaceChecks.Run(0.1); editor.ScrollTo(5000); });
+            take(name + "-position", 0.6, () => { editor ??= Open(version); editor.Show(EditorTab.Position); });
+            take(name + "-position-end", 0.6, () => { editor ??= Open(version); editor.Work.Move(true, -4); editor.Show(EditorTab.Position); PlaceChecks.Run(0.1); editor.ScrollTo(5000); });
+            editor = null;
+        }
+        foreach (var part in Enum.GetValues<TransitionPart>())
+        {
+            var name = part.ToString().ToLowerInvariant();
+            take("editor-sound-" + name, 0.6, () => { Open(FlowVersion.Classic).Show(EditorTab.Sound, part); });
+            if (part == TransitionPart.Effect) continue;
+            take("editor-draw-" + name, 0.8, () => { editor = Open(FlowVersion.Classic); editor.Show(EditorTab.Sound, part); PlaceChecks.Run(0.4); editor.Work.Customize(part); });
+        }
+        // On the way there, by the checks' own time.
+        foreach (var part in new[] { 1, 2, 3 })
+            take($"editor-draw-opening-{part}", 0, () =>
+            {
+                Motion.Now = null;
+                editor = Open(FlowVersion.Classic); editor.Show(EditorTab.Sound); PlaceChecks.Run(0.4);
+                Motion.Now = TimeSpan.FromHours(1);
+                editor.Work.Customize(TransitionPart.Volume); PlaceChecks.Run(0.1);
+                Motion.Now += TimeSpan.FromSeconds(0.075 * part); PlaceChecks.Run(0.1);
+            });
+        Motion.Now = null;
+        take("editor-draw-dragging", 0.3, () =>
+        {
+            editor = Open(FlowVersion.Classic); editor.Show(EditorTab.Sound, TransitionPart.Filter); PlaceChecks.Run(0.4); editor.Work.Customize(TransitionPart.Filter); PlaceChecks.Run(0.6);
+            var deck = editor.GetVisualDescendants().OfType<TransitionDeck>().Single();
+            var at = deck.TranslatePoint(deck.PointAt(0, 2)!.Value, window)!.Value;
+            window.MouseDown(at, MouseButton.Left);
+            for (var i = 1; i <= 8; i++) window.MouseMove(at + new Point(i * 2, i * 5), RawInputModifiers.LeftMouseButton);
+        });
+        window.MouseUp(new Point(5, 5), MouseButton.Left);
+        take("editor-draw-short", 0.8, () => { editor = Open(FlowVersion.Classic); editor.Work.Take(4); editor.Show(EditorTab.Sound); PlaceChecks.Run(0.4); editor.Work.Customize(TransitionPart.Volume); });
+        take("editor-custom", 0.8, () => { editor = Open(FlowVersion.Classic); editor.Work.Customize(TransitionPart.Volume); editor.Work.StopDrawing(); PlaceChecks.Run(0.4); });
+        take("editor-custom-sound", 0.8, () => { editor = Open(FlowVersion.Classic); editor.Work.Customize(TransitionPart.Volume); editor.Work.StopDrawing(); editor.Show(EditorTab.Sound); });
+        take("editor-cut-style", 0.6, () => { editor = Open(FlowVersion.Classic); editor.Work.Pick(TransitionStyle.Cut); });
+        take("editor-cut-position", 0.6, () => { editor ??= Open(FlowVersion.Classic); editor.Work.Pick(TransitionStyle.Cut); editor.Show(EditorTab.Position); });
+        take("editor-cut-sound", 0.6, () => { editor ??= Open(FlowVersion.Classic); editor.Work.Pick(TransitionStyle.Cut); editor.Show(EditorTab.Sound); });
+        // The beat at a new place is on its way.
+        var gate = new TaskCompletionSource();
+        take("editor-measuring", 0.6, () =>
+        {
+            FlowLab.Sample(b, FlowShots.Song(122, 330, 187), streamed: true);
+            editor = Open(FlowVersion.Classic); editor.Show(EditorTab.Position);
+            FlowLab.MadeUp.Until = gate.Task;
+            editor.Work.Slide(false, 90); editor.Work.Drop(false); PlaceChecks.Run(0.5);
+        });
+        take("editor-loading", 0.2, () =>
+        {
+            // (a place kept before: it waits for the beat there)
+            FlowLab.Sample(b, FlowShots.Song(122, 330, 187), streamed: true);
+            FlowLab.MadeUp.Until = gate.Task;
+            model.Flow.SetTransition(new TransitionChoice { Version = FlowVersion.Classic, OutAt = 101_000, InAt = 90_000 }, AppModel.FlowId(a), AppModel.FlowId(b));
+            Open(FlowVersion.Classic, loaded: false);
+        });
+        model.Flow.SetTransition(null, AppModel.FlowId(a), AppModel.FlowId(b));
+        gate.TrySetResult();
+        FlowLab.MadeUp.Until = Task.CompletedTask;
+        foreach (var version in Enum.GetValues<FlowVersion>())
+        {
+            var name = version.ToString().ToLowerInvariant();
+            // No beat known where it comes in, then not even how long a song is.
+            take("editor-no-beat-" + name, 0.6, () => { FlowLab.Sample(b, FlowShots.Song(122, 330, 187), streamed: true, refuses: true); editor = Open(version); editor.Work.Slide(false, 90); editor.Work.Drop(false); PlaceChecks.Run(1); });
+            take("editor-no-beat-position-" + name, 0.6, () => editor?.Show(EditorTab.Position));
+            take("editor-none-" + name, 0.6, () => Open(version, songs[4] with { ProviderID = "none-a", Duration = null }, songs[5] with { ProviderID = "none-b", Duration = null }));
+        }
+        take("editor-none-position", 0.6, () => Open(FlowVersion.Classic, songs[4] with { ProviderID = "none-a", Duration = null }, songs[5] with { ProviderID = "none-b", Duration = null }).Show(EditorTab.Position));
+        take("editor-none-sound", 0.6, () => Open(FlowVersion.Classic, songs[4] with { ProviderID = "none-a", Duration = null }, songs[5] with { ProviderID = "none-b", Duration = null }).Show(EditorTab.Sound));
+        FlowLab.Sample(b, FlowShots.Song(96, 330, 187));
+        take("editor-far", 0.6, () => Open(FlowVersion.Classic).Show(EditorTab.Position, down: 5000));
+        FlowLab.Sample(b, FlowShots.Song(122, 330, 187));
+        take("editor-failed", 0.6, () => { FlowLab.Pretended = () => throw new IOException("made up"); editor = Open(FlowVersion.Classic); editor.Preview(); PlaceChecks.Run(0.5); });
+        FlowLab.Pretended = null;
+        shell.CloseOverlays(); wait(0.5);
+        FlowLab.Pretends = false;
+        model.Flow.Version = was;
+    }
+
+    // MARK: Checks
+
+    public static IEnumerable<(string, Func<string?>)> All(AppModel model, Shell shell, Action<double> pump) =>
+    [
+        ("editor-points", () => Guarded(model, shell, pump, () => Points(model, shell, pump))),
+        ("editor-back", () => Guarded(model, shell, pump, () => Back(model, shell, pump))),
+        ("editor-tabs", () => Guarded(model, shell, pump, () => Tabs(model, shell, pump))),
+    ];
+
+    private static (Track A, Track B) Songs(AppModel model)
+    {
+        var tracks = model.Providers.OfType<MockProvider>().First(p => p.Id == ProviderId.YouTubeMusic).SampleTracks(5);
+        return (tracks[2], tracks[3]);
+    }
+
+    private static string? Guarded(AppModel model, Shell shell, Action<double> pump, Func<string?> check)
+    {
+        var window = (Window)shell.Parent!;
+        var (version, size, text, (a, b)) = (model.Flow.Version, new Size(window.Width, window.Height), Ui.TextScale, Songs(model));
+        try
+        {
+            model.Flow.Version = FlowVersion.Classic;
+            FlowLab.Sample(a, FlowShots.Song(124, 220));
+            FlowLab.Sample(b, FlowShots.Song(122, 330));
+            return check();
+        }
+        finally
+        {
+            shell.CloseOverlays();
+            pump(0.4);
+            (window.Width, window.Height, Ui.TextScale, model.Flow.Version, ShotPlatform.IsCalm) = (size.Width, size.Height, text, version, false);
+            model.Flow.SetTransition(null, AppModel.FlowId(a), AppModel.FlowId(b));
+            pump(0.2);
+        }
+    }
+
+    private static TransitionEditor? Open(AppModel model, Shell shell, Action<double> pump)
+    {
+        shell.CloseOverlays();
+        pump(0.4);
+        var (a, b) = Songs(model);
+        var editor = new TransitionEditor(a, b);
+        model.ShowSheet(editor);
+        for (var i = 0; i < 200 && (editor.Work.IsLoading || editor.Work.Plan is null); i++) pump(0.05);
+        pump(0.7);
+        return editor.Work.Plan is null ? null : editor;
+    }
+
+    private static Press? Named(TransitionEditor editor, string name) => editor.GetVisualDescendants().OfType<Press>().FirstOrDefault(p => p.IsEffectivelyVisible && AutomationProperties.GetName(p) == name);
+
+    /// <summary>Tapped where it is on the screen, as a finger would.</summary>
+    private static string? Tap(Window window, TransitionEditor editor, string name)
+    {
+        if (Named(editor, name) is not { } press) return $"no \"{name}\"";
+        // (half a screen: scrolled to first)
+        press.BringIntoView();
+        PlaceChecks.Run(0.05);
+        var at = press.TranslatePoint(new Point(press.Bounds.Width / 2, press.Bounds.Height / 2), window)!.Value;
+        if (!new Rect(window.ClientSize).Contains(at) || (window.InputHitTest(at) as Visual)?.GetSelfAndVisualAncestors().Contains(press) != true) return $"\"{name}\" can't be tapped at {at}";
+        window.MouseDown(at, MouseButton.Left);
+        window.MouseUp(at, MouseButton.Left);
+        return null;
+    }
+
+    /// <summary>After Customize the whole box with every point is on the screen and nothing lies over it, a dragged point changes
+    /// its curve, and Done can be tapped: on every screen, at every text size, for every part, and with Reduce Motion.</summary>
+    private static string? Points(AppModel model, Shell shell, Action<double> pump)
+    {
+        var window = (Window)shell.Parent!;
+        var checkedPoints = 0;
+        foreach (var (wide, high) in new[] { (360, 640), (412, 915), (320, 568), (480, 1040), (800, 1280), (640, 360), (915, 412), (360, 400) })
+        foreach (var text in new[] { 1.0, 1.3 })
+        {
+            (window.Width, window.Height, Ui.TextScale) = (wide, high, text);
+            ShotPlatform.IsCalm = wide == 412 && text > 1;
+            pump(0.2);
+            foreach (var part in new[] { TransitionPart.Volume, TransitionPart.EQ, TransitionPart.Filter })
+            {
+                var here = $"{wide}x{high}, text {text}, {part}";
+                if (Open(model, shell, pump) is not { } editor) return $"{here}: no transition";
+                var work = editor.Work;
+                // (short: its points lie closest together)
+                if (part == TransitionPart.EQ) work.Take(4);
+                editor.Show(EditorTab.Sound, part);
+                pump(0.5);
+                if (Tap(window, editor, L.T("Customize")) is { } missing) return $"{here}: {missing}";
+                pump(0.6);
+                if (work.Editing != part || work.Drawn is not { } drawn) return $"{here}: nothing is drawn";
+                var deck = editor.GetVisualDescendants().OfType<TransitionDeck>().Single();
+                var screen = new Rect(window.ClientSize).Deflate(new Thickness(0, Shell.Current.Safe.Top, 0, Shell.Current.Safe.Bottom));
+                var box = new Rect(deck.TranslatePoint(default, window)!.Value, deck.Bounds.Size);
+                if (!screen.Inflate(0.5).Contains(box)) return $"{here}: the songs are at {box}, off the screen {screen}";
+                // (what takes no finger isn't found by a hit)
+                foreach (var other in editor.GetVisualChildren().Where(v => v.IsVisible && v.Opacity > 0.01 && !v.GetVisualDescendants().Contains(deck)))
+                    if (other.Bounds.Intersect(deck.GetVisualAncestors().First(v => v.GetVisualParent() == editor).Bounds) is { Width: > 1, Height: > 1 } lies) return $"{here}: something else lies on the songs at {lies}";
+                if (box.Height < 100) return $"{here}: the songs are only {box.Height:F0} high";
+                foreach (var (song, points) in new[] { (0, drawn.A.Points), (1, drawn.B.Points) })
+                    for (var i = 0; i < points.Count; i++)
+                    {
+                        var at = deck.TranslatePoint(deck.PointAt(song, i)!.Value, window)!.Value;
+                        if (!box.Deflate(6).Contains(at)) return $"{here}: point {i} of song {song + 1} is at {at}, outside {box}";
+                        if ((window.InputHitTest(at) as Visual)?.GetSelfAndVisualAncestors().Contains(deck) != true) return $"{here}: something lies over point {i} of song {song + 1}";
+                        checkedPoints++;
+                    }
+                // Each song's first, a middle and its last point, pulled towards the middle of its half.
+                foreach (var song in new[] { 0, 1 })
+                    foreach (var i in new[] { 0, 2, 4 })
+                    {
+                        TransitionCurve Curve(int of) => of == 0 ? work.Drawn!.A : work.Drawn!.B;
+                        var (before, other) = (Curve(song), Curve(1 - song));
+                        var from = deck.TranslatePoint(deck.PointAt(song, i)!.Value, window)!.Value;
+                        var up = before.Points[i].Y < 0.5;
+                        // (one song's points are drawn from the top, the other's from the bottom: up is up for both)
+                        var by = box.Height * 0.2 * (up ? -1 : 1);
+                        window.MouseDown(from, MouseButton.Left);
+                        for (var step = 1; step <= 6; step++) window.MouseMove(from + new Point(0, by * step / 6), RawInputModifiers.LeftMouseButton);
+                        window.MouseUp(from + new Point(0, by), MouseButton.Left);
+                        pump(0.05);
+                        var moved = Curve(song).Points[i].Y - before.Points[i].Y;
+                        if (up ? moved < 0.2 : moved > -0.2) return $"{here}: point {i} of song {song + 1} dragged by {by:F0}, its level went by {moved:F2}";
+                        if (!Curve(1 - song).Equals(other) || Curve(song).Points.Count != before.Points.Count) return $"{here}: dragging point {i} of song {song + 1} changed something else";
+                        if (work.Editing != part) return $"{here}: dragging ends drawing";
+                    }
+                if (part == TransitionPart.Volume)
+                {
+                    if (Tap(window, editor, L.T("Reset")) is { } none) return $"{here}: {none}";
+                    pump(0.1);
+                    if (work.Editing != part || TransitionWork.Curves(work.Mix, part) is not null || !work.Drawn!.Equals(drawn)) return $"{here}: Reset doesn't bring back the preset";
+                }
+                if (Tap(window, editor, L.T("Done")) is { } stuck) return $"{here}: {stuck}";
+                pump(0.6);
+                if (work.Editing is not null || Named(editor, L.T("Customize")) is null) return $"{here}: after Done the panel isn't back";
+            }
+        }
+        return checkedPoints == 8 * 2 * 3 * 10 ? null : $"{checkedPoints} points checked";
+    }
+
+    /// <summary>Back closes drawing, then the editor. Another style or Flow ends drawing too, and the screen's edge belongs to the
+    /// songs only as long as the editor is there.</summary>
+    private static string? Back(AppModel model, Shell shell, Action<double> pump)
+    {
+        shell.NowPlaying.Show(false);
+        pump(0.6);
+        var edge = ShotPlatform.Kept;
+        if (Open(model, shell, pump) is not { } editor) return "no transition";
+        var work = editor.Work;
+        var deck = editor.GetVisualDescendants().OfType<TransitionDeck>().Single();
+        bool Kept() => ShotPlatform.Kept is { } kept && Math.Abs(kept.Y - deck.TranslatePoint(default, (Visual)shell)!.Value.Y) < 1.5 && Math.Abs(kept.Height - deck.Bounds.Height) < 1.5;
+        if (!Kept()) return $"at the songs' edge Android goes back: {ShotPlatform.Kept}";
+        editor.Show(EditorTab.Sound, TransitionPart.EQ);
+        pump(0.4);
+        foreach (var (name, end) in new (string, Action)[] { ("Back", () => shell.Back()), ("a style", () => work.Pick(TransitionStyle.Echo)), ("a way", () => work.SetMix(m => m with { EQ = MixEQ.None })), ("the other Flow", () => work.Use(FlowVersion.Experimental)) })
+        {
+            work.Customize(TransitionPart.EQ);
+            pump(0.6);
+            if (work.Editing is null) return $"{name}: nothing to end";
+            if (!Kept()) return $"while drawing Android goes back at the songs' edge: {ShotPlatform.Kept}";
+            end();
+            pump(0.6);
+            if (work.Editing is not null) return $"{name} doesn't end drawing";
+            if (shell.IsQuiet) return $"{name} closes the editor";
+        }
+        if (!shell.Back()) return "Back leaves the app";
+        pump(0.6);
+        if (!shell.IsQuiet) return "Back doesn't close the editor";
+        return ShotPlatform.Kept == edge ? null : $"closed, it still holds the edge at {ShotPlatform.Kept}";
+    }
+
+    /// <summary>It opens on Style; each tab shows its own page and only that, keeps its place and part, and each Flow has its
+    /// own tabs.</summary>
+    private static string? Tabs(AppModel model, Shell shell, Action<double> pump)
+    {
+        var window = (Window)shell.Parent!;
+        if (Open(model, shell, pump) is not { } editor) return "no transition";
+        bool Seen(string name) => Named(editor, L.T(name)) is not null;
+        if (!Seen("Why This Transition") || Seen("Longer") || Seen("Filter")) return "it doesn't open on Style";
+        if (Tap(window, editor, L.T("Position")) is { } a) return a;
+        pump(0.5);
+        if (!Seen("Longer") || Seen("Why This Transition") || Seen("Filter")) return "Position doesn't show its page";
+        if (Tap(window, editor, L.T("Sound")) is { } b) return b;
+        pump(0.5);
+        if (!Seen("Customize") || Seen("Longer")) return "Sound doesn't show its page";
+        if (Tap(window, editor, L.T("Filter")) is { } c) return c;
+        pump(0.4);
+        if (editor.Work.Part != TransitionPart.Filter) return "Filter isn't turned to";
+        foreach (var name in new[] { "Style", "Sound" }) { if (Tap(window, editor, L.T(name)) is { } d) return d; pump(0.5); }
+        if (editor.Work.Part != TransitionPart.Filter || Named(editor, L.T("Filter")) is not { IsChecked: true }) return "back at Sound it isn't Filter any more";
+        editor.Work.Pick(TransitionStyle.Cut);
+        pump(0.3);
+        if (Seen("Customize")) return "a cut can be customized";
+        editor.Work.Use(FlowVersion.Experimental);
+        pump(0.6);
+        if (Seen("Sound") || !Seen("Style") || !Seen("Another Variant")) return "Flow Experimental has the wrong tabs";
+        editor.Work.Use(FlowVersion.Classic);
+        pump(0.6);
+        return Seen("Sound") ? null : "back in Flow Classic there is no Sound";
+    }
+}
