@@ -7,6 +7,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for iPhone
 
+- **1.186.01** · 2026-12-25 · Fix: In a Private Session nothing is looked up for your own files any more (Canvas, lyrics, matches), also not by a search that had begun; what is saved still shows, and the rest comes after the session
 - **1.186.00** · 2026-12-25 · New: Your own music files (MP3, M4A, FLAC and more) next to your services, in search, playlists and Flow, with cover, lyrics and Canvas from the matching song; originals are never changed
 - **1.185.01** · 2026-12-24 · Fix: A next song that can't play is replaced or passed ahead of time, so Flow no longer hangs; no 8D or slowed copy for the original; a repeated playlist plays only its songs; no silence after a transition
 - **1.185.00** · 2026-12-24 · New: New: transitions can be placed anywhere in both songs, with every length from 1 to 64 beats, and a player that closes with the first swipe
@@ -341,6 +342,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Windows
 
+- **1.178.01** · 2026-12-25 · Fix: In a Private Session nothing is looked up for your own files any more (Canvas, lyrics, matches), also not by a search that had begun; what is saved still shows, and the rest comes after the session
 - **1.178.00** · 2026-12-25 · New: Your own music files (MP3, M4A, FLAC and more) next to your services, in search, playlists and Flow, with cover, lyrics and Canvas from the matching song; originals are never changed
 - **1.177.01** · 2026-12-24 · Fix: A next song that can't play is replaced or passed ahead of time, so Flow no longer hangs; no 8D or slowed copy for the original; a repeated playlist plays only its songs; no silence after a transition
 - **1.177.00** · 2026-12-24 · New: New: transitions can be placed anywhere in both songs, with every length from 1 to 64 beats, and beats that meet as on the iPhone
@@ -648,6 +650,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Android
 
+- **1.52.01** · 2026-12-25 · Fix: In a Private Session nothing is looked up for your own files any more (lyrics, matches), also not by a search that had begun; what is saved still shows, and the rest comes after the session
 - **1.52.00** · 2026-12-25 · New: Your own music files (MP3, M4A, FLAC and more) next to your services, in search, playlists and Flow, with cover, lyrics and Canvas from the matching song; originals are never changed
 - **1.51.00** · 2026-12-24 · New: Flow Experimental (Beta), transitions anywhere in both songs, a Main Service so a song shows once; songs meet on the beat in more kinds of files; songs that can't play no longer hold up Flow, and a repeated playlist plays only its songs
 - **1.50.00** · 2026-12-22 · New: A song or list you pick on the phone starts on the device that plays, such as the PC, and the phone shows when that device is paused

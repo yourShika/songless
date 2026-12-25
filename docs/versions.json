@@ -5638,5 +5638,29 @@
   "kind": "feature",
   "commit": "",
   "text": "Your own music files (MP3, M4A, FLAC and more) next to your services, in search, playlists and Flow, with cover, lyrics and Canvas from the matching song; originals are never changed"
+ },
+ {
+  "app": "ios",
+  "version": "1.186.01",
+  "date": "2026-12-25",
+  "kind": "fix",
+  "commit": "",
+  "text": "In a Private Session nothing is looked up for your own files any more (Canvas, lyrics, matches), also not by a search that had begun; what is saved still shows, and the rest comes after the session"
+ },
+ {
+  "app": "windows",
+  "version": "1.178.01",
+  "date": "2026-12-25",
+  "kind": "fix",
+  "commit": "",
+  "text": "In a Private Session nothing is looked up for your own files any more (Canvas, lyrics, matches), also not by a search that had begun; what is saved still shows, and the rest comes after the session"
+ },
+ {
+  "app": "android",
+  "version": "1.52.01",
+  "date": "2026-12-25",
+  "kind": "fix",
+  "commit": "",
+  "text": "In a Private Session nothing is looked up for your own files any more (lyrics, matches), also not by a search that had begun; what is saved still shows, and the rest comes after the session"
  }
 ]
