@@ -420,7 +420,7 @@ struct TransitionEditor: View {
                     .allowsHitTesting(isDrawing)
                     .accessibilityHidden(!isDrawing)
             }
-            .animation(motion, value: previewFailed || goesByTime)
+            .animation(motion, value: [previewFailed, goesByTime])
         }
         .background(Color(white: 0.07).ignoresSafeArea())
         .preferredColorScheme(.dark)
@@ -475,7 +475,8 @@ struct TransitionEditor: View {
     /// What moves; with Reduce Motion it is just there.
     private var motion: Animation? { reduceMotion ? nil : .smooth(duration: 0.3) }
 
-    private var unmeasured: Text { Text("These two songs can't be measured right now (offline, or the service didn't give the audio).") }
+    /// Something else is picked: what is drawn moves there.
+    private func change(_ act: () -> Void) { withAnimation(reduceMotion ? nil : .snappy, act) }
 
     /// The deck, or why there is none.
     private func stage(_ plan: FlowPlan?) -> some View {
@@ -488,7 +489,8 @@ struct TransitionEditor: View {
                     Text("Measuring the beat…").font(.footnote).foregroundStyle(.secondaryText)
                 }
             } else {
-                let reason = unmeasured.font(.footnote).foregroundStyle(.secondaryText).multilineTextAlignment(.center).padding(.horizontal, 30)
+                let reason = Text("These two songs can't be measured right now (offline, or the service didn't give the audio).")
+                    .font(.footnote).foregroundStyle(.secondaryText).multilineTextAlignment(.center).padding(.horizontal, 30)
                 ViewThatFits(in: .vertical) {
                     reason
                     ScrollView { reason }
@@ -498,20 +500,22 @@ struct TransitionEditor: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    /// Between the songs and the panel, whatever that shows: that the preview couldn't be loaded, or that there is no beat to go by.
+    /// Between the songs and the panel, whatever that shows: that the preview couldn't be loaded, and that there is no beat to go by.
     private var notice: some View {
         VStack(spacing: 0) {
-            if previewFailed || goesByTime {
-                (previewFailed ? Text("Couldn't load the songs for the preview.") : Text("No beat known here: the songs go by time."))
-                    .font(.footnote).foregroundStyle(previewFailed ? Color.red : .secondaryText).multilineTextAlignment(.center)
-                    // (The panel keeps its room.)
-                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 18).padding(.top, 8)
-                    .transition(.opacity)
-            }
+            if previewFailed { notice(Text("Couldn't load the songs for the preview."), .red) }
+            if goesByTime { notice(Text("No beat known here: the songs go by time."), .secondaryText) }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    private func notice(_ text: Text, _ color: Color) -> some View {
+        text.font(.footnote).foregroundStyle(color).multilineTextAlignment(.center)
+            // (The panel keeps its room.)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 18).padding(.top, 8)
+            .transition(.opacity)
     }
 
     private var tabs: some View {
@@ -622,7 +626,7 @@ struct TransitionEditor: View {
                 let picked = choice.style == style && choice.mix == nil
                 Button {
                     // Flow (Automatic) picks the length too; another preset keeps the length as it is.
-                    withAnimation(.snappy) { draft.style(style, shown: currentPlan) }
+                    change { draft.style(style, shown: currentPlan) }
                 } label: {
                     chip(Text(style.title), style.symbol, picked: picked)
                 }
@@ -776,7 +780,7 @@ struct TransitionEditor: View {
                         var mix = mix
                         pick(&mix, option)
                         // The transition is kept part by part from now on (Custom).
-                        withAnimation(.snappy) { draft.mix(mix, shown: currentPlan) }
+                        change { draft.mix(mix, shown: currentPlan) }
                     }
                 }
             }
@@ -831,7 +835,9 @@ struct TransitionEditor: View {
                 // (Its points can still be dragged.)
                 guard let key = TransitionDeck.curveKey(part), var mix = choice.mix else { return }
                 mix[keyPath: key] = nil
-                withAnimation(.snappy) { draft.mix(mix, shown: currentPlan) }
+                change { draft.mix(mix, shown: currentPlan) }
+                // Automatic may close its filters only partly, picked part by part they close all the way: as the line is now.
+                if let plan = currentPlan { preset = points(plan) }
             } label: {
                 barLabel(Text("Reset")).foregroundStyle(.white).background(Color.white.opacity(0.1), in: .capsule)
             }
@@ -1189,7 +1195,7 @@ struct TransitionEditor: View {
     private func nextVariant(after plan: FlowPlan, of ways: [FlowPlan]) {
         guard ways.count > 1 else { return }
         let shown = ways.firstIndex { $0.score?.blend == plan.score?.blend } ?? -1
-        withAnimation(.snappy) { draft.blend(ways[(shown + 1) % ways.count].score?.blend, shown: plan) }
+        change { draft.blend(ways[(shown + 1) % ways.count].score?.blend, shown: plan) }
     }
 
     /// After every change: it is heard from its start as it now is, whether something played or not. In a group that plays in
@@ -1430,7 +1436,7 @@ struct TransitionEditor: View {
 
     private func resetPlaces() {
         toBar = (nil, nil)
-        withAnimation(.snappy) { draft.reset() }
+        change { draft.reset() }
     }
 
     /// How long they play together, counted from what plays: where less fits than was picked, minus is heard at once.
@@ -1441,7 +1447,7 @@ struct TransitionEditor: View {
 
     private func setLength(_ beats: Int) {
         guard let plans, let plan = plans.plan else { return }
-        withAnimation(.snappy) { draft.beats(beats <= TransitionChoice.automaticBeats ? TransitionChoice.automaticBeats : max(1, min(plans.most, beats)), shown: plan) }
+        change { draft.beats(beats <= TransitionChoice.automaticBeats ? TransitionChoice.automaticBeats : max(1, min(plans.most, beats)), shown: plan) }
     }
 
     // MARK: The songs and the rows under them
@@ -1483,7 +1489,7 @@ struct TransitionEditor: View {
 
     // MARK: Position
 
-    /// Both whole songs, the length and the steps, for both Flows.
+    /// Both whole songs, the length and the steps, for both Flows. Without a plan the stage says why there is nothing to place.
     @ViewBuilder
     private func position(_ plan: FlowPlan?) -> some View {
         if let plan {
@@ -1509,8 +1515,6 @@ struct TransitionEditor: View {
                 hint(Text("Drag a song sideways to move it, the right edge of the box to change how long they play together."))
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 2).padding(.top, 12)
             }
-        } else {
-            hint(loading ? Text("Measuring the beat…") : unmeasured).frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -1661,7 +1665,9 @@ struct TransitionEditor: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(title(leaving)))
+            .accessibilityValue(missing(leaving) == nil ? Text(verbatim: Self.exact(at)) : Text("Measuring the beat…"))
             HStack(spacing: 8) {
                 NudgeButton(symbol: "chevron.left", name: "\(title(leaving)): \(String(localized: "Earlier", bundle: .app))") { move(leaving, by: step, -1) }
                     .disabled(range.map { place <= $0.lowerBound } ?? true)
@@ -2076,6 +2082,9 @@ struct TransitionDeck: View, Animatable {
                             @unknown default: break
                             }
                         }
+                }
+                // (A cut has no length, but its beat is measured too.)
+                if plan.style != .cut || isMeasuring {
                     let labelWidth = max(box.width, 160)
                     lengthLabel
                         .frame(width: labelWidth)
@@ -2385,7 +2394,7 @@ struct TransitionDeck: View, Animatable {
             if song == 0 { pair.a = curve } else { pair.b = curve }
         }
         mix[keyPath: key] = pair
-        withAnimation(.snappy) { draw(mix) }
+        withAnimation(reduceMotion ? nil : .snappy) { draw(mix) }
     }
 
     /// How much of the song's own sound passes its filters, 0...1: a high-pass at 220 Hz holds back all the bass, a
