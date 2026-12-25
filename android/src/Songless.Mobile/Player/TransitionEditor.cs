@@ -146,12 +146,12 @@ internal sealed class TransitionEditor : Panel, IDarkSheet, IPages
         ScreenEdge.Keep(this, null);
     }
 
-    /// <summary>A finger on the songs near the screen's edge moves them, and isn't Android's way back. The sheet stands on the
-    /// screen's lower edge once it is in.</summary>
+    /// <summary>A finger on the songs near the screen's edge moves them, and isn't Android's way back (beside them it is). The
+    /// sheet stands on the screen's lower edge once it is in.</summary>
     private void Guard(Rect songs, double high)
     {
         if (_draw.IsRunning || TopLevel.GetTopLevel(this) is not { } top) return;
-        ScreenEdge.Keep(this, PixelRect.FromRect(new Rect(0, top.ClientSize.Height - high + songs.Y, top.ClientSize.Width, songs.Height), top.RenderScaling));
+        ScreenEdge.Keep(this, PixelRect.FromRect(new Rect(songs.X, top.ClientSize.Height - high + songs.Y, songs.Width, songs.Height), top.RenderScaling));
     }
 
     // MARK: Where everything is
@@ -744,7 +744,7 @@ internal sealed class TransitionEditor : Panel, IDarkSheet, IPages
                 Child = Ui.Rounded(Ui.Text(text, Style.Subheadline, ink, FontWeight.SemiBold).Center(), back, 22, new Thickness(16, 0)),
             }.Named(text);
             _back = Button(L.T("Reset"), Brushes.White, Look.White(0.1), work.Restore);
-            _all = Ui.Column(8, new Titled { Children = { new Fit { Child = _name }, Ui.Row(8, _back, Button(L.T("Done"), Brushes.Black, Look.AccentOnDark, work.StopDrawing)) } },
+            _all = Ui.Column(8, new Titled { Children = { new Fit { Child = _name }, _back, Button(L.T("Done"), Brushes.Black, Look.AccentOnDark, work.StopDrawing) } },
                 Ui.Text(L.T("Drag the points in the box: the upper line is this song, the lower one the next. Tap the box to add a point, tap a point to remove it."), Style.Footnote, Dim, lines: 12)).Pad(18, 10, 18, 12);
             Content = _all;
         }
@@ -756,27 +756,31 @@ internal sealed class TransitionEditor : Panel, IDarkSheet, IPages
             _back.IsEnabled = _work.CanRestore;
         }
 
-        /// <summary>A name and its buttons, in one line or two.</summary>
+        /// <summary>A name and its two buttons in one line, the name above them, or each by itself: whatever the words need, none of
+        /// them is cut off.</summary>
         private sealed class Titled : Panel
         {
-            private bool _stacked;
+            private const double Gap = 8, Between = 12;
+            private bool _above, _apart;
 
             protected override Size MeasureOverride(Size available)
             {
-                var (a, b) = (Children[0], Children[1]);
-                a.Measure(Size.Infinity);
-                b.Measure(available);
-                _stacked = a.DesiredSize.Width + 12 + b.DesiredSize.Width > available.Width;
-                a.Measure(available);
-                return new Size(available.Width, _stacked ? a.DesiredSize.Height + 6 + b.DesiredSize.Height : Math.Max(a.DesiredSize.Height, b.DesiredSize.Height));
+                foreach (var child in Children) child.Measure(Size.Infinity);
+                var (name, back, done) = (Children[0].DesiredSize, Children[1].DesiredSize, Children[2].DesiredSize);
+                var buttons = back.Width + Gap + done.Width;
+                (_above, _apart) = (name.Width + Between + buttons > available.Width, buttons > available.Width);
+                Children[0].Measure(available);
+                return new Size(available.Width, !_above ? Math.Max(name.Height, done.Height) : name.Height + Gap + (_apart ? back.Height + Gap : 0) + done.Height);
             }
 
             protected override Size ArrangeOverride(Size final)
             {
-                var (a, b) = (Children[0], Children[1]);
-                var wide = Math.Min(final.Width, b.DesiredSize.Width);
-                a.Arrange(new Rect(0, _stacked ? 0 : (final.Height - a.DesiredSize.Height) / 2, final.Width, a.DesiredSize.Height));
-                b.Arrange(new Rect(final.Width - wide, final.Height - b.DesiredSize.Height, wide, b.DesiredSize.Height));
+                var (name, back, done) = (Children[0].DesiredSize, Children[1].DesiredSize, Children[2].DesiredSize);
+                Children[0].Arrange(new Rect(0, _above ? 0 : (final.Height - name.Height) / 2, final.Width, name.Height));
+                var foot = final.Height - done.Height;
+                Children[2].Arrange(new Rect(final.Width - done.Width, foot, done.Width, done.Height));
+                Children[1].Arrange(_apart ? new Rect(final.Width - back.Width, foot - Gap - back.Height, back.Width, back.Height)
+                    : new Rect(final.Width - done.Width - Gap - back.Width, foot, back.Width, back.Height));
                 return final;
             }
         }

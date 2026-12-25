@@ -482,7 +482,11 @@ internal sealed class TransitionWork(Track a, Track b)
     /// <summary>Back to the part's preset; its points can still be dragged.</summary>
     public void Restore()
     {
-        if (CanRestore) Set(Choice with { Mix = WithCurves(Choice.Mix!, Part, null) });
+        if (!CanRestore) return;
+        var next = Choice with { Mix = WithCurves(Choice.Mix!, Part, null) };
+        // (Automatic may close its filters only partly; picked part by part they close all the way, as the line does now)
+        if (_pair?.Plan(next, Taste) is { } plan) _preset = Points(plan, Part);
+        Set(next);
     }
 
     private static CurvePair Points(FlowPlan plan, TransitionPart part)

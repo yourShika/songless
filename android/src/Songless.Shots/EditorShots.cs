@@ -124,6 +124,7 @@ internal static class EditorShots
     [
         ("editor-points", () => Guarded(model, shell, pump, () => Points(model, shell, pump))),
         ("editor-back", () => Guarded(model, shell, pump, () => Back(model, shell, pump))),
+        ("editor-words", () => Guarded(model, shell, pump, () => Words(model, shell, pump))),
         ("editor-tabs", () => Guarded(model, shell, pump, () => Tabs(model, shell, pump))),
     ];
 
@@ -264,13 +265,59 @@ internal static class EditorShots
                 {
                     if (Tap(window, editor, L.T("Reset")) is { } none) return $"{here}: {none}";
                     pump(0.1);
-                    if (work.Editing != part || TransitionWork.Curves(work.Mix, part) is not null || !work.Drawn!.Equals(drawn)) return $"{here}: Reset doesn't bring back the preset";
+                    if (work.Editing != part || TransitionWork.Curves(work.Mix, part) is not null || work.CanRestore) return $"{here}: Reset doesn't bring back the preset";
+                }
+                if (part == TransitionPart.Volume || wide == 360)
+                {
+                    // The points lie on the line that is heard then, however far Automatic closed its filters.
+                    work.Restore();
+                    double Line(double x) => work.Plan!.Layers(x * work.Plan.Length) is var l ? part == TransitionPart.Volume ? l.VolumeA : FlowLayers.Level(part == TransitionPart.EQ ? l.EqA : l.FilterA) : 0;
+                    if (work.Drawn!.A.Points.FirstOrDefault(p => Math.Abs(p.Y - Line(p.X)) > 0.02) is { } off) return $"{here}: after Reset a point lies at {off.Y:F2}, the line at {Line(off.X):F2}";
                 }
                 if (Tap(window, editor, L.T("Done")) is { } stuck) return $"{here}: {stuck}";
                 if (!Soon(pump, () => work.Editing is null && Named(editor, L.T("Customize")) is not null)) return $"{here}: after Done the panel isn't back";
             }
         }
         return checkedPoints == 8 * 2 * 3 * 10 ? null : $"{checkedPoints} points checked";
+    }
+
+    /// <summary>In German and Polish, on small screens and at every text size, nothing the editor says is cut off, and nothing that is
+    /// tapped is narrower than its words.</summary>
+    private static string? Words(AppModel model, Shell shell, Action<double> pump)
+    {
+        var window = (Window)shell.Parent!;
+        try
+        {
+            foreach (var language in new[] { "de", "pl" })
+            foreach (var (wide, high) in new[] { (360, 640), (320, 568), (412, 915), (640, 360), (740, 360), (360, 300), (412, 330) })
+            foreach (var text in new[] { 1.0, 1.3 })
+            {
+                L.Apply(language);
+                (window.Width, window.Height, Ui.TextScale) = (wide, high, text);
+                pump(0.2);
+                if (Open(model, shell, pump) is not { } editor) return "no transition";
+                editor.Show(EditorTab.Sound, TransitionPart.Filter);
+                editor.Work.Customize(TransitionPart.Filter);
+                Settle(editor, pump);
+                if (Cut(editor) is { } drawing) return $"{language}, {wide}x{high}, text {text}, drawing: {drawing}";
+            }
+            return null;
+        }
+        finally { L.Apply("en"); }
+    }
+
+    /// <summary>The first words that end in "…" or are pressed out of their button, but for the songs' titles.</summary>
+    private static string? Cut(TransitionEditor editor)
+    {
+        foreach (var words in editor.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && t.Text is { Length: > 0 } && t.GetSelfAndVisualAncestors().TakeWhile(v => v != editor).All(v => v.Opacity > 0.01)))
+        {
+            if (words.Text == editor.Work.A.DisplayTitle || words.Text == editor.Work.B.DisplayTitle) continue;
+            if (words.TextLayout.TextLines.Any(l => l.HasCollapsed)) return $"\"{words.Text}\" is cut off";
+            if (words.FindAncestorOfType<Press>() is not { } press) continue;
+            var at = new Rect(words.Bounds.Size).TransformToAABB(words.TransformToVisual(press)!.Value);
+            if (at.X < -0.5 || at.Right > press.Bounds.Width + 0.5) return $"\"{words.Text}\" is wider than its button";
+        }
+        return null;
     }
 
     /// <summary>Back closes drawing, then the editor. Another style or Flow ends drawing too, and the screen's edge belongs to the

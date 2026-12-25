@@ -6,8 +6,8 @@ using OpenMusic.Core.Support;
 
 namespace Songless.Mobile.PlayerViews;
 
-/// <summary>Under the two songs of the transition editor: who has the bass, and how much of each one's middle and top is
-/// heard, from the transition's start to its end; below, what else happens to the ending song. Read off the plan itself, so
+/// <summary>Under the two songs of the transition editor: how loud each one is, who has the bass, and how much of each one's middle
+/// and top is heard, from the transition's start to its end; below, what else happens to the ending song. Read off the plan itself, so
 /// it is what plays.</summary>
 internal sealed class FlowCurves : Panel
 {
@@ -18,12 +18,12 @@ internal sealed class FlowCurves : Panel
     public FlowCurves(TransitionWork work)
     {
         (_work, IsHitTestVisible) = (work, false);
-        _lanes = [new(work, h => h.Bass), new(work, h => h.Middle), new(work, h => h.Highs)];
+        _lanes = [new(work, h => h.Volume), new(work, h => h.Bass), new(work, h => h.Middle), new(work, h => h.Highs)];
         // Whose line is whose: each half holds a dot in the song's colour and its title.
         var songs = new Avalonia.Controls.Primitives.UniformGrid { Rows = 1, ColumnSpacing = 14 };
         songs.Children.Add(Song(work.A, Lane.A));
         songs.Children.Add(Song(work.B, Lane.B));
-        Children.Add(Ui.Column(14, songs, Named("Bass Handover", _lanes[0]), Named("Middle", _lanes[1]), Named("Highs", _lanes[2]), _extras));
+        Children.Add(Ui.Column(14, songs, Named("Volume", _lanes[0]), Named("Bass Handover", _lanes[1]), Named("Middle", _lanes[2]), Named("Highs", _lanes[3]), _extras));
     }
 
     private static Stack Song(Track track, Color ink) =>
