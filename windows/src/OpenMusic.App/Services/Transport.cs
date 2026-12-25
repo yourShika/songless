@@ -313,12 +313,10 @@ public static class Transport
         if (!worked) Hub.ShowProblem();
     }
 
-    /// <summary>Plays a song of this PC's queue, where the music plays now.</summary>
+    /// <summary>Plays a song of this PC's queue, where the music plays now, in the order it has here then.</summary>
     public static void Jump(Guid uid)
     {
-        var queue = Player.Queue;
-        for (var i = 0; i < queue.Count; i++)
-            if (queue[i].Uid == uid && PlayThere(queue, i)) return;
+        if (PlaysThere && Player.QueueForJump(uid) is { } there && PlayThere(there.Queue, there.Index)) return;
         Player.Jump(uid);
     }
 

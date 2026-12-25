@@ -68,8 +68,21 @@ public partial class PlayerFuzzTests(ITestOutputHelper output)
         public Dictionary<Guid, string> SongOfEntry { get; } = [];
         public HashSet<Guid> Expected = [];
         public HashSet<Guid> MayBeGone { get; } = [];
+        /// <summary>What was current once.</summary>
+        public HashSet<Guid> Reached { get; } = [];
+        /// <summary>What may stand before the current song without that: it couldn't play when its turn came, or the listener put it there.</summary>
+        public HashSet<Guid> Excused { get; } = [];
         public PlayerController.ClearedUpNext? Cleared;
+        /// <summary>What it was started from; its later pages come from there too.</summary>
+        public PlaybackContext? Context;
         private int _radios;
+        /// <summary>There was no connection when the last songs were chosen.</summary>
+        private bool _offline;
+        private Guid _current;
+        /// <summary>The song of the last jump.</summary>
+        public Guid Picked;
+        /// <summary>A song that had been current before became it again.</summary>
+        private bool _returned;
         public string Tag { get; }
 
         public World(int seed)
@@ -80,6 +93,13 @@ public partial class PlayerFuzzTests(ITestOutputHelper output)
             Player = new PlayerController(Scheduler);
             Player.Register(Provider);
             Player.Register(new FakeProvider(ProviderId.SoundCloud, Engine));
+            Player.AddChangeHandler(_ =>
+            {
+                Excused.UnionWith(Player.Queue.Where(e => Player.IsPassedOver(e.Uid)).Select(e => e.Uid));
+                if (Player.CurrentEntry is not { } now || now.Uid == _current) return;
+                _current = now.Uid;
+                _returned |= !Reached.Add(now.Uid);
+            });
             Player.IsOnline = () => Online;
             // (As in the app: a file that can't be played isn't a download any more.)
             Player.PlaysOffline = t => Downloaded.Contains(SongKey.Of(t)) && !(Engine.Loads.Any(l => l.TrackId == t.Id) && Engine.Broken.ContainsKey(t.Id));
@@ -146,6 +166,27 @@ public partial class PlayerFuzzTests(ITestOutputHelper output)
             foreach (var e in Player.Queue) SongOfEntry.TryAdd(e.Uid, SongKey.Of(e.Track));
         }
 
+        /// <summary>The first entry before the current one that was never reached.</summary>
+        public int? Unreached(string step, bool settled)
+        {
+            // (Previous that finds nothing to play returns to where it was, past what was queued meanwhile.)
+            var moved = step.StartsWith("move", StringComparison.Ordinal) || (_returned && !(step.StartsWith("jump", StringComparison.Ordinal) && Player.CurrentEntry?.Uid == Picked));
+            _returned = false;
+            _offline |= !Online;
+            var offline = _offline;
+            if (settled) _offline = !Online;
+            for (var i = 0; i < Player.CurrentIndex; i++)
+            {
+                var e = Player.Queue[i];
+                if (Reached.Contains(e.Uid) || Excused.Contains(e.Uid)) continue;
+                // (Failed: none of them played, and they aren't marked any more.)
+                var cant = Player.State == PlaybackState.Failed || Engine.Broken.ContainsKey(e.Track.Id) || (offline && !Downloaded.Contains(SongKey.Of(e.Track)));
+                if (!cant && !moved) return i;
+                Excused.Add(e.Uid);
+            }
+            return null;
+        }
+
         public string Picture() =>
             $"{Player.State} rep={Player.RepeatMode} shf={Player.ShuffleMode} on={Online} auto={Player.Autoplay} prep={Engine.LastPrepared.Id ?? "-"} wait={Player.IsWaitingForConnection} ["
             + string.Join(' ', Player.Queue.Select((e, i) => (i == Player.CurrentIndex ? ">" : "") + e.Track.ProviderID.Replace(Tag, "")
@@ -205,12 +246,13 @@ public partial class PlayerFuzzTests(ITestOutputHelper output)
             case < 88:
             {
                 if (p.Queue.Count == 0) return "-";
-                var at = w.Pick(p.Queue.Count); p.Jump(p.Queue[at].Uid); return $"jump {at}";
+                var at = w.Pick(p.Queue.Count); w.Picked = p.Queue[at].Uid; p.Jump(w.Picked); return $"jump {at}";
             }
             case < 90:
             {
                 var songs = MakeTracks(2, prefix: $"{w.Tag}q{w.Pick(9999)}-"); w.Dress(songs, 30);
                 if (w.Chance(50)) { p.PlayNext(songs); return "play next 2"; }
+                if (w.Chance(40)) { p.Append(songs, p.ListGeneration, w.Context); return "page of 2"; }
                 p.AddToQueue(songs); return "add 2";
             }
             case 90: w.Cleared = p.ClearUpNext(); w.MayBeGone.UnionWith(w.Cleared?.Entries.Select(x => x.Uid) ?? []); return "clear";
@@ -238,13 +280,14 @@ public partial class PlayerFuzzTests(ITestOutputHelper output)
         typeof(PlayerController).GetMethod("NextIndex", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
             .Invoke(p, [p.RepeatMode == RepeatMode.All]) is int n && n != p.CurrentIndex ? p.Queue[n].Track.Id : null;
 
-    private static string? Check(World w, string step, QueueEntry? was, string? prepared, int loads, int prepares)
+    private static string? Check(World w, string step, bool settled, QueueEntry? was, string? prepared, int loads, int prepares)
     {
         var (p, q) = (w.Player, w.Player.Queue);
         if (p.CurrentIndex is { } at && (at < 0 || at >= q.Count)) return $"index {at} of {q.Count}";
         if (p.CurrentIndex is null && q.Count > 0) return $"no current song in a queue of {q.Count}";
         if (q.Select(e => e.Uid).Distinct().Count() != q.Count) return "an entry twice";
         foreach (var e in q) if (w.SongOfEntry[e.Uid] != SongKey.Of(e.Track)) return "entry changed its song";
+        if (w.Unreached(step, settled) is { } early) return $"never reached at {early}, before the current song";
         var gone = w.Expected.Except(q.Select(e => e.Uid)).Except(w.MayBeGone).Count();
         if (gone > 0) return $"{gone} own songs lost";
         if (p.RepeatsPlaylist)
@@ -255,7 +298,7 @@ public partial class PlayerFuzzTests(ITestOutputHelper output)
         }
         if (w.Engine.Loads.Count - loads > 12) return $"{w.Engine.Loads.Count - loads} loads in one step";
         if (w.Engine.Prepares - prepares > 60) return $"{w.Engine.Prepares - prepares} prepares in one step";
-        if (step == "…") return null;
+        if (!settled) return null;
         if (p.State == PlaybackState.Loading && !p.IsWaitingForConnection) return "stuck loading";
         if (p.State == PlaybackState.Playing)
         {
@@ -285,7 +328,9 @@ public partial class PlayerFuzzTests(ITestOutputHelper output)
             w.Player.Autoplay = w.Chance(70);
             w.Player.RepeatMode = new[] { RepeatMode.Off, RepeatMode.All, RepeatMode.All, RepeatMode.One }[w.Pick(4)];
             w.Provider.RadioResult = w.Strangers();
-            w.Player.Play(songs, w.Pick(songs.Count), w.Chance(40), w.Chance(80) ? List : null);
+            var (at, shuffled) = (w.Pick(songs.Count), w.Chance(40));
+            w.Context = w.Chance(80) ? List : null;
+            w.Player.Play(songs, at, shuffled, w.Context);
             await w.Settle();
             w.Expected = [.. w.Player.Queue.Where(e => PlaylistRepeat.PartOf(e) != PlaylistRepeat.Part.Pick).Select(e => e.Uid)];
             w.Steps.Add("start: " + w.Picture());
@@ -301,7 +346,7 @@ public partial class PlayerFuzzTests(ITestOutputHelper output)
                 if (w.Player.RepeatsPlaylist) repeated++;
                 if (w.Player.Queue.Any(e => w.Player.IsPassedOver(e.Uid))) passed++;
                 w.Steps.Add($"{step}{(hurried ? "…" : "")}: {w.Picture()}");
-                if (Check(w, hurried ? "…" : step, was, prepared, loads, prepares) is not { } wrong) continue;
+                if (Check(w, step, !hurried, was, prepared, loads, prepares) is not { } wrong) continue;
                 var kind = Changing().Replace(wrong, "#");
                 var example = $"seed {seed}: {wrong}\n   " + string.Join("\n   ", w.Steps.TakeLast(6));
                 var known = kinds.GetValueOrDefault(kind);

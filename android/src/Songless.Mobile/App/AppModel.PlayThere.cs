@@ -5,12 +5,11 @@ namespace Songless.Mobile.App;
 /// <summary>This phone's queue and the earlier ones, played where the music plays now (HubSession+PlayThere.swift).</summary>
 public sealed partial class AppModel
 {
-    /// <summary>Plays a song of this phone's queue.</summary>
+    /// <summary>Plays a song of this phone's queue. Elsewhere it plays in the order it would have here.</summary>
     public void Jump(Guid uid)
     {
-        var at = 0;
-        while (at < Player.Queue.Count && Player.Queue[at].Uid != uid) at++;
-        if (!Hub.PlayThere(Player.Queue, at)) Player.Jump(uid);
+        if (Hub.PlaysThere && Player.QueueForJump(uid) is { } there && Hub.PlayThere(there.Queue, there.Index)) return;
+        Player.Jump(uid);
     }
 
     /// <summary>Goes on with this phone's queue.</summary>

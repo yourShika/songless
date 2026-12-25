@@ -4,7 +4,7 @@ namespace OpenMusic.Core;
 
 /// <summary>
 /// Plays a service's whole playlist while only its first songs are loaded (the iPhone's <c>playPlaylist</c>): it starts at
-/// once with those and adds the later pages to the end of the queue as they arrive, until something else is played.
+/// once with those and adds the later pages to the end of the list as they arrive, until something else is played.
 /// Shuffling from the start, or playing it sorted, loads every page first, so all songs take part. Use it on the player's thread.
 /// </summary>
 public static class PlaylistPlayback
@@ -57,7 +57,7 @@ public static class PlaylistPlayback
         }
         var queued = pager.Tracks.Count;
         var taken = player.ListsElsewhere;
-        player.Play(shown ?? [.. pager.Tracks], startAt, shuffled, context);
+        player.Play(shown ?? [.. pager.Tracks], startAt, shuffled, context, pagesFollow: !whole && pager.HasMore);
         if (player.ListsElsewhere != taken)
         {
             var there = new Outcome(pager.Error is null ? Result.Whole : Result.Partial, player.ListGeneration, Queued: queued, Elsewhere: player.ListsElsewhere);
@@ -86,6 +86,8 @@ public static class PlaylistPlayback
         finally
         {
             pager.Added -= Append;
+            // Also when loading stopped: the songs from the list's front aren't kept back for a page that may never come.
+            player.PagesEnd(new PlayerController.StartedList(from.Generation, from.Elsewhere));
         }
         return @from with { Result = Replaced() ? Result.Replaced : pager.Error is null ? Result.Whole : Result.Partial, Queued = queued };
 

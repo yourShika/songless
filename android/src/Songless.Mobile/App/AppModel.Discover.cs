@@ -233,16 +233,20 @@ public sealed partial class AppModel
                 songs = await OnceEachAsync(songs, song);
                 if (!Player.IsLatestStart(ticket)) return;
                 var at = Find(songs);
-                Play(songs, list, at ?? 0);
+                Play(songs, list, at ?? 0, pagesFollow: left.Count > 0);
                 Say(at);
                 var started = Player.Started;
-                for (var page = 0; page < pages && left.Count > 0; page++)
+                try
                 {
-                    var more = await More();
-                    var fresh = await Task.Run(() => SameSongs.WithoutCopies(more, songs, IsHere));
-                    if (!Player.Append(fresh, started, list)) return;
-                    songs.AddRange(fresh);
+                    for (var page = 0; page < pages && left.Count > 0; page++)
+                    {
+                        var more = await More();
+                        var fresh = await Task.Run(() => SameSongs.WithoutCopies(more, songs, IsHere));
+                        if (!Player.Append(fresh, started, list)) return;
+                        songs.AddRange(fresh);
+                    }
                 }
+                finally { Player.PagesEnd(started); }
             }
         }
         catch (Exception e)

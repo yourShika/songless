@@ -292,7 +292,7 @@ public class MusicRestTests
     public void AfterTheLastSongNothingStarts(bool removed) => OnMain(async () =>
     {
         var (player, provider, _) = Make();
-        player.Play(MakeTracks(2), startAt: 1);
+        player.PlayUpTo(MakeTracks(2), 1);
         await player.SettleAsync();
         var rest = new MusicRest(player, () => Assert.Fail("nothing plays"));
         rest.Begin();

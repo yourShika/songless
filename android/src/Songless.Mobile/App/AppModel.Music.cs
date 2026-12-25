@@ -68,7 +68,9 @@ public sealed partial class AppModel
     // MARK: Playing
 
     /// <summary>Plays a list; Now Playing stays where it is, as on the iPhone: the mini player shows it.</summary>
-    public void Play(IReadOnlyList<Track> tracks, PlaybackContext? context, int? startAt = null, bool? shuffled = null)
+    /// <param name="pagesFollow">As <see cref="PlayerController.Play(IReadOnlyList{Track}, int?, bool?, PlaybackContext?, bool)"/>
+    /// has it.</param>
+    public void Play(IReadOnlyList<Track> tracks, PlaybackContext? context, int? startAt = null, bool? shuffled = null, bool pagesFollow = false)
     {
         if (tracks.Count == 0) return;
         if (startAt is { } i && !tracks[i].IsPlayable)
@@ -78,7 +80,7 @@ public sealed partial class AppModel
         }
         if (startAt is { } own && IsLost(tracks[own])) return;
         if (NeedsConnection(tracks, startAt)) return;
-        Player.Play(tracks, startAt, shuffled, context);
+        Player.Play(tracks, startAt, shuffled, context, pagesFollow);
     }
 
     public void Play(Mix mix, int? startAt = null, bool? shuffled = null) => Play(mix.Tracks, mix.Context, startAt, shuffled);

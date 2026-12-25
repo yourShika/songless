@@ -28,7 +28,7 @@ public class ReleaseCheckTests
     {
         var (player, engine, _) = Make();
         var songs = MakeTracks(12);
-        player.Play(songs, 9, context: List);
+        player.PlayUpTo(songs, 9, List);
         await Playing(player, songs[9].Id);
         player.RepeatMode = RepeatMode.All;
         engine.Finish();

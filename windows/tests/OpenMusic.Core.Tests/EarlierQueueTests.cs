@@ -23,7 +23,7 @@ public class EarlierQueueTests
         var (player, provider, _) = Make();
         EarlierQueue? told = null;
         player.OnQueueReplaced = q => told = q;
-        player.Play(T.MakeTracks(5, "a"), startAt: 2, context: Album("a"));
+        player.PlayUpTo(T.MakeTracks(5, "a"), 2, Album("a"));
         await player.SettleAsync();
         provider.Engine.Tick(42);
         player.AddToQueue(T.MakeTracks(1, "mine"));
@@ -52,7 +52,7 @@ public class EarlierQueueTests
     {
         var (player, provider, _) = Make();
         Track Set(string id) => T.MakeTracks(1, id)[0] with { Duration = 3600 };
-        player.Play([.. T.MakeTracks(2, "a"), Set("set")], startAt: 2, context: Album("a"));
+        player.PlayUpTo([.. T.MakeTracks(2, "a"), Set("set")], 2, Album("a"));
         await player.SettleAsync();
         provider.Engine.Tick(1800);
         player.Play(T.MakeTracks(3, "b"));
@@ -112,7 +112,8 @@ public class EarlierQueueTests
         Assert.Equal("youtubeMusic:b1", Assert.Single(player.EarlierQueues).Current?.Track.Id);
         Assert.Equal(0, told);
         // The list was over: one song after it says nothing either.
-        player.Jump(player.Queue[^1].Uid);
+        player.Next();
+        player.Next();
         player.Play(T.MakeTracks(1, "c"));
         Assert.Equal(0, told);
         // Songs of the listener's own still waited.

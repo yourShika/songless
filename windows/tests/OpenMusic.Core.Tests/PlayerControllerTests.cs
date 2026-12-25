@@ -24,8 +24,9 @@ public class PlayerControllerMockProviderTests
         var tracks = provider.SampleTracks(5);
         player.Play(tracks, startAt: 2);
         Assert.Equal(tracks[2].Id, player.Current?.Id);
-        Assert.Equal(2, player.UpNext.Count);
-        Assert.Equal(2, player.PreviousEntries.Count);
+        // The rest of the list follows, then its front: nothing that wasn't reached stands before the song.
+        Assert.Equal(new[] { 3, 4, 0, 1 }.Select(i => tracks[i].Id), player.UpNext.Select(e => e.Track.Id));
+        Assert.Empty(player.PreviousEntries);
         await player.SettleAsync();
         Assert.Equal(PlaybackState.Playing, player.State);
         player.Pause();
@@ -49,8 +50,8 @@ public class PlayerControllerMockProviderTests
         var tracks = provider.SampleTracks(6);
 
         player.Play(tracks, startAt: 3, shuffled: false);
-        Assert.Equal(tracks.Select(t => t.Id), sent.Select(e => e.Track.Id));
-        Assert.Equal(3, place);
+        Assert.Equal(tracks.Skip(3).Concat(tracks.Take(3)).Select(t => t.Id), sent.Select(e => e.Track.Id));
+        Assert.Equal(0, place);
         // Shuffled, the picked song comes first and none is missing.
         player.Play(tracks, startAt: 4, shuffled: true);
         Assert.Equal(0, place);
@@ -86,8 +87,8 @@ public class PlayerControllerMockProviderTests
         Assert.NotEqual(tracks.Select(t => t.Id), got.Ids);
         // Asked for in order, it stays in order; this player's own shuffle isn't touched.
         player.Play(tracks, startAt: 4, shuffled: false);
-        Assert.Equal((4, false), (got.Index, got.Shuffled));
-        Assert.Equal(tracks.Select(t => t.Id), got.Ids);
+        Assert.Equal((0, false), (got.Index, got.Shuffled));
+        Assert.Equal(tracks.Skip(4).Concat(tracks.Take(4)).Select(t => t.Id), got.Ids);
         Assert.False(player.Shuffle);
         return Task.CompletedTask;
     });
@@ -250,9 +251,10 @@ public class PlayerControllerTests
     {
         var (player, _) = Make();
         var t = MakeTracks(1)[0];
-        player.Play([t, t, t], startAt: 1);
-        Assert.Equal(1, player.CurrentIndex);
-        Assert.Single(player.PreviousEntries);
+        player.Play([t, t with { Title = "Picked" }, t], startAt: 1);
+        Assert.Equal("Picked", player.Current?.Title);
+        Assert.Equal(0, player.CurrentIndex);
+        Assert.Equal(2, player.UpNext.Count);
         Assert.Equal(3, player.Queue.Select(e => e.Uid).Distinct().Count());
         return Task.CompletedTask;
     });
@@ -346,7 +348,7 @@ public class PlayerControllerTests
     {
         var (player, _) = Make();
         var tracks = MakeTracks(5);
-        player.Play(tracks, startAt: 2);
+        player.PlayUpTo(tracks, 2);
         var x = MakeTracks(1, prefix: "x");
         player.Insert(x, 0);
         Assert.Equal(2, player.CurrentIndex);
@@ -376,7 +378,7 @@ public class PlayerControllerTests
     {
         var (player, _) = Make();
         var tracks = MakeTracks(5);
-        player.Play(tracks, startAt: 1);
+        player.PlayUpTo(tracks, 1);
         // Move the current entry to the end.
         player.Move([1], 5);
         Assert.Equal(tracks[1].Id, player.Current?.Id);
@@ -396,7 +398,7 @@ public class PlayerControllerTests
     {
         var (player, _) = Make();
         var tracks = MakeTracks(5);
-        player.Play(tracks, startAt: 1);
+        player.PlayUpTo(tracks, 1);
         // Up Next is t2 t3 t4; move t4 to the front.
         player.MoveUpNext([2], 0);
         Assert.Equal(new[] { tracks[4], tracks[2], tracks[3] }.Select(t => t.Id), player.UpNext.Select(e => e.Track.Id));
@@ -409,7 +411,7 @@ public class PlayerControllerTests
     {
         var (player, _) = Make();
         var tracks = MakeTracks(4);
-        player.Play(tracks, startAt: 2);
+        player.PlayUpTo(tracks, 2);
         player.Remove(player.Queue[0].Uid);
         Assert.Equal(1, player.CurrentIndex);
         Assert.Equal(tracks[2].Id, player.Current?.Id);
@@ -437,7 +439,7 @@ public class PlayerControllerTests
     {
         var (player, provider) = Make();
         var tracks = MakeTracks(2);
-        player.Play(tracks, startAt: 1);
+        player.PlayUpTo(tracks, 1);
         await player.SettleAsync();
         player.Remove(player.Queue[1].Uid);
         Assert.Equal(PlaybackState.Ended, player.State);
@@ -452,7 +454,7 @@ public class PlayerControllerTests
     public void ClearUpNextKeepsHistoryAndCurrent() => OnMain(() =>
     {
         var (player, _) = Make();
-        player.Play(MakeTracks(5), startAt: 2);
+        player.PlayUpTo(MakeTracks(5), 2);
         player.ClearUpNext();
         Assert.Equal(3, player.Queue.Count);
         Assert.Equal(2, player.CurrentIndex);
@@ -610,7 +612,7 @@ public class PlayerControllerTests
     {
         var (player, provider) = Make();
         var tracks = MakeTracks(3);
-        player.Play(tracks, startAt: 1);
+        player.PlayUpTo(tracks, 1);
         await player.SettleAsync();
         provider.Engine.PlayUntil(10);
         player.Previous();
@@ -686,7 +688,7 @@ public class PlayerControllerTests
     {
         var (player, provider) = Make();
         var tracks = MakeTracks(2);
-        player.Play(tracks, startAt: 1);
+        player.PlayUpTo(tracks, 1);
         await player.SettleAsync();
         provider.Engine.Finish();
         Assert.Equal(PlaybackState.Ended, player.State);
@@ -704,7 +706,7 @@ public class PlayerControllerTests
         var (player, provider) = Make();
         var tracks = MakeTracks(2);
         player.RepeatMode = RepeatMode.All;
-        player.Play(tracks, startAt: 1);
+        player.PlayUpTo(tracks, 1);
         await player.SettleAsync();
         Assert.Equal((true, tracks[0].Id), provider.Engine.LastPrepared);
         provider.Engine.Finish();
@@ -774,7 +776,7 @@ public class PlayerControllerTests
     {
         var (player, _) = Make();
         var tracks = MakeTracks(12);
-        player.Play(tracks, startAt: 4);
+        player.PlayUpTo(tracks, 4);
         var history = player.PreviousEntries.Select(e => e.Uid).ToList();
         player.Shuffle = true;
         Assert.Equal(history, player.PreviousEntries.Select(e => e.Uid));
@@ -794,10 +796,14 @@ public class PlayerControllerTests
         player.Next();
         player.Next();
         var current = player.CurrentEntry!;
+        var place = tracks.FindIndex(t => t.Id == current.Track.Id);
+        var heard = player.PreviousEntries.Select(e => e.Track.Id).ToHashSet();
         player.Shuffle = false;
         // The current song plays on, at its place in the album: what follows there comes next.
         Assert.Equal(current.Uid, player.CurrentEntry?.Uid);
-        Assert.Equal(tracks.Select(t => t.Id), player.Queue.Select(e => e.Track.Id));
+        Assert.Equal(tracks.Take(place).Where(t => heard.Contains(t.Id)).Select(t => t.Id), player.PreviousEntries.Select(e => e.Track.Id));
+        // The songs before it that weren't reached follow after the album's end.
+        Assert.Equal(tracks.Skip(place + 1).Concat(tracks.Take(place).Where(t => !heard.Contains(t.Id))).Select(t => t.Id), player.UpNext.Select(e => e.Track.Id));
         return Task.CompletedTask;
     });
 
@@ -807,10 +813,8 @@ public class PlayerControllerTests
         var (player, provider) = Make(autoplay: true);
         provider.RadioResult = MakeTracks(3, prefix: "r");
         var album = MakeTracks(10, prefix: "c");
-        player.Play(album);
-        await player.SettleAsync();
         // Reach the end so autoplay appends radio, then go back to the start of the album.
-        player.Jump(player.Queue[9].Uid);
+        player.PlayUpTo(album, 9);
         await player.SettleAsync();
         Assert.Equal(13, player.Queue.Count);
         player.Jump(player.Queue[0].Uid);
@@ -913,7 +917,7 @@ public class PlayerControllerTests
         var (player, provider) = Make();
         var tracks = MakeTracks(5);
         provider.Engine.FailingIds = [tracks[1].Id, tracks[2].Id];
-        player.Play(tracks, startAt: 3);
+        player.PlayUpTo(tracks, 3);
         await player.SettleAsync();
         player.Previous();
         await player.SettleAsync();
@@ -933,7 +937,7 @@ public class PlayerControllerTests
         var (player, provider) = Make();
         var tracks = MakeTracks(4);
         provider.Engine.FailingIds = [tracks[0].Id, tracks[1].Id];
-        player.Play(tracks, startAt: 2);
+        player.PlayUpTo(tracks, 2);
         await player.SettleAsync();
         player.BackOneEntry();
         await player.SettleAsync();
@@ -947,7 +951,7 @@ public class PlayerControllerTests
     {
         var (player, provider) = Make();
         var tracks = MakeTracks(3);
-        player.Play(tracks, startAt: 2);
+        player.PlayUpTo(tracks, 2);
         await player.SettleAsync();
         player.Previous();
         await player.SettleAsync();
@@ -1086,7 +1090,7 @@ public class PlayerControllerTests
     {
         var (player, provider) = Make(autoplay: false);
         var tracks = MakeTracks(2);
-        player.Play(tracks, startAt: 1);
+        player.PlayUpTo(tracks, 1);
         await player.SettleAsync();
         provider.RadioResult = [tracks[0], tracks[1], .. MakeTracks(3, prefix: "r"), .. MakeTracks(3, prefix: "r")];
         provider.HoldRadio = true;
@@ -1109,7 +1113,7 @@ public class PlayerControllerTests
         var (player, provider) = Make(autoplay: true);
         provider.HoldRadio = true;
         provider.RadioResult = MakeTracks(3, prefix: "r");
-        player.Play(MakeTracks(2), startAt: 1);
+        player.PlayUpTo(MakeTracks(2), 1);
         await WaitUntil(() => provider.RadioCalls.Count == 1);
         return (player, provider);
     }

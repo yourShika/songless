@@ -26,7 +26,7 @@ public class ListeningHistoryTests
         var (player, _) = Make();
         player.Play(MakeTracks(6), startAt: 4);
         await player.SettleAsync();
-        Assert.Equal(4, player.PreviousEntries.Count);
+        Assert.Empty(player.PreviousEntries);
         Assert.Empty(player.ListeningHistory);
     });
 
@@ -54,7 +54,7 @@ public class ListeningHistoryTests
         player.Play(tracks, startAt: 1);
         await player.SettleAsync();
         provider.Engine.PlayUntil(60);
-        player.Jump(player.Queue[4].Uid);
+        player.Jump(player.Queue.Single(e => e.Track.Id == tracks[4].Id).Uid);
         await player.SettleAsync();
         Assert.Equal(tracks[4].Id, player.Current?.Id);
         Assert.Equal([tracks[1].Id], HistoryIds(player));
@@ -272,7 +272,7 @@ public class DurationReconciliationTests
         var listed = top[0] with { Duration = 180 };
         provider.RadioResult = [listed, .. MakeTracks(3, prefix: "r", duration: 210)];
         player.Autoplay = true;
-        player.Play(top, startAt: 1);
+        player.PlayUpTo(top, 1);
         await player.SettleAsync();
         Assert.Equal(180, player.Queue[0].Track.Duration);
         Assert.All(player.UpNext, e => Assert.Equal(210, e.Track.Duration));
@@ -635,7 +635,7 @@ public class PersistenceTests
         player.Register(provider);
         player.Autoplay = false;
         var tracks = MakeTracks(8);
-        player.Play(tracks, startAt: 2, context: PlaybackContext.ForAlbum(new Album { ProviderID = "a", Provider = ProviderId.YouTubeMusic, Title = "Homework" }));
+        player.PlayUpTo(tracks, 2, PlaybackContext.ForAlbum(new Album { ProviderID = "a", Provider = ProviderId.YouTubeMusic, Title = "Homework" }));
         await player.SettleAsync();
         player.PlayNext(MakeTracks(1, prefix: "q"));
         player.Shuffle = true;

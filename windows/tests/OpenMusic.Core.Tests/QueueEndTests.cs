@@ -93,7 +93,7 @@ public class QueueEndTests
         var t = MakeTracks(2);
         t[0] = t[0] with { Duration = 100 };
         t[1] = t[1] with { Duration = 300 };
-        p.Play(t, 1);
+        p.PlayUpTo(t, 1);
         await p.SettleAsync();
         p.Remove(p.Queue[1].Uid);
         await p.SettleAsync();

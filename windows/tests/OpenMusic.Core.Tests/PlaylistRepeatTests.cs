@@ -79,7 +79,8 @@ public sealed class PlaylistRepeatTests
     private static async Task<(PlayerController Player, FakeProvider Provider)> Playing(int startAt, bool shuffled = false, PlaybackContext? context = null, bool autoplay = true, int songs = 10)
     {
         var (player, provider) = Make(autoplay);
-        player.Play(MakeTracks(songs), startAt, shuffled, context ?? List);
+        if (shuffled) player.Play(MakeTracks(songs), startAt, true, context ?? List);
+        else player.PlayUpTo(MakeTracks(songs), startAt, context ?? List);
         await player.SettleAsync();
         return (player, provider);
     }
@@ -226,7 +227,7 @@ public sealed class PlaylistRepeatTests
     public void PiecesOfALongPlaylistAreAddedWhileItRepeats(bool shuffled) => OnMain(async () =>
     {
         var (player, provider) = Make();
-        player.Play(MakeTracks(3), 2, false, List);
+        player.PlayUpTo(MakeTracks(3), 2, List);
         var list = player.Started;
         await player.SettleAsync();
         if (shuffled) player.ShuffleMode = ShuffleMode.Discover;
@@ -464,7 +465,8 @@ public sealed class PlaylistRepeatTests
     {
         var (player, provider) = Make(autoplay: !discover);
         provider.HoldRadio = true;
-        player.Play(MakeTracks(10), discover ? 0 : 9, discover, List);
+        if (discover) player.Play(MakeTracks(10), 0, true, List);
+        else player.PlayUpTo(MakeTracks(10), 9, List);
         if (discover) player.ShuffleMode = ShuffleMode.Discover;
         Assert.True(await WaitUntil(() => provider.RadioCalls.Count == 1));
         player.RepeatMode = RepeatMode.All;
@@ -483,7 +485,7 @@ public sealed class PlaylistRepeatTests
     {
         var (player, provider) = Make();
         provider.HoldRadio = true;
-        player.Play(MakeTracks(10), 9, false, List);
+        player.PlayUpTo(MakeTracks(10), 9, List);
         Assert.True(await WaitUntil(() => provider.RadioCalls.Count == 1));
         provider.Engine.Finish();
         Assert.Equal("t9", player.Current!.ProviderID);
@@ -538,7 +540,7 @@ public sealed class PlaylistRepeatTests
             _ => null,
         };
         var (player, provider) = Make();
-        player.Play(MakeTracks(10), 9, false, context);
+        player.PlayUpTo(MakeTracks(10), 9, context);
         await player.SettleAsync();
         var before = Ids(player.Queue);
         Assert.Equal(24, before.Count);
