@@ -1718,9 +1718,11 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         let endingA = placeA.info.ending(at: ownEnd(of: active) ?? LoopedUploads.shared.pass(of: audioA))
         // The next song where it starts without a beat to come in on (its own start; Skip Silence: its first sound).
         let plainIn = startB ?? (Self.style.skipSilence ? (nextSlot?.silence?.introSkip ?? 0) : 0)
-        let fallback = {
+        // (`infoB`: what is known of the next song, for a tempo picked for it.)
+        let fallback = { (infoB: FlowInfo) in
             self.flowFallback.earliest(max(self.flowEarliest ?? 0, now + 0.3), isNextOpen: self.isOpen(nextSlot)).flatMap {
-                FlowPlanner.fallbackFade(aEnd: aEnd, earliest: $0, inStart: choice.inAt.map { Double($0) / 1000 } ?? plainIn, rateA: rateA, rateB: rateB)
+                FlowPlanner.fallbackFade(aEnd: aEnd, earliest: $0, inStart: choice.inAt.map { Double($0) / 1000 } ?? plainIn, rateA: rateA, rateB: rateB,
+                                         choice: choice, a: endingA, b: infoB)
             }
         }
         // (Also the same song twice in the queue, which for all else is a next song like any other: `isItself`.)
@@ -1731,8 +1733,6 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
                              rateA: rateA, rateB: rateB, recent: FlowVariety.shared.recent(for: choice, repeating: repeating),
                              taste: taste, recentBlends: FlowVariety.shared.blends(for: choice, repeating: repeating), edges: edges)
         }
-        // Its beat couldn't be met twice: a fade. (At a chosen place or not at all: `PlaceWatch`.)
-        if flowRetries >= 2, choice.outAt == nil { return fallback().map { (plan: $0, ready: true, isFallback: true) } }
         var infoB: FlowInfo
         let isMeasuredB: Bool, waitsForB: Bool
         switch flowBeat(of: next, slot: nextSlot, stream: nextStream) {
@@ -1743,8 +1743,10 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         }
         if choice.hasPlace, infoB.sung == nil { infoB.sung = Self.sung(next) }
         let placeB = FlowAnalyzer.shared.at(infoB, audioID: audioB, place: choice.inAt.map { Double($0) / 1000 }, leaving: false, length: lengthB, stream: nextStream)
-        if choice.hasPlace { around = (placeA, placeB) }
         let startingB = isMeasuredB ? placeB.info.starting(at: startB) : placeB.info
+        // Its beat couldn't be met twice: a fade. (At a chosen place or not at all: `PlaceWatch`.)
+        if flowRetries >= 2, choice.outAt == nil { return fallback(startingB).map { (plan: $0, ready: true, isFallback: true) } }
+        if choice.hasPlace { around = (placeA, placeB) }
         let plan: FlowPlan?
         if repeating, isMeasuredB || choice.hasPlace {
             // Planned once, then the same each time round.
@@ -1758,7 +1760,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         }
         let isFallback = plan == nil
         if !isFallback { flowFallback.isNotNeeded() }
-        guard let plan = plan ?? fallback() else { return nil }
+        guard let plan = plan ?? fallback(startingB) else { return nil }
         // Too close to wait for a beat any longer: it goes ahead with what is known. At a chosen place the beat there counts, by
         // time without it.
         let isMeasured = !waitsForA && !waitsForB && placeA.isReady && placeB.isReady
@@ -2324,7 +2326,8 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     /// its sound for a moment: eased back in 16 steps, one a beat, the song was choppy for that long. So it is opened
     /// once more on the free player, at its own tempo and silent, set to be at the same place at an exact moment of the
     /// device clock, and the sound moves over there within a few hundredths of a second. When that can't be done (the end too
-    /// near, a stream that isn't ready, a start that is off each time), it keeps the tempo it has (`keepTempo`).
+    /// near, a stream that isn't ready, a start that is off each time), it keeps the tempo it has (`keepTempo`), unless that is far
+    /// from its own.
     private func returnToOwnTempo(from bent: Double) {
         tempoFailed = 0
         tryOwnTempo(from: bent)
@@ -2337,7 +2340,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
 
     private func tryOwnTempo(from bent: Double) {
         let slot = active
-        let own = slot.tempo
+        let own = slot.tempo, isFar = TempoPatience.isFar(bent, own: own)
         guard wantsToPlay, !inTime, !isLoading, !isRecovering, let spare = standby, let item = slot.item, let track = slot.track,
               let stream = slot.stream, !Self.isExpired(stream), effectiveEnd(of: slot) != nil, leftToPlay > 20 else {
             return keepTempo("no time or no stream for a second player", tryAgain: false)
@@ -2364,14 +2367,14 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
                 return current()
             }
             var why = "the second player wasn't ready"
-            if await waitUntil(8, { spare.item?.status == .readyToPlay && spare.player.status == .readyToPlay }) {
+            if await waitUntil(TempoPatience.opening(far: isFar), { spare.item?.status == .readyToPlay && spare.player.status == .readyToPlay }) {
                 // With the taps the playing one has (the equalizer, Sound Check), so nothing changes in the sound.
                 await spare.vocalTask?.value
                 _ = await waitUntil(1.5) { (slot.fx == nil || spare.fx != nil) && (slot.tapGain == nil || spare.tapGain != nil) }
                 spare.fx?.set(.neutral)
                 // Where it starts has to be loaded first: each try leaves it more time.
                 var late: [TimeInterval] = []
-                for (attempt, lead) in [1.5, 3, 4.5, 6].enumerated() {
+                for (attempt, lead) in TempoPatience.leads(far: isFar).enumerated() {
                     guard current() else { break }
                     guard attempt == 0 || (self?.leftToPlay ?? 0) > 40 else {
                         why = "the next song needs the player"
@@ -2401,13 +2404,14 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     }
 
     /// Starts `spare` (at the song's own tempo) so that it is where `slot` is `lead` seconds from now, told to start by `sooner` before
-    /// that. How far apart they are once both play (s), how late it was (as if it hadn't been told sooner), and whether they
-    /// are together; nil: not ready in time.
+    /// that (a little beside it at tempos far apart: `TempoPatience.beside`). How far apart they are once both play (s), how late
+    /// it was (as if it hadn't been told sooner), and whether they are together; nil: not ready in time.
     private func meet(_ slot: Slot, _ spare: Slot, bent: Double, own: Double, lead: TimeInterval, sooner: TimeInterval,
                       current: @MainActor () -> Bool) async -> (apart: TimeInterval, late: TimeInterval, met: Bool)? {
         let place = slot.player.currentTime().seconds + lead * bent
         guard place.isFinite else { return nil }
-        await spare.player.seek(to: CMTime(seconds: place, preferredTimescale: 48_000), toleranceBefore: .zero, toleranceAfter: .zero)
+        let beside = TempoPatience.beside(bent, own: own)
+        await spare.player.seek(to: CMTime(seconds: max(0, place + beside), preferredTimescale: 48_000), toleranceBefore: .zero, toleranceAfter: .zero)
         guard current() else { return nil }
         _ = await spare.player.preroll(atRate: Float(own))
         guard current() else { return nil }
@@ -2429,10 +2433,10 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         guard current() else { return nil }
         let since = CMTimeGetSeconds(CMTimeSubtract(CMClockGetTime(CMClockGetHostTimeClock()), start))
         let apart = spare.player.currentTime().seconds - slot.player.currentTime().seconds
-        // It gains (or loses) the difference of the tempos since they met.
+        // It gains (or loses) the difference of the tempos since it started.
         // Within 5 ms of where it should be: further apart, a kick sounds twice while the sound moves over.
         guard spare.player.rate > 0, apart.isFinite else { return nil }
-        let off = apart - (own - bent) * since
+        let off = apart - beside - (own - bent) * since
         return (apart, sooner - off / own, abs(off) < 0.005 && abs(apart) < 0.03)
     }
 
@@ -2473,9 +2477,12 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     }
 
     /// The song stays at the tempo it came in at, until another try (`TempoPatience`), or a pause, a seek or the next song
-    /// hides the change. What is planned and shown meanwhile goes by the tempo it has (`Slot.pace`, `heardRate`).
+    /// hides the change. What is planned and shown meanwhile goes by the tempo it has (`Slot.pace`, `heardRate`). Far from its own
+    /// it doesn't: a moment's gap is heard less than a song that runs wrong.
     private func keepTempo(_ why: String, tryAgain: Bool = true) {
-        guard wantsToPlay, !inTime else {
+        let isFar = heardRate.map { TempoPatience.isFar($0, own: active.tempo) } ?? false
+        guard wantsToPlay, !inTime, !isFar else {
+            if isFar, wantsToPlay { diag("flow", "not back to the song's own tempo without a gap (\(why)): it takes it at once") }
             takeOwnTempo()
             return maybePreloadStandby()
         }

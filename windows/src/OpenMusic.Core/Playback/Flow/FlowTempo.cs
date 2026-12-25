@@ -84,14 +84,14 @@ public static class FlowTempo
     /// fits stays: nothing moves where both beats lie elsewhere now, and only the song whose beat does where one of them does.
     /// Halfway between two beats it goes to the one that puts the bars together, else the next song a little later or this one a
     /// little sooner. Nor does anything move before both songs are measured as this version does, or where no beats run
-    /// together (a fade by time, two tempos).</summary>
+    /// together (a fade by time, two tempos, also when the listener set them so).</summary>
     private static FlowPlan OnBeatsOf(this FlowPlan plan, FlowInfo a, FlowInfo b, double aEnd, double? earliest, double rateA, FlowEdges? edges)
     {
         if (!a.IsCurrent || !b.IsCurrent || a.Tail is not { IsTrusted: true } nowA || b.Intro is not { IsTrusted: true } nowB) return plan;
         BeatGrid wasA = a.TailBefore ?? nowA, wasB = b.IntroBefore ?? nowB;
         if (!wasA.IsTrusted || !wasB.IsTrusted || !Near(nowA.Bpm, wasA.Bpm) || !Near(nowB.Bpm, wasB.Bpm)) return plan;
         var ratio = wasB.Bpm * plan.Rate / (wasA.Bpm * rateA);
-        var runs = Near(ratio, 1) || Near(ratio, 2) || Near(ratio, 0.5);
+        var runs = !plan.RunsFree && (Near(ratio, 1) || Near(ratio, 2) || Near(ratio, 0.5));
         // A cut and an echo go from beat to beat, whatever the tempos.
         var isSudden = plan.Style is TransitionStyle.Cut or TransitionStyle.Echo;
         if (!runs && !isSudden) return plan;
@@ -179,8 +179,15 @@ public static class FlowTempo
     public static double Behind(double rate) => !(Math.Abs(rate - 1) > 0.000005) ? 0 : (rate > 1 ? 0.049 : 0.038) * rate;
 
     /// <summary><see cref="FlowPlanner.FallbackFade"/> for songs that play at a tempo of their own.</summary>
-    public static FlowPlan? FallbackFade(double aEnd, double earliest, double inStart, double rateA, double rateB) =>
-        rateA == 1 && rateB == 1
-            ? FlowPlanner.FallbackFade(aEnd, earliest, inStart)
-            : FlowPlanner.FallbackFade(aEnd / rateA, earliest / rateA, inStart / rateB)?.SongTime(rateA, rateB);
+    /// <param name="choice">What is chosen for the two: the next song comes in at the tempo picked there. On the beat only where both
+    /// are known (<paramref name="a"/>, <paramref name="b"/>: what is measured of the songs, with the pieces around their
+    /// places).</param>
+    public static FlowPlan? FallbackFade(double aEnd, double earliest, double inStart, double rateA, double rateB,
+        TransitionChoice? choice = null, FlowInfo? a = null, FlowInfo? b = null)
+    {
+        var pace = choice is null ? default : FlowPace.Of(choice, a, b, rateA, rateB);
+        return rateA == 1 && rateB == 1
+            ? FlowPlanner.FallbackFade(aEnd, earliest, inStart)?.At(pace)
+            : FlowPlanner.FallbackFade(aEnd / rateA, earliest / rateA, inStart / rateB)?.At(pace).SongTime(rateA, rateB);
+    }
 }

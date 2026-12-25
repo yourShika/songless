@@ -340,11 +340,11 @@ struct FlowSongLine: View {
     }
 }
 
-/// Edits the transition from one song into the next, laid out like a DJ deck: the ending song's waveform above, the
-/// next one's below, the stretch they play together as a box with the volume and EQ curves in it. Drag a song to move it, the
-/// box's right edge to change the length. The strips above and below it are the two whole songs: any place in them can be
-/// chosen, and the rows under them go by beats, parts of one and 10 ms. What a change does to what is picked is
-/// `TransitionDraft`'s (SonglessLogic).
+/// Edits the transition from one song into the next: a stage that always stays in sight, laid out like a DJ deck, and one panel
+/// under it (`EditorTab`), the only thing that scrolls. On the stage the ending song lies above, the next one below, and the
+/// stretch they play together is a box with the volume or EQ curves in it. Drag a song to move it, the box's right edge to
+/// change the length. Position has the two whole songs, any place in them can be chosen, and the rows that go by beats, parts of
+/// one and 10 ms. What a change does to what is picked is `TransitionDraft`'s (SonglessLogic).
 ///
 /// Flow Classic and Flow Experimental are both here, whichever is on: it opens with the one these songs would play with now,
 /// each keeps what was changed in it while the editor is open (the places belong to both), and what is saved plays as it was
@@ -355,7 +355,7 @@ struct TransitionEditor: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.verticalSizeClass) private var heightClass
     /// The Flow that is shown, and what is picked for each of the two.
     @State private var draft = TransitionDraft(version: .classic, classic: TransitionChoice(), gentle: TransitionChoice())
     /// What is kept for the two songs, and how the editor opened.
@@ -381,13 +381,19 @@ struct TransitionEditor: View {
     /// Where the songs are still drawn after they were moved, against where they are now (s of each).
     @State private var glide: (a: Double, b: Double) = (0, 0)
     @State private var step = PlaceStep.beat
-    @State private var pageSize: CGFloat = 700
     @State private var loading = true
     @State private var previewFailed = false
-    /// The page under the deck; the deck shows its curves.
-    @State private var page: TransitionPage? = .volume
-    /// The page whose curves are being drawn by hand in the deck (Customize).
-    @State private var editing: TransitionPage?
+    /// No beat is known where a song was moved to. Not anew with every place a finger passes.
+    @State private var goesByTime = false
+    /// What the panel under the stage shows, and which way it was reached: the new one comes from there.
+    @State private var tab = EditorTab.style
+    @State private var isForward = true
+    /// The part shown under Sound; the deck shows its curves then.
+    @State private var part = TransitionPart.volume
+    /// Its curves are being drawn by hand in the deck (Customize): the panel gives way to a small bar.
+    @State private var isDrawing = false
+    /// What its preset does, as points: they are dragged from there, and Reset goes back to it.
+    @State private var preset: CurvePair?
     @State private var restart: Task<Void, Never>?
     /// A change is to be heard: once it has settled, no finger holds anything and the beat there is known.
     @State private var previewDue = false
@@ -395,73 +401,39 @@ struct TransitionEditor: View {
     @State private var id = UUID()
     /// Cancel with changes not saved: asked before they go.
     @State private var askDiscard = false
-    /// The pages under the deck grow with the text size (larger text was cut off at a fixed height).
-    @ScaledMetric(relativeTo: .footnote) private var pagesHeight: CGFloat = 440
 
     private var version: FlowVersion { draft.version }
     private var choice: TransitionChoice { draft.classic }
 
-    /// The deck gives way on a small iPhone: it is seen together with the rows below it, so that a step is seen while it is
-    /// made (408: both overviews, the next song's name and the rows).
-    private var deckHeight: CGFloat { max(160, min(330, pageSize - 408)) }
-
     var body: some View {
-        let plan = moving?.shown ?? currentPlan
+        let plan = moving?.shown ?? currentPlan, next = heardNext(plan)
         VStack(spacing: 0) {
             topBar
-            ScrollView {
+            StageLayout(grown: isDrawing ? 1 : 0, isWide: heightClass == .compact) {
+                SongLine(track: a, bpm: (grid(true).flatMap { $0.isTrusted ? $0.bpm : nil } ?? FlowLab.shared.bpm(a)).map { $0 * rates.a })
+                stage(plan)
+                SongLine(track: b, bpm: next.bpm, from: next.from)
+                notice
                 VStack(spacing: 0) {
-                    versionPicker
-                        .padding(.horizontal, 18)
-                        .padding(.vertical, 8)
-                    SongHeader(track: a, bpm: FlowLab.shared.bpm(a), unmatched: tempoUnmatched)
-                        .padding(.horizontal, 18)
-                        .padding(.top, 8)
-                    if let plan { overview(plan, leaving: true).padding(.horizontal, 18).padding(.top, 8) }
-                    Group {
-                        if let plan {
-                            deck(plan)
-                        } else if loading {
-                            VStack(spacing: 10) {
-                                ProgressView()
-                                Text("Measuring the beat…").font(.footnote).foregroundStyle(.secondaryText)
-                            }
-                        } else {
-                            Text("These two songs can't be measured right now (offline, or the service didn't give the audio).")
-                                .font(.footnote).foregroundStyle(.secondaryText).multilineTextAlignment(.center).padding(.horizontal, 30)
-                        }
-                    }
-                    .frame(height: deckHeight)
-                    .padding(.vertical, plan == nil ? 14 : 6)
-                    if let plan { overview(plan, leaving: false).padding(.horizontal, 18).padding(.bottom, 8) }
-                    SongHeader(track: b, bpm: FlowLab.shared.bpm(b), unmatched: tempoUnmatched)
-                        .padding(.horizontal, 18)
-                    if previewFailed {
-                        Text("Couldn't load the songs for the preview.").font(.caption).foregroundStyle(.red).padding(.top, 8)
-                    }
-                    if let plan {
-                        places(plan).padding(.horizontal, 18).padding(.top, 12)
-                        actions(plan).padding(.top, 20)
-                        WayCard(plan: plan, a: a, b: b, rateA: rates.a).padding(.horizontal, 18).padding(.top, 20)
-                        if !plan.reasons.isEmpty { why(plan.reasons).padding(.horizontal, 18).padding(.top, 14) }
-                    }
-                    // The parts to pick by hand are Flow Classic's.
-                    if version == .classic {
-                        presets.padding(.top, 26)
-                        pages(plan).padding(.top, 22)
-                    }
+                    tabs
+                    panel(plan)
                 }
-                .padding(.bottom, 30)
+                .animation(Self.fade) { $0.opacity(isDrawing ? 0 : 1) }
+                .allowsHitTesting(!isDrawing)
+                .accessibilityHidden(isDrawing)
+                drawingBar
+                    .animation(Self.fade) { $0.opacity(isDrawing ? 1 : 0) }
+                    .allowsHitTesting(isDrawing)
+                    .accessibilityHidden(!isDrawing)
             }
-            .scrollBounceBehavior(.basedOnSize)
-            // Drawing curves: the finger moves the points, not the page.
-            .scrollDisabled(editing != nil)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { pageSize = $0 }
+            .animation(motion, value: [previewFailed, goesByTime])
         }
         .background(Color(white: 0.07).ignoresSafeArea())
         .preferredColorScheme(.dark)
-        // Swiping it away would lose the changes too. (And a point of a curve is dragged down, not the page.)
-        .interactiveDismissDisabled(edited || editing != nil)
+        // Swiping it away would lose the changes too.
+        .interactiveDismissDisabled(edited || isDrawing)
+        // VoiceOver's way back: out of Customize first.
+        .accessibilityAction(.escape) { if isDrawing { finishDrawing() } else { cancel() } }
         .confirmationDialog("Discard your changes to this transition?", isPresented: $askDiscard, titleVisibility: .visible) {
             Button("Discard", role: .destructive) { dismiss() }
         }
@@ -491,6 +463,7 @@ struct TransitionEditor: View {
         .onChange(of: isHeld) { _, held in
             if held { restart?.cancel() } else { letGoOfAll() }
         }
+        .onChange(of: isWithoutBeat) { _, without in if let without { goesByTime = without } }
         .onChange(of: isMeasuring) { _, measuring in if !measuring { restartPreview() } }
         .onChange(of: FlowLab.shared.preview.hasFailed) { _, failed in
             // Found, but it didn't load: the next try looks the songs up anew.
@@ -503,95 +476,364 @@ struct TransitionEditor: View {
 
     // MARK: Parts
 
-    private var versionPicker: some View {
-        Picker("Flow Version", selection: Binding(get: { version }, set: { draft.turn(to: $0, shown: currentPlan); toBar = (nil, nil); editing = nil })) {
-            // Names, the same in every language, as in Settings.
-            Text(verbatim: "Classic").tag(FlowVersion.classic)
-            Text(verbatim: "Experimental").tag(FlowVersion.experimental)
+    /// Fades alone are the same with Reduce Motion.
+    private static let fade = Animation.easeInOut(duration: 0.25)
+    /// What moves; with Reduce Motion it is just there.
+    private var motion: Animation? { reduceMotion ? nil : .smooth(duration: 0.3) }
+
+    /// Something else is picked: what is drawn moves there.
+    private func change(_ act: () -> Void) { withAnimation(reduceMotion ? nil : .snappy, act) }
+
+    /// The deck, or why there is none.
+    private func stage(_ plan: FlowPlan?) -> some View {
+        ZStack {
+            if let plan {
+                deck(plan)
+            } else if loading {
+                VStack(spacing: 10) {
+                    ProgressView()
+                    Text("Measuring the beat…").font(.footnote).foregroundStyle(.secondaryText)
+                }
+            } else {
+                let reason = Text("These two songs can't be measured right now (offline, or the service didn't give the audio).")
+                    .font(.footnote).foregroundStyle(.secondaryText).multilineTextAlignment(.center).padding(.horizontal, 30)
+                ViewThatFits(in: .vertical) {
+                    reason
+                    ScrollView { reason }
+                }
+            }
         }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .accessibilityLabel(Text("Flow Version"))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    /// Under the songs: the preview once more, and Flow Experimental's other ways. Under each other where the text is large.
-    private func actions(_ plan: FlowPlan) -> some View {
-        let ways = version == .experimental ? variants : []
-        return VStack(spacing: 8) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) { buttons(plan, ways) }
-                VStack(spacing: 10) { buttons(plan, ways) }
-            }
-            if version == .experimental {
-                Group {
-                    if ways.count < 2 {
-                        Text("Flow found no other way that suits these songs.")
-                    } else if let i = ways.firstIndex(where: { $0.score?.blend == plan.score?.blend }) {
-                        Text("Variant \(i + 1) of \(ways.count)").monospacedDigit()
-                    }
-                }
-                .font(.footnote).foregroundStyle(.secondaryText).multilineTextAlignment(.center)
-            }
+    /// Between the songs and the panel, whatever that shows: that the preview couldn't be loaded, and that there is no beat to go by.
+    private var notice: some View {
+        VStack(spacing: 0) {
+            if previewFailed { notice(Text("Couldn't load the songs for the preview."), .red) }
+            if goesByTime { notice(Text("No beat known here: the songs go by time."), .secondaryText) }
         }
         .frame(maxWidth: .infinity)
-        .padding(.horizontal, 18)
     }
 
+    private func notice(_ text: Text, _ color: Color) -> some View {
+        text.font(.footnote).foregroundStyle(color).multilineTextAlignment(.center)
+            // (The panel keeps its room.)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, EditorGrid.edge).padding(.top, 8)
+            .transition(.opacity)
+    }
+
+    private var tabs: some View {
+        // (Flow Experimental picks its sound itself.)
+        Segments(label: "Edit Transition", values: version == .classic ? EditorTab.allCases : [.style, .position], selected: tab, isWide: true) { Text($0.title) } pick: { new in
+            isForward = new.rawValue > tab.rawValue
+            withAnimation(Self.fade) { tab = new }
+        }
+        // (Not from under a finger that holds a song.)
+        .allowsHitTesting(!isHeld)
+        .padding(.horizontal, EditorGrid.edge)
+        .padding(.top, 8)
+        .padding(.bottom, EditorGrid.group)
+    }
+
+    private func panel(_ plan: FlowPlan?) -> some View {
+        ZStack(alignment: .top) {
+            ScrollViewReader { scroll in
+                ScrollView {
+                    Group {
+                        switch tab {
+                        case .style: style(plan)
+                        case .position: position(plan)
+                        case .sound: sound(plan)
+                        }
+                    }
+                    .padding(.horizontal, EditorGrid.edge)
+                    .padding(.bottom, EditorGrid.group)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                // Opened at the panel's lower edge, it would be out of sight.
+                .onChange(of: showsWhy) { _, shows in if shows { withAnimation(motion) { scroll.scrollTo(Self.reasons, anchor: .top) } } }
+            }
+            .id(tab)
+            .transition(reduceMotion ? .opacity : .asymmetric(insertion: .offset(x: isForward ? 16 : -16).combined(with: .opacity), removal: .opacity))
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    private static let reasons = "reasons"
+
+    /// What something is, and its small control at the right edge; under each other where the text is large.
+    private func line(_ title: Text, @ViewBuilder _ control: () -> some View) -> some View {
+        let title = title.font(.subheadline), control = control()
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 0) { title.lineLimit(1); Spacer(minLength: EditorGrid.row); control }
+            VStack(alignment: .leading, spacing: 8) { title; control }.frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    /// The small buttons beside a line and under the stage.
+    private func small(_ title: Text) -> some View {
+        title.font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.6)
+            .padding(.horizontal, 14)
+            .frame(minHeight: EditorGrid.control)
+            .background(EditorGrid.fill, in: .rect(cornerRadius: EditorGrid.corner))
+            .touchable()
+    }
+
+    // MARK: Style
+
+    private func style(_ plan: FlowPlan?) -> some View {
+        VStack(alignment: .leading, spacing: EditorGrid.group) {
+            versionPicker
+            if version == .classic { presets }
+            way(plan)
+            if version == .experimental, let plan { otherWays(plan) }
+            if let plan, plan.style != .cut || !plan.reasons.isEmpty { why(plan).id(Self.reasons) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var versionPicker: some View {
+        line(Text("Flow Version")) {
+            // Names, the same in every language, as in Settings.
+            Segments(label: "Flow Version", values: [FlowVersion.classic, .experimental], selected: version) { Text(verbatim: $0 == .classic ? "Classic" : "Experimental") } pick: {
+                draft.turn(to: $0, shown: currentPlan)
+                toBar = (nil, nil)
+            }
+        }
+    }
+
+    /// What the way is called, how long it takes, and what it does.
     @ViewBuilder
-    private func buttons(_ plan: FlowPlan, _ ways: [FlowPlan]) -> some View {
-        action("Play Again", "arrow.counterclockwise") { playAgain(plan) }
-        if version == .experimental {
-            action("Another Variant", "shuffle") { nextVariant(after: plan, of: ways) }
-                .disabled(ways.count < 2)
-                .opacity(ways.count < 2 ? 0.45 : 1)
+    private func way(_ plan: FlowPlan?) -> some View {
+        let isOwn = version == .classic && choice.mix != nil
+        if plan != nil || version == .classic {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    (isOwn ? Text("Custom") : Text(plan?.title ?? choice.style.title)).font(.title3.weight(.semibold))
+                    Spacer(minLength: 0)
+                    if let plan, plan.style != .cut {
+                        Text("\(Int((plan.length / rates.a).rounded())) s").font(.body).monospacedDigit().foregroundStyle(.secondaryText).fixedSize()
+                    }
+                }
+                // With the room of the longest one it could be: what lies below stays where it is.
+                if !isOwn {
+                    ZStack(alignment: .topLeading) {
+                        Group {
+                            if version == .experimental {
+                                ForEach(FlowBlend.allCases, id: \.self) { Text($0.detail) }
+                            } else {
+                                ForEach(TransitionStyle.allCases, id: \.self) { Text($0.detail) }
+                                ForEach(FlowRecipe.allCases, id: \.self) { Text($0.detail) }
+                            }
+                        }
+                        .hidden()
+                        Text(plan?.detail ?? choice.style.detail)
+                    }
+                    .font(.footnote).foregroundStyle(.secondaryText)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
         }
     }
 
-    private func action(_ title: LocalizedStringKey, _ symbol: String, _ act: @escaping () -> Void) -> some View {
-        Button(action: act) {
-            // (May wrap: with the largest text one of them is wider than the page.)
-            Label(title, systemImage: symbol).font(.subheadline.weight(.semibold))
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-                .frame(minHeight: 44)
-                .background(Color.white.opacity(0.1), in: .capsule)
+    /// Flow Classic's ways to pick from, all of them in sight. None is marked once the parts were changed one by one: it is Custom then.
+    private var presets: some View {
+        ChipGrid {
+            ForEach(TransitionStyle.allCases, id: \.self) { style in
+                Chip(title: Text(style.title), symbol: style.symbol, isOn: choice.style == style && choice.mix == nil) {
+                    // Flow (Automatic) picks the length too; another preset keeps the length as it is.
+                    change { draft.style(style, shown: currentPlan) }
+                }
+            }
         }
-        .buttonStyle(.plain)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("Presets"))
     }
 
-    private func why(_ reasons: [FlowReason]) -> some View {
+    /// Flow Experimental's other ways.
+    @ViewBuilder
+    private func otherWays(_ plan: FlowPlan) -> some View {
+        let ways = variants
+        if ways.count < 2 {
+            Text("Flow found no other way that suits these songs.").font(.footnote).foregroundStyle(.secondaryText)
+        } else {
+            let shown = ways.firstIndex { $0.score?.blend == plan.score?.blend }
+            line(shown.map { Text("Variant \($0 + 1) of \(ways.count)").monospacedDigit() } ?? Text(verbatim: "")) {
+                Button { nextVariant(after: plan, of: ways) } label: { small(Text("Another Variant")) }.buttonStyle(.plain)
+            }
+        }
+    }
+
+    /// Closed until it is asked for: what spoke for it, and what is heard of each song meanwhile.
+    private func why(_ plan: FlowPlan) -> some View {
         DisclosureGroup(isExpanded: $showsWhy) {
-            VStack(alignment: .leading, spacing: 8) {
-                ForEach(reasons, id: \.self) { reason in
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(verbatim: "·").accessibilityHidden(true)
-                        Text(reason.text)
+            VStack(alignment: .leading, spacing: EditorGrid.group) {
+                if !plan.reasons.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(plan.reasons, id: \.self) { reason in
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Text(verbatim: "·").accessibilityHidden(true)
+                                Text(reason.text)
+                            }
+                        }
+                    }
+                    .font(.subheadline).foregroundStyle(.secondaryText)
+                }
+                if plan.style != .cut { WayLines(plan: plan, a: a, b: b, rateA: rates.a) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, EditorGrid.row)
+        } label: {
+            Text("Why This Transition").font(.subheadline.weight(.medium)).foregroundStyle(.white)
+                .multilineTextAlignment(.leading)
+                .frame(minHeight: EditorGrid.control)
+                .touchable()
+        }
+        .tint(.white)
+    }
+
+    // MARK: Sound
+
+    /// The parts of the transition, and the ways to do the one that is shown.
+    private func sound(_ plan: FlowPlan?) -> some View {
+        let mix = choice.mix ?? plan?.mix ?? .of(choice.style)
+        return Group {
+            if choice.style == .cut, choice.mix == nil {
+                Text("A cut has no overlap to shape.").font(.footnote).foregroundStyle(.secondaryText)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                VStack(spacing: EditorGrid.group) {
+                    Segments(label: "Sound", values: TransitionPart.allCases, selected: part, isWide: true) { Text($0.title) } dot: { $0.color } pick: { one in
+                        withAnimation(Self.fade) { part = one }
+                    }
+                    ZStack(alignment: .top) {
+                        Group {
+                            switch part {
+                            case .volume:
+                                ways(TransitionMix.Volume.allCases, mix.volume, \.title, mix, plan) { $0.volume = $1; $0.customVolume = nil }
+                            case .eq:
+                                ways(TransitionMix.EQ.allCases, mix.eq, \.title, mix, plan) { $0.eq = $1; $0.customEQ = nil }
+                            case .filter:
+                                ways(TransitionMix.Filter.allCases, mix.filter, \.title, mix, plan) { $0.filter = $1; $0.customFilter = nil }
+                            case .effect:
+                                ways(TransitionMix.Effect.allCases, mix.effect, \.title, mix, plan) { $0.effect = $1 }
+                            }
+                        }
+                        .transition(.opacity)
                     }
                 }
             }
-            .font(.footnote).foregroundStyle(.secondaryText)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, 10)
-        } label: {
-            Text("Why This Transition").font(.subheadline.weight(.semibold)).foregroundStyle(.white)
         }
-        .tint(.white)
-        .padding(.horizontal, 18)
-        .padding(.vertical, 14)
-        .background(Color.white.opacity(0.075), in: .rect(cornerRadius: 22))
     }
+
+    /// The ways to do the part that is shown, the one in use marked, and in the first row's corner the way to curves of one's own: at
+    /// one place for every part, and never to be scrolled to.
+    private func ways<Option: Hashable>(_ options: [Option], _ selected: Option, _ title: KeyPath<Option, LocalizedStringKey>, _ mix: TransitionMix,
+                                        _ plan: FlowPlan?, _ pick: @escaping (inout TransitionMix, Option) -> Void) -> some View {
+        let key = TransitionDeck.curveKey(part), isOwn = key.map { mix[keyPath: $0] != nil } ?? false
+        return ChipGrid {
+            ForEach(options, id: \.self) { option in
+                Chip(title: Text(option[keyPath: title]), isOn: option == selected && !isOwn) {
+                    var mix = mix
+                    pick(&mix, option)
+                    // The transition is kept part by part from now on (Custom).
+                    change { draft.mix(mix, shown: currentPlan) }
+                }
+            }
+            if key != nil, plan != nil {
+                Chip(title: Text("Customize"), symbol: "slider.horizontal.3", isOn: isOwn) { customize(plan) }.layoutValue(key: IsInCorner.self, value: true)
+            }
+        }
+        .sensoryFeedback(.selection, trigger: selected)
+    }
+
+    // MARK: Customize
+
+    /// The curves being drawn, as points.
+    private var drawn: CurvePair? {
+        guard isDrawing, let key = TransitionDeck.curveKey(part) else { return nil }
+        return choice.mix?[keyPath: key] ?? preset
+    }
+
+    /// The curves of the part that is shown, as `plan` has them.
+    private func points(_ plan: FlowPlan) -> CurvePair {
+        let level: (FlowLayers) -> (Double, Double) = switch part {
+        case .eq: { (Double(TransitionDeck.eqLevel($0.eqA)), Double(TransitionDeck.eqLevel($0.eqB))) }
+        case .filter: { (Double(TransitionDeck.eqLevel($0.filterA)), Double(TransitionDeck.eqLevel($0.filterB))) }
+        default: { (Double($0.volumeA), Double($0.volumeB)) }
+        }
+        return CurvePair(a: .sampled { level(plan.layers(at: $0 * plan.length)).0 }, b: .sampled { level(plan.layers(at: $0 * plan.length)).1 })
+    }
+
+    /// Customize: the part's curves become points to drag in the deck, starting from what the preset does.
+    private func customize(_ plan: FlowPlan?) {
+        guard let plan, let key = TransitionDeck.curveKey(part) else { return }
+        var mix = choice.mix ?? plan.mix
+        // (Drawn before, the preset is what would play without that.)
+        var plain = asked
+        plain?.choice.mix?[keyPath: key] = nil
+        let preset = points(mix[keyPath: key] == nil ? plan : plain.flatMap { PlanMemory.make($0).plan } ?? plan)
+        self.preset = preset
+        mix[keyPath: key] = mix[keyPath: key] ?? preset
+        draft.mix(mix, shown: currentPlan)
+        withAnimation(motion) { isDrawing = true }
+    }
+
+    private func finishDrawing() {
+        withAnimation(motion) { isDrawing = false }
+    }
+
+    /// Under the stage while a curve is drawn: whose it is, how it goes, back to the preset, and out.
+    private var drawingBar: some View {
+        let canReset = drawn != nil && drawn != preset
+        let name = Text(part.title).font(.headline).foregroundStyle(part.color).lineLimit(1).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
+        let buttons = HStack(spacing: 8) {
+            Button {
+                // (Its points can still be dragged.)
+                guard let key = TransitionDeck.curveKey(part), var mix = choice.mix else { return }
+                mix[keyPath: key] = nil
+                change { draft.mix(mix, shown: currentPlan) }
+                // Automatic may close its filters only partly, picked part by part they close all the way: as the line is now.
+                if let plan = currentPlan { preset = points(plan) }
+            } label: {
+                small(Text("Reset"))
+            }
+            .disabled(!canReset)
+            .opacity(canReset ? 1 : 0.45)
+            Button { finishDrawing() } label: { small(Text("Done")) }
+        }
+        .buttonStyle(.plain)
+        return VStack(alignment: .leading, spacing: 8) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 0) { name; Spacer(minLength: EditorGrid.row); buttons }
+                VStack(alignment: .leading, spacing: 6) { name; buttons.frame(maxWidth: .infinity, alignment: .trailing) }
+            }
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            ScrollView {
+                Text("Drag points. Tap to add or remove.")
+                    .font(.footnote).foregroundStyle(.secondaryText)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .padding(.horizontal, EditorGrid.edge).padding(.vertical, EditorGrid.row)
+    }
+
+    private func cancel() { if edited { askDiscard = true } else { dismiss() } }
 
     private var topBar: some View {
         let settings = model.playback.settings
         return HStack(spacing: 12) {
-            Button { if edited { askDiscard = true } else { dismiss() } } label: {
+            Button { cancel() } label: {
                 Image(systemName: "xmark").font(.system(size: 17, weight: .semibold)).frame(width: 44, height: 44)
             }
             .buttonStyle(.plain)
             .background(Color.white.opacity(0.08), in: .circle)
             .accessibilityLabel(Text("Cancel"))
-            Spacer()
+            Spacer(minLength: 0)
             if let plan = currentPlan {
                 let playing = FlowLab.shared.isPreviewing
                 // Until the first sound: fetching the songs, then getting both players ready.
@@ -601,10 +843,9 @@ struct TransitionEditor: View {
                         .font(.system(size: 16, weight: .bold))
                         .contentTransition(.symbolEffect(.replace))
                         .opacity(starting ? 0 : 1)
-                        .overlay { if starting { ProgressView().tint(.black) } }
+                        .overlay { if starting { ProgressView().tint(.white) } }
                         .frame(width: 44, height: 44)
-                        .foregroundStyle(playing ? Color.black : .white)
-                        .background(playing ? Color.songless : Color.white.opacity(0.08), in: .circle)
+                        .background(Color.white.opacity(0.08), in: .circle)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(playing ? Text("Stop Preview") : Text("Preview Transition"))
@@ -630,189 +871,18 @@ struct TransitionEditor: View {
                 finishLater(kept)
                 dismiss()
             } label: {
-                Text("Save").font(.body.weight(.semibold)).padding(.horizontal, 22).frame(height: 44)
+                // (The bar stays one row: with large text on a small iPhone the word gives way.)
+                Text("Save").font(.body.weight(.semibold)).dynamicTypeSize(...DynamicTypeSize.xxxLarge).lineLimit(1).minimumScaleFactor(0.5)
+                    .padding(.horizontal, 22).frame(height: 44)
             }
             .buttonStyle(.plain)
             .foregroundStyle(changed ? Color.black : .secondaryText)
             .background(changed ? Color.songless : Color.white.opacity(0.08), in: .capsule)
             .disabled(!changed)
         }
-        .padding(.horizontal, 18)
+        .padding(.horizontal, EditorGrid.edge)
         .padding(.top, 14)
         .padding(.bottom, 6)
-    }
-
-    private var presets: some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 12) {
-                Rectangle().fill(Color.white.opacity(0.12)).frame(height: 1)
-                Text("Presets").font(.subheadline).foregroundStyle(.secondaryText).fixedSize()
-                Rectangle().fill(Color.white.opacity(0.12)).frame(height: 1)
-            }
-            .padding(.horizontal, 18)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 10) {
-                    if choice.mix != nil {
-                        HStack(spacing: 7) {
-                            Image(systemName: "slider.horizontal.3").font(.subheadline.weight(.semibold))
-                            Text("Custom").font(.body.weight(.medium))
-                        }
-                        .padding(.horizontal, 18)
-                        .frame(height: 48)
-                        .foregroundStyle(Color.black)
-                        .background(Color.white, in: .rect(cornerRadius: 12))
-                        .accessibilityAddTraits(.isSelected)
-                    }
-                    ForEach(TransitionStyle.allCases, id: \.self) { style in
-                        let picked = choice.style == style && choice.mix == nil
-                        Button {
-                            // Flow (Automatic) picks the length too; another preset keeps the length as it is.
-                            withAnimation(.snappy) { draft.style(style, shown: currentPlan) }
-                        } label: {
-                            HStack(spacing: 7) {
-                                if style == .auto || picked { Image(systemName: style.symbol).font(.subheadline.weight(.semibold)) }
-                                Text(style.title).font(.body.weight(.medium))
-                            }
-                            .padding(.horizontal, 18)
-                            .frame(height: 48)
-                            .foregroundStyle(picked ? Color.black : .white)
-                            .background(picked ? Color.white : Color.white.opacity(0.1), in: .rect(cornerRadius: 12))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(picked ? .isSelected : [])
-                    }
-                }
-                .padding(.horizontal, 18)
-            }
-            (choice.mix == nil ? Text(choice.style.detail) : Text("Your own mix of volume, EQ, filter and effect.")).font(.footnote).foregroundStyle(.secondaryText)
-                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18)
-        }
-    }
-
-    /// The parts of the transition as pages to swipe through, each a list of ways to do it.
-    private func pages(_ plan: FlowPlan?) -> some View {
-        let mix = choice.mix ?? plan?.mix ?? .of(choice.style)
-        let locked = choice.style == .cut && choice.mix == nil
-        return VStack(spacing: 14) {
-            ScrollView(.horizontal) {
-                LazyHStack(spacing: 10) {
-                    ForEach(TransitionPage.allCases, id: \.self) { p in
-                        Group {
-                            switch p {
-                            case .volume:
-                                MixCard(color: TransitionDeck.volumeColor, title: Text("Volume"), options: TransitionMix.Volume.allCases,
-                                        selected: mix.volume, locked: locked, label: \.title,
-                                        custom: mix.customVolume != nil, editing: editing == .volume,
-                                        customize: { customize(.volume, plan) }, done: { finishEditing() }) { v in
-                                    set(mix) { $0.volume = v; $0.customVolume = nil }
-                                }
-                            case .eq:
-                                MixCard(color: TransitionDeck.eqColor, title: Text("EQ"), options: TransitionMix.EQ.allCases,
-                                        selected: mix.eq, locked: locked, label: \.title,
-                                        custom: mix.customEQ != nil, editing: editing == .eq,
-                                        customize: { customize(.eq, plan) }, done: { finishEditing() }) { v in
-                                    set(mix) { $0.eq = v; $0.customEQ = nil }
-                                }
-                            case .filter:
-                                MixCard(color: TransitionDeck.filterColor, title: Text("Filter"), options: TransitionMix.Filter.allCases,
-                                        selected: mix.filter, locked: locked, label: \.title,
-                                        custom: mix.customFilter != nil, editing: editing == .filter,
-                                        customize: { customize(.filter, plan) }, done: { finishEditing() }) { v in
-                                    set(mix) { $0.filter = v; $0.customFilter = nil }
-                                }
-                            case .effect:
-                                MixCard(color: TransitionDeck.effectColor, title: Text("Effect"), options: TransitionMix.Effect.allCases,
-                                        selected: mix.effect, locked: locked, label: \.title) { v in set(mix) { $0.effect = v } }
-                            case .timing:
-                                timingCard(plan)
-                            }
-                        }
-                        .containerRelativeFrame(.horizontal) { width, _ in width - 44 }
-                        .id(p)
-                    }
-                }
-                .scrollTargetLayout()
-            }
-            .scrollTargetBehavior(.viewAligned)
-            .scrollPosition(id: $page)
-            .scrollDisabled(editing != nil)
-            .contentMargins(.horizontal, 22, for: .scrollContent)
-            .scrollIndicators(.hidden)
-            .frame(height: min(max(440, pagesHeight), 900))
-            HStack(spacing: 9) {
-                ForEach(TransitionPage.allCases, id: \.self) { p in
-                    Circle().fill(Color.white.opacity((page ?? .volume) == p ? 0.95 : 0.3)).frame(width: 8, height: 8)
-                        .onTapGesture { withAnimation(.snappy) { page = p } }
-                }
-            }
-            .accessibilityHidden(true)
-        }
-    }
-
-    /// A part changed: the transition is kept part by part from now on (Custom).
-    private func set(_ current: TransitionMix, _ change: (inout TransitionMix) -> Void) {
-        var mix = current
-        change(&mix)
-        withAnimation(.snappy) {
-            draft.mix(mix, shown: currentPlan)
-            editing = nil
-        }
-    }
-
-    /// Customize: the page's curves become points to drag in the deck, starting from what the preset does.
-    private func customize(_ part: TransitionPage, _ plan: FlowPlan?) {
-        guard let plan, let key = TransitionDeck.curveKey(part) else { return }
-        var mix = choice.mix ?? plan.mix
-        if mix[keyPath: key] == nil {
-            let level: (FlowLayers) -> (Double, Double) = switch part {
-            case .eq: { (Double(TransitionDeck.eqLevel($0.eqA)), Double(TransitionDeck.eqLevel($0.eqB))) }
-            case .filter: { (Double(TransitionDeck.eqLevel($0.filterA)), Double(TransitionDeck.eqLevel($0.filterB))) }
-            default: { (Double($0.volumeA), Double($0.volumeB)) }
-            }
-            mix[keyPath: key] = CurvePair(a: .sampled { level(plan.layers(at: $0 * plan.length)).0 },
-                                          b: .sampled { level(plan.layers(at: $0 * plan.length)).1 })
-        }
-        withAnimation(.snappy) {
-            draft.mix(mix, shown: currentPlan)
-            page = part
-            editing = part
-        }
-    }
-
-    private func finishEditing() {
-        withAnimation(.snappy) { editing = nil }
-    }
-
-    private func timingCard(_ plan: FlowPlan?) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            CardTitle(color: .white, title: Text("Timing"))
-            VStack(spacing: 0) {
-
-                DetailRow(color: .songless, title: Text("Tempo")) {
-                    if let plan, abs(plan.rate / rates.b - 1) > 0.0005 {
-                        Text("Matched, next song \(String(format: "%+.1f %%", (plan.rate / rates.b - 1) * 100))")
-                    } else if tempoUnmatched {
-                        Text("Too far apart to match")
-                    } else {
-                        Text("Same tempo")
-                    }
-                }
-                Text("Drag a song sideways to move it, the right edge of the box to change how long they play together.")
-                    .font(.footnote).foregroundStyle(.secondaryText)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, 14)
-                if choice.isAutomaticLength, choice.style != .cut {
-                    Text("Flow picks how many beats each transition takes, to fit the two songs.")
-                        .font(.footnote).foregroundStyle(.secondaryText)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.top, 8)
-                }
-            }
-            .padding(.horizontal, 18)
-            Spacer(minLength: 0)
-        }
-        .frame(maxHeight: .infinity, alignment: .top)
-        .background(Color.white.opacity(0.075), in: .rect(cornerRadius: 22))
     }
 
     // MARK: State
@@ -834,12 +904,6 @@ struct TransitionEditor: View {
 
     /// The tempos the two songs play at here.
     private var rates: (a: Double, b: Double) { (model.player.tempo(of: a).rate, model.player.tempo(of: b).rate) }
-
-    private var tempoUnmatched: Bool {
-        guard let x = FlowLab.shared.bpm(a), let y = FlowLab.shared.bpm(b) else { return false }
-        let ratios = [0.5, 1, 2].map { x * rates.a / (y * rates.b * $0) }
-        return ratios.allSatisfy { abs($0 - 1) > FlowPlanner.maxBend }
-    }
 
     /// The plans for what is picked, kept while nothing they are made from changes: the page asks for them several times each
     /// time it is drawn.
@@ -896,7 +960,8 @@ struct TransitionEditor: View {
                 FlowPlanner.plan(a: q.a, b: q.b, aEnd: q.edges.endA, choice: choice, effects: q.effects, rateA: q.rateA, rateB: q.rateB,
                                  recent: varied ? q.ways : nil, taste: q.taste, recentBlends: varied ? q.blends : nil, edges: q.edges)
                     // No beat to time it by: a plain fade over the last seconds, as in playback.
-                    ?? FlowPlanner.fallbackFade(aEnd: q.edges.endA, earliest: 0, inStart: q.choice.inAt.map { Double($0) / 1000 } ?? q.plainIn, rateA: q.rateA, rateB: q.rateB)
+                    ?? FlowPlanner.fallbackFade(aEnd: q.edges.endA, earliest: 0, inStart: q.choice.inAt.map { Double($0) / 1000 } ?? q.plainIn, rateA: q.rateA, rateB: q.rateB,
+                                                choice: choice, a: q.a, b: q.b)
             }
             var answer = Answer()
             answer.variants = q.taste.map {
@@ -1080,7 +1145,7 @@ struct TransitionEditor: View {
     private func nextVariant(after plan: FlowPlan, of ways: [FlowPlan]) {
         guard ways.count > 1 else { return }
         let shown = ways.firstIndex { $0.score?.blend == plan.score?.blend } ?? -1
-        withAnimation(.snappy) { draft.blend(ways[(shown + 1) % ways.count].score?.blend, shown: plan) }
+        change { draft.blend(ways[(shown + 1) % ways.count].score?.blend, shown: plan) }
     }
 
     /// After every change: it is heard from its start as it now is, whether something played or not. In a group that plays in
@@ -1321,7 +1386,7 @@ struct TransitionEditor: View {
 
     private func resetPlaces() {
         toBar = (nil, nil)
-        withAnimation(.snappy) { draft.reset() }
+        change { draft.reset() }
     }
 
     /// How long they play together, counted from what plays: where less fits than was picked, minus is heard at once.
@@ -1332,7 +1397,7 @@ struct TransitionEditor: View {
 
     private func setLength(_ beats: Int) {
         guard let plans, let plan = plans.plan else { return }
-        withAnimation(.snappy) { draft.beats(beats <= TransitionChoice.automaticBeats ? TransitionChoice.automaticBeats : max(1, min(plans.most, beats)), shown: plan) }
+        change { draft.beats(beats <= TransitionChoice.automaticBeats ? TransitionChoice.automaticBeats : max(1, min(plans.most, beats)), shown: plan) }
     }
 
     // MARK: The songs and the rows under them
@@ -1349,7 +1414,7 @@ struct TransitionEditor: View {
         _ = known
         return SongOverview(title: title(leaving), wave: FlowAnalyzer.shared.wave(of: audio), colors: leaving ? TransitionDeck.colorsA : TransitionDeck.colorsB,
                             length: length, own: own.0...max(own.0, own.1), window: window.0...max(window.0, window.1), piece: piece.0...max(piece.0, piece.1),
-                            place: leaving ? plan.outStart : plan.inStart, isEnabled: editing == nil && !holdsDeck && (moving.map { $0.leaving == leaving } ?? true)) {
+                            place: leaving ? plan.outStart : plan.inStart, isEnabled: !holdsDeck && (moving.map { $0.leaving == leaving } ?? true)) {
             dragged(leaving, to: $0)
         } released: {
             released(leaving, $0)
@@ -1363,7 +1428,7 @@ struct TransitionEditor: View {
         _ = known
         return TransitionDeck(plan: plan, waveA: FlowAnalyzer.shared.wave(of: lab.audioID(of: a)), waveB: FlowAnalyzer.shared.wave(of: lab.audioID(of: b)),
                               gridA: grid(true), gridB: grid(false), lengthA: infos?.a.length ?? a.duration, lengthB: infos?.b.length ?? b.duration,
-                              choice: draft.current, layer: version == .classic ? page ?? .volume : .volume, editing: editing, preview: lab.preview,
+                              choice: draft.current, layer: tab == .sound ? part : .volume, points: drawn, opened: isDrawing ? 1 : 0, isMeasuring: isMeasuring, preview: lab.preview,
                               rates: rates, most: plans?.most ?? 1, glide: glide, isHeld: $holdsDeck, range: range,
                               move: { move($0, by: .beat, $1) }, lengthen: setLength, draw: { draft.mix($0, shown: currentPlan) })
     }
@@ -1372,95 +1437,183 @@ struct TransitionEditor: View {
         leaving ? String(localized: "Ending song", bundle: .app) : String(localized: "Next song", bundle: .app)
     }
 
-    /// The length and the steps, for both Flows.
-    private func places(_ plan: FlowPlan) -> some View {
-        VStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 6) {
-                lengthRow(plan)
-                Text("Step in beats").font(.caption.weight(.medium)).foregroundStyle(.secondaryText).padding(.top, 4).accessibilityHidden(true)
-                stepPicker
-                stepLine(plan, leaving: true)
-                stepLine(plan, leaving: false)
-            }
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.white.opacity(0.075), in: .rect(cornerRadius: 22))
-            hint
-            if draft.isMoved {
-                Button { resetPlaces() } label: {
-                    Label("Reset Positions", systemImage: "arrow.uturn.backward").font(.subheadline.weight(.medium))
-                        .frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect)
+    // MARK: Position
+
+    /// Both whole songs, and one table: how long they play together, where each one is, and how fast the next one plays there. For
+    /// both Flows. Without a plan the stage says why there is nothing to place.
+    @ViewBuilder
+    private func position(_ plan: FlowPlan?) -> some View {
+        if let plan {
+            VStack(spacing: EditorGrid.group) {
+                // (As far apart as the rows: the strips are lower than what there is to touch.)
+                VStack(spacing: EditorGrid.row - 6) {
+                    overview(plan, leaving: true)
+                    overview(plan, leaving: false)
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(Color.songless)
-            }
-        }
-    }
-
-    /// Under the songs: that any place can be tapped, or that they go by time there.
-    private var hint: some View {
-        let held = edges.map { draft.current.fitted($0) }
-        let unknown = isSure && (held?.outAt != nil && grid(true)?.isTrusted != true || held?.inAt != nil && grid(false)?.isTrusted != true)
-        return Group {
-            if isMeasuring {
-                Text("Measuring the beat…")
-            } else if unknown {
-                Text("No beat known here: the songs go by time.")
-            } else {
-                Text("Tap the whole song to go to any place in it.")
-            }
-        }
-        .font(.footnote).foregroundStyle(.secondaryText)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 12)
-    }
-
-    private func lengthRow(_ plan: FlowPlan) -> some View {
-        let isCut = plan.style == .cut, most = plans?.most ?? 1, noBeat = hasNoBeat
-        // Said as a picked one is, without "Automatic"; a cut has none.
-        let shown = isCut ? TransitionChoice(style: .cut) : TransitionChoice(beats: plan.beats)
-        let shorter = NudgeButton(symbol: "minus", name: String(localized: "Shorter", bundle: .app)) { lengthen(by: -1) }
-            .disabled(isCut || plan.beats <= 1)
-        let longer = NudgeButton(symbol: "plus", name: String(localized: "Longer", bundle: .app)) { lengthen(by: 1) }
-            .disabled(isCut || plan.beats >= most)
-        let value = Menu {
-                lengthOption(TransitionChoice.automaticBeats, plan, noBeat: noBeat)
-                ForEach(Self.lengths, id: \.self) { lengthOption($0, plan, noBeat: noBeat).disabled($0 > most && $0 != draft.current.beats) }
-            } label: {
-                HStack(spacing: 6) {
-                    VStack(spacing: 0) {
-                        Text("Length").font(.caption2.weight(.medium)).foregroundStyle(.secondaryText)
-                        // (the wand: Flow picks it, as over the box)
-                        HStack(spacing: 5) {
-                            if draft.current.isAutomaticLength { Image(systemName: "wand.and.stars").font(.caption.weight(.semibold)) }
-                            Self.lengthLine(isCut || draft.current.isAutomaticLength ? shown : draft.current, plan: plan, noBeat: noBeat, rateA: rates.a)
-                                .font(.subheadline.weight(.medium)).monospacedDigit().multilineTextAlignment(.center)
-                                .lineLimit(textSize.isAccessibilitySize ? 3 : 1).minimumScaleFactor(0.7)
-                        }
+                VStack(spacing: EditorGrid.row) {
+                    line(Text("Step in beats").foregroundStyle(.secondaryText)) {
+                        Segments(label: "Step in beats", values: PlaceStep.allCases, selected: step) { Text(verbatim: Self.sign($0)) } name: { Self.name($0) } pick: { step = $0 }
                     }
-                    Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold)).foregroundStyle(.secondaryText)
+                    // One shape for all rows: the widest one says which.
+                    ViewThatFits(in: .horizontal) {
+                        rows(plan, .line)
+                        rows(plan, .named)
+                        rows(plan, .stacked)
+                    }
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .background(Color.white.opacity(0.1), in: .rect(cornerRadius: 12))
-                .contentShape(.rect)
+            }
+        }
+    }
+
+    /// How the table's rows stand: each in one line; the name above its value, where that is too narrow for the words or the text too
+    /// large; and at last the buttons below both.
+    private enum RowShape { case line, named, stacked }
+
+    private func rows(_ plan: FlowPlan, _ shape: RowShape) -> some View {
+        VStack(spacing: EditorGrid.row) {
+            lengthRow(plan, shape)
+            placeRow(plan, shape, leaving: true)
+            placeRow(plan, shape, leaving: false)
+            tempoRow(plan, shape)
+        }
+    }
+
+    /// The next song's tempo in the transition, as the row shows it and steps through it.
+    private func tempo(_ plan: FlowPlan?) -> TempoRow? {
+        asked.map { TempoRow($0.choice, shown: plan, a: $0.a, b: $0.b, rateA: $0.rateA, rateB: $0.rateB) }
+    }
+
+    /// The next song's tempo as it is heard in the transition, and its own one where that is another. By the beat where it comes in,
+    /// else by the one known of the song (its end's), bent as much.
+    private func heardNext(_ plan: FlowPlan?) -> (bpm: Double?, from: Double?) {
+        let row = tempo(plan)
+        if let row, row.own != nil { return (row.value, row.from) }
+        guard let own = FlowLab.shared.bpm(b).map({ $0 * rates.b }) else { return (nil, nil) }
+        let shown = (own * 10).rounded() / 10, heard = (own * (row?.rate ?? 1) * 10).rounded() / 10
+        return (heard, heard == shown ? nil : shown)
+    }
+
+    private func setTempo(_ pick: TempoPick) { change { draft.tempo(pick, shown: currentPlan) } }
+
+    private func stepTempo(up: Bool) {
+        if let tempo = tempo(currentPlan) { setTempo(tempo.step(up: up)) }
+    }
+
+    /// How fast the next song plays in the transition: its beat, or by how much it is bent where none is known.
+    @ViewBuilder
+    private func tempoRow(_ plan: FlowPlan, _ shape: RowShape) -> some View {
+        if let tempo = tempo(plan) {
+            let fast = tempo.isPercent
+                ? Text(verbatim: tempo.value.formatted(.number.precision(.fractionLength(0...1)).sign(strategy: .always(includingZero: false)).locale(AppLanguage.locale)) + " %")
+                : Text("\(SmartText.number(tempo.value)) BPM")
+            let how: Text? = switch tempo.mode {
+            case .automatic: Text("Automatic")
+            case .match: Text("Match the Beat")
+            case .own: Text("Own Tempo")
+            case .set: nil
+            }
+            let said = how.map { Text("\($0) · \(fast)") } ?? fast
+            // (Automatic says so beside it.)
+            let longest = Text("\(Text("Automatic")) · \(tempo.isPercent ? Text(verbatim: "+00 %") : Text("\(SmartText.number(188)) BPM"))")
+            // Held down, minus and plus stop where the beats meet and at the song's own tempo: from there on with a new press.
+            let stops = {
+                let mode = self.tempo(currentPlan)?.mode
+                return mode == .match || mode == .own
+            }
+            row(shape, Text("Tempo"), Menu {
+                option(Text("Automatic"), isOn: tempo.mode == .automatic) { setTempo(.automatic) }
+                option(Text("Match the Beat"), isOn: tempo.mode == .match) { setTempo(.onBeat) }.disabled(tempo.match == nil)
+                option(Text("Own Tempo"), isOn: tempo.mode == .own) { setTempo(.own) }
+            } label: {
+                value(tempo.mode == .automatic ? said : fast, longest: longest, opens: true).touchable()
             }
             .buttonStyle(.plain)
-            .disabled(choice.style == .cut && version == .classic || draft.current.recipe == .cut)
-            .accessibilityLabel(Text("Length"))
-            .accessibilityValue(Self.lengthLine(draft.current, plan: plan, noBeat: noBeat, rateA: rates.a))
-        return Group {
-            if textSize.isAccessibilitySize {
-                VStack(spacing: 8) {
-                    value
-                    HStack(spacing: 8) { shorter; longer }
+            .disabled(!tempo.canChange)
+            .accessibilityLabel(Text("Tempo"))
+            .accessibilityValue(said)
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: stepTempo(up: true)
+                case .decrement: stepTempo(up: false)
+                @unknown default: break
                 }
-            } else {
-                HStack(spacing: 8) { shorter; value; longer }
+            }) {
+                NudgeButton(symbol: "minus", name: "\(String(localized: "Tempo", bundle: .app)): \(String(localized: "Slower", bundle: .app))") { stepTempo(up: false) } stops: { stops() }
+                    .disabled(!tempo.canLower)
+                NudgeButton(symbol: "plus", name: "\(String(localized: "Tempo", bundle: .app)): \(String(localized: "Faster", bundle: .app))") { stepTempo(up: true) } stops: { stops() }
+                    .disabled(!tempo.canRaise)
             }
         }
     }
+
+    /// A row of the table: what it is, its value, and minus and plus at the right edge.
+    private func row(_ shape: RowShape, _ name: Text, _ value: some View, @ViewBuilder _ buttons: () -> some View) -> some View {
+        let name = name.font(.subheadline).accessibilityHidden(true), buttons = HStack(spacing: 8) { buttons() }
+        return Group {
+            switch shape {
+            case .line:
+                HStack(spacing: EditorGrid.row) {
+                    HStack(spacing: 8) { name.lineLimit(1).fixedSize(); value.lineLimit(1) }
+                    buttons
+                }
+            case .named:
+                VStack(alignment: .leading, spacing: 0) {
+                    name.lineLimit(1)
+                    HStack(spacing: EditorGrid.row) { value.lineLimit(1); buttons }
+                }
+            case .stacked:
+                VStack(alignment: .leading, spacing: 4) {
+                    name
+                    value
+                    buttons.frame(maxWidth: .infinity, alignment: .trailing)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: EditorGrid.control, alignment: .leading)
+    }
+
+    /// Its value, ending on one edge in every row; `opens`: a tap on it opens a menu, whose sign has its room in every row (`waits`: a
+    /// spinner stands there). `longest`: the most there could be to read, which the row is laid out for: it keeps its shape, and minus
+    /// and plus stay under the finger, whatever is picked. (A little too narrow, the value is drawn smaller.)
+    private func value(_ text: Text, longest: Text, opens: Bool = false, waits: Bool = false) -> some View {
+        HStack(spacing: 6) {
+            longest.font(.footnote.weight(.medium)).monospacedDigit().hidden()
+                .frame(maxWidth: .infinity, minHeight: EditorGrid.control, alignment: .trailing)
+                .overlay(alignment: .trailing) { text.font(.subheadline.weight(.medium)).monospacedDigit().multilineTextAlignment(.trailing).minimumScaleFactor(0.5) }
+            Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold)).foregroundStyle(.secondaryText).opacity(opens ? 1 : 0)
+                .overlay { if waits { ProgressView().controlSize(.mini) } }
+        }
+    }
+
+    /// Whether the songs go by time where they were moved to; nil: not known yet, or a finger still moves them.
+    private var isWithoutBeat: Bool? {
+        guard let edges, isSure, !isMeasuring, !isHeld else { return nil }
+        let held = draft.current.fitted(edges)
+        return held.outAt != nil && grid(true)?.isTrusted != true || held.inAt != nil && grid(false)?.isTrusted != true
+    }
+
+    private func lengthRow(_ plan: FlowPlan, _ shape: RowShape) -> some View {
+        let isCut = plan.style == .cut, isAutomatic = draft.current.isAutomaticLength, noBeat = hasNoBeat
+        // What plays, also where less fits than was picked. (How many seconds the beats take stands over the box.)
+        let long = noBeat ? Text("\(String(format: "%.1f", plan.length / rates.a)) s") : Text("\(plan.beats) beats")
+        let shown = isCut ? Text("Automatic") : isAutomatic ? Text("\(Text("Automatic")) · \(long)") : long
+        let longest = Text("\(Text("Automatic")) · \(noBeat ? Text("\(String(format: "%.1f", 16.0)) s") : Text("\(TransitionChoice.mostBeats) beats"))")
+        return row(shape, Text("Length"), Menu {
+            lengthOption(TransitionChoice.automaticBeats, plan, noBeat: noBeat)
+            ForEach(Self.lengths, id: \.self) { lengthOption($0, plan, noBeat: noBeat).disabled($0 > most && $0 != draft.current.beats) }
+        } label: {
+            value(shown, longest: longest, opens: true).touchable()
+        }
+        .buttonStyle(.plain)
+        .disabled(choice.style == .cut && version == .classic || draft.current.recipe == .cut)
+        .accessibilityLabel(Text("Length"))
+        .accessibilityValue(Self.lengthLine(draft.current, plan: plan, noBeat: noBeat, rateA: rates.a))) {
+            NudgeButton(symbol: "minus", name: String(localized: "Shorter", bundle: .app)) { lengthen(by: -1) }.disabled(isCut || plan.beats <= 1)
+            NudgeButton(symbol: "plus", name: String(localized: "Longer", bundle: .app)) { lengthen(by: 1) }.disabled(isCut || plan.beats >= most)
+        }
+    }
+
+    private var most: Int { plans?.most ?? 1 }
 
     /// The lengths in the menu; any other one goes by minus and plus.
     private static let lengths = [4, 8, 12, 16, 20, 24, 28, 32]
@@ -1469,32 +1622,15 @@ struct TransitionEditor: View {
         let isAutomatic = beats == TransitionChoice.automaticBeats, automatic = plans?.automatic
         let on = isAutomatic ? draft.current.isAutomaticLength : draft.current.beats == beats
         let seconds = String(format: "%.1f", Double(beats) * plan.beat / rates.a)
-        return Button { setLength(beats) } label: {
-            let title = isAutomatic ? Self.lengthLine(TransitionChoice(), plan: automatic?.style == .cut ? nil : automatic, noBeat: noBeat, rateA: rates.a)
-                : noBeat ? Text("\(seconds) s") : Text("\(beats) beats · \(seconds) s")
-            if on { Label { title } icon: { Image(systemName: "checkmark") } } else { title }
-        }
+        return option(isAutomatic ? Self.lengthLine(TransitionChoice(), plan: automatic?.style == .cut ? nil : automatic, noBeat: noBeat, rateA: rates.a)
+            : noBeat ? Text("\(seconds) s") : Text("\(beats) beats · \(seconds) s"), isOn: on) { setLength(beats) }
     }
 
-    private var stepPicker: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: textSize.isAccessibilitySize ? 2 : 4), spacing: 6) {
-            ForEach(PlaceStep.allCases, id: \.self) { one in
-                let on = one == step
-                Button { step = one } label: {
-                    Text(verbatim: Self.sign(one)).font(.body.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .foregroundStyle(on ? Color.black : .white)
-                        .background(on ? Color.white : Color.white.opacity(0.1), in: .rect(cornerRadius: 12))
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Self.name(one))
-                .accessibilityAddTraits(on ? .isSelected : [])
-            }
+    /// A line of a value's menu, the one in use checked.
+    private func option(_ title: Text, isOn: Bool, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) {
+            if isOn { Label { title } icon: { Image(systemName: "checkmark") } } else { title }
         }
-        .sensoryFeedback(.selection, trigger: step)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text("Step in beats"))
     }
 
     private static func sign(_ step: PlaceStep) -> String {
@@ -1515,30 +1651,158 @@ struct TransitionEditor: View {
         }
     }
 
-    /// One song's place, and its two buttons on the thumb's side.
-    private func stepLine(_ plan: FlowPlan, leaving: Bool) -> some View {
-        let at = leaving ? plan.outStart : plan.inStart, range = range(leaving), place = TransitionPlaces.ms(at)
-        let colors = leaving ? TransitionDeck.colorsA : TransitionDeck.colorsB
-        // Under each other where the text is large.
-        let isLarge = textSize.isAccessibilitySize
-        let line = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 8))
-        return line {
-            if !isLarge { Capsule().fill(colors.full).frame(width: 4, height: 30).accessibilityHidden(true) }
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title(leaving)).font(.subheadline).lineLimit(isLarge ? nil : 2).minimumScaleFactor(0.75)
-                HStack(spacing: 6) {
-                    Text(verbatim: Self.exact(at)).font(.subheadline.weight(.medium)).monospacedDigit().foregroundStyle(.secondaryText).lineLimit(1).minimumScaleFactor(0.75)
-                    if missing(leaving) != nil { ProgressView().controlSize(.mini).accessibilityHidden(true) }
+    /// Where one of the songs is left or comes in.
+    private func placeRow(_ plan: FlowPlan, _ shape: RowShape, leaving: Bool) -> some View {
+        let at = leaving ? plan.outStart : plan.inStart, range = range(leaving), place = TransitionPlaces.ms(at), waits = missing(leaving) != nil
+        let length = (leaving ? infos?.a.length : infos?.b.length) ?? at
+        return row(shape, Text(title(leaving)), value(Text(verbatim: Self.exact(at)), longest: Text(verbatim: Self.exact(max(at, length))), waits: waits)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(title(leaving)))
+        .accessibilityValue(waits ? Text("Measuring the beat…") : Text(verbatim: Self.exact(at)))) {
+            NudgeButton(symbol: "minus", name: "\(title(leaving)): \(String(localized: "Earlier", bundle: .app))") { move(leaving, by: step, -1) }
+                .disabled(range.map { place <= $0.lowerBound } ?? true)
+            NudgeButton(symbol: "plus", name: "\(title(leaving)): \(String(localized: "Later", bundle: .app))") { move(leaving, by: step, 1) }
+                .disabled(range.map { place >= $0.upperBound } ?? true)
+        }
+    }
+}
+
+/// The editor's one grid: where everything in the panel begins and ends, how far rows and groups are apart, and how high its small
+/// controls are drawn (a finger has 44: `touchable`).
+nonisolated private enum EditorGrid {
+    static let edge: CGFloat = 18, row: CGFloat = 12, group: CGFloat = 20
+    static let control: CGFloat = 36, chip: CGFloat = 44, corner: CGFloat = 10
+    static let fill = Color.white.opacity(0.1)
+}
+
+private extension View {
+    /// A finger's height to touch, without taking more room than is drawn.
+    func touchable() -> some View {
+        let more = (44 - EditorGrid.control) / 2
+        return padding(.vertical, more).contentShape(.rect).padding(.vertical, -more)
+    }
+}
+
+/// The editor's one segmented control: the tabs over the whole width, others as wide as their words.
+private struct Segments<Value: Hashable>: View {
+    let label: LocalizedStringKey
+    let values: [Value]
+    let selected: Value
+    var isWide = false
+    let title: (Value) -> Text
+    /// As VoiceOver says it, where that isn't the title.
+    var name: ((Value) -> Text)?
+    /// The color of each, as in the deck.
+    var dot: ((Value) -> Color)?
+    let pick: (Value) -> Void
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            row(isWhole: true)
+            // (Too narrow for the words, or the text too large: drawn smaller.)
+            row(isWhole: false)
+        }
+        .padding(2)
+        .background(Color.white.opacity(0.08), in: .rect(cornerRadius: EditorGrid.corner))
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .sensoryFeedback(.selection, trigger: selected)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(label))
+    }
+
+    private func row(isWhole: Bool) -> some View {
+        HStack(spacing: 0) {
+            ForEach(values, id: \.self) { value in
+                let on = value == selected
+                Button { pick(value) } label: {
+                    HStack(spacing: 6) {
+                        if let dot { Circle().fill(dot(value)).frame(width: 7, height: 7) }
+                        title(value).font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.5).fixedSize(horizontal: isWhole, vertical: false)
+                    }
+                    .foregroundStyle(on ? Color.white : .secondaryText)
+                    .padding(.horizontal, isWide ? 6 : 12)
+                    .frame(maxWidth: isWide || !isWhole ? .infinity : nil, minHeight: EditorGrid.control - 4)
+                    .background(Color.white.opacity(on ? 0.2 : 0), in: .rect(cornerRadius: EditorGrid.corner - 2))
+                    .animation(.easeInOut(duration: 0.2), value: on)
+                    .touchable()
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel(name?(value) ?? title(value))
+                .accessibilityAddTraits(on ? .isSelected : [])
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine)
+        }
+    }
+}
+
+/// One of several ways to pick, or the way to one's own.
+private struct Chip: View {
+    static let edge: CGFloat = 10
+    let title: Text
+    var symbol: String?
+    let isOn: Bool
+    let act: () -> Void
+
+    var body: some View {
+        Button(action: act) {
             HStack(spacing: 8) {
-                NudgeButton(symbol: "chevron.left", name: "\(title(leaving)): \(String(localized: "Earlier", bundle: .app))") { move(leaving, by: step, -1) }
-                    .disabled(range.map { place <= $0.lowerBound } ?? true)
-                NudgeButton(symbol: "chevron.right", name: "\(title(leaving)): \(String(localized: "Later", bundle: .app))") { move(leaving, by: step, 1) }
-                    .disabled(range.map { place >= $0.upperBound } ?? true)
+                if let symbol { Image(systemName: symbol).font(.footnote.weight(.semibold)).frame(width: 18) }
+                title.font(.subheadline.weight(.medium)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             }
+            .padding(.horizontal, Self.edge)
+            .padding(.vertical, 3)
+            .frame(maxWidth: .infinity, minHeight: EditorGrid.chip, maxHeight: .infinity, alignment: .leading)
+            .background(isOn ? Color.songless.opacity(0.16) : EditorGrid.fill, in: .rect(cornerRadius: EditorGrid.corner))
+            .overlay { if isOn { RoundedRectangle(cornerRadius: EditorGrid.corner).strokeBorder(Color.songless, lineWidth: 1.5) } }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+/// Chips in two columns of one width, those in a row equally high; in one where the longest words wouldn't fit any more.
+private struct ChipGrid<Content: View>: View {
+    @ViewBuilder let content: Content
+    /// About the longest word of a way in the three languages: none is broken.
+    @ScaledMetric(relativeTo: .subheadline) private var word: CGFloat = 132
+
+    var body: some View { ChipLayout(least: word + 2 * Chip.edge) { content } }
+}
+
+/// Stands at the end of the first row, whatever comes after it.
+nonisolated private struct IsInCorner: LayoutValueKey { static let defaultValue = false }
+
+private struct ChipLayout: Layout {
+    /// How wide a column is at least.
+    let least: CGFloat
+
+    private func columns(_ all: CGFloat) -> Int { all >= 2 * least + EditorGrid.row ? 2 : 1 }
+    private func width(_ all: CGFloat) -> CGFloat { max(0, columns(all) == 2 ? (all - EditorGrid.row) / 2 : all) }
+
+    private func rows(_ all: CGFloat, _ subviews: Subviews) -> [(chips: [LayoutSubview], height: CGFloat)] {
+        let count = columns(all), width = width(all)
+        var chips = subviews.filter { !$0[IsInCorner.self] }
+        if let corner = subviews.first(where: { $0[IsInCorner.self] }) { chips.insert(corner, at: min(count - 1, chips.count)) }
+        return stride(from: 0, to: chips.count, by: count).map { first in
+            let row = Array(chips[first..<min(first + count, chips.count)])
+            return (row, row.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }.max() ?? 0)
+        }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let all = proposal.replacingUnspecifiedDimensions(by: CGSize(width: 340, height: 0)).width, rows = rows(all, subviews)
+        return CGSize(width: all, height: rows.reduce(0) { $0 + $1.height } + CGFloat(max(0, rows.count - 1)) * EditorGrid.row)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let width = width(bounds.width)
+        var y = bounds.minY
+        for row in rows(bounds.width, subviews) {
+            for (column, chip) in row.chips.enumerated() {
+                chip.place(at: CGPoint(x: bounds.minX + CGFloat(column) * (width + EditorGrid.row), y: y), anchor: .topLeading,
+                           proposal: ProposedViewSize(width: width, height: row.height))
+            }
+            y += row.height + EditorGrid.row
         }
     }
 }
@@ -1548,24 +1812,49 @@ private struct NudgeButton: View {
     let symbol: String
     let name: String
     let act: () -> Void
+    /// Asked after each step: held down, it goes no further until it is pressed anew.
+    var stops: () -> Bool = { false }
     @State private var steps = 0
+    @State private var isPressed = false
+    @State private var isStopped = false
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         Button {
+            guard !isStopped else { return }
             steps += 1
             act()
+            if isPressed, stops() { isStopped = true }
         } label: {
-            Image(systemName: symbol).font(.system(size: 17, weight: .bold))
-                .frame(width: 52, height: 44)
-                .background(Color.white.opacity(0.1), in: .rect(cornerRadius: 12))
-                .contentShape(.rect)
+            Image(systemName: symbol).font(.system(size: 15, weight: .bold))
+                .frame(width: 44, height: EditorGrid.control)
+                .background(EditorGrid.fill, in: .rect(cornerRadius: EditorGrid.corner))
                 .opacity(isEnabled ? 1 : 0.35)
+                .touchable()
         }
-        .buttonStyle(.plain)
+        .buttonStyle(Pressed { pressed in
+            isPressed = pressed
+            guard !pressed, isStopped else { return }
+            Task {
+                // (A step that comes with the finger's lifting is still this press.)
+                try? await Task.sleep(for: .milliseconds(100))
+                isStopped = false
+            }
+        })
         .buttonRepeatBehavior(.enabled)
         .sensoryFeedback(.selection, trigger: steps)
         .accessibilityLabel(Text(verbatim: name))
+    }
+
+    /// As it is, and tells when a finger is on it.
+    private struct Pressed: ButtonStyle {
+        let changed: (Bool) -> Void
+
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label
+                .opacity(configuration.isPressed ? 0.6 : 1)
+                .onChange(of: configuration.isPressed) { _, pressed in changed(pressed) }
+        }
     }
 }
 
@@ -1615,9 +1904,9 @@ private struct ClosedWatch: UIViewControllerRepresentable {
     }
 }
 
-/// Under the deck: what the way is called, what it does, how long it takes, and what is heard of each song meanwhile: both
-/// volumes, and who has the bass, the middle and the highs. All of it asked of the plan itself (`atA`, `atB`), as playback does.
-private struct WayCard: View {
+/// What is heard of each song during the transition: both volumes, and who has the bass, the middle and the highs. All of it
+/// asked of the plan itself (`atA`, `atB`), as playback does.
+private struct WayLines: View {
     let plan: FlowPlan
     let a: Track
     let b: Track
@@ -1639,47 +1928,28 @@ private struct WayCard: View {
         }
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    Text(plan.title).font(.title3.weight(.bold))
-                    Spacer(minLength: 0)
-                    if plan.style != .cut {
-                        Text("\(Int((plan.length / rateA).rounded())) s").font(.subheadline.weight(.medium)).monospacedDigit().foregroundStyle(.secondaryText)
-                            .fixedSize()
-                    }
-                }
-                // (A style someone picked is described at its preset.)
-                if plan.score != nil || plan.recipe != nil {
-                    Text(plan.detail).font(.footnote).foregroundStyle(.secondaryText)
-                }
+                legend(a, Self.colorA)
+                legend(b, Self.colorB)
             }
-            .accessibilityElement(children: .combine)
-            if plan.style != .cut {
-                VStack(alignment: .leading, spacing: 4) {
-                    legend(a, Self.colorA)
-                    legend(b, Self.colorB)
+            .accessibilityHidden(true)
+            part(Text("Volume")) {
+                Canvas { context, size in
+                    Self.drawSpan(in: &context, size: size, edge: edge)
+                    Self.drawLine(moments.map(\.a.volume), color: Self.colorA, in: &context, size: size)
+                    Self.drawLine(moments.map(\.b.volume), color: Self.colorB, in: &context, size: size)
                 }
-                .accessibilityHidden(true)
-                part(Text("Volume")) {
-                    Canvas { context, size in
-                        Self.drawSpan(in: &context, size: size, edge: edge)
-                        Self.drawLine(moments.map(\.a.volume), color: Self.colorA, in: &context, size: size)
-                        Self.drawLine(moments.map(\.b.volume), color: Self.colorB, in: &context, size: size)
-                    }
-                    .frame(height: 64)
-                }
-                .accessibilityHidden(true)
-                strip(Text("Bass Handover"), moments.map { ($0.a.bass, $0.b.bass) }, edge: edge)
-                strip(Text("Middle"), moments.map { ($0.a.middle, $0.b.middle) }, edge: edge)
-                strip(Text("Highs"), moments.map { ($0.a.highs, $0.b.highs) }, edge: edge)
-                // What no strip shows, where the plan does it.
-                if let score = plan.score, score.narrows || score.leavesIntoRoom {
-                    space(score).font(.footnote).foregroundStyle(.secondaryText).fixedSize(horizontal: false, vertical: true)
-                }
+                .frame(height: 64)
+            }
+            .accessibilityHidden(true)
+            strip(Text("Bass Handover"), moments.map { ($0.a.bass, $0.b.bass) }, edge: edge)
+            strip(Text("Middle"), moments.map { ($0.a.middle, $0.b.middle) }, edge: edge)
+            strip(Text("Highs"), moments.map { ($0.a.highs, $0.b.highs) }, edge: edge)
+            // What no strip shows, where the plan does it.
+            if let score = plan.score, score.narrows || score.leavesIntoRoom {
+                space(score).font(.footnote).foregroundStyle(.secondaryText).fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(18)
-        .background(Color.white.opacity(0.075), in: .rect(cornerRadius: 22))
     }
 
     private func legend(_ track: Track, _ color: Color) -> some View {
@@ -1762,63 +2032,35 @@ private struct WayCard: View {
     }
 }
 
-private struct SongHeader: View {
+/// One of the two songs on the stage, in one line, with its tempo as it is heard: "90 → 126 BPM" where it is bent.
+private struct SongLine: View {
     let track: Track
     let bpm: Double?
-    let unmatched: Bool
-    @Environment(\.dynamicTypeSize) private var textSize
+    var from: Double?
 
     var body: some View {
-        // Under each other where the text is large: the song's name had no room left.
-        let isLarge = textSize.isAccessibilitySize
-        let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 14))
-        layout {
-            ArtworkView(artwork: track.artwork, points: 52)
-                .frame(width: 52, height: 52)
-                .clipShape(.rect(cornerRadius: 6))
-            VStack(alignment: .leading, spacing: 3) {
-                Text(track.displayTitle).font(.title3.weight(.medium)).lineLimit(1)
-                Text(track.artistLine).font(.subheadline).foregroundStyle(.secondaryText).lineLimit(1)
-            }
-            if !isLarge { Spacer(minLength: 8) }
-            VStack(alignment: isLarge ? .leading : .trailing, spacing: 4) {
-                if let bpm {
-                    HStack(spacing: 4) {
-                        if unmatched { Image(systemName: "exclamationmark.circle.fill") }
-                        Text("\(Int(bpm.rounded())) BPM").monospacedDigit()
-                    }
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(unmatched ? Color.orange : .white)
-                }
-                if let d = track.duration {
-                    Text(TransitionEditor.time(d)).font(.subheadline).monospacedDigit().foregroundStyle(.secondaryText)
-                }
+        HStack(spacing: 10) {
+            ArtworkView(artwork: track.artwork, points: 28)
+                .frame(width: 28, height: 28)
+                .clipShape(.rect(cornerRadius: 5))
+            Text(track.displayTitle).font(.subheadline.weight(.medium)).lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let bpm {
+                let fast = SmartText.number((bpm * 10).rounded() / 10)
+                Text("\(from.map { "\(SmartText.number($0)) → \(fast)" } ?? fast) BPM")
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(.secondaryText).fixedSize()
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        // (The stage's room is the deck's.)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .padding(.horizontal, EditorGrid.edge)
+        .padding(.vertical, 5)
         .accessibilityElement(children: .combine)
     }
 }
 
-private struct DetailRow<Value: View>: View {
-    let color: Color
-    let title: Text
-    @ViewBuilder let value: () -> Value
-
-    var body: some View {
-        HStack(spacing: 12) {
-            RoundedRectangle(cornerRadius: 2).fill(color).frame(width: 4, height: 22)
-            title.font(.body)
-            Spacer(minLength: 12)
-            value().font(.body).foregroundStyle(.secondaryText).lineLimit(1)
-        }
-        .padding(.vertical, 12)
-        .overlay(alignment: .bottom) { Rectangle().fill(Color.white.opacity(0.07)).frame(height: 1) }
-    }
-}
-
 extension TransitionEditor {
-    /// The length as the timing page shows it: "16 beats · 7.5 s", with an automatic length the one Flow picked
+    /// The length as Position shows it: "16 beats · 7.5 s", with an automatic length the one Flow picked
     /// ("Automatic · 8 beats · 3.8 s"). Without a trusted beat at A's end (`noBeat`, as Windows' `NoBeat`) the songs
     /// just crossfade and its plan counts half seconds, so only the seconds: "8.0 s", "Automatic · 8.0 s".
     static func lengthLine(_ choice: TransitionChoice, plan: FlowPlan?, noBeat: Bool, rateA: Double = 1) -> Text {
@@ -1845,7 +2087,7 @@ extension TransitionEditor {
 }
 
 /// The two songs around the transition on one time line, centered on the box where they play together.
-struct TransitionDeck: View {
+struct TransitionDeck: View, Animatable {
     let plan: FlowPlan
     let waveA: SongWaveform
     let waveB: SongWaveform
@@ -1856,9 +2098,14 @@ struct TransitionDeck: View {
     let lengthB: TimeInterval?
     let choice: TransitionChoice
     /// Which part's curves are drawn over the box.
-    let layer: TransitionPage
-    /// The part whose curve points can be dragged (Customize).
-    let editing: TransitionPage?
+    let layer: TransitionPart
+    /// Its curves as points that can be dragged (Customize); nil: the songs are moved instead.
+    let points: CurvePair?
+    /// 0...1: how far it is opened for that. The box takes nearly all of the width then: the points of a short transition would lie
+    /// too close together for a finger.
+    var opened: Double
+    /// The beat where a song was moved to isn't known yet.
+    let isMeasuring: Bool
     let preview: FlowPreview
     /// The tempos the songs play at (the plan is in their own time).
     let rates: (a: Double, b: Double)
@@ -1885,13 +2132,14 @@ struct TransitionDeck: View {
     /// The beats the dragged song has moved by so far.
     @State private var snapped = 0
 
+    var animatableData: Double {
+        get { opened }
+        set { opened = newValue }
+    }
+
     /// How far the next song gets while the first one plays a second of its own.
     private var pace: Double { plan.rate / rates.a }
 
-    static let volumeColor = Color(red: 0.25, green: 0.71, blue: 0.91)
-    static let eqColor = Color(red: 0.95, green: 0.76, blue: 0.19)
-    static let filterColor = Color(red: 0.93, green: 0.5, blue: 0.88)
-    static let effectColor = Color(red: 0.62, green: 0.5, blue: 1)
     static let colorsA = (full: Color(red: 0.17, green: 0.29, blue: 0.95), low: Color(red: 0.55, green: 0.33, blue: 0.16))
     static let colorsB = (full: Color(red: 0.89, green: 0.58, blue: 0.24), low: Color(red: 0.55, green: 0.33, blue: 0.13))
 
@@ -1905,13 +2153,14 @@ struct TransitionDeck: View {
     var body: some View {
         GeometryReader { geo in
             let w = geo.size.width, h = geo.size.height
-            let scale = drag?.scale ?? Self.scale(width: w, plan: plan)
+            let scale = drag?.scale ?? Self.scale(width: w, plan: plan, opened: opened)
             let mid = w / 2
             // x of a time in the first song.
             let x = { (t: TimeInterval) -> CGFloat in mid + CGFloat(t - plan.outStart - plan.length / 2) * scale }
             let boxLeft = x(plan.outStart), boxRight = max(x(plan.outEnd), boxLeft + 6)
-            let laneA = CGRect(x: 0, y: 30, width: w, height: h * 0.36)
-            let laneB = CGRect(x: 0, y: h - 30 - h * 0.36, width: w, height: h * 0.36)
+            let edge = h * 0.09
+            let laneA = CGRect(x: 0, y: edge, width: w, height: h * 0.36)
+            let laneB = CGRect(x: 0, y: h - edge - h * 0.36, width: w, height: h * 0.36)
             let box = CGRect(x: boxLeft, y: 0, width: boxRight - boxLeft, height: h)
             // Each song is drawn a deck's width further on both sides, so that it can slide while dragged without showing an edge.
             let pad = w
@@ -1971,6 +2220,7 @@ struct TransitionDeck: View {
                         .frame(width: 5, height: 44)
                         .frame(width: 44, height: 60)
                         .offset(x: box.maxX - 22, y: h / 2 - 30)
+                        .opacity(points == nil ? 1 : 0)
                         .allowsHitTesting(false)
                         .accessibilityElement()
                         .accessibilityLabel(Text("Length"))
@@ -1982,6 +2232,9 @@ struct TransitionDeck: View {
                             @unknown default: break
                             }
                         }
+                }
+                // (A cut has no length, but its beat is measured too.)
+                if plan.style != .cut || isMeasuring {
                     let labelWidth = max(box.width, 160)
                     lengthLabel
                         .frame(width: labelWidth)
@@ -1996,24 +2249,16 @@ struct TransitionDeck: View {
             .clipped()
             .contentShape(.rect)
             // Customize: the finger moves the points, from where it goes down.
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { value in
-                        guard let part = editing else { return }
-                        isHeld = true
-                        moveHandle(part, value: value, box: box)
-                    }
-                    .onEnded { value in
-                        // A tap, not a drag: a point where there is none, or the point tapped taken away.
-                        if let part = editing, hypot(value.translation.width, value.translation.height) < 5 {
-                            tapPoint(part, at: value.location, on: handle, box: box)
-                        }
-                        handle = nil
-                        isHeld = false
-                    },
-                isEnabled: editing != nil
-            )
-            .gesture(SidewaysPan(isEnabled: editing == nil) { start, dx in
+            .gesture(PointDrag(isEnabled: points != nil) { start, at in
+                isHeld = true
+                moveHandle(from: start, to: at, box: box)
+            } ended: { start, at in
+                // A tap, not a drag: a point where there is none, or the point tapped taken away.
+                if let at, hypot(at.x - start.x, at.y - start.y) < 5 { tapPoint(at: at, on: handle, box: box) }
+                handle = nil
+                isHeld = false
+            })
+            .gesture(SidewaysPan(isEnabled: points == nil) { start, dx in
                 if drag == nil {
                     let isEdge = plan.style != .cut && abs(start.x - box.maxX) < 26
                     drag = Drag(kind: isEdge ? .length : start.y < h / 2 ? .a : .b, scale: scale, length: plan.length)
@@ -2035,7 +2280,7 @@ struct TransitionDeck: View {
                     isHeld = false
                 }
             })
-            .onChange(of: editing) { handle = nil; isHeld = false }
+            .onChange(of: points == nil) { handle = nil; isHeld = false }
             .onDisappear { isHeld = false }
             .sensoryFeedback(.selection, trigger: snapped)
             .sensoryFeedback(.selection, trigger: choice.beats)
@@ -2044,16 +2289,21 @@ struct TransitionDeck: View {
         }
     }
 
-    /// The length over the box: "16 beats · 7.5 s", after the wand when Flow picked it; only the seconds when the
-    /// songs just crossfade without a beat (its plan counts half seconds then, as on Windows).
+    /// Over the box: that the beat there is being measured, else the length: "16 beats · 7.5 s", after the wand when Flow picked
+    /// it; only the seconds when the songs just crossfade without a beat (its plan counts half seconds then, as on Windows).
     private var lengthLabel: some View {
         let seconds = String(format: "%.1f", plan.length / rates.a)
         return HStack(spacing: 4) {
-            if choice.isAutomaticLength { Image(systemName: "wand.and.stars") }
-            (hasNoBeat ? Text("\(seconds) s") : Text("\(plan.beats) beats · \(seconds) s")).monospacedDigit()
+            if isMeasuring {
+                Text("Measuring the beat…")
+            } else {
+                if choice.isAutomaticLength { Image(systemName: "wand.and.stars") }
+                (hasNoBeat ? Text("\(seconds) s") : Text("\(plan.beats) beats · \(seconds) s")).monospacedDigit()
+            }
         }
         .font(.caption2.weight(.semibold))
-        .foregroundStyle(Color.white.opacity(drag?.kind == .length ? 0.9 : 0.55))
+        .foregroundStyle(Color.white.opacity(drag?.kind == .length ? 0.9 : 0.7))
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .lineLimit(1)
         .minimumScaleFactor(0.4)
     }
@@ -2093,10 +2343,10 @@ struct TransitionDeck: View {
         (max(plan.length / 0.6, plan.length + 6) - plan.length) / 2
     }
 
-    /// Points per second: the box takes about 60 % of the width, at least 3 s of each song shows beside it.
-    static func scale(width: CGFloat, plan: FlowPlan) -> CGFloat {
+    /// Points per second: the box takes about 60 % of the width, at least 3 s of each song shows beside it; opened, 76 %.
+    static func scale(width: CGFloat, plan: FlowPlan, opened: Double) -> CGFloat {
         let shown = max(plan.length / 0.6, plan.length + 6)
-        return width / CGFloat(max(1, shown))
+        return width * CGFloat(0.76 * opened / max(0.1, plan.length) + (1 - opened) / max(1, shown))
     }
 
     /// One song's waveform as mirrored layers: everything in its color, the bass darker inside it, the highs as a thin
@@ -2172,13 +2422,11 @@ struct TransitionDeck: View {
         }
     }
 
-    /// The page's curves over the box: the first song's from the top down, the next one's from the bottom up. Volume
+    /// The part's curves over the box: the first song's from the top down, the next one's from the bottom up. Volume
     /// (blue), EQ (yellow), filter (pink) or the echo (purple: the song itself solid, its echo dashed).
     private func drawCurves(in context: inout GraphicsContext, box: CGRect) {
         guard box.width > 8, plan.style != .cut else { return }
-        let inset: CGFloat = 10
-        let top = box.minY + inset, bottom = box.maxY - inset
-        let reach = (bottom - top) * 0.47
+        let (top, bottom, reach) = Self.lanes(box)
         var curveA = Path(), curveB = Path()
         let steps = 90
         for i in 0...steps {
@@ -2186,22 +2434,17 @@ struct TransitionDeck: View {
             let l = plan.layers(at: p * plan.length)
             let px = box.minX + CGFloat(p) * box.width
             let (a, b): (Float, Float) = switch layer {
-            case .volume, .timing: (l.volumeA * l.effectA.dry.squareRoot(), l.volumeB)
+            case .volume: (l.volumeA * l.effectA.dry.squareRoot(), l.volumeB)
             case .eq: (Self.eqLevel(l.eqA), Self.eqLevel(l.eqB))
             case .filter: (Self.eqLevel(l.filterA), Self.eqLevel(l.filterB))
             case .effect: (l.volumeA * l.effectA.dry.squareRoot(), l.effectA.echoDelay > 0 ? l.volumeA : 0)
             }
             let pa = CGPoint(x: px, y: top + (1 - CGFloat(a)) * reach)
-            // On the effect page the second line is the first song's echo, drawn from the top as well.
+            // For the effect the second line is the first song's echo, drawn from the top as well.
             let pb = layer == .effect ? CGPoint(x: px, y: top + (1 - CGFloat(b)) * reach) : CGPoint(x: px, y: bottom - CGFloat(b) * reach)
             if i == 0 { curveA.move(to: pa); curveB.move(to: pb) } else { curveA.addLine(to: pa); curveB.addLine(to: pb) }
         }
-        let color: Color = switch layer {
-        case .volume, .timing: Self.volumeColor
-        case .eq: Self.eqColor
-        case .filter: Self.filterColor
-        case .effect: Self.effectColor
-        }
+        let color = layer.color
         let style = StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round)
         context.stroke(curveA, with: .color(color), style: style)
         if layer == .effect {
@@ -2213,18 +2456,19 @@ struct TransitionDeck: View {
     }
 
     /// Where a part's hand-drawn curves are kept.
-    static func curveKey(_ part: TransitionPage) -> WritableKeyPath<TransitionMix, CurvePair?>? {
+    static func curveKey(_ part: TransitionPart) -> WritableKeyPath<TransitionMix, CurvePair?>? {
         switch part {
         case .volume: \.customVolume
         case .eq: \.customEQ
         case .filter: \.customFilter
-        case .effect, .timing: nil
+        case .effect: nil
         }
     }
 
-    /// The box's drawing area: the first song's curve hangs from `top`, the next one's rises from `bottom`.
+    /// The box's drawing area: the first song's curve hangs from `top`, under the line that says how long it is, the next one's
+    /// rises from `bottom`.
     private static func lanes(_ box: CGRect) -> (top: CGFloat, bottom: CGFloat, reach: CGFloat) {
-        let top = box.minY + 10, bottom = box.maxY - 10
+        let top = box.minY + 24, bottom = box.maxY - 12
         return (top, bottom, (bottom - top) * 0.47)
     }
 
@@ -2236,8 +2480,7 @@ struct TransitionDeck: View {
 
     /// The points of the curves being customized.
     private func drawHandles(in context: inout GraphicsContext, box: CGRect) {
-        guard let part = editing, part == layer, let key = Self.curveKey(part), let pair = choice.mix?[keyPath: key] else { return }
-        let color: Color = part == .eq ? Self.eqColor : part == .filter ? Self.filterColor : Self.volumeColor
+        guard let pair = points else { return }
         for (song, curve) in [pair.a, pair.b].enumerated() {
             for (i, p) in curve.points.enumerated() {
                 let c = Self.point(p, song: song, box: box)
@@ -2245,21 +2488,21 @@ struct TransitionDeck: View {
                 let r: CGFloat = active ? 10 : 7.5
                 let dot = Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r))
                 context.fill(dot, with: .color(.white))
-                context.stroke(dot, with: .color(color), lineWidth: 3)
+                context.stroke(dot, with: .color(layer.color), lineWidth: 3)
             }
         }
     }
 
     /// Drags the curve point nearest to where the finger went down: up and down sets its level, sideways its moment
     /// (between its neighbors; the first and last stay at the ends).
-    private func moveHandle(_ part: TransitionPage, value: DragGesture.Value, box: CGRect) {
-        guard let key = Self.curveKey(part), var mix = choice.mix, var pair = mix[keyPath: key] else { return }
+    private func moveHandle(from start: CGPoint, to loc: CGPoint, box: CGRect) {
+        guard let key = Self.curveKey(layer), var mix = choice.mix, var pair = points else { return }
         if handle == nil {
             var best: (song: Int, index: Int, distance: CGFloat) = (-1, -1, 34)
             for (song, curve) in [pair.a, pair.b].enumerated() {
                 for (i, p) in curve.points.enumerated() {
                     let c = Self.point(p, song: song, box: box)
-                    let d = hypot(c.x - value.startLocation.x, c.y - value.startLocation.y)
+                    let d = hypot(c.x - start.x, c.y - start.y)
                     if d < best.distance { best = (song, i, d) }
                 }
             }
@@ -2268,7 +2511,6 @@ struct TransitionDeck: View {
         guard let handle, handle.song >= 0 else { return }
         var curve = handle.song == 0 ? pair.a : pair.b
         let l = Self.lanes(box)
-        let loc = value.location
         let y = handle.song == 0 ? 1 - (loc.y - l.top) / l.reach : (l.bottom - loc.y) / l.reach
         curve.points[handle.index].y = Double(max(0, min(1, y)))
         let last = curve.points.count - 1
@@ -2283,8 +2525,8 @@ struct TransitionDeck: View {
 
     /// A tap while customizing: on a point between the ends it takes the point away; elsewhere in the box it adds one to
     /// the nearer song's curve (the first song's in the upper half), at the level tapped.
-    private func tapPoint(_ part: TransitionPage, at loc: CGPoint, on tapped: (song: Int, index: Int)?, box: CGRect) {
-        guard let key = Self.curveKey(part), var mix = choice.mix, var pair = mix[keyPath: key] else { return }
+    private func tapPoint(at loc: CGPoint, on tapped: (song: Int, index: Int)?, box: CGRect) {
+        guard let key = Self.curveKey(layer), var mix = choice.mix, var pair = points else { return }
         if let tapped, tapped.song >= 0 {
             var curve = tapped.song == 0 ? pair.a : pair.b
             guard tapped.index > 0, tapped.index < curve.points.count - 1 else { return }
@@ -2303,7 +2545,7 @@ struct TransitionDeck: View {
             if song == 0 { pair.a = curve } else { pair.b = curve }
         }
         mix[keyPath: key] = pair
-        withAnimation(.snappy) { draw(mix) }
+        withAnimation(reduceMotion ? nil : .snappy) { draw(mix) }
     }
 
     /// How much of the song's own sound passes its filters, 0...1: a high-pass at 220 Hz holds back all the bass, a
@@ -2334,118 +2576,95 @@ private struct Playhead: View {
     }
 }
 
-/// The pages under the deck.
-enum TransitionPage: Hashable, CaseIterable {
-    case volume, eq, filter, effect, timing
-}
+/// What the panel under the stage shows.
+private enum EditorTab: Int, CaseIterable {
+    case style, position, sound
 
-private struct CardTitle: View {
-    let color: Color
-    let title: Text
-    var trailing: AnyView?
-
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 12) {
-                RoundedRectangle(cornerRadius: 2).fill(color).frame(width: 5, height: 26)
-                title.font(.title3.weight(.bold))
-                    .accessibilityAddTraits(.isHeader)
-                Spacer()
-                if let trailing { trailing }
-            }
-            .padding(.horizontal, 18)
-            .frame(height: 64)
-            Rectangle().fill(Color.white.opacity(0.1)).frame(height: 1)
+    var title: LocalizedStringKey {
+        switch self {
+        case .style: "Style"
+        case .position: "Position"
+        case .sound: "Sound"
         }
     }
 }
 
-/// One page: a part of the transition and the ways to do it, the one in use checked.
-private struct MixCard<Option: Hashable>: View {
-    let color: Color
-    let title: Text
-    let options: [Option]
-    let selected: Option
-    let locked: Bool
-    let label: KeyPath<Option, LocalizedStringKey>
-    /// Drawn by hand (Customize) instead of a preset, and being drawn now.
-    var custom = false
-    var editing = false
-    var customize: (() -> Void)?
-    var done: (() -> Void)?
-    let pick: (Option) -> Void
+/// The parts of a transition, each with its color in the deck.
+enum TransitionPart: Hashable, CaseIterable {
+    case volume, eq, filter, effect
 
-    var body: some View {
-        VStack(spacing: 0) {
-            CardTitle(color: color, title: title, trailing: headerButton)
-            if editing {
-                Text("Drag the points in the box: the upper line is this song, the lower one the next. Tap the box to add a point, tap a point to remove it.")
-                    .font(.footnote).foregroundStyle(.secondaryText)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 18).padding(.top, 12)
-            }
-            if locked {
-                Text("A cut has no overlap to shape.")
-                    .font(.footnote).foregroundStyle(.secondaryText)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(18)
-                Spacer(minLength: 0)
-            } else {
-                ScrollView {
-                    VStack(spacing: 0) {
-                        if custom {
-                            Button { customize?() } label: {
-                                HStack(spacing: 12) {
-                                    Text("Custom").font(.body)
-                                    Spacer(minLength: 8)
-                                    Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Color.songless)
-                                }
-                                .padding(.horizontal, 18)
-                                .frame(minHeight: 58)
-                                .contentShape(.rect)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(.isSelected)
-                        }
-                        ForEach(options, id: \.self) { option in
-                            let on = option == selected && !custom
-                            Button { pick(option) } label: {
-                                HStack(spacing: 12) {
-                                    Text(option[keyPath: label]).font(.body).multilineTextAlignment(.leading)
-                                    Spacer(minLength: 8)
-                                    if on {
-                                        Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Color.songless)
-                                    }
-                                }
-                                .padding(.horizontal, 18)
-                                .frame(minHeight: 58)
-                                .contentShape(.rect)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(on ? .isSelected : [])
-                        }
-                    }
-                    .padding(.vertical, 4)
-                }
-                .scrollIndicators(.visible)
-            }
+    var title: LocalizedStringKey {
+        switch self {
+        case .volume: "Volume"
+        case .eq: "EQ"
+        case .filter: "Filter"
+        case .effect: "Effect"
         }
-        .frame(maxHeight: .infinity, alignment: .top)
-        .background(Color.white.opacity(0.075), in: .rect(cornerRadius: 22))
-        .overlay {
-            if editing { RoundedRectangle(cornerRadius: 22).strokeBorder(color.opacity(0.6), lineWidth: 1.5) }
-        }
-        .sensoryFeedback(.selection, trigger: selected)
     }
 
-    private var headerButton: AnyView? {
-        guard !locked, let customize else { return nil }
-        return AnyView(
-            Button { editing ? done?() : customize() } label: {
-                (editing ? Text("Done") : Text("Customize")).font(.body.weight(.semibold))
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(Color.songless)
-        )
+    var color: Color {
+        switch self {
+        case .volume: Color(red: 0.25, green: 0.71, blue: 0.91)
+        case .eq: Color(red: 0.95, green: 0.76, blue: 0.19)
+        case .filter: Color(red: 0.93, green: 0.5, blue: 0.88)
+        case .effect: Color(red: 0.62, green: 0.5, blue: 1)
+        }
+    }
+}
+
+/// The editor under its top bar: the ending song's line, the deck, the next song's line, the notice, the panel with its tabs and,
+/// instead of that, the bar of Customize; in this order. The deck gets what the panel can spare, and while a curve is drawn all
+/// but the bar: its points are in sight on every screen and at every text size. In landscape the panel stands beside the songs.
+private struct StageLayout: Layout {
+    /// 0...1: how far the stage has grown into the panel's room.
+    var grown: Double
+    let isWide: Bool
+
+    /// How high the deck is over the panel, and what the panel has at least: under its tabs the room Position takes, so that on most
+    /// iPhones nothing there has to be scrolled to.
+    private static let least: CGFloat = 160, most: CGFloat = 300, panelLeast: CGFloat = 64 + 362
+    private static let barMost: CGFloat = 200
+
+    var animatableData: Double {
+        get { grown }
+        set { grown = newValue }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        proposal.replacingUnspecifiedDimensions(by: CGSize(width: 375, height: 560))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 6 else { return }
+        let (ending, deck, next, notice, panel, bar) = (subviews[0], subviews[1], subviews[2], subviews[3], subviews[4], subviews[5])
+        func height(_ view: LayoutSubview, _ width: CGFloat) -> CGFloat { view.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }
+        func place(_ view: LayoutSubview, x: CGFloat = 0, y: CGFloat, width: CGFloat, height: CGFloat) {
+            view.place(at: CGPoint(x: bounds.minX + x, y: bounds.minY + y), anchor: .topLeading, proposal: ProposedViewSize(width: max(0, width), height: max(0, height)))
+        }
+        let all = bounds.size
+        if isWide {
+            let side = min(440, max(280, all.width * 0.5)), barSide = min(320, max(220, all.width * 0.36))
+            let songs = all.width - side + (side - barSide) * grown
+            let above = height(ending, songs), below = height(next, songs), said = height(notice, barSide)
+            place(ending, y: 0, width: songs, height: above)
+            place(deck, y: above, width: songs, height: all.height - above - below)
+            place(next, y: all.height - below, width: songs, height: below)
+            place(notice, x: songs, y: 0, width: all.width - songs, height: said)
+            place(panel, x: songs, y: said, width: side, height: all.height - said)
+            place(bar, x: all.width - barSide, y: said, width: barSide, height: min(height(bar, barSide), all.height - said))
+            return
+        }
+        let above = height(ending, all.width), below = height(next, all.width), said = height(notice, all.width)
+        let rest = max(0, all.height - above - below), usual = min(Self.most, max(Self.least, rest - Self.panelLeast))
+        // (With large text its words scroll: the deck still grows.)
+        let barHeight = min(height(bar, all.width), Self.barMost, max(0, rest - usual - said))
+        let stage = usual + (rest - said - barHeight - usual) * grown, under = above + stage + below
+        place(ending, y: 0, width: all.width, height: above)
+        place(deck, y: above, width: all.width, height: stage)
+        place(next, y: above + stage, width: all.width, height: below)
+        place(notice, y: under, width: all.width, height: said)
+        // It keeps its height as it gives way.
+        place(panel, y: under + said, width: all.width, height: rest - usual - said)
+        place(bar, y: all.height - barHeight, width: all.width, height: barHeight)
     }
 }

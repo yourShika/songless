@@ -56,9 +56,57 @@ struct SidewaysPan: UIGestureRecognizerRepresentable {
     }
 }
 
+/// A finger that takes hold as it goes down, for the points of a curve. Whatever else would follow it waits for it to fail and so
+/// never starts: the sheet isn't pulled along when a point is dragged down.
+struct PointDrag: UIGestureRecognizerRepresentable {
+    let isEnabled: Bool
+    /// Where the finger went down, and where it is.
+    let changed: (_ start: CGPoint, _ at: CGPoint) -> Void
+    /// `at` nil: taken away (a call, the page closed), which is no letting go.
+    let ended: (_ start: CGPoint, _ at: CGPoint?) -> Void
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
+        let press = UILongPressGestureRecognizer()
+        press.minimumPressDuration = 0
+        press.isEnabled = isEnabled
+        press.delegate = context.coordinator
+        return press
+    }
+
+    func updateUIGestureRecognizer(_ press: UILongPressGestureRecognizer, context: Context) {
+        if press.isEnabled != isEnabled { press.isEnabled = isEnabled }
+    }
+
+    func handleUIGestureRecognizerAction(_ press: UILongPressGestureRecognizer, context: Context) {
+        let at = context.converter.localLocation
+        switch press.state {
+        case .began:
+            context.coordinator.start = at
+            changed(at, at)
+        case .changed: changed(context.coordinator.start, at)
+        case .ended: ended(context.coordinator.start, at)
+        case .cancelled, .failed: ended(context.coordinator.start, nil)
+        default: break
+        }
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var start = CGPoint.zero
+
+        /// One finger: a second one would move the point between the two.
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool { recognizer.numberOfTouches == 0 }
+
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+            other is UIPanGestureRecognizer && other !== recognizer
+        }
+    }
+}
+
 /// A whole song as a strip in the transition editor: its waveform as far as it is known, what the listener left out of it
 /// dimmed, the part the deck shows as a window in it and the transition as a filled piece. Tapped or dragged anywhere, the
-/// transition goes there. For VoiceOver a slider, moved by the step chosen below the deck.
+/// transition goes there. For VoiceOver a slider, moved by the step chosen below it.
 struct SongOverview: View {
     let title: String
     let wave: SongWaveform

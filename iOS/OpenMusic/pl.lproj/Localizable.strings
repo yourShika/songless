@@ -973,6 +973,7 @@
 "Volume" = "Głośność";
 "EQ" = "EQ";
 "Tempo" = "Tempo";
+"Sound" = "Dźwięk";
 "Matched, next song %@" = "Dopasowane, następny utwór %@";
 "Too far apart to match" = "Zbyt różne, by je dopasować";
 "Same tempo" = "To samo tempo";
@@ -1113,8 +1114,6 @@
 "Flow in %@" = "Flow za %@";
 "Flow into %@" = "Flow do: %@";
 "Transition at %@" = "Przejście w %@";
-"Your Transition" = "Własne przejście";
-"Your Transition at %@" = "Własne przejście w %@";
 /* First run: Your Music, Your other devices */
 "Search and play without an account. Sign in for your likes, playlists and the artists you follow." = "Szukaj i słuchaj bez konta. Zaloguj się, by mieć polubienia, playlisty i obserwowanych wykonawców.";
 "Sign in to SoundCloud" = "Zaloguj się do SoundCloud";
@@ -2290,3 +2289,8 @@
 "Will be skipped: %@" = "Zostanie pominięty: %@";
 "This download holds another version of the song." = "To pobranie zawiera inną wersję utworu.";
 "SoundCloud works without an account: search, playlists, artists and playback. Sign in to see your likes, playlists and the songs and artists you follow, and to like songs." = "SoundCloud działa bez konta: wyszukiwanie, playlisty, wykonawcy i odtwarzanie. Zaloguj się, aby zobaczyć swoje polubienia, playlisty i obserwowanych wykonawców oraz polubić utwory.";
+"Your Transition" = "Własne przejście";
+"Your Transition at %@" = "Własne przejście w %@";
+"Match the Beat" = "Dopasuj do bitu";
+"Own Tempo" = "Własne tempo";
+"Drag points. Tap to add or remove." = "Przeciągaj punkty. Stuknij, aby dodać lub usunąć.";

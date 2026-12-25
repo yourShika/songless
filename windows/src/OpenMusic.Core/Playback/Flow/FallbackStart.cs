@@ -19,13 +19,16 @@ public sealed class FallbackStart
     /// <param name="now">Where that song is.</param>
     /// <param name="inStart">Where the next song comes in.</param>
     /// <param name="isOpen">The next song is open: it could start now.</param>
-    public FlowPlan? Plan(double aEnd, double now, double inStart, double rateA, double rateB, bool isOpen)
+    /// <param name="choice">With <paramref name="a"/> and <paramref name="b"/>: whose tempo the next song comes in at
+    /// (<see cref="FlowTempo.FallbackFade"/>).</param>
+    public FlowPlan? Plan(double aEnd, double now, double inStart, double rateA, double rateB, bool isOpen,
+        TransitionChoice? choice = null, FlowInfo? a = null, FlowInfo? b = null)
     {
         // Another end (its quiet ending was measured) or tempo: another start.
         if (_set is { } set && Math.Abs(set.End - aEnd) < 0.05 && Math.Abs(set.Rate - rateA) < 0.0005)
-            return now > set.Start + Late ? null : FlowTempo.FallbackFade(aEnd, set.Start, inStart, rateA, rateB);
+            return now > set.Start + Late ? null : FlowTempo.FallbackFade(aEnd, set.Start, inStart, rateA, rateB, choice, a, b);
         _set = null;
-        if (FlowTempo.FallbackFade(aEnd, now + Notice, inStart, rateA, rateB) is not { } plan) return null;
+        if (FlowTempo.FallbackFade(aEnd, now + Notice, inStart, rateA, rateB, choice, a, b) is not { } plan) return null;
         // Still before its usual place, which doesn't move.
         if (!isOpen) return plan.OutStart > now + Notice + 0.001 ? plan : null;
         _set = (aEnd, rateA, plan.OutStart);

@@ -288,7 +288,7 @@ public sealed partial class LibrarySync
     public IReadOnlyDictionary<string, long> KnownTransitions => _knownTransitions;
 
     /// <summary>A large playlist came without all of its parts (they were seen before Songless was closed, their playlist
-    /// only now), or this app was updated from one that didn't know a transition's places and exact length
+    /// only now), or this app was updated from one that didn't know a transition's places, exact length and tempo
     /// (<see cref="MissesPlaces"/>) or the listener's own songs (<see cref="MissesOwn"/>): everything has to be fetched from the hub
     /// once more, then it is whole.</summary>
     public bool NeedsEverything => _inbox.Incomplete.Count > 0 || MissesPlaces || MissesOwn;
@@ -550,7 +550,7 @@ public sealed partial class LibrarySync
     }
 
     // MARK: State file: { "revision": n, "library": "the hub's id of it", "mixes": { "UUID": unix seconds }, "transitions": { "song:…": unix ms },
-    // "transitionPlaces": true (HasPlaces), "ownReadTo": n (_ownRead), "bases": { "UUID": MixSnapshot }, "parts": { "UUID": { "songs": n, "cover": bool } } }
+    // "transitionPlaces": true, "transitionTempo": true (_hasPlaces), "ownReadTo": n (_ownRead), "bases": { "UUID": MixSnapshot }, "parts": { "UUID": { "songs": n, "cover": bool } } }
 
     private void Load()
     {
@@ -561,7 +561,8 @@ public sealed partial class LibrarySync
             if (root["revision"] is JsonValue r && r.TryGetValue<long>(out var revision)) Revision = _keptRevision = revision;
             _ownRead = Revision == 0 || SharedRecords.Long(root["ownReadTo"]) == Revision;
             _libraryId = _keptLibraryId = SharedRecords.String(root["library"]);
-            _hasPlaces = root["transitionPlaces"] is JsonValue p0 && p0.TryGetValue<bool>(out var places) && places && _transitions?.State.HasPlaces == true;
+            bool Has(string stage) => root[stage] is JsonValue p0 && p0.TryGetValue<bool>(out var has) && has;
+            _hasPlaces = Has("transitionPlaces") && Has("transitionTempo") && _transitions?.State is { HasPlaces: true, HasTempo: true };
             if (root["mixes"] is JsonObject mixes)
                 foreach (var (key, value) in mixes)
                     if (value is JsonValue v && v.TryGetValue<long>(out var version)) _known[key.ToUpperInvariant()] = version;
@@ -598,7 +599,7 @@ public sealed partial class LibrarySync
             var transitions = new JsonObject();
             foreach (var (key, at) in _knownTransitions.OrderBy(p => p.Key, StringComparer.Ordinal)) transitions[key] = at;
             root["transitions"] = transitions;
-            if (_hasPlaces) root["transitionPlaces"] = true;
+            if (_hasPlaces) (root["transitionPlaces"], root["transitionTempo"]) = (true, true);
         }
         var bases = new JsonObject();
         foreach (var (key, snapshot) in _bases.OrderBy(p => p.Key, StringComparer.Ordinal)) bases[key] = snapshot.ToNode();

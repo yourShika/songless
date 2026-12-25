@@ -29,7 +29,7 @@ public sealed class FlowSettings
     /// Classic's plan, and the other one's begins elsewhere.</summary>
     public FlowTaste? TasteFor(TransitionChoice choice)
     {
-        var before = choice is { Blend: null } and not { OutShift: 0, InShift: 0, IsAutomaticLength: true, HasPlace: false };
+        var before = choice is { Blend: null } and not { OutShift: 0, InShift: 0, IsAutomaticLength: true, HasPlace: false, HasTempo: false };
         return (choice.Version ?? (before ? FlowVersion.Classic : Version)) == FlowVersion.Experimental ? Taste : null;
     }
 
@@ -97,7 +97,7 @@ public sealed class FlowSettings
     /// <summary>The transition from <paramref name="a"/> into <paramref name="b"/>: the one edited for the pair, the one
     /// picked for <paramref name="a"/>, else the default when Flow is on (everywhere, or for the playlist that plays).
     /// Flow Experimental has no default of its own to pick: what isn't kept for a song or a pair is left to it. Only a pair
-    /// has places.</summary>
+    /// has places, and a tempo for the next song.</summary>
     public TransitionChoice? ResolvedTransition(string a, string? b, PlaybackContext? context)
     {
         if (b is not null && TransitionBetween(a, b) is { } pair) return pair;

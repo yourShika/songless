@@ -135,7 +135,9 @@ internal static class FlowChooser
     /// <summary>Bars A may be left earlier than its last one.</summary>
     private const int EarlierBars = 16;
 
-    /// <param name="rate">How far B is bent to A's tempo; null: too far apart (or no beat in B).</param>
+    /// <param name="rate">How far B is bent to A's tempo; null: too far apart (or no beat in B). What the listener set instead is
+    /// in <paramref name="pin"/> alone: it doesn't change the way.</param>
+    /// <param name="onBeat">It is on A's beat whatever way is taken: the listener wants it so.</param>
     /// <param name="beatsOfB">Beats of B that go by on one of A's when matched (half and double time).</param>
     /// <param name="beats">A length someone picked; 0: any.</param>
     /// <param name="effects">Filters can be played (otherwise only ways that need none).</param>
@@ -147,7 +149,7 @@ internal static class FlowChooser
     /// music lost by them isn't held against a way; the listener wants it so.</param>
     /// <param name="onlyKept">Nothing but the way kept for them.</param>
     internal static Choice? Choose(FlowInfo a, FlowInfo b, BeatGrid gridA, BeatGrid? gridB, double aEnd, double? rate, double beatsOfB, int beats, bool effects, int? earliest,
-        IReadOnlyList<FlowRecipe>? recent = null, FlowPin? pin = null, bool onlyKept = false)
+        IReadOnlyList<FlowRecipe>? recent = null, FlowPin? pin = null, bool onlyKept = false, bool onBeat = false)
     {
         int? leave = pin?.Out is { } outAt ? FlowPin.Nearest(gridA, outAt) : null;
         var enters = pin?.In is not null;
@@ -176,6 +178,8 @@ internal static class FlowChooser
         {
             if (kept is not null && recipe != kept) continue;
             if (recipe.IsMatched() && (rate is null || songB is null)) continue;
+            // The listener wants to hear the two on one beat: not a cut, unless that is the way kept.
+            if (recipe == FlowRecipe.Cut && onBeat && kept is null) continue;
             if (recipe == FlowRecipe.Drop && drop is null && kept is null) continue;
             if (!effects && recipe is FlowRecipe.Wash or FlowRecipe.Lift or FlowRecipe.Dive or FlowRecipe.Trail or FlowRecipe.Sink) continue;
             var counts = beats > 0 && recipe != FlowRecipe.Cut ? [beats] : lengths;
@@ -218,7 +222,7 @@ internal static class FlowChooser
                     foreach (var entry in recipe != FlowRecipe.Drop && wake is { } later ? [before, later] : new[] { before })
                     {
                         // Coming in later, the next song would run out in the transition.
-                        if (pin?.LastB is { } runsOut && entry > firstB && heardB!.TimeOfBeat(entry) + n * gridA.Period * (recipe.IsMatched() ? rate!.Value : 1) > runsOut) continue;
+                        if (pin?.LastB is { } runsOut && entry > firstB && heardB!.TimeOfBeat(entry) + n * gridA.Period * (pin.Pace ?? (recipe.IsMatched() ? rate!.Value : 1)) > runsOut) continue;
                         var latest = leave ?? gridA.BarStartAtOrBefore(last - Math.Max(n, 1));
                         for (var bar = 0; bar <= (leave is null ? EarlierBars : 0); bar++)
                         {
@@ -238,12 +242,12 @@ internal static class FlowChooser
             }
         }
         // The way kept can't be made here (no common beat, no filters): Flow picks another.
-        return best is null && kept is not null && !onlyKept ? Choose(a, b, gridA, gridB, aEnd, rate, beatsOfB, beats, effects, earliest, recent, pin! with { Recipe = null }) : best;
+        return best is null && kept is not null && !onlyKept ? Choose(a, b, gridA, gridB, aEnd, rate, beatsOfB, beats, effects, earliest, recent, pin! with { Recipe = null }, onBeat: onBeat) : best;
 
         int Points(FlowRecipe recipe, int start, int n, int entry, Shape shape, bool opens)
         {
             var end = start + n;
-            var matched = recipe.IsMatched();
+            var matched = recipe.IsMatched() || onBeat && songB is not null && recipe != FlowRecipe.Cut;
             // B's beat while A is at beat i of the transition (side by side when they aren't matched).
             int InB(int i) => entry + (int)(i * (matched ? beatsOfB : heardB is null ? 1 : gridA.Period / heardB.Period));
             var points = 0;

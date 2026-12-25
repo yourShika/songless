@@ -20,7 +20,7 @@ UTF-8 JSON, one object:
 | `cover` | Optional: the chosen cover, JPEG or PNG in Base64. |
 | `flow` | `true` when the playlist plays with Flow. |
 | `tracks` | The songs, in the same form as in a backup (`docs/backup.md`). |
-| `transitions` | `{"<song id>><song id>": transition}` for pairs of its songs. A transition set for one song only is written for the pair it forms with the next song, so it changes nothing for that song in other playlists. In the form of a backup, with the places (`outAt`, `inAt`), the `exactBeats` and the `recipe` a pair may have. |
+| `transitions` | `{"<song id>><song id>": transition}` for pairs of its songs. A transition set for one song only is written for the pair it forms with the next song, so it changes nothing for that song in other playlists. In the form of a backup, with the places (`outAt`, `inAt`), the `exactBeats`, the `recipe` and the next song's tempo (`tempoMatch`, `tempoRate`) a pair may have. |
 
 File type: extension `.songless`, MIME type `application/x-songless-playlist`, on iPhone the type
 `dev.openmusic.songless-playlist` (`iOS/project.yml`), on Windows the ProgID `Songless.Playlist` for the signed-in user
