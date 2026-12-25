@@ -5614,5 +5614,29 @@
   "kind": "fix",
   "commit": "",
   "text": "A next song that can't play is replaced or passed ahead of time, so Flow no longer hangs; no 8D or slowed copy for the original; a repeated playlist plays only its songs; no silence after a transition"
+ },
+ {
+  "app": "ios",
+  "version": "1.186.00",
+  "date": "2026-12-25",
+  "kind": "feature",
+  "commit": "",
+  "text": "Your own music files (MP3, M4A, FLAC and more) next to your services, in search, playlists and Flow, with cover, lyrics and Canvas from the matching song; originals are never changed"
+ },
+ {
+  "app": "windows",
+  "version": "1.178.00",
+  "date": "2026-12-25",
+  "kind": "feature",
+  "commit": "",
+  "text": "Your own music files (MP3, M4A, FLAC and more) next to your services, in search, playlists and Flow, with cover, lyrics and Canvas from the matching song; originals are never changed"
+ },
+ {
+  "app": "android",
+  "version": "1.52.00",
+  "date": "2026-12-25",
+  "kind": "feature",
+  "commit": "",
+  "text": "Your own music files (MP3, M4A, FLAC and more) next to your services, in search, playlists and Flow, with cover, lyrics and Canvas from the matching song; originals are never changed"
  }
 ]
