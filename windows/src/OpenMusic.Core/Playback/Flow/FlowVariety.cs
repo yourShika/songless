@@ -29,7 +29,7 @@ public sealed class FlowVariety
     }
 
     private static bool Varies(TransitionChoice choice, bool repeating) =>
-        !repeating && choice is { Style: TransitionStyle.Auto, Mix: null, OutShift: 0, InShift: 0, IsAutomaticLength: true, Blend: null, Version: null, HasPlace: false };
+        !repeating && choice is { Style: TransitionStyle.Auto, Mix: null, OutShift: 0, InShift: 0, IsAutomaticLength: true, Blend: null, Version: null, HasPlace: false, HasTempo: false };
 
     /// <summary>What a transition with <paramref name="choice"/> is planned with: the ways played last for Automatic as it
     /// is, nothing for one someone moved, gave a length or picked (it plays as the editor showed it).</summary>

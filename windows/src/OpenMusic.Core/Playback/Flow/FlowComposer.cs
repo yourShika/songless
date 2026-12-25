@@ -205,7 +205,8 @@ internal static class FlowComposer
         private readonly int _last, _firstB, _harmony, _bent;
         private readonly int? _earliest;
         private readonly double? _rate;
-        private readonly double _beatsOfB = 1;
+        private readonly double _beatsOfB;
+        private readonly FlowPace _pace;
         /// <summary>The one's end and the other's start are calm. Whether they are where the songs meet: <see cref="IsCalm"/>.</summary>
         private readonly bool _calm;
         private readonly FlowPin? _pin;
@@ -217,7 +218,7 @@ internal static class FlowComposer
 
         public Work(FlowInfo a, FlowInfo b, double aEnd, TransitionChoice choice, bool effects, double? earliest, FlowTaste taste, FlowPin? pin)
         {
-            (_pin, _enters) = (pin, pin?.In is not null);
+            _enters = pin?.In is not null;
             (_a, _b, _aEnd, _choice, _effects, _taste, _kept) = (a, b, aEnd, choice, effects, taste, choice.Blend);
             _knownA = IsMeasured(a, aEnd, pin);
             _gridA = Count(a, aEnd, pin);
@@ -234,16 +235,8 @@ internal static class FlowComposer
             _last = _gridA.BeatAtOrBefore(aEnd - 0.05);
             _earliest = earliest is { } from ? _gridA.BeatAtOrAfter(from) : null;
             _harmony = taste.Harmony ? FlowChooser.Harmony(_knownA ? _gridA.Chroma : null, _heardB?.Chroma) : 0;
-            if (_barsA && _gridB is not null)
-            {
-                var best = double.NaN;
-                foreach (var m in new[] { 0.5, 1, 2 })
-                {
-                    var r = _gridA.Bpm / (_gridB.Bpm * m);
-                    if (double.IsNaN(best) || Math.Abs(Math.Log(r)) < Math.Abs(Math.Log(best))) (best, _beatsOfB) = (r, 1 / m);
-                }
-                if (Math.Abs(best - 1) <= FlowPlanner.MaxBend) _rate = best;
-            }
+            _pace = FlowPace.Of(choice, _barsA ? _gridA : null, _gridB);
+            (_rate, _beatsOfB, _pin) = (_pace.Match, _pace.BeatsOfB, pin?.At(_pace));
             _bent = _rate is { } bend ? (int)Math.Round(Math.Abs(bend - 1) * 1000, MidpointRounding.AwayFromZero) : 0;
             _calm = _knownA && _songB is not null && DrumsA() < CalmDrums && Drums(_songB, _firstB, _firstB + 32) < CalmDrums;
         }
@@ -325,7 +318,8 @@ internal static class FlowComposer
         private void Weigh(FlowBlend blend, bool strict, Dictionary<FlowBlend, Candidate> best, bool asked = false, bool shorter = false)
         {
             var (least, most, bend) = Range(blend);
-            var matched = _rate is not null && _songB is not null && _bent <= bend;
+            // On one beat because the listener wants it, any way is, as with two songs of one tempo.
+            var matched = _rate is not null && _songB is not null && (_pace.IsAsked || _bent <= bend);
             if (!asked)
             {
                 if (blend is FlowBlend.Harmonic && !(matched && _harmony > 0)) return;
@@ -364,7 +358,7 @@ internal static class FlowComposer
                         if (early && _gridB is not null) into = _gridB.BarStartAtOrAfter(into);
                         if (into < _firstB) continue;
                         // Coming in later, the next song would run out in the transition.
-                        if (into > _firstB && _pin?.LastB is { } runsOut && _heardB!.TimeOfBeat(into) + seconds * (matched ? _rate!.Value : 1) > runsOut) continue;
+                        if (into > _firstB && _pin?.LastB is { } runsOut && _heardB!.TimeOfBeat(into) + seconds * (_pin.Pace ?? (matched ? _rate!.Value : 1)) > runsOut) continue;
                         if (!asked && (blend == FlowBlend.Ambient || blend == FlowBlend.Layered && !matched) && !IsCalm(start, n, into, matched)) continue;
                         var endB = InB(into, n, matched);
                         double levelA = Db(Power(ToneA, start - 8, start)), levelB = Db(Power(ToneB, endB, endB + 8));
@@ -624,7 +618,7 @@ internal static class FlowComposer
             return new FlowPlan(c.Matched ? TransitionStyle.Blend : TransitionStyle.Fade, outStart, outEnd, Math.Max(0, inStart), c.Matched ? _rate ?? 1 : 1, _gridA.Period, c.Beats)
             {
                 Mix = Drawn, Score = c.Score, Why = c.Why.Length > 0 ? c.Why : null, Reasons = Reasons(c),
-            };
+            }.At(_pace);
         }
 
         /// <summary>What the parts of the editor show for a way that isn't made of them.</summary>
@@ -640,7 +634,7 @@ internal static class FlowComposer
             if (_knownA && _songA.Level(c.Start, c.Start + c.Beats) < 50) reasons.Add(FlowReason.QuietEnding);
             if (c.Blend == FlowBlend.Vocal) reasons.Add(FlowReason.Voices);
             if (c.Blend == FlowBlend.Bridge) reasons.Add(FlowReason.LevelsApart);
-            if (c.Matched) reasons.Add(FlowReason.SameBeat);
+            if (c.Matched) { if (!_pace.IsFree) reasons.Add(FlowReason.SameBeat); }
             else if (_barsA && _gridB is not null && !calm) { if (_rate is null) reasons.Add(FlowReason.TemposApart); }
             else if (_knownA && _songB is not null && !calm) reasons.Add(FlowReason.NoBeat);
             if (_harmony > 0) reasons.Add(FlowReason.KeysFit);

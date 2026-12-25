@@ -16,6 +16,8 @@ public sealed class TransitionSyncState
     /// <summary>The transitions beside it are kept by an app that knows their places, and were read from a hub as such. An
     /// app from before writes them all without the places, and drops this: <see cref="LibrarySync.NeedsEverything"/> then.</summary>
     [JsonPropertyName("places")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool HasPlaces { get; set; }
+    /// <summary>The same for the next song's tempo, which came later.</summary>
+    [JsonPropertyName("tempo")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool HasTempo { get; set; }
 }
 
 /// <summary>A transition picked for one song (how it goes into whatever comes next) or made in the editor for one pair.</summary>
@@ -216,9 +218,9 @@ public sealed class TransitionLedger
         if (!Takes(updatedAt, deleted, changed, removed)) return null;
         var seen = p.Kind == TransitionKind.Song ? _seenSongs : _seenPairs;
         var arrived = p.Kind == TransitionKind.Song ? _arrivedSongs : _arrivedPairs;
-        // The same change as it came back from an app that dropped its places or exact length (to a hub that was started
+        // The same change as it came back from an app that dropped its tempo, places or exact length (to a hub that was started
         // again, or to another one): what is here stays, just newer, so the others get it whole again.
-        if (!deleted && updatedAt == changed && seen?.GetValueOrDefault(p.Key) is { } mine && mine != choice && mine.ForOlderApps == choice)
+        if (!deleted && updatedAt == changed && seen?.GetValueOrDefault(p.Key) is { } mine && mine.IsLeftBy(choice!))
         {
             State.Changes[id] = updatedAt + 1;
             _isWhole = true;

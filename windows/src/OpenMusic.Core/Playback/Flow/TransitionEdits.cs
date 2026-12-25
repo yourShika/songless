@@ -35,14 +35,18 @@ public static class TransitionEdits
     public static TransitionChoice Lengthened(this TransitionChoice choice, FlowPlan? shown, int beats) =>
         choice.Settled(shown) with { Beats = beats };
 
-    /// <summary>The other Flow with what was picked there (<paramref name="other"/>), at the same places and as long, unless
+    /// <summary>The next song's tempo in the transition.</summary>
+    public static TransitionChoice Paced(this TransitionChoice choice, FlowPlan? shown, TempoPick pick) =>
+        choice.Settled(shown) with { TempoMatch = pick.Match, TempoRate = pick.Rate };
+
+    /// <summary>The other Flow with what was picked there (<paramref name="other"/>), at the same places and tempo and as long, unless
     /// the length was Flow's. Its way at a place stays the one it had.</summary>
     public static TransitionChoice InVersion(this TransitionChoice choice, FlowPlan? shown, TransitionChoice other, FlowVersion version)
     {
         var here = choice.Settled(shown);
         return other.WithoutPlaces() with
         {
-            Version = version, OutShift = 0, InShift = 0, OutAt = here.OutAt, InAt = here.InAt,
+            Version = version, OutShift = 0, InShift = 0, OutAt = here.OutAt, InAt = here.InAt, TempoMatch = here.TempoMatch, TempoRate = here.TempoRate,
             // Looked at and back again, it goes as it went.
             Recipe = here.HasPlace && version == FlowVersion.Classic ? other.Recipe : null,
             Blend = here.HasPlace && version == FlowVersion.Experimental ? other.Blend : null,
