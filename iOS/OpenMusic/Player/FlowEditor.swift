@@ -1447,12 +1447,27 @@ struct TransitionEditor: View {
                     line(Text("Step in beats").foregroundStyle(.secondaryText)) {
                         Segments(label: "Step in beats", values: PlaceStep.allCases, selected: step) { Text(verbatim: Self.sign($0)) } name: { Self.name($0) } pick: { step = $0 }
                     }
-                    lengthRow(plan)
-                    placeRow(plan, leaving: true)
-                    placeRow(plan, leaving: false)
-                    tempoRow(plan)
+                    // One shape for all rows: the widest one says which.
+                    ViewThatFits(in: .horizontal) {
+                        rows(plan, .line)
+                        rows(plan, .named)
+                        rows(plan, .stacked)
+                    }
                 }
             }
+        }
+    }
+
+    /// How the table's rows stand: each in one line; the name above its value, where that is too narrow for the words or the text too
+    /// large; and at last the buttons below both.
+    private enum RowShape { case line, named, stacked }
+
+    private func rows(_ plan: FlowPlan, _ shape: RowShape) -> some View {
+        VStack(spacing: EditorGrid.row) {
+            lengthRow(plan, shape)
+            placeRow(plan, shape, leaving: true)
+            placeRow(plan, shape, leaving: false)
+            tempoRow(plan, shape)
         }
     }
 
@@ -1479,7 +1494,7 @@ struct TransitionEditor: View {
 
     /// How fast the next song plays in the transition: its beat, or by how much it is bent where none is known.
     @ViewBuilder
-    private func tempoRow(_ plan: FlowPlan) -> some View {
+    private func tempoRow(_ plan: FlowPlan, _ shape: RowShape) -> some View {
         if let tempo = tempo(plan) {
             let fast = tempo.isPercent
                 ? Text(verbatim: tempo.value.formatted(.number.precision(.fractionLength(0...1)).sign(strategy: .always(includingZero: false)).locale(AppLanguage.locale)) + " %")
@@ -1498,7 +1513,7 @@ struct TransitionEditor: View {
                 let mode = self.tempo(currentPlan)?.mode
                 return mode == .match || mode == .own
             }
-            row(Text("Tempo"), Menu {
+            row(shape, Text("Tempo"), Menu {
                 option(Text("Automatic"), isOn: tempo.mode == .automatic) { setTempo(.automatic) }
                 option(Text("Match the Beat"), isOn: tempo.mode == .match) { setTempo(.onBeat) }.disabled(tempo.match == nil)
                 option(Text("Own Tempo"), isOn: tempo.mode == .own) { setTempo(.own) }
@@ -1524,23 +1539,27 @@ struct TransitionEditor: View {
         }
     }
 
-    /// A row of the table: what it is, its value, and minus and plus at the right edge. Where that is too narrow for the words, or the
-    /// text too large, the name stands above, and at last each below the other.
-    private func row(_ name: Text, _ value: some View, @ViewBuilder _ buttons: () -> some View) -> some View {
+    /// A row of the table: what it is, its value, and minus and plus at the right edge.
+    private func row(_ shape: RowShape, _ name: Text, _ value: some View, @ViewBuilder _ buttons: () -> some View) -> some View {
         let name = name.font(.subheadline).accessibilityHidden(true), buttons = HStack(spacing: 8) { buttons() }
-        return ViewThatFits(in: .horizontal) {
-            HStack(spacing: EditorGrid.row) {
-                HStack(spacing: 8) { name.lineLimit(1).fixedSize(); value.lineLimit(1) }
-                buttons
-            }
-            VStack(alignment: .leading, spacing: 0) {
-                name.lineLimit(1)
-                HStack(spacing: EditorGrid.row) { value.lineLimit(1); buttons }
-            }
-            VStack(alignment: .leading, spacing: 4) {
-                name
-                value
-                buttons.frame(maxWidth: .infinity, alignment: .trailing)
+        return Group {
+            switch shape {
+            case .line:
+                HStack(spacing: EditorGrid.row) {
+                    HStack(spacing: 8) { name.lineLimit(1).fixedSize(); value.lineLimit(1) }
+                    buttons
+                }
+            case .named:
+                VStack(alignment: .leading, spacing: 0) {
+                    name.lineLimit(1)
+                    HStack(spacing: EditorGrid.row) { value.lineLimit(1); buttons }
+                }
+            case .stacked:
+                VStack(alignment: .leading, spacing: 4) {
+                    name
+                    value
+                    buttons.frame(maxWidth: .infinity, alignment: .trailing)
+                }
             }
         }
         .frame(maxWidth: .infinity, minHeight: EditorGrid.control, alignment: .leading)
@@ -1566,13 +1585,13 @@ struct TransitionEditor: View {
         return held.outAt != nil && grid(true)?.isTrusted != true || held.inAt != nil && grid(false)?.isTrusted != true
     }
 
-    private func lengthRow(_ plan: FlowPlan) -> some View {
+    private func lengthRow(_ plan: FlowPlan, _ shape: RowShape) -> some View {
         let isCut = plan.style == .cut, isAutomatic = draft.current.isAutomaticLength, noBeat = hasNoBeat
         // What plays, also where less fits than was picked. (How many seconds the beats take stands over the box.)
         let long = noBeat ? Text("\(String(format: "%.1f", plan.length / rates.a)) s") : Text("\(plan.beats) beats")
         let shown = isCut ? Text("Automatic") : isAutomatic ? Text("\(Text("Automatic")) · \(long)") : long
         let longest = Text("\(Text("Automatic")) · \(noBeat ? Text("\(String(format: "%.1f", 16.0)) s") : Text("\(TransitionChoice.mostBeats) beats"))")
-        return row(Text("Length"), Menu {
+        return row(shape, Text("Length"), Menu {
             lengthOption(TransitionChoice.automaticBeats, plan, noBeat: noBeat)
             ForEach(Self.lengths, id: \.self) { lengthOption($0, plan, noBeat: noBeat).disabled($0 > most && $0 != draft.current.beats) }
         } label: {
@@ -1626,10 +1645,10 @@ struct TransitionEditor: View {
     }
 
     /// Where one of the songs is left or comes in.
-    private func placeRow(_ plan: FlowPlan, leaving: Bool) -> some View {
+    private func placeRow(_ plan: FlowPlan, _ shape: RowShape, leaving: Bool) -> some View {
         let at = leaving ? plan.outStart : plan.inStart, range = range(leaving), place = TransitionPlaces.ms(at), waits = missing(leaving) != nil
         let length = (leaving ? infos?.a.length : infos?.b.length) ?? at
-        return row(Text(title(leaving)), value(Text(verbatim: Self.exact(at)), longest: Text(verbatim: Self.exact(max(at, length))), waits: waits)
+        return row(shape, Text(title(leaving)), value(Text(verbatim: Self.exact(at)), longest: Text(verbatim: Self.exact(max(at, length))), waits: waits)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(title(leaving)))
         .accessibilityValue(waits ? Text("Measuring the beat…") : Text(verbatim: Self.exact(at)))) {
