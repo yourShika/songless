@@ -177,7 +177,7 @@ public sealed class ArtistPage : Page
         var tracks = view.Songs.Select(s => s.Track).ToList();
         var playable = tracks.Where(t => t.IsPlayable).ToList();
         var context = view.Context;
-        var controls = Parts.PlayButtons(_tint, () => Model.Player.CurrentContext == context, () => Model.Play(playable, context), () => Model.Play(playable, context, shuffled: true), playable.Count > 0);
+        var controls = Parts.PlayButtons(_tint, context, () => Model.Play(playable, context), () => Model.Play(playable, context, shuffled: true), playable.Count > 0);
         if (controls is Stack buttons)
         {
             if (view.Radio is var (seed, service) && Model.Can(ProviderCapabilities.Radio, service))
@@ -236,7 +236,7 @@ public sealed class ArtistPage : Page
             for (var i = 0; i < Math.Min(_allSongs ? 25 : 10, tracks.Count); i++)
             {
                 var at = i;
-                songs.Children.Add(Parts.SongRow(tracks[i], () => Model.Play(tracks, context, at), subtitle: tracks[i].Album?.Title, service: view.ShowsTags ? tracks[i].Provider : null, duration: true, accent: _tint.Accent, rank: i + 1));
+                songs.Children.Add(Parts.SongRow(tracks[i], context, () => Model.Play(tracks, context, at), subtitle: tracks[i].Album?.Title, service: view.ShowsTags ? tracks[i].Provider : null, duration: true, accent: _tint.Accent, rank: i + 1));
             }
             var more = tracks.Count > 10 ? Parts.TextButton(L.T(_allSongs ? "Show Less" : "Show More"), () => { _allSongs = !_allSongs; Put(); }, _tint.Accent).Center() : null;
             sections.Children.Add(Ui.Column(8, Parts.SectionHeader(L.T("Top Songs"), trailing: more), songs));
@@ -250,7 +250,7 @@ public sealed class ArtistPage : Page
             for (var i = 0; i < view.SoundCloudTracks.Count; i++)
             {
                 var at = i;
-                own.Children.Add(Parts.SongRow(view.SoundCloudTracks[i], () => Model.Play(view.SoundCloudTracks, context, at), subtitle: view.SoundCloudTracks[i].ArtistLine, accent: _tint.Accent));
+                own.Children.Add(Parts.SongRow(view.SoundCloudTracks[i], context, () => Model.Play(view.SoundCloudTracks, context, at), subtitle: view.SoundCloudTracks[i].ArtistLine, accent: _tint.Accent));
             }
             if (view.SoundCloudPlaylists.Count > 0) own.Children.Add(Cards(view.SoundCloudPlaylists).Pad(0, 14, 0, 0));
             sections.Children.Add(own);

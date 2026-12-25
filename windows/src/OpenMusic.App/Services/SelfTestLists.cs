@@ -31,6 +31,22 @@ internal static class SelfTestLists
             case "play-row":
                 List().PlayRowAt(int.Parse(arg, System.Globalization.CultureInfo.InvariantCulture));
                 return true;
+            case "play-elsewhere":
+                // "play-elsewhere <n>": the n-th row's song, as a search would start it.
+                services.Player.Play([List().ShownRows[int.Parse(arg, System.Globalization.CultureInfo.InvariantCulture)].Track], context: new OpenMusic.Core.PlaybackContext(OpenMusic.Core.PlaybackContextKind.Search, "test"));
+                return true;
+            case "play-heard":
+                // "play-heard <n>": the n-th song of the side pane's History.
+                services.PlayerViewModel.PlayFromHistory(services.PlayerViewModel.History[int.Parse(arg, System.Globalization.CultureInfo.InvariantCulture)]);
+                return true;
+            case "press-header": HeaderOf(shell)!.Press(); return true;
+            case "marks":
+                // What the rows and the Play button of the page say of the song that plays.
+                Log.Info($"selftest: marks {arg}: rows [{string.Join(", ", All<TrackList>(shell.ContentFrameElement).SelectMany(l => l.Rows).Where(r => r.IsCurrent).Select(r => $"{r.Index}{(r.IsPlaying ? " plays" : "")}"))}] "
+                    + $"shelves [{string.Join(", ", All<ShelfView>(shell.ContentFrameElement).SelectMany(v => v.Shelf?.Tracks ?? []).Where(r => r.IsCurrent).Select(r => r.Index))}] header {HeaderOf(shell)?.Label ?? "-"}; "
+                    + $"here {services.Player.State} \"{services.Player.Current?.Title}\" from {services.Player.CurrentContext?.Kind.ToString() ?? "nowhere"}, at {services.Player.CurrentIndex} of {services.Player.Queue.Count}; "
+                    + $"phone {(services.Hub.TestRemote?.State is { } there ? $"{(there.IsPlaying ? "plays" : "paused")} \"{there.Track?.Title}\", at {there.Queue?.Index} of {there.Queue?.Tracks.Count}" : "-")}");
+                return true;
             case "press-play":
                 // "press-play <n>": the Play button on the n-th row's cover or number.
                 All<RowPlay>(shell.ContentFrameElement).ElementAt(int.Parse(arg, System.Globalization.CultureInfo.InvariantCulture)).Press();
@@ -102,6 +118,13 @@ internal static class SelfTestLists
             default: return false;
         }
     }
+
+    private static ListPlayState? HeaderOf(ShellPage shell) => shell.ContentFrameElement.Content switch
+    {
+        Pages.AlbumPage album => album.ViewModel.PlayState,
+        Pages.PlaylistPage playlist => playlist.ViewModel.PlayState,
+        _ => null,
+    };
 
     private static async Task LogAllAsync(OpenMusic.Core.Playlist playlist) =>
         Log.Info($"selftest: all tracks: {(await MediaMenus.AllTracksAsync(playlist))?.Count.ToString() ?? "left"}");

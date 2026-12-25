@@ -142,7 +142,9 @@ public static partial class Parts
     public const double SongRowHeight = 60;
 
     /// <summary>A song: its number or cover, title and artist, a heart, the length, and its menu.</summary>
-    public static Control SongRow(Track track, Action play, int? number = null, string? subtitle = null, ProviderId? service = null, bool duration = false,
+    /// <param name="from">What the list plays from: the row marks its song only while it plays from there. Null: a list without
+    /// a source of its own (a search, a shelf, History), which marks it wherever it plays from.</param>
+    public static Control SongRow(Track track, PlaybackContext? from, Action play, int? number = null, string? subtitle = null, ProviderId? service = null, bool duration = false,
         IBrush? accent = null, double gutter = Ui.Gutter, Action? remove = null, string removeText = "Remove from This Playlist", int? rank = null)
     {
         // A song of the listener's: as it is known now, with the mark of the service it plays from while its file isn't here.
@@ -201,7 +203,7 @@ public static partial class Parts
 
         void Now()
         {
-            var current = Model.Player.Current?.Id == track.Id;
+            var current = Model.Player.CurrentEntry?.IsRow(track, from) == true;
             title.Foreground = current ? tint : Look.Label;
             bars.IsVisible = current;
             if (shade is not null) shade.IsVisible = current;
@@ -296,21 +298,23 @@ public static partial class Parts
     }
 
     /// <summary>Play filled with the page's color, Shuffle beside it on glass.</summary>
+    /// <param name="from">What the page plays from: Play is Pause while that plays, as its rows are marked.</param>
     /// <param name="beside">A round button after them (an album's Download).</param>
-    public static Control PlayButtons(PageTint tint, Func<bool> isCurrent, Action play, Action shuffle, bool enabled = true, Control? beside = null)
+    public static Control PlayButtons(PageTint tint, PlaybackContext from, Action play, Action shuffle, bool enabled = true, Control? beside = null)
     {
+        bool IsCurrent() => from.IsSameSource(Model.Player.CurrentContext);
         var icon = Ui.Icon("play.fill", 18, tint.OnAccent);
         var word = Ui.Text(L.T("Play"), Style.Headline, tint.OnAccent);
         var left = new Press
         {
             Shrink = 0.96, Dim = 0.85, IsEnabled = enabled,
             // While another device plays, the list starts there.
-            OnTap = () => { if (isCurrent() && !Model.Hub.PlaysThere) Model.Player.TogglePlayPause(); else play(); },
+            OnTap = () => { if (IsCurrent() && !Model.Hub.PlaysThere) Model.Player.TogglePlayPause(); else play(); },
             Child = Ui.Rounded(new IconAndWord(icon, word), tint.Accent, 25).Frame(height: 50),
         };
         left.OnPlayer(() =>
         {
-            var playing = isCurrent() && Model.Player.IsPlaying;
+            var playing = IsCurrent() && Model.Player.IsPlaying;
             icon.Icon = playing ? "pause.fill" : "play.fill";
             word.Text = L.T(playing ? "Pause" : "Play");
         }, nameof(PlayerController.Current), nameof(PlayerController.IsPlaying), nameof(PlayerController.State), nameof(PlayerController.CurrentContext));

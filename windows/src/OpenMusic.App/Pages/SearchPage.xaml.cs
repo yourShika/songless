@@ -24,6 +24,7 @@ public sealed partial class SearchPage : Page, IRefreshable
         InitializeComponent();
         OpenMusic.App.Services.Strings.Localize(this);
         Songs.Embedded = true;
+        Songs.MarksAnywhere = true;
         SizeChanged += (_, e) => Layout(e.NewSize.Width);
         BuildServices();
         AddYoursScope(); // win-n-data

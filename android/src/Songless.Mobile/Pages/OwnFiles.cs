@@ -289,7 +289,7 @@ public sealed class OwnFilesPage : Page
         {
             Filter.Unsure => Ui.Text(L.T("Songless isn't sure about these. Choose the right match, or leave them as they are."), Style.Footnote, Look.Secondary, lines: 4).Pad(Ui.Gutter, 0, Ui.Gutter, 8),
             Filter.Nameless => Ui.Text(L.T("The file doesn't say who the artist is, so Songless doesn't look for a match by itself."), Style.Footnote, Look.Secondary, lines: 4).Pad(Ui.Gutter, 0, Ui.Gutter, 8),
-            _ => (Control)Parts.PlayButtons(new PageTint(null), () => Model.Player.CurrentContext == OwnGroups.Context, () => Play(null), () => Play(null, true)).Pad(0, 0, 0, 14),
+            _ => (Control)Parts.PlayButtons(new PageTint(null), OwnGroups.Context, () => Play(null), () => Play(null, true)).Pad(0, 0, 0, 14),
         };
         return Ui.Column(0, above, _list);
     }
@@ -299,7 +299,7 @@ public sealed class OwnFilesPage : Page
         var song = _rows.Songs[i];
         var track = song.Track;
         // Under a filter a tap goes where the song is put right.
-        return Parts.SongRow(track, () => { if (_only == Filter.All) Play(song); else Model.ChangeMatch(track); }, subtitle: track.ArtistLine, duration: true);
+        return Parts.SongRow(track, OwnGroups.Context, () => { if (_only == Filter.All) Play(song); else Model.ChangeMatch(track); }, subtitle: track.ArtistLine, duration: true);
     }
 
     private IReadOnlyList<Track> Tracks => _view == Shown.Songs ? [.. _rows.Songs.Select(s => s.Track)] : [.. Own.Library.Shown.Select(s => s.Track)];
@@ -504,16 +504,16 @@ public sealed class OwnGroupPage(MediaItem group) : Page
         var facts = string.Join(" · ", new[] { isAlbum ? _songs.Select(s => s.Year).FirstOrDefault(y => y is not null)?.ToString(CultureInfo.InvariantCulture) : null, DownloadCenter.Songs(_songs.Count) }.OfType<string>());
         Body.Children.Add(Ui.Column(4, art.Center().Pad(0, 6, 0, 14), Ui.Text(group.Title, Style.Title2, weight: FontWeight.Bold, lines: 3).Centered(),
             isAlbum && group.Subtitle is { Length: > 0 } artist ? Ui.Text(artist, Style.Body, Look.Accent).Centered() : null, Ui.Text(facts, Style.Footnote, Look.Secondary).Centered()).Pad(Ui.Gutter, 0, Ui.Gutter, 18));
-        var context = OwnGroups.ContextOf(group);
+        var context = OwnGroups.ContextOf(group, Model.Own.Library.Shown);
         IReadOnlyList<Track> Tracks() => [.. _songs.Select(s => s.Track)];
-        Body.Children.Add(Parts.PlayButtons(new PageTint(null), () => Model.Player.CurrentContext == context, () => Model.Play(Tracks(), context), () => Model.Play(Tracks(), context, null, true)).Pad(0, 0, 0, 14));
+        Body.Children.Add(Parts.PlayButtons(new PageTint(null), context, () => Model.Play(Tracks(), context), () => Model.Play(Tracks(), context, null, true)).Pad(0, 0, 0, 14));
         if (!isAlbum && OwnGroups.Albums(_songs) is { Count: > 0 } albums)
         {
             Body.Children.Add(Parts.SectionHeader(L.T("Albums")).Pad(0, 6, 0, 10));
             Body.Children.Add(Parts.Carousel(albums.Count, 150, 198, i => Parts.ReleaseCard(albums[i]), 16).Pad(0, 0, 0, 18));
         }
         if (!isAlbum) Body.Children.Add(Parts.SectionHeader(L.T("Songs")).Pad(0, 0, 0, 4));
-        Body.Children.Add(new Lazy(_songs.Count, i => Parts.SongRow(_songs[i].Track, () => Model.Play(Tracks(), context, i), number: isAlbum ? _songs[i].Number ?? i + 1 : null,
+        Body.Children.Add(new Lazy(_songs.Count, i => Parts.SongRow(_songs[i].Track, context, () => Model.Play(Tracks(), context, i), number: isAlbum ? _songs[i].Number ?? i + 1 : null,
             subtitle: isAlbum ? null : _songs[i].Album, duration: true)) { Extent = Parts.SongRowHeight });
     }
 }

@@ -51,7 +51,7 @@ public sealed partial class AlbumViewModel : PageViewModel
     /// <summary>Another copy is shown (the songs, the cover, the more-by shelf).</summary>
     public event Action? ShownChanged;
 
-    public AlbumViewModel() => PlayState = new ListPlayState(() => Tracks.Select(t => t.Track.Id).ToHashSet(), Play);
+    public AlbumViewModel() => PlayState = new ListPlayState(() => Context, Play);
 
     public Task LoadAsync(string id) => Run(async () =>
     {

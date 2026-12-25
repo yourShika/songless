@@ -38,6 +38,7 @@ internal static class OwnChecks
         ("own-access-given", () => In(model, shell, pump, wait, AccessGiven)),
         ("own-access-back", () => In(model, shell, pump, wait, AccessBack)),
         ("own-sampler", () => In(model, shell, pump, wait, Sampler)),
+        ("own-marks", () => In(model, shell, pump, wait, Marks)),
         ("own-private", () => In(model, shell, pump, wait, InPrivate)),
     ];
 
@@ -792,6 +793,38 @@ internal static class OwnChecks
         t.Add();
         var (here, windows) = (OwnGroups.Albums(t.Own.Library.Shown).Count, OwnShelves.Albums(t.Own.Library.Shown, L.Culture).Count);
         return here == windows ? null : $"one sampler is {here} albums here and {windows} on Windows";
+    }
+
+    /// <summary>An album called like its artist: what plays from the one doesn't play from the other, nor from all songs. A
+    /// sampler opened from one of its artists is the sampler.</summary>
+    private static string? Marks(Test t)
+    {
+        for (var i = 1; i <= 2; i++) Wav(t.Folder, $"{i}.wav", i, $"Testton {i}", "Testkünstler", "Testkünstler", i, 30);
+        for (var i = 3; i <= 5; i++) Wav(Path.Combine(t.Folder, "Sampler"), $"{i}.wav", i, $"Testton {i}", $"Testkünstler {i}", "Testsampler", i);
+        t.Add();
+        var song = t.Song("Testton 1");
+        var (album, artist) = (OwnGroups.AlbumOf(song, t.Own.Library.Shown)!, OwnGroups.ArtistOf(song)!);
+        if (album.Title != artist.Title) return "album and artist aren't called the same";
+        string? On(Songless.Mobile.App.Page page, string when, Track? marked)
+        {
+            t.Model.Open(page);
+            t.Pump(1.2);
+            var wrong = MarkChecks.Wrong(when, t.Shell.Stack.Top, marked);
+            t.Shell.Stack.Pop();
+            t.Pump(0.6);
+            return wrong;
+        }
+        t.Model.Play(album);
+        t.Pump(0.8);
+        if (t.Model.Player.Current?.Id != song.Id) return $"the album doesn't play: {t.Model.Player.State}";
+        if ((On(new OwnGroupPage(album), "the album plays, on its page", song.Track) ?? On(new OwnGroupPage(artist), "the album plays, on the artist's page", null)
+            ?? On(new OwnFilesPage(), "the album plays, among all songs", null)) is { } wrong) return wrong;
+        t.Model.Play(artist);
+        t.Pump(0.8);
+        if ((On(new OwnGroupPage(artist), "the artist plays, on its page", t.Model.Player.Current) ?? On(new OwnGroupPage(album), "the artist plays, on the album's page", null)) is { } other) return other;
+        var four = t.Song("Testton 4");
+        var through = MediaItem.Of(OwnGroups.Albums(OwnGroups.Of(OwnGroups.ArtistOf(four)!, t.Own.Library.Shown))[0]);
+        return OwnGroups.ContextOf(through, t.Own.Library.Shown) == OwnGroups.ContextOf(OwnGroups.AlbumOf(four, t.Own.Library.Shown)!, t.Own.Library.Shown) ? null : "a sampler opened from its artist is another one";
     }
 
     private static string? Many(Test t)

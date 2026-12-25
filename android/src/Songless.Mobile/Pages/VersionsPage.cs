@@ -88,7 +88,7 @@ public sealed class VersionsPage(Track song, Guid? mix = null) : Page
             for (var i = 0; i < tracks.Count; i++)
             {
                 var at = i;
-                _groups.Children.Add(Parts.SongRow(tracks[i], () => Model.Play(tracks, from, at), subtitle: tracks[i].ArtistLine, service: tracks[i].Provider, duration: true));
+                _groups.Children.Add(Parts.SongRow(tracks[i], null, () => Model.Play(tracks, from, at), subtitle: tracks[i].ArtistLine, service: tracks[i].Provider, duration: true));
             }
         }
     }

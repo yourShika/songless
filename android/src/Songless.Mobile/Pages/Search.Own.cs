@@ -56,7 +56,7 @@ public sealed partial class SearchPage
             if (!IsVisible) return;
             _rows.Children.Add(Parts.SectionHeader(L.T("Your Files"), trailing: found.HasMore ? Parts.TextButton(L.T("See All"), () => Model.Open(new OwnFilesPage(_query))).Center() : null).Pad(0, 18, 0, 6));
             foreach (var track in found.Own)
-                _rows.Children.Add(Parts.SongRow(track, () => _play(track), subtitle: track.ArtistLine, service: SameSongs.AlsoOn(track).Count > 0 ? ProviderId.Local : null));
+                _rows.Children.Add(Parts.SongRow(track, null, () => _play(track), subtitle: track.ArtistLine, service: SameSongs.AlsoOn(track).Count > 0 ? ProviderId.Local : null));
         }
     }
 }

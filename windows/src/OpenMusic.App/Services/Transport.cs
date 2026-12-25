@@ -183,6 +183,10 @@ public static class Transport
     /// commands still on their way.</summary>
     private static H.DeviceView? _sentTo;
     private static readonly HashSet<string> _sent = [];
+    /// <summary>The entries sent, the picked one first, and the song of the history picked since: what the song there plays from
+    /// (<see cref="PlaysThereFrom"/>).</summary>
+    private static IReadOnlyList<QueueEntry> _sentFrom = [];
+    private static string? _sentAlone;
     private static bool _sentShuffled;
     private static Task _sending = Task.CompletedTask;
     private static Task _picking = Task.CompletedTask;
@@ -229,6 +233,7 @@ public static class Transport
         _listStarting = true;
         _sent.Clear();
         _sent.UnionWith(queue.Select(HubTracks.Original));
+        (_sentFrom, _sentAlone) = ([songs[index], .. songs], null);
         _sending = PlayOnAsync(r.Device, queue, index - start, position);
         // One command carries only so many: the others follow it.
         SendMore([.. songs.Skip(start + count).Select(e => e.Track)]);
@@ -292,6 +297,7 @@ public static class Transport
             // A list still loading, to be played, is out of date. Songs on their way go on to the end of the same queue.
             Player.BeginStart();
             _sent.Add(HubTracks.Original(sent));
+            _sentAlone = HubTracks.Original(sent);
             _picking = PlayNowOnAsync(_picking, r.Device, sent);
         }
     }
@@ -322,19 +328,32 @@ public static class Transport
         Player.Jump(uid);
     }
 
-    /// <summary>A press on a song a list shows as this PC's current one: pauses it or goes on. False when another device plays
-    /// something else: the press starts the song there.</summary>
-    public static bool ToggleIfCurrent(Track song)
+    /// <summary>A press on a song in a list: pauses it or goes on when it plays from that list (<paramref name="page"/>, null for
+    /// one that marks its song wherever it plays from). False when it doesn't: the press starts the song there.</summary>
+    public static bool ToggleIfCurrent(Track song, PlaybackContext? page)
     {
         if (PlayTarget is { } r)
         {
-            if (r.State.Track is not { } there || HubTracks.Original(there) != HubTracks.Original(HubTracks.ToHub(song))) return false;
+            if (r.State.Track is not { } there || HubTracks.Original(there) != HubTracks.Original(HubTracks.ToHub(song))
+                || !PlaybackContext.Marks(PlaysThereFrom(r.Device, HubTracks.Original(there)), page)) return false;
             TogglePlayPause();
             return true;
         }
-        if (Player.Current?.Id != song.Id) return false;
+        if (Player.CurrentEntry?.IsRow(song, page) != true) return false;
         Player.TogglePlayPause();
         return true;
+    }
+
+    /// <summary>What the song on another device plays from, as far as this PC knows: a device doesn't tell. It is known for the
+    /// list sent from here. Without one, this PC's own song playing there was moved there and plays from where it did here.</summary>
+    private static PlaybackContext? PlaysThereFrom(H.DeviceView device, string song)
+    {
+        if (_sentTo?.Id == device.Id && _sent.Contains(song))
+            // Songs that followed the list (its later pages) are the list's.
+            return song == _sentAlone ? null : (_sentFrom.FirstOrDefault(IsSong) ?? _sentFrom.FirstOrDefault())?.Context;
+        return Player.CurrentEntry is { } own && IsSong(own) ? own.Context : null;
+
+        bool IsSong(QueueEntry entry) => HubTracks.Original(HubTracks.ToHub(entry)) == song;
     }
 
     private static async Task PlayOnAsync(H.DeviceView device, List<H.Track> queue, int index, double position)

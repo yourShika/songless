@@ -54,7 +54,7 @@ public static class Shelves
             for (var r = 0; r < 4 && c * 4 + r < tracks.Count; r++)
             {
                 var at = c * 4 + r;
-                var row = Parts.SongRow(tracks[at], () => Model.Play(tracks, new PlaybackContext(PlaybackContextKind.Other, title), at), subtitle: tracks[at].ArtistLine, gutter: 0);
+                var row = Parts.SongRow(tracks[at], null, () => Model.Play(tracks, new PlaybackContext(PlaybackContextKind.Other, title), at), subtitle: tracks[at].ArtistLine, gutter: 0);
                 row.Height = 56;
                 column.Children.Add(row);
                 if (r < 3 && at < tracks.Count - 1) column.Children.Add(Ui.Divider(58));
@@ -288,8 +288,8 @@ public sealed class ShelfPage(Shelf shelf, ProviderId service, Color? color = nu
         if (tracks.Count == full.Items.Count)
         {
             var context = new PlaybackContext(PlaybackContextKind.Other, shelf.Title);
-            return Ui.Column(14, Parts.PlayButtons(new PageTint(null), () => Model.Player.CurrentContext == context, () => Model.Play(tracks, context), () => Model.Play(tracks, context, shuffled: true)),
-                new Lazy(tracks.Count, i => Parts.SongRow(tracks[i], () => Model.Play(tracks, context, i), subtitle: tracks[i].ArtistLine, duration: true)) { Extent = Parts.SongRowHeight });
+            return Ui.Column(14, Parts.PlayButtons(new PageTint(null), context, () => Model.Play(tracks, context), () => Model.Play(tracks, context, shuffled: true)),
+                new Lazy(tracks.Count, i => Parts.SongRow(tracks[i], context, () => Model.Play(tracks, context, i), subtitle: tracks[i].ArtistLine, duration: true)) { Extent = Parts.SongRowHeight });
         }
         return new Lazy(full.Items.Count, i => Parts.MediaCard(full.Items[i])) { MinCell = 150, Below = Parts.CardText, Spacing = 16, LineSpacing = 24 }.PadX(Ui.Gutter);
     }

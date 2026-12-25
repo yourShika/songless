@@ -119,7 +119,7 @@ public sealed partial class SearchPage
             if (found.Tracks is { Count: > 0 } tracks)
             {
                 _body.Children.Add(Heading("Songs"));
-                _body.Children.Add(new Lazy(tracks.Count, i => Parts.SongRow(tracks[i], () => Model.Play([.. tracks.Skip(i)], new PlaybackContext(PlaybackContextKind.Search, _query), 0),
+                _body.Children.Add(new Lazy(tracks.Count, i => Parts.SongRow(tracks[i], null, () => Model.Play([.. tracks.Skip(i)], new PlaybackContext(PlaybackContextKind.Search, _query), 0),
                     subtitle: tracks[i].ArtistLine, service: tracks[i].Provider, duration: true)) { Extent = Parts.SongRowHeight });
             }
             if (missing is not null)

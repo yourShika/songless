@@ -90,7 +90,7 @@ public sealed class StatsPage : Page
         var songs = stats.TopSongs.Take(_allSongs ? 25 : 10).ToList();
         var tracks = songs.Where(s => !ImportedSong.IsNameOnly(s.Track)).Select(s => s.Track).ToList();
         var rows = Ui.Column(0, [.. songs.Select((song, i) => ImportedSong.IsNameOnly(song.Track) ? NamedRow(i + 1, song)
-            : Parts.SongRow(song.Track, () => Model.Play(tracks, new PlaybackContext(PlaybackContextKind.Other, L.T("Top Songs")), tracks.IndexOf(song.Track)),
+            : Parts.SongRow(song.Track, null, () => Model.Play(tracks, new PlaybackContext(PlaybackContextKind.Other, L.T("Top Songs")), tracks.IndexOf(song.Track)),
                 subtitle: string.Join(" · ", new[] { L.F("%lld plays", song.Plays), song.Track.ArtistLine }.Where(p => p.Length > 0)), rank: i + 1))]);
         if (stats.TopSongs.Count > 10)
             rows.Children.Add(Action(null, _allSongs ? L.T("Show Less") : L.F("Show All %lld", stats.TopSongs.Count), () => { _allSongs = !_allSongs; Reload(); }));

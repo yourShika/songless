@@ -291,7 +291,7 @@ public sealed partial class PlaylistViewModel : PageViewModel
 
     public PlaylistViewModel()
     {
-        PlayState = new ListPlayState(() => Tracks.Select(t => t.Track.Id).ToHashSet(), Play);
+        PlayState = new ListPlayState(() => Context, Play);
         Tracks.CollectionChanged += (_, _) => { if (!_adding) PlayState.Update(); };
     }
 

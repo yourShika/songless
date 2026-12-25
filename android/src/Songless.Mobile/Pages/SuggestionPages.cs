@@ -78,9 +78,9 @@ public sealed class YourMixPage : CoverPage
         }
         Keep();
         return Ui.Column(0, header,
-            Parts.PlayButtons(Tint, () => Model.Player.CurrentContext == mix.Context, () => Center.PlayMix(), () => Center.PlayMix(shuffled: true)),
+            Parts.PlayButtons(Tint, mix.Context, () => Center.PlayMix(), () => Center.PlayMix(shuffled: true)),
             keep.Pad(0, 6, 0, 8),
-            new Lazy(tracks.Count, i => Parts.SongRow(tracks[i], () => Center.PlayMix(tracks[i]), subtitle: (mix.IsNew(tracks[i]) ? L.T("New to you") + " · " : "") + tracks[i].ArtistLine,
+            new Lazy(tracks.Count, i => Parts.SongRow(tracks[i], mix.Context, () => Center.PlayMix(tracks[i]), subtitle: (mix.IsNew(tracks[i]) ? L.T("New to you") + " · " : "") + tracks[i].ArtistLine,
                 service: tracks[i].Provider, duration: true, accent: Tint.Accent)) { Extent = Parts.SongRowHeight });
     }
 }
@@ -168,7 +168,7 @@ public sealed class FindsPage : Page
     private static Control Row(Track song)
     {
         var title = Ui.Text(song.DisplayTitle);
-        title.OnPlayer(() => title.Foreground = Model.Player.Current?.Id == song.Id ? Look.Accent : Look.Label, nameof(PlayerController.Current));
+        title.OnPlayer(() => title.Foreground = Model.Player.CurrentEntry?.IsRow(song, null) == true ? Look.Accent : Look.Label, nameof(PlayerController.Current));
         Press? keep = null;
         keep = new Press
         {

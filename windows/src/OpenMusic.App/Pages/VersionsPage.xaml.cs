@@ -145,6 +145,7 @@ public sealed partial class VersionsPage : Page, IRefreshable
             var list = new TrackList
             {
                 Embedded = true,
+                MarksAnywhere = true,
                 Context = _context,
                 ReplaceRow = MediaMenus.ReplacesIn(_request.Mix) is { } mix ? (Strings.F("Replace in “{0}”", mix.Title), row => MediaMenus.ReplaceInMix(song, row.Track, mix.Id)) : null,
             };

@@ -237,7 +237,7 @@ public sealed partial class SearchPage : Page
         if (r.Tracks.Count > 0)
         {
             var songs = new Stack();
-            foreach (var track in r.Tracks.Take(4)) songs.Children.Add(Parts.SongRow(track, () => Play(track), subtitle: track.ArtistLine, service: mixed ? track.Provider : null));
+            foreach (var track in r.Tracks.Take(4)) songs.Children.Add(Parts.SongRow(track, null, () => Play(track), subtitle: track.ArtistLine, service: mixed ? track.Provider : null));
             column.Children.Add(Ui.Column(6, Parts.SectionHeader(L.T("Songs"), trailing: r.Tracks.Count <= 4 ? null
                 : Parts.TextButton(L.T("All Songs"), () => { _scope = SearchScope.Songs; Showing(); }).Center()), songs));
         }
@@ -278,7 +278,7 @@ public sealed partial class SearchPage : Page
         var mixed = Mixed(r);
         var (count, make) = scope switch
         {
-            SearchScope.Songs => (r.Tracks.Count, i => Parts.SongRow(r.Tracks[i], () => Play(r.Tracks[i]), subtitle: r.Tracks[i].ArtistLine, service: mixed ? r.Tracks[i].Provider : null, duration: true)),
+            SearchScope.Songs => (r.Tracks.Count, i => Parts.SongRow(r.Tracks[i], null, () => Play(r.Tracks[i]), subtitle: r.Tracks[i].ArtistLine, service: mixed ? r.Tracks[i].Provider : null, duration: true)),
             SearchScope.Artists => (r.Artists.Count, i => Parts.ArtistCircle(r.Artists[i], 104)),
             SearchScope.Albums => (r.Albums.Count, i => Parts.ReleaseCard(r.Albums[i], r.Albums[i].ArtistLine)),
             _ => (r.Playlists.Count, (Func<int, Control>)(i => Parts.MediaCard(MediaItem.Of(r.Playlists[i])))),

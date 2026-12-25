@@ -32,7 +32,8 @@ public sealed partial class ShelfView : UserControl
         }
     }
 
-    /// <summary>The playback context for songs started from this shelf.</summary>
+    /// <summary>The playback context for songs started from this shelf, where it belongs to a page that is one (an artist's):
+    /// only what plays from there is marked then. Set before <see cref="Shelf"/>.</summary>
     internal PlaybackContext? Context { get; set; }
 
     /// <summary>What See All opens when the shelf isn't a service's (Release Radar on Home). Set before <see cref="Shelf"/>.</summary>
@@ -58,7 +59,7 @@ public sealed partial class ShelfView : UserControl
             Songs.Height = Math.Min(4, Math.Max(1, s.Tracks.Count)) * 60 + 8;
             Songs.Loaded -= Songs_Loaded;
             Songs.Loaded += Songs_Loaded;
-            NowPlayingMarker.Track(s.Tracks);
+            NowPlayingMarker.Track(s.Tracks, Context);
         }
         else
         {
