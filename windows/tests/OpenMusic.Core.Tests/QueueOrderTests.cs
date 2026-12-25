@@ -47,15 +47,21 @@ public class QueueOrderTests
         Assert.Equal(Names(item["moved"]).Order(), Names(moved, queue));
     }
 
-    [Theory, MemberData(nameof(Cases), "pages")]
-    public void ALaterPage(string name)
+    [Theory]
+    [MemberData(nameof(Cases), "pages")]
+    public void ALaterPage(string name) => GoesIn(Case("pages", name), QueueOrder.PlaceOfPage);
+
+    [Theory]
+    [MemberData(nameof(Cases), "sent")]
+    public void SongsAnotherDeviceSendsOn(string name) => GoesIn(Case("sent", name), QueueOrder.PlaceOfSent);
+
+    private static void GoesIn(JsonNode item, Func<IReadOnlyList<QueueEntry>, IReadOnlySet<Guid>, int> place)
     {
-        var item = Case("pages", name);
         var waiting = Entries(item["upNext"]);
         // (A song that was moved and has played since isn't among them any more.)
         var moved = Names(item["moved"]).Select(id => waiting.Find(e => e.Track.ProviderID == id)?.Uid ?? Guid.NewGuid()).ToHashSet();
         var order = Names(waiting);
-        order.InsertRange(QueueOrder.PlaceOfPage(waiting, moved), Names(item["page"]));
+        order.InsertRange(place(waiting, moved), Names(item["page"]));
         Assert.Equal(Names(item["order"]), order);
     }
 
@@ -65,7 +71,8 @@ public class QueueOrderTests
         var item = Case("unshuffles", name);
         var queue = Entries(item["items"]);
         var ranks = item["ranks"]!.AsObject().ToDictionary(r => queue.Single(e => e.Track.ProviderID == r.Key).Uid, r => (int)r.Value!);
-        var (order, current, moved) = QueueOrder.Unshuffled(queue, (int)item["current"]!, ranks);
+        var before = item["movedBefore"] is { } names ? Names(names).Select(id => queue.Single(e => e.Track.ProviderID == id).Uid).ToHashSet() : null;
+        var (order, current, moved) = QueueOrder.Unshuffled(queue, (int)item["current"]!, ranks, before);
         Assert.Equal(Names(item["order"]), Names(order));
         Assert.Equal((int)item["currentAfter"]!, current);
         Assert.Equal(Names(item["moved"]).Order(), Names(moved, queue));
@@ -252,6 +259,77 @@ public class QueueOrderTests
         // Further down again, now among the added songs right behind it.
         Jump(player, "t200");
         Assert.Equal(Enumerable.Range(200, 100), player.Queue.Skip(player.CurrentIndex!.Value).Take(100).Select(e => int.Parse(e.Track.ProviderID[1..])));
+        await player.SettleAsync();
+    });
+
+    /// <summary>The song is picked while the list's later songs still come from the other device: they go before the skipped
+    /// ones. What the listener adds on this device goes to the end as ever.</summary>
+    [Fact]
+    public void TheRestOfAListSentOnAfterAJumpFollowsThePickedSong() => OnMain(async () =>
+    {
+        var player = Player();
+        var songs = MakeTracks(300);
+        player.Load([.. songs.Take(100).Select(t => new QueueEntry(t))], 0, 0, shuffle: false, RepeatMode.Off, autoplay: true);
+        Jump(player, "t60");
+        player.AddSent([.. songs.Skip(100).Take(100)]);
+        player.AddToQueue(MakeTracks(1, "x"));
+        player.AddSent([.. songs.Skip(200)]);
+        Assert.Equal([0, .. Enumerable.Range(60, 240), .. Enumerable.Range(1, 59)], player.Queue.SkipLast(1).Select(e => int.Parse(e.Track.ProviderID[1..])));
+        Assert.Equal(("x0", 1), (player.Queue[^1].Track.ProviderID, player.CurrentIndex));
+        // While shuffling the skipped ones stand anywhere: to the end.
+        player.Shuffle = true;
+        player.AddSent(MakeTracks(1, "y"));
+        Assert.Equal("y0", player.Queue[^1].Track.ProviderID);
+        // Nothing skipped: where Add to Queue puts them.
+        player.Play(MakeTracks(2), shuffled: false, context: Context);
+        player.AddToQueue(MakeTracks(1, "x"));
+        player.AddSent(MakeTracks(1, "y"));
+        Assert.Equal("[t0] t1 x0 y0", Shown(player));
+        player.ClearQueue();
+        player.AddSent(MakeTracks(2, "y"));
+        Assert.Equal("[y0] y1", Shown(player));
+        await player.SettleAsync();
+    });
+
+    /// <summary>A song from the list's front picked while shuffling: in order again, the front's songs after it are the ones
+    /// that follow, and a later page stands behind the list, before the rest of the front.</summary>
+    [Fact]
+    public void APageAfterShuffleWentOffInTheFront() => OnMain(async () =>
+    {
+        var player = Player();
+        var songs = MakeTracks(120);
+        player.Play([.. songs.Take(100)], startAt: 90, shuffled: false, context: Context);
+        player.Shuffle = true;
+        Jump(player, "t40");
+        player.Shuffle = false;
+        Assert.True(player.Append([.. songs.Skip(100)], player.Started, Context));
+        Assert.Equal([90, 40, .. Enumerable.Range(41, 49), .. Enumerable.Range(91, 29), .. Enumerable.Range(0, 40)],
+            player.Queue.Select(e => int.Parse(e.Track.ProviderID[1..])));
+        Assert.Equal(1, player.CurrentIndex);
+        // The front's first song: all of it follows, and the list ends behind it.
+        player.Play([.. songs.Take(4)], startAt: 2, shuffled: false, context: Context);
+        player.Shuffle = true;
+        Jump(player, "t0");
+        player.Shuffle = false;
+        Assert.True(player.Append(MakeTracks(1, "p"), player.Started, Context));
+        Assert.Equal("t2 [t0] t1 t3 p0", Shown(player));
+        await player.SettleAsync();
+    });
+
+    /// <summary>One of Autoplay's songs dragged up doesn't pull a later page in front of the one before it.</summary>
+    [Fact]
+    public void ADraggedUpAutoplaySongLeavesThePagesInOrder() => OnMain(async () =>
+    {
+        var provider = new FakeProvider { RadioResult = MakeTracks(3, "r") };
+        var player = new PlayerController(new ManualScheduler()) { Autoplay = true };
+        player.Register(provider);
+        player.Play(MakeTracks(2), startAt: 1, shuffled: false, context: Context);
+        await player.SettleAsync();
+        Assert.True(player.Append(MakeTracks(2, "p"), player.Started, Context));
+        Assert.Equal("[t1] p0 p1 t0 r0 r1 r2", Shown(player));
+        player.MoveUpNext([5], 0);
+        Assert.True(player.Append(MakeTracks(1, "q"), player.Started, Context));
+        Assert.Equal("[t1] r2 p0 p1 q0 t0 r0 r1", Shown(player));
         await player.SettleAsync();
     });
 

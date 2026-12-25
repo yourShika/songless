@@ -513,7 +513,7 @@ public sealed partial class HubService
                 var tracks = (command.Tracks ?? []).Select(HubTracks.FromHub).OfType<Track>().Where(t => Unavailable(t) is null).ToList();
                 if (tracks.Count == 0) return No(H.CommandFailureReasons.ProviderUnavailable);
                 if (command.Kind == H.CommandKinds.QueueNext) _player.PlayNext(tracks);
-                else _player.AddToQueue(tracks);
+                else _player.AddSent(tracks);
                 break;
             case H.CommandKinds.PlayIndex:
                 if (EntryOf(command) is not { } chosen) return No(H.CommandFailureReasons.NotInQueue);

@@ -481,8 +481,8 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     /// <summary>Rank of each entry before shuffle was turned on.</summary>
     private Dictionary<Guid, int>? _originalRank;
     /// <summary>The list's songs that wait behind its end, because it started further down, a jump skipped them or shuffle
-    /// went off behind them: its later pages go before them. One picked itself takes the ones after it along
-    /// (<see cref="Jump"/>). Only in memory, for as long as pages can come.</summary>
+    /// went off behind them: its later pages go before them. One picked itself, or playing when
+    /// shuffle goes off, takes the ones after it along (<see cref="Jump"/>). Only in memory, for as long as pages can come.</summary>
     private readonly HashSet<Guid> _moved = [];
 
     private Task? _loadTask;
@@ -937,6 +937,16 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             }
         }
         return InsertUserEntries(tracks, firstAuto, context);
+    }
+
+    /// <summary>Songs another device sends on: the later songs of a list it started here, or ones added there by hand (they
+    /// come alike). As <see cref="AddToQueue"/>, but before the list's songs that wait behind its end, so the list goes on
+    /// after a song picked further down.</summary>
+    public void AddSent(IReadOnlyList<Track> tracks)
+    {
+        // (While shuffling those stand anywhere.)
+        if (_currentIndex is null || _shuffleEnabled) AddToQueue(tracks);
+        else InsertUserEntries(tracks, UpNextStartIndex + QueueOrder.PlaceOfSent(UpNext, _moved), null);
     }
 
     /// <summary>Undo <see cref="PlayNext"/> or <see cref="AddToQueue"/>: takes the entries that still wait out again. One
@@ -2559,7 +2569,8 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         {
             if (_originalRank is { } rank)
             {
-                var (entries, at, moved) = QueueOrder.Unshuffled(_queue, _currentIndex, rank);
+                var (entries, at, moved) = QueueOrder.Unshuffled(_queue, _currentIndex, rank, _moved);
+                _moved.Clear();
                 _moved.UnionWith(moved);
                 // Both at once: the current song never reads as another one in between.
                 _currentIndex = at;

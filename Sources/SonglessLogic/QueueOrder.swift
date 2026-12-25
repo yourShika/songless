@@ -101,10 +101,16 @@ public enum QueueOrder {
     /// - The current song wasn't in the list itself (queued, a discovery): the list goes on after the last of its songs
     ///   heard before it.
     ///
+    /// `moved` are the songs that waited behind the list's end until now; the result's are all that do then. When the current
+    /// song is itself from there on, the ones after it are the list going on and leave them, and so does the part of the
+    /// list before its end: a later page goes behind both.
+    ///
     /// Without ranks nothing is known about the order before, and the queue stays as it is.
-    public static func unshuffled<ID>(_ items: [Item<ID>], current: Int, ranks: [ID: Int]) -> (order: [ID], current: Int, moved: [ID]) {
+    public static func unshuffled<ID>(_ items: [Item<ID>], current: Int, ranks: [ID: Int], moved were: Set<ID> = []) -> (order: [ID], current: Int, moved: [ID]) {
         let order = items.map(\.id)
-        guard items.indices.contains(current), items.contains(where: { ranks[$0.id] != nil }) else { return (order, current, []) }
+        guard items.indices.contains(current), items.contains(where: { ranks[$0.id] != nil }) else {
+            return (order, current, order.filter(were.contains))
+        }
         // Autoplay's songs come after the list's own, whatever was added when.
         func place(_ item: Item<ID>) -> Place? {
             ranks[item.id].map { Place(group: item.kind == .autoplay ? 1 : 0, rank: $0) }
@@ -160,19 +166,26 @@ public enum QueueOrder {
         let before = listBefore.map(\.id) + heard
         let own = listAfter.filter { $0.place.group == 0 }.map(\.id)
         let autoplay = listAfter.filter { $0.place.group == 1 }.map(\.id)
-        let moved = listFront.filter { $0.place.group == 0 }.map(\.id)
+        let front = listFront.filter { $0.place.group == 0 }.map(\.id)
         let passedAutoplay = listFront.filter { $0.place.group == 1 }.map(\.id)
         var result = before
         result.append(now.id)
         result += next.map(\.id)
         result += passed
         result += own
-        result += moved
+        result += front
         result += since
         result += autoplay
         result += autoplaySince
         result += passedAutoplay
-        return (result, before.count, moved)
+        // The list's later pages belong before the first of the moved ones.
+        var behind = Set(front)
+        if let first = were.compactMap({ ranks[$0] }).min(), here >= Place(group: 0, rank: first) {
+            behind.formIntersection(were)
+        } else {
+            behind.formUnion(were)
+        }
+        return (result, before.count, result.filter(behind.contains))
     }
 
     private struct Place: Comparable {
@@ -180,6 +193,14 @@ public enum QueueOrder {
         var rank: Int
 
         static func < (a: Place, b: Place) -> Bool { (a.group, a.rank) < (b.group, b.rank) }
+    }
+
+    /// Where songs another device sends on go in Up Next (its lists' later songs come that way): only what stands before the
+    /// first waiting `moved` song counts, and there they go behind the last one that isn't Autoplay's. Without such a song
+    /// they go where Add to Queue puts them, before Autoplay's.
+    public static func placeOfSent<ID>(in upNext: [Item<ID>], moved: Set<ID>) -> Int {
+        guard let first = upNext.firstIndex(where: { moved.contains($0.id) }) else { return upNext.prefix { $0.kind != .autoplay }.count }
+        return upNext[..<first].lastIndex { $0.kind != .autoplay }.map { $0 + 1 } ?? 0
     }
 
     /// Up Next with a playlist's next page in it.

@@ -34,7 +34,7 @@ extension HubSession {
         case HubCommandKind.queueNext, HubCommandKind.queueAdd:
             let tracks = (command.tracks ?? []).compactMap { Track(hub: $0) }.filter { unavailable($0) == nil }
             guard !tracks.isEmpty else { return .failure(HubCommandFailure.providerUnavailable) }
-            if command.kind == HubCommandKind.queueNext { player.playNext(tracks) } else { player.addToQueue(tracks) }
+            if command.kind == HubCommandKind.queueNext { player.playNext(tracks) } else { player.addSent(tracks) }
         case HubCommandKind.playIndex:
             guard let at = entry(command, in: player.queue) else { return gone }
             selectedRemote = nil

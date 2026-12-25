@@ -43,6 +43,8 @@ import Testing
             var items: [Item]
             var current: Int
             var ranks: [String: Int]
+            /// Songs that waited behind the list's end before.
+            var movedBefore: [String]?
             var order: [String]
             var currentAfter: Int
             var moved: [String]
@@ -50,6 +52,8 @@ import Testing
         var starts: [Start]
         var jumps: [Jump]
         var pages: [Page]
+        /// Songs another device sends on (`queueAdd`).
+        var sent: [Page]
         var unshuffles: [Unshuffle]
     }
 
@@ -129,11 +133,21 @@ import Testing
         }
     }
 
+    @Test func songsAnotherDeviceSendsOnGoBeforeWhatWasSkipped() throws {
+        let cases = try Self.cases().sent
+        #expect(!cases.isEmpty)
+        for test in cases {
+            var order = test.upNext.map(\.id)
+            order.insert(contentsOf: test.page, at: QueueOrder.placeOfSent(in: items(test.upNext), moved: Set(test.moved)))
+            #expect(order == test.order, "\(test.name)")
+        }
+    }
+
     @Test func withoutShuffleOnlyWhatWasHeardStaysBefore() throws {
         let cases = try Self.cases().unshuffles
         #expect(!cases.isEmpty)
         for test in cases {
-            let result = QueueOrder.unshuffled(items(test.items), current: test.current, ranks: test.ranks)
+            let result = QueueOrder.unshuffled(items(test.items), current: test.current, ranks: test.ranks, moved: Set(test.movedBefore ?? []))
             #expect(result.order == test.order, "\(test.name)")
             #expect(result.current == test.currentAfter, "\(test.name)")
             #expect(result.moved == test.moved, "\(test.name)")

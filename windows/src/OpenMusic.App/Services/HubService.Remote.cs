@@ -98,7 +98,7 @@ public sealed partial class HubService
                 var tracks = (command.Tracks ?? []).Select(HubTracks.FromHub).OfType<Track>().Where(_canPlay).ToList();
                 if (tracks.Count == 0) return Result(data, H.CommandFailureReasons.ProviderUnavailable, "This PC can't play those songs.");
                 if (command.Kind == H.CommandKinds.QueueNext) _player.PlayNext(tracks);
-                else _player.AddToQueue(tracks);
+                else _player.AddSent(tracks);
                 break;
             case H.CommandKinds.PlayIndex:
                 if (Entry(command) is not { } chosen) return NotInQueue(data);

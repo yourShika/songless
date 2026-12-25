@@ -848,7 +848,7 @@ show a button for it. The hub refuses one with `commandFailed` and reason `unsup
 | `setRepeat` | `repeat` `off` \| `all` \| `one` | Set repeat |
 | `like` | `track`, `liked` bool | Like the song with its own account, or take the like back |
 | `queueNext` | `tracks` (1–500) | Put the songs right after the current one, in this order |
-| `queueAdd` | `tracks` (1–500) | Put the songs where its own "Add to Queue" puts them |
+| `queueAdd` | `tracks` (1–500) | Put the songs where its own "Add to Queue" puts them, but before songs of the list that wait behind its end because something further down was picked (or the list started there): a long list's later songs come this way, and nothing tells them from songs added by hand |
 | `playIndex` | `index` ≥ 0, `track` | Play that entry of its queue |
 | `queueRemove` | `index` ≥ 0, `track` | Take that entry out of its queue, never the current one |
 | `syncJoin` | | Play along with the group (section 7c). The result says only that it was told |

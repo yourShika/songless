@@ -47,14 +47,21 @@ internal static class QueueOrder
             before.Count, [.. others.Where(IsOfTheList).Select(e => e.Uid)]);
     }
 
-    /// <summary>Where a list's later page goes in <paramref name="upNext"/>: before the first song that was moved behind the
-    /// list's end and still waits, else behind everything but Autoplay's songs.</summary>
+    /// <summary>Where a list's later page goes in <paramref name="upNext"/>: only what stands before the first waiting song
+    /// that was moved behind the list's end counts, and there it goes behind the last song that isn't Autoplay's (one of
+    /// those may have been dragged up).</summary>
     public static int PlaceOfPage(IReadOnlyList<QueueEntry> upNext, IReadOnlySet<Guid> moved)
     {
         var place = 0;
-        while (place < upNext.Count && !upNext[place].IsAutoplay && !moved.Contains(upNext[place].Uid)) place++;
+        for (var i = 0; i < upNext.Count && !moved.Contains(upNext[i].Uid); i++)
+            if (!upNext[i].IsAutoplay) place = i + 1;
         return place;
     }
+
+    /// <summary>Where songs another device sends on go in <paramref name="upNext"/> (its lists' later songs come that way):
+    /// before the first waiting <paramref name="moved"/> song, as a later page does, else where Add to Queue puts them.</summary>
+    public static int PlaceOfSent(IReadOnlyList<QueueEntry> upNext, IReadOnlySet<Guid> moved) =>
+        upNext.Any(e => moved.Contains(e.Uid)) ? PlaceOfPage(upNext, moved) : upNext.TakeWhile(e => !e.IsAutoplay).Count();
 
     /// <summary>
     /// Shuffle goes off: <paramref name="queue"/> put back in the order from before, and where the entry at
@@ -68,14 +75,18 @@ internal static class QueueOrder
     /// one whose place has passed joins them. Queued songs already heard stay before it.</item>
     /// <item>Other waiting entries without a rank keep their order behind the ranked ones, Autoplay's are always last.</item>
     /// </list>
+    /// <paramref name="moved"/> are the songs that waited behind the list's end until now; <c>Moved</c> are all that do then.
+    /// When the current song is itself from there on, the ones after it are the list going on and leave them, and so does
+    /// the part of the list before its end: a later page goes behind both.
     /// </summary>
-    public static (List<QueueEntry> Entries, int? Current, List<Guid> Moved) Unshuffled(IReadOnlyList<QueueEntry> queue, int? current, IReadOnlyDictionary<Guid, int> rank)
+    public static (List<QueueEntry> Entries, int? Current, List<Guid> Moved) Unshuffled(IReadOnlyList<QueueEntry> queue, int? current, IReadOnlyDictionary<Guid, int> rank,
+        IReadOnlySet<Guid>? moved = null)
     {
         (int Group, int Rank)? PlaceOf(QueueEntry e) => rank.TryGetValue(e.Uid, out var r) ? (e.IsAutoplay ? 1 : 0, r) : null;
         // OrderBy is stable: entries without a rank keep their order, after the ranked ones.
         IEnumerable<QueueEntry> InOrder(IEnumerable<QueueEntry> entries) => entries.OrderBy(e => PlaceOf(e) ?? (e.IsAutoplay ? 1 : 0, int.MaxValue));
 
-        if (current is not { } at || at < 0 || at >= queue.Count) return ([.. InOrder(queue)], null, []);
+        if (current is not { } at || at < 0 || at >= queue.Count) return ([.. InOrder(queue)], null, [.. moved ?? new HashSet<Guid>()]);
 
         var playing = queue[at];
         // Autoplay's own song, added since the shuffle: everything the listener chose has been passed, its other ones still come.
@@ -89,7 +100,15 @@ internal static class QueueOrder
         List<QueueEntry> before = [.. InOrder(heard[false].Where(Passed)), .. heard[true]];
         var after = InOrder(heard[false].Where(e => !Passed(e)).Concat(waiting[false])).ToLookup(e => (e.IsAutoplay, IsRanked: PlaceOf(e) is not null));
         var front = InOrder(waiting[true].Where(e => !IsQueued(e))).ToLookup(e => e.IsAutoplay);
-        return ([.. before, playing, .. next, .. waiting[true].Where(IsQueued), .. after[(false, true)], .. front[false], .. after[(false, false)],
-            .. after[(true, true)], .. after[(true, false)], .. front[true]], before.Count, [.. front[false].Select(e => e.Uid)]);
+        List<QueueEntry> order = [.. before, playing, .. next, .. waiting[true].Where(IsQueued), .. after[(false, true)], .. front[false], .. after[(false, false)],
+            .. after[(true, true)], .. after[(true, false)], .. front[true]];
+
+        var were = moved ?? new HashSet<Guid>();
+        var behind = front[false].Select(e => e.Uid).ToHashSet();
+        // The list's later pages belong before the first of them.
+        var firstMoved = were.Where(rank.ContainsKey).Select(uid => rank[uid]).DefaultIfEmpty(int.MaxValue).Min();
+        if (firstMoved < int.MaxValue && place.CompareTo((0, firstMoved)) >= 0) behind.IntersectWith(were);
+        else behind.UnionWith(were);
+        return (order, before.Count, [.. order.Select(e => e.Uid).Where(behind.Contains)]);
     }
 }

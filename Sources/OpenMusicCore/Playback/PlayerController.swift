@@ -361,8 +361,8 @@ public final class PlayerController {
     private var crossfadeSeconds: TimeInterval = 0
     /// Rank of each entry before shuffle was turned on.
     @ObservationIgnored private var originalRank: [UUID: Int]?
-    /// The list's songs that were put behind its end (`QueueOrder`): its later pages go before them. One picked itself takes
-    /// the ones after it along (`jump`). Not saved.
+    /// The list's songs that were put behind its end (`QueueOrder`): its later pages go before them. One picked itself, or
+    /// playing when shuffle goes off, takes the ones after it along (`jump`). Not saved.
     @ObservationIgnored private var movedBehind: Set<UUID> = []
     /// The front of the list started last on another device, until its later pages are there (`listEnded`).
     @ObservationIgnored private var frontElsewhere: [Track] = []
@@ -847,6 +847,15 @@ public final class PlayerController {
         guard currentIndex != nil else { playHere(tracks, from: context); return [] }
         let firstAuto = queue.indices.dropFirst(upNextStartIndex).first { queue[$0].isAutoplay } ?? queue.count
         return insertUserEntries(tracks, at: firstAuto, context: context)
+    }
+
+    /// Songs another device sends on: the later songs of a list it started here, or ones added there by hand (they come
+    /// alike). As `addToQueue`, but before the list's songs that wait behind its end, so the list goes on after a song picked
+    /// further down.
+    public func addSent(_ tracks: [Track]) {
+        // (While shuffling those stand anywhere.)
+        guard currentIndex != nil, !shuffleEnabled else { addToQueue(tracks); return }
+        insertUserEntries(tracks, at: upNextStartIndex + QueueOrder.placeOfSent(in: upNext.map(Self.orderItem), moved: movedBehind), context: nil)
     }
 
     /// The next page of the album or playlist that plays, loaded after its first songs started: they join the list's own,
@@ -2635,10 +2644,10 @@ public final class PlayerController {
             // The whole list goes back to its order from before and continues after the current song; what waited and
             // comes earlier follows behind its end.
             if let index = currentIndex, queue.indices.contains(index) {
-                let restored = QueueOrder.unshuffled(queue.map(Self.orderItem), current: index, ranks: originalRank ?? [:])
+                let restored = QueueOrder.unshuffled(queue.map(Self.orderItem), current: index, ranks: originalRank ?? [:], moved: movedBehind)
                 queue = Self.entries(queue, in: restored.order)
                 currentIndex = restored.current
-                movedBehind.formUnion(restored.moved)
+                movedBehind = Set(restored.moved)
             }
             originalRank = nil
         }

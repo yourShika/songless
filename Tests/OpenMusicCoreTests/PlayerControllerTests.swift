@@ -1061,6 +1061,57 @@ struct PlayerControllerTests {
         await player.settle()
     }
 
+    /// The song is picked while the list's later songs still come from the other device: they go before the skipped ones. What
+    /// the listener adds on this device goes to the end as ever.
+    @Test func theRestOfAListSentOnAfterAJumpFollowsThePickedSong() async {
+        let (player, _) = make()
+        let songs = makeTracks(300), mine = makeTracks(1, prefix: "x"), other = makeTracks(2, prefix: "y")
+        player.load(songs[..<100].map { QueueEntry(track: $0, origin: "playlist") }, at: 0, position: 0, shuffle: false, repeatMode: .off, autoplay: true)
+        player.jump(to: player.queue[60].uid)
+        player.addSent(Array(songs[100..<200]))
+        player.addToQueue(mine)
+        player.addSent(Array(songs[200...]))
+        let expected: [Track] = [songs[0]] + Array(songs[60...]) + Array(songs[1..<60]) + mine
+        #expect(player.queue.map(\.track.id) == expected.map(\.id))
+        #expect(player.currentIndex == 1)
+        // While shuffling the skipped ones stand anywhere: to the end.
+        player.shuffle = true
+        player.addSent([other[0]])
+        #expect(player.queue.last?.track.id == other[0].id)
+        // Nothing skipped: where Add to Queue puts them.
+        player.play(Array(songs[..<2]), shuffled: false)
+        player.addToQueue(mine)
+        player.addSent([other[0]])
+        #expect(player.queue.map(\.track.providerID) == ["t0", "t1", "x0", "y0"])
+        player.clearQueue()
+        player.addSent(other)
+        #expect(player.queue.map(\.track.providerID) == ["y0", "y1"] && player.currentIndex == 0)
+        await player.settle()
+    }
+
+    /// A song from the list's front picked while shuffling: in order again, the front's songs after it are the ones that follow,
+    /// and a later page stands behind the list, before the rest of the front.
+    @Test func aPageAfterShuffleWentOffInTheFront() async {
+        let (player, _) = make()
+        let songs = makeTracks(120)
+        player.play(Array(songs[..<100]), startAt: 90, shuffled: false)
+        player.shuffle = true
+        player.jump(to: player.queue.first { $0.track.id == songs[40].id }!.uid)
+        player.shuffle = false
+        player.appendToContext(Array(songs[100...]))
+        let expected: [Track] = [songs[90]] + Array(songs[40..<90]) + Array(songs[91...]) + Array(songs[..<40])
+        #expect(player.queue.map(\.track.id) == expected.map(\.id))
+        #expect(player.currentIndex == 1)
+        // The front's first song: all of it follows, and the list ends behind it.
+        player.play(Array(songs[..<4]), startAt: 2, shuffled: false)
+        player.shuffle = true
+        player.jump(to: player.queue.first { $0.track.id == songs[0].id }!.uid)
+        player.shuffle = false
+        player.appendToContext(makeTracks(1, prefix: "p"))
+        #expect(player.queue.map(\.track.providerID) == ["t2", "t0", "t1", "t3", "p0"])
+        await player.settle()
+    }
+
     @Test func aJumpIntoAnAlbumAddedByHandGoesOnInTheAlbum() async {
         let (player, _) = make()
         let list = makeTracks(4), album = PlaybackContext(kind: .album, id: "A", title: "Album", provider: .youtubeMusic)

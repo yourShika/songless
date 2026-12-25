@@ -76,7 +76,7 @@ extension AppModel {
     /// the list starts there.
     func togglesHere(_ isCurrent: Bool) -> Bool { isCurrent && hub?.playsThere != true }
 
-    /// Plays a song of this iPhone's queue, where the music plays now. There too the songs skipped follow behind the list.
+    /// Plays a song of this iPhone's queue, where the music plays now: there in the order this iPhone's queue has after the jump.
     func jump(to uid: UUID) {
         if let after = player.jumped(to: uid), hub?.playThere(after.queue, at: after.index) == true { return }
         player.jump(to: uid)

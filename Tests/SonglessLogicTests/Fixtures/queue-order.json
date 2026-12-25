@@ -29,7 +29,17 @@
     {"name": "those songs are already reached: after the list's last song", "upNext": [["b", "own"]], "moved": ["a"], "page": ["f"], "order": ["b", "f"]},
     {"name": "only the ones still waiting count", "upNext": [["e", "own"], ["b", "own"]], "moved": ["a", "b"], "page": ["f"], "order": ["e", "f", "b"]},
     {"name": "nothing was moved: after the list's last song", "upNext": [["d", "own"], ["e", "own"], ["r", "autoplay"]], "moved": [], "page": ["f"], "order": ["d", "e", "f", "r"]},
-    {"name": "nothing but songs from the front waits", "upNext": [["a", "own"], ["b", "own"]], "moved": ["a", "b"], "page": ["f"], "order": ["f", "a", "b"]}
+    {"name": "nothing but songs from the front waits", "upNext": [["a", "own"], ["b", "own"]], "moved": ["a", "b"], "page": ["f"], "order": ["f", "a", "b"]},
+    {"name": "a song of Autoplay's was dragged up: after the list's last song all the same", "upNext": [["r", "autoplay"], ["d", "own"], ["e", "own"], ["a", "own"]], "moved": ["a"], "page": ["f"], "order": ["r", "d", "e", "f", "a"]},
+    {"name": "the same with nothing moved", "upNext": [["r", "autoplay"], ["d", "own"], ["s", "autoplay"]], "moved": [], "page": ["f"], "order": ["r", "d", "f", "s"]},
+    {"name": "only Autoplay's song stands before the front", "upNext": [["r", "autoplay"], ["a", "own"]], "moved": ["a"], "page": ["f"], "order": ["f", "r", "a"]}
+  ],
+  "sent": [
+    {"name": "songs another device sends on go before the skipped ones, behind those it sent earlier", "upNext": [["d", "own"], ["e", "queued"], ["a", "own"], ["b", "own"]], "moved": ["a", "b"], "page": ["f", "g"], "order": ["d", "e", "f", "g", "a", "b"]},
+    {"name": "what was added behind the skipped ones stays there", "upNext": [["d", "own"], ["a", "own"], ["x", "queued"], ["r", "autoplay"]], "moved": ["a"], "page": ["f"], "order": ["d", "f", "a", "x", "r"]},
+    {"name": "a song of Autoplay's was dragged up", "upNext": [["r", "autoplay"], ["d", "own"], ["e", "queued"], ["a", "own"]], "moved": ["a"], "page": ["f"], "order": ["r", "d", "e", "f", "a"]},
+    {"name": "nothing but skipped ones waits", "upNext": [["a", "own"], ["b", "own"]], "moved": ["a", "b"], "page": ["f"], "order": ["f", "a", "b"]},
+    {"name": "the skipped ones have played: before Autoplay's", "upNext": [["d", "own"], ["e", "queued"], ["r", "autoplay"]], "moved": ["a"], "page": ["f"], "order": ["d", "e", "f", "r"]}
   ],
   "unshuffles": [
     {"name": "started shuffled at c: the rest of the list follows c, then its front", "items": [["c", "own"], ["e", "own"], ["b", "own"], ["d", "own"], ["a", "own"]], "current": 0, "ranks": {"a": 0, "b": 1, "c": 2, "d": 3, "e": 4}, "order": ["c", "d", "e", "a", "b"], "currentAfter": 0, "moved": ["a", "b"]},
@@ -39,7 +49,11 @@
     {"name": "Autoplay's songs stay last", "items": [["b", "own"], ["c", "own"], ["a", "own"], ["r", "autoplay"]], "current": 0, "ranks": {"a": 0, "b": 1, "c": 2, "r": 3}, "order": ["b", "c", "a", "r"], "currentAfter": 0, "moved": ["a"]},
     {"name": "in Autoplay's songs: the ones passed go to the very end", "items": [["a", "own"], ["s", "autoplay"], ["r", "autoplay"], ["t", "autoplay"]], "current": 1, "ranks": {"a": 0, "r": 1, "s": 2, "t": 3}, "order": ["a", "s", "t", "r"], "currentAfter": 1, "moved": []},
     {"name": "without the order from before nothing moves", "items": [["c", "own"], ["a", "own"], ["b", "own"]], "current": 0, "ranks": {}, "order": ["c", "a", "b"], "currentAfter": 0, "moved": []},
-    {"name": "a heard song of Autoplay's stays heard when a song queued by hand plays", "items": [["a", "own"], ["r", "autoplay"], ["x", "queued"], ["b", "own"], ["c", "own"]], "current": 2, "ranks": {"a": 0, "b": 2, "c": 3, "r": 1}, "order": ["a", "r", "x", "b", "c"], "currentAfter": 2, "moved": ["b", "c"]}
+    {"name": "a heard song of Autoplay's stays heard when a song queued by hand plays", "items": [["a", "own"], ["r", "autoplay"], ["x", "queued"], ["b", "own"], ["c", "own"]], "current": 2, "ranks": {"a": 0, "b": 2, "c": 3, "r": 1}, "order": ["a", "r", "x", "b", "c"], "currentAfter": 2, "moved": ["b", "c"]},
+    {"name": "started at d, b from the front plays: the front's songs after b belong to the list again, the page's place is before a", "items": [["d", "own"], ["b", "own"], ["e", "own"], ["a", "own"], ["c", "own"]], "current": 1, "ranks": {"d": 0, "e": 1, "a": 2, "b": 3, "c": 4}, "movedBefore": ["a", "b", "c"], "order": ["d", "b", "c", "e", "a"], "currentAfter": 1, "moved": ["a"]},
+    {"name": "the front's first song plays: nothing waits behind the end any more", "items": [["d", "own"], ["a", "own"], ["e", "own"], ["c", "own"], ["b", "own"]], "current": 1, "ranks": {"d": 0, "e": 1, "a": 2, "b": 3, "c": 4}, "movedBefore": ["a", "b", "c"], "order": ["d", "a", "b", "c", "e"], "currentAfter": 1, "moved": []},
+    {"name": "a song from before the list's end plays: the front still waits behind it", "items": [["d", "own"], ["f", "own"], ["b", "own"], ["e", "own"], ["a", "own"]], "current": 1, "ranks": {"d": 0, "e": 1, "f": 2, "a": 3, "b": 4}, "movedBefore": ["a", "b"], "order": ["d", "f", "a", "b", "e"], "currentAfter": 1, "moved": ["a", "b", "e"]},
+    {"name": "a song put next plays after one from the front", "items": [["d", "own"], ["b", "own"], ["x", "queued"], ["e", "own"], ["a", "own"], ["c", "own"]], "current": 2, "ranks": {"d": 0, "e": 1, "a": 2, "b": 3, "c": 4}, "movedBefore": ["a", "b", "c"], "order": ["d", "b", "x", "c", "e", "a"], "currentAfter": 2, "moved": ["a"]}
   ],
   "sources": [
     {"name": "the same playlist, renamed while it plays", "playing": {"kind": "playlist", "id": "mix:1", "title": "Old name"}, "page": {"kind": "playlist", "id": "mix:1", "title": "New name"}, "marks": true},
