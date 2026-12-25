@@ -70,6 +70,8 @@ import Testing
             var current: String
             var moved: [String]
             var sent: [String]?
+            /// Songs that waited behind the list's end when the others were removed.
+            var movedThen: [String]?
             var order: [String], movedAfter: [String]
         }
         var starts: [Start]
@@ -194,7 +196,7 @@ import Testing
         #expect(!cases.isEmpty)
         for test in cases {
             let result = QueueOrder.restored(items(test.removed), to: items(test.upNext), before: test.before, current: test.current,
-                                             moved: Set(test.moved), sent: Set(test.sent ?? []))
+                                             moved: Set(test.moved), sent: Set(test.sent ?? []), movedThen: Set(test.movedThen ?? []))
             #expect(result.order == test.order, "\(test.name)")
             #expect(result.moved == Set(test.movedAfter), "\(test.name)")
         }

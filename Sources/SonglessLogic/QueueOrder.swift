@@ -92,11 +92,12 @@ public enum QueueOrder {
 
     /// The songs that still count as moved behind the list's end once the one at `current` is reached, by itself or picked.
     /// When that is one of `moved`, the ones after it are the list going on and leave them: nothing that comes later goes
-    /// between it and its next song. `skipped` are those its jump put behind the end (`jumped`); then the picked one leaves
-    /// them too, since the list doesn't end right before it.
+    /// between it and its next song. `skipped` are the list's songs its jump passed (`jumped`): they join them. Picked from
+    /// among `moved`, only those that were it before do, the others are the list up to its end; the picked one leaves them
+    /// too, since the list doesn't end right before it.
     public static func reached<ID>(_ order: [ID], at current: Int, moved: Set<ID>, skipped: [ID] = []) -> Set<ID> {
         guard order.indices.contains(current), moved.contains(order[current]) else { return moved.union(skipped) }
-        return moved.intersection(skipped.isEmpty ? order[...current] : order[..<current]).union(skipped)
+        return moved.intersection(skipped.isEmpty ? Array(order[...current]) : order[..<current] + skipped)
     }
 
     /// Where the list ends among the songs that wait: after the last of its own, or after Play Next's when none waits.
@@ -262,9 +263,11 @@ public enum QueueOrder {
     /// behind the list's end stays behind all that came before that end since.
     ///
     /// The result's `moved` are the songs that wait behind the list's end then: a song of the list next to one of `moved`
-    /// waits there too. (While shuffling none does.)
+    /// waits there too. (While shuffling none does.) `movedThen` are those of `before` that waited there when the songs were
+    /// removed: the first of them still does, unless the current song is one as well and the removed one followed it. The
+    /// others go with the ones before them.
     public static func restored<ID>(_ removed: [Item<ID>], to upNext: [Item<ID>], before: [ID], current: ID?, moved: Set<ID>,
-                                    sent: Set<ID> = []) -> (order: [ID], moved: Set<ID>) {
+                                    sent: Set<ID> = [], movedThen: Set<ID> = []) -> (order: [ID], moved: Set<ID>) {
         let all = asTheLists(upNext + removed, sent).map { $0.kind == .discovery ? Item(id: $0.id, kind: .own) : $0 }
         let number = Dictionary(all.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a })
 
@@ -297,6 +300,8 @@ public enum QueueOrder {
         kin = [:]
         var followsCurrent = false
         let currentStoodThere = current.map(before.contains) ?? false
+        // The list goes on in its front: of what was skipped only the front waits behind the end (`reached`).
+        let inFront = current.map(movedThen.contains) ?? false
         var waitsBehind = moved
         func waits(_ song: Int?) -> Bool { song.map { waitsBehind.contains(all[$0].id) } ?? false }
         func isOfTheList(_ song: Int) -> Bool { song != ends && all[song].kind == .own }
@@ -315,7 +320,9 @@ public enum QueueOrder {
             let kind = all[song].kind
             if song >= upNext.count {
                 let earlier = kin[kind]
-                let waited = kind == .own && waits(song)
+                let didThen = movedThen.contains(id) && !(inFront && followsCurrent)
+                    && !(earlier.map { movedThen.contains(all[$0].id) } ?? false)
+                let waited = kind == .own && (waits(song) || didThen)
                 // (One the current song was picked past belongs to the list's others, not between songs put next.)
                 let sideBySide = next[any] == later[song].any
                     && (kind != .own || followsCurrent || !currentStoodThere || isOfTheList(any) || isOfTheList(later[song].any))
@@ -339,10 +346,8 @@ public enum QueueOrder {
                 if kind == .own {
                     let following = search(next[song], next, isOfTheList)
                     // (With none of the list around it: when the current song was picked past it.)
-                    if !waited, following == ends || waits(following),
-                       earlier != nil || followsCurrent ? waits(earlier) : following != ends || currentStoodThere {
-                        waitsBehind.insert(id)
-                    }
+                    let joins = earlier != nil || followsCurrent || inFront ? waits(earlier) : following != ends || currentStoodThere
+                    if following == ends || waits(following), didThen || joins { waitsBehind.insert(id) }
                 }
             }
             any = song

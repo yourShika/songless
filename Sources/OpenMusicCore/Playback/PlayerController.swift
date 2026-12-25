@@ -359,10 +359,12 @@ public final class PlayerController {
     @ObservationIgnored private var discoveryTries = 0
     private var volumeLevel: Float = 0.8
     private var crossfadeSeconds: TimeInterval = 0
-    /// Rank of each entry before shuffle was turned on.
+    /// Rank of each entry before shuffle was turned on. One removed from Up Next keeps its own, for Undo: later pages shift it
+    /// with the others.
     @ObservationIgnored private var originalRank: [UUID: Int]?
     /// The list's songs that were put behind its end (`QueueOrder`): its later pages go before them. Once one of
-    /// them plays, the ones after it are the list going on and leave them (`movedReached`). Not saved.
+    /// them plays, the ones after it are the list going on and leave them (`movedReached`). Not saved; when shuffle goes on, a
+    /// removed one stays here, for Undo.
     @ObservationIgnored private var movedBehind: Set<UUID> = []
     /// What another device sent on (`addSent`). The queue shows those as queued by the listener, but a jump and shuffle treat
     /// them like the list's own, until the listener moves one by hand. Not saved; a removed one stays here, for Undo.
@@ -1007,6 +1009,8 @@ public final class PlayerController {
         let order: [UUID]
         /// The removed entries' places in the order from before shuffle was turned on, if it was on.
         let ranks: [UUID: Int]
+        /// The ones of `order` that waited behind the list's end (none while shuffling).
+        let moved: Set<UUID>
         /// The queue they came from (`queueGeneration`): once another album or playlist replaced it, they don't
         /// come back into the new one.
         let generation: Int
@@ -1037,12 +1041,12 @@ public final class PlayerController {
         let ranks = originalRank?.filter { doomed.contains($0.key) } ?? [:]
         let currentUID = currentEntry?.uid
         queue.removeAll { doomed.contains($0.uid) }
-        originalRank = originalRank?.filter { !doomed.contains($0.key) }
         currentIndex = currentUID.flatMap { uid in queue.firstIndex { $0.uid == uid } }
         // No radio fetch here: Autoplay carries on as it was (and fills up as usual when the song ends), and Undo
         // gets back exactly the queue from before.
         queueDidChange()
-        return ClearedUpNext(entries: removed, order: before, ranks: ranks, generation: queueGeneration)
+        return ClearedUpNext(entries: removed, order: before, ranks: ranks, moved: shuffleEnabled ? [] : movedBehind.intersection(before),
+                             generation: queueGeneration)
     }
 
     private func blocks(_ track: Track) -> Bool { isBlocked?(track) == true }
@@ -1065,11 +1069,13 @@ public final class PlayerController {
         let missing = cleared.entries.filter { !present.contains($0.uid) }
         guard !missing.isEmpty else { return }
         let restored = QueueOrder.restored(missing.map(Self.orderItem), to: upNext.map(Self.orderItem), before: cleared.order,
-                                           current: currentEntry?.uid, moved: shuffleEnabled ? [] : movedBehind, sent: sentHere)
+                                           current: currentEntry?.uid, moved: shuffleEnabled ? [] : movedBehind, sent: sentHere,
+                                           movedThen: shuffleEnabled ? [] : cleared.moved)
         queue = Array(queue[..<upNextStartIndex]) + Self.entries(Array(upNext) + missing, in: restored.order)
         if !shuffleEnabled { movedBehind = restored.moved }
         if originalRank != nil {
-            for entry in missing { if let rank = cleared.ranks[entry.uid] { originalRank?[entry.uid] = rank } }
+            // (Only when shuffle was off in between: else they kept theirs, which later pages may have shifted.)
+            for entry in missing where originalRank?[entry.uid] == nil { originalRank?[entry.uid] = cleared.ranks[entry.uid] }
         }
         queueDidChange()
     }
@@ -1473,7 +1479,7 @@ public final class PlayerController {
     // MARK: Persistence
 
     public func snapshot() -> PlayerSnapshot {
-        let order: [UUID]? = originalRank.map { rank in rank.sorted { $0.value < $1.value }.map(\.key) }
+        let order = originalRank.map { rank in queue.map(\.uid).filter { rank[$0] != nil }.sorted { rank[$0]! < rank[$1]! } }
         return PlayerSnapshot(
             queue: queue,
             currentIndex: currentIndex,
@@ -2635,7 +2641,7 @@ public final class PlayerController {
         if on {
             originalRank = Self.rankMap(queue)
             // One that was reached has its place before the current song: a later page's songs don't go before that.
-            movedBehind.formIntersection(tail.map(\.uid))
+            movedBehind.subtract(head.map(\.uid))
             queue = head + pinned + smartShuffled(body) + (onlyAutoplay ? smartShuffled(autoEntries) : autoEntries)
         } else {
             // The whole list goes back to its order from before and continues after the current song; what waited and
@@ -3385,8 +3391,8 @@ extension PlayerController {
         var kept = queue.filter { $0.uid == current || $0.part != .pick }
         var changed = kept.count < queue.count
         if changed, let ranks = originalRank {
-            let left = Set(kept.map(\.uid))
-            originalRank = ranks.filter { left.contains($0.key) }
+            let picks = Set(queue.map(\.uid)).subtracting(kept.map(\.uid))
+            originalRank = ranks.filter { !picks.contains($0.key) }
         }
         let at = kept.firstIndex { $0.uid == current } ?? index
         // (Entries that are passed over don't come before the start.)

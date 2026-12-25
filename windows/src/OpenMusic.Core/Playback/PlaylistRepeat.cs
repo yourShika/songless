@@ -93,8 +93,7 @@ public sealed partial class PlayerController
         var changed = kept.Count < _queue.Count;
         if (changed && _originalRank is { } ranks)
         {
-            var left = kept.Select(e => e.Uid).ToHashSet();
-            _originalRank = ranks.Where(r => left.Contains(r.Key)).ToDictionary();
+            foreach (var pick in _queue.Select(e => e.Uid).Except(kept.Select(e => e.Uid))) ranks.Remove(pick);
         }
         var at = kept.FindIndex(e => e.Uid == current.Uid);
         // (Entries that are passed over don't come before the start.)

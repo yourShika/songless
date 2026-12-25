@@ -52,14 +52,16 @@ internal static class QueueOrder
     /// <summary>
     /// The songs that still count as moved behind the list's end once the one at <paramref name="current"/> is reached,
     /// by itself or picked. When that is one of <paramref name="moved"/>, the ones after it are the list going on and leave
-    /// them: nothing that comes later goes between it and its next song. <paramref name="skipped"/> are those its jump put
-    /// behind the end (<see cref="Jumped"/>); then the picked one leaves them too, since the list doesn't end right before it.
+    /// them: nothing that comes later goes between it and its next song. <paramref name="skipped"/> are the list's songs its
+    /// jump passed (<see cref="Jumped"/>): they join them. Picked from among <paramref name="moved"/>, only those that were it
+    /// before do, the others are the list up to its end; the picked one leaves them too, since the list doesn't end right
+    /// before it.
     /// </summary>
     public static HashSet<Guid> Reached(IReadOnlyList<QueueEntry> queue, int current, IReadOnlySet<Guid> moved, IReadOnlyCollection<Guid>? skipped = null)
     {
-        var left = moved.Contains(queue[current].Uid)
-            ? queue.Take(skipped is { Count: > 0 } ? current : current + 1).Select(e => e.Uid).Where(moved.Contains) : moved;
-        return [.. left, .. skipped ?? []];
+        if (!moved.Contains(queue[current].Uid)) return [.. moved, .. skipped ?? []];
+        var heard = queue.Take(skipped is { Count: > 0 } ? current : current + 1).Select(e => e.Uid);
+        return [.. heard.Concat(skipped ?? []).Where(moved.Contains)];
     }
 
     /// <summary>Where a list's later page goes in <paramref name="upNext"/>: only what stands before the first waiting song
@@ -137,10 +139,12 @@ internal static class QueueOrder
     /// where that kind begins. What followed the <paramref name="current"/> song follows it again, not what was skipped before it,
     /// and the first of those that wait behind the list's end stays behind all that came before that end since.
     /// <para><c>Moved</c> are the songs that wait behind the list's end then: a song of the list next to one of
-    /// <paramref name="moved"/> waits there too. (While shuffling none does.)</para>
+    /// <paramref name="moved"/> waits there too. (While shuffling none does.) <paramref name="movedThen"/> are those of
+    /// <paramref name="before"/> that waited there when the songs were removed: the first of them still does, unless the
+    /// current song is one as well and the removed one followed it. The others go with the ones before them.</para>
     /// </summary>
     public static (List<QueueEntry> UpNext, HashSet<Guid> Moved) Restored(IReadOnlyList<QueueEntry> removed, IReadOnlyList<QueueEntry> upNext,
-        IReadOnlyList<Guid> before, Guid? current, IReadOnlySet<Guid> moved, IReadOnlySet<Guid>? sent = null)
+        IReadOnlyList<Guid> before, Guid? current, IReadOnlySet<Guid> moved, IReadOnlySet<Guid>? sent = null, IReadOnlySet<Guid>? movedThen = null)
     {
         const int list = 0, put = 1, autoplay = 2;
         List<QueueEntry> all = [.. upNext, .. removed];
@@ -174,6 +178,8 @@ internal static class QueueOrder
         any = ends;
         Array.Fill(kin, ends);
         bool followsCurrent = false, currentStoodThere = current is { } playing && before.Contains(playing);
+        // The list goes on in its front: of what was skipped only the front waits behind the end (Reached).
+        var inFront = current is { } now && movedThen?.Contains(now) == true;
         HashSet<Guid> waitsBehind = [.. moved];
         bool Waits(int song) => song != ends && waitsBehind.Contains(all[song].Uid);
         bool IsOfTheList(int song) => song != ends && kind[song] == list;
@@ -194,7 +200,8 @@ internal static class QueueOrder
             if (song >= upNext.Count)
             {
                 var earlier = kin[kind[song]];
-                var waited = IsOfTheList(song) && Waits(song);
+                var didThen = movedThen?.Contains(uid) == true && !(inFront && followsCurrent) && (earlier == ends || !movedThen.Contains(all[earlier].Uid));
+                var waited = IsOfTheList(song) && (Waits(song) || didThen);
                 // (One the current song was picked past belongs to the list's others, not between songs put next.)
                 var sideBySide = next[any] == later[song].Any
                     && (!IsOfTheList(song) || followsCurrent || !currentStoodThere || IsOfTheList(any) || IsOfTheList(later[song].Any));
@@ -215,8 +222,8 @@ internal static class QueueOrder
                 {
                     var following = From(next[song], next, IsOfTheList);
                     // (With none of the list around it: when the current song was picked past it.)
-                    if (!waited && (following == ends || Waits(following))
-                        && (earlier != ends || followsCurrent ? Waits(earlier) : following != ends || currentStoodThere)) waitsBehind.Add(uid);
+                    var joins = earlier != ends || followsCurrent || inFront ? Waits(earlier) : following != ends || currentStoodThere;
+                    if ((following == ends || Waits(following)) && (didThen || joins)) waitsBehind.Add(uid);
                 }
             }
             any = kin[kind[song]] = song;

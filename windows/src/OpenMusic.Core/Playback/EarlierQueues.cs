@@ -155,7 +155,7 @@ public sealed partial class PlayerController
             Position = _currentTime,
             Shuffle = _shuffleEnabled,
             Discover = _shuffleEnabled && _discovers ? true : null,
-            OriginalOrder = _originalRank?.OrderBy(kv => kv.Value).Select(kv => kv.Key).ToList(),
+            OriginalOrder = OrderBeforeShuffle(),
             SavedAt = _scheduler.Now,
         };
         // The same list from another song on: nothing was lost.

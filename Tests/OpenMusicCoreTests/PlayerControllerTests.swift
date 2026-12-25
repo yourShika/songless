@@ -1139,7 +1139,7 @@ struct PlayerControllerTests {
         player.jump(to: player.queue[5].uid)
         #expect(player.queue.map(\.track.providerID) == ["t7", "t2", "t3", "t4", "t5", "t6", "t8", "t9", "t0", "t1"])
         player.appendToContext(page)
-        #expect(player.queue.map(\.track.providerID) == ["t7", "t2", "t3", "t4", "t5", "t6", "p0", "p1", "t8", "t9", "t0", "t1"])
+        #expect(player.queue.map(\.track.providerID) == ["t7", "t2", "t3", "t4", "t5", "t6", "t8", "t9", "p0", "p1", "t0", "t1"])
         // The front's first song, right behind the list's last: nothing is skipped, and it counts as picked too.
         player.play(songs, startAt: 9)
         player.jump(to: player.queue[1].uid)
@@ -1196,7 +1196,7 @@ struct PlayerControllerTests {
         #expect(player.current?.providerID == "t5")
         player.appendToContext(makeTracks(1, prefix: "p"))
         player.addSent(makeTracks(1, prefix: "y"))
-        #expect(player.queue.map(\.track.providerID) == ["t5", "t2", "t3", "t4", "p0", "y0", "t6", "t0", "t1"])
+        #expect(player.queue.map(\.track.providerID) == ["t5", "t2", "t3", "t4", "t6", "p0", "y0", "t0", "t1"])
         await player.settle()
     }
 
@@ -1236,6 +1236,8 @@ struct PlayerControllerTests {
 
     private func numbers(_ player: PlayerController) -> [Int] { player.queue.compactMap { Int($0.track.providerID.dropFirst()) } }
 
+    private func listed(_ parts: [ClosedRange<Int>]) -> [Int] { parts.flatMap { Array($0) } }
+
     private func jump(_ player: PlayerController, _ song: Int) {
         player.jump(to: player.queue.first { $0.track.providerID == "t\(song)" }!.uid)
     }
@@ -1261,9 +1263,9 @@ struct PlayerControllerTests {
         jump(player, 10)
         #expect(numbers(player) == [0, 150] + Array(10...149) + Array(151...299) + Array(1...9))
         #expect(there.queue.map(\.uid) == player.queue.map(\.uid))
-        // What this jump skipped waits behind the list's end, the later songs too.
+        // The skipped later songs stand before the list's end, those from its front behind it: what still comes goes between.
         player.addSent(makeTracks(1, prefix: "y"))
-        #expect(numbers(player)[2..<144] == ArraySlice(Array(10...149) + [0, 151]))
+        #expect(numbers(player) == listed([0...0, 150...150, 10...149, 151...299, 0...0, 1...9]))
         await player.settle()
 
         // The last of the list's own songs plays, or one of the later ones: theirs come right behind it.
@@ -1323,6 +1325,125 @@ struct PlayerControllerTests {
         await player.settle()
     }
 
+    /// A song picked from the list's front: the same order whether the later songs, as pages or sent on, come before or after
+    /// it is picked.
+    @Test(arguments: [false, true], [false, true])
+    func theLaterSongsKeepTheirOrderWhenASongFromTheFrontIsPicked(sent: Bool, pickedFirst: Bool) async {
+        let songs = makeTracks(300)
+        func more(_ player: PlayerController, _ from: Int) {
+            let page = Array(songs[from..<(from + 100)])
+            if sent { player.addSent(page) } else { player.appendToContext(page) }
+        }
+        var (player, _) = make()
+        player.play(Array(songs[..<100]), startAt: 90, shuffled: false)
+        if pickedFirst { jump(player, 20) }
+        more(player, 100)
+        more(player, 200)
+        if !pickedFirst { jump(player, 20) }
+        #expect(numbers(player) == listed([90...90, 20...89, 91...299, 0...19]))
+        await player.settle()
+
+        // The front came about by a jump.
+        (player, _) = make()
+        player.play(Array(songs[..<100]), startAt: 0, shuffled: false)
+        more(player, 100)
+        jump(player, 150)
+        if pickedFirst { jump(player, 20) }
+        more(player, 200)
+        if !pickedFirst { jump(player, 20) }
+        #expect(numbers(player) == listed([0...0, 150...150, 20...149, 151...299, 1...19]))
+        await player.settle()
+    }
+
+    private func remove(_ player: PlayerController, _ song: Int) throws -> PlayerController.ClearedUpNext {
+        try #require(player.removeUpNext([player.queue.first { $0.track.providerID == "t\(song)" }!.uid], undoManager: nil))
+    }
+
+    /// Undo after a song from the front was picked: a later page goes behind the list's last song and before the front's first,
+    /// also when one of those was the one removed.
+    @Test(arguments: [0, 5, 19, 21, 89, 91, 99])
+    func undoAfterASongFromTheFrontWasPicked(removed: Int) async throws {
+        let (player, _) = make()
+        let songs = makeTracks(120)
+        player.play(Array(songs[..<100]), startAt: 90, shuffled: false)
+        let taken = try remove(player, removed)
+        jump(player, 20)
+        player.restoreUpNext(taken)
+        player.appendToContext(Array(songs[100...]))
+        #expect(numbers(player) == listed([90...90, 20...89, 91...119, 0...19]))
+        await player.settle()
+    }
+
+    /// Later songs that come while shuffling shift the places of the others, a removed one's too: Undo, then shuffle off, and it
+    /// stands where it did.
+    @Test(arguments: [0, 5, 70, 99], [false, true])
+    func undoWhileShufflingAfterLaterSongsCame(removed: Int, sent: Bool) async throws {
+        let (player, _) = make()
+        let songs = makeTracks(120)
+        player.play(Array(songs[..<100]), startAt: 60, shuffled: false)
+        player.shuffle = true
+        let taken = try remove(player, removed)
+        func more(_ from: Int) {
+            let page = Array(songs[from..<(from + 10)])
+            if sent { player.addSent(page) } else { player.appendToContext(page) }
+        }
+        more(100)
+        player.restoreUpNext(taken)
+        let names = Dictionary(uniqueKeysWithValues: player.queue.map { ($0.uid, Int($0.track.providerID.dropFirst())) })
+        let expected = listed([60...109, 0...59])
+        #expect(player.snapshot().originalOrder?.map { names[$0] } == expected)
+        player.shuffle = false
+        #expect(numbers(player) == expected)
+        more(110)
+        #expect(numbers(player) == listed([60...119, 0...59]))
+        await player.settle()
+    }
+
+    /// What is saved while shuffling names only songs of the queue, not a removed one.
+    @Test func theSavedOrderHasNoRemovedSong() async throws {
+        let (player, _) = make()
+        player.play(makeTracks(6), startAt: 0, shuffled: false)
+        player.shuffle = true
+        _ = try remove(player, 3)
+        #expect(player.snapshot().originalOrder.map(Set.init) == Set(player.queue.map(\.uid)))
+        #expect(player.snapshot().originalOrder?.count == 5)
+        await player.settle()
+    }
+
+    /// A song that waited behind the list's end and was removed still does after shuffle was on and off again.
+    @Test(arguments: [1, 5, 59, 70], [false, true])
+    func undoAfterShuffleWasOnInBetween(removed: Int, later: Bool) async throws {
+        let (player, _) = make()
+        let songs = makeTracks(120)
+        player.play(Array(songs[..<100]), startAt: 0, shuffled: false)
+        jump(player, 60)
+        let taken = try remove(player, removed)
+        player.shuffle = true
+        player.shuffle = false
+        // (Songs that came since stand between the ones around it.)
+        if later { player.addSent(Array(songs[100..<110])) }
+        player.restoreUpNext(taken)
+        let last = later ? 109 : 99
+        #expect(numbers(player) == listed([0...0, 60...last, 1...59]))
+        if later { player.addSent(Array(songs[110...])) } else { player.appendToContext(Array(songs[100...])) }
+        #expect(numbers(player) == listed([0...0, 60...119, 1...59]))
+        await player.settle()
+    }
+
+    /// The same with Undo while it still shuffles.
+    @Test func undoWhileShufflingOfASongRemovedBefore() async throws {
+        let (player, _) = make()
+        player.play(makeTracks(4), startAt: 0, shuffled: false)
+        jump(player, 2)
+        let taken = try remove(player, 1)
+        player.shuffle = true
+        player.restoreUpNext(taken)
+        player.shuffle = false
+        player.appendToContext(makeTracks(2, prefix: "p"))
+        #expect(player.queue.map(\.track.providerID) == ["t0", "t2", "t3", "p0", "p1", "t1"])
+        await player.settle()
+    }
+
     /// One sent on that the listener puts next is theirs from then on; one removed and brought back is still one of the list's.
     @Test func aSentSongPutNextByHandStaysNext() async throws {
         let (player, _) = make()
@@ -1359,7 +1480,7 @@ struct PlayerControllerTests {
         player.play(Array(all[..<4]), startAt: 2)
         player.jump(to: player.queue[2].uid)
         page()
-        #expect(player.queue.map(\.track.providerID) == ["t2", "t0", "t1", "t4", "t5", "t3"])
+        #expect(player.queue.map(\.track.providerID) == ["t2", "t0", "t1", "t3", "t4", "t5"])
         #expect(player.current?.providerID == "t0")
         await player.settle()
     }
