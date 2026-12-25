@@ -973,6 +973,7 @@
 "Volume" = "Lautstärke";
 "EQ" = "EQ";
 "Tempo" = "Tempo";
+"Sound" = "Klang";
 "Matched, next song %@" = "Angeglichen, nächster Song %@";
 "Too far apart to match" = "Zu weit auseinander zum Angleichen";
 "Same tempo" = "Gleiches Tempo";
