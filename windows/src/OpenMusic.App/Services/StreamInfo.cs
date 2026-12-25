@@ -73,7 +73,7 @@ internal static class StreamInfo
     private static string Transitions(Track track)
     {
         // The one into the next song, where the listener picked one or Flow is on.
-        var next = S.Player.UpNext.FirstOrDefault(e => !S.Player.IsPassedOver(e.Uid))?.Track;
+        var next = S.Player.NextEntry?.Track;
         var (a, b) = (MediaPlaybackEngine.FlowId(track), next is null ? null : MediaPlaybackEngine.FlowId(next));
         if (S.Flow.ResolvedTransition(a, b, S.Player.CurrentContext) is { } choice) return FlowText.Line(choice, S.Flow.IsPairTransition(a, b));
         var seconds = S.Settings.Values.CrossfadeSeconds;

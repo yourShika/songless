@@ -302,6 +302,34 @@ import Testing
         #expect(player.current?.id == songs[1].id && log.skipped.count == 1)
     }
 
+    /// What a song's menu and the queue's symbol name the transition into.
+    @Test func withRepeatAllTheLastSongIsFollowedByTheFirstThatPlays() async {
+        let (player, engine, _, songs) = await playing("hc", 4, broken: [1: ProviderError.notFound])
+        func after(_ index: Int) -> String? { player.entryAfter(player.queue[index].uid)?.track.id }
+        #expect(player.nextEntry?.track.id == songs[2].id)
+        #expect(after(1) == songs[2].id && after(2) == songs[3].id && after(3) == nil)
+        #expect(player.entryAfter(UUID()) == nil)
+        player.repeatMode = .all
+        #expect(player.nextEntry?.track.id == songs[2].id && after(3) == songs[0].id)
+
+        // At the last song the first one can't be opened any more.
+        engine.failures[songs[0].id] = ProviderError.notFound
+        for _ in 0..<2 {
+            player.next()
+            await player.settle()
+            await calm()
+        }
+        #expect(player.current?.id == songs[3].id && passed(player) == [0, 1])
+        #expect(player.nextEntry?.track.id == songs[2].id && after(3) == songs[2].id)
+        player.repeatMode = .off
+        #expect(player.nextEntry == nil && after(3) == nil)
+    }
+
+    @Test func aSongThatRepeatsAloneIsNotFollowedByItself() async {
+        let (player, _, _, _) = await playing("hd", 1) { player, _, _ in player.repeatMode = .all }
+        #expect(player.nextEntry == nil && player.entryAfter(player.queue[0].uid) == nil)
+    }
+
     @Test func repeatAllWithNothingElseStartsTheSongAgain() async {
         let (player, engine, log, songs) = await playing("q", 3, broken: [1: ProviderError.notFound, 2: ProviderError.notFound]) { player, _, _ in player.repeatMode = .all }
         #expect(passed(player) == [1, 2])

@@ -21,6 +21,7 @@ internal static class OwnTransitionChecks
         ("flow-own-row", () => Row(model, shell, pump, wait)),
         ("flow-own-fits", () => Fits(model, shell, pump)),
         ("flow-own-player", () => Player(model, shell, pump)),
+        ("flow-own-round", () => Round(model, shell, pump)),
     ];
 
     private static string Own => L.T("Your Transition");
@@ -222,6 +223,67 @@ internal static class OwnTransitionChecks
         player.Seek(5);
         pump(0.6);
         return Said().Contains($"{L.T("Flow")} · {Own}") ? null : $"while both play nothing says \"{L.T("Flow")} · {Own}\"";
+    });
+
+    /// <summary>With Repeat All the first song follows the last one, and theirs is named at the last one.</summary>
+    private static string? Round(AppModel model, Shell shell, Action<double> pump) => Guarded(model, shell, pump, mix =>
+    {
+        var player = model.Player;
+        var (repeat, autoplay) = (player.RepeatMode, player.Autoplay);
+        try
+        {
+            // From an album: Repeat All changes only what comes next there, not the queue. (Only songs that play in the demo.)
+            Track[] songs = [.. mix.Tracks.Where(t => t.Provider == ProviderId.YouTubeMusic).Take(3)];
+            (player.Autoplay, player.RepeatMode) = (false, RepeatMode.Off);
+            model.Play(songs, new PlaybackContext(PlaybackContextKind.Album, "Round", "round", ProviderId.YouTubeMusic), 0);
+            pump(1);
+            if (player.UpNext.Count != 2) return $"{player.UpNext.Count} songs follow";
+            model.Flow.SetTransition(new TransitionChoice { OutAt = 100_000, Version = FlowVersion.Classic }, AppModel.FlowId(songs[2]), AppModel.FlowId(songs[0]));
+            shell.NowPlaying.ShowAtOnce(PlayerMode.Queue);
+            pump(0.8);
+            foreach (var mode in new[] { RepeatMode.Off, RepeatMode.All })
+            {
+                player.RepeatMode = mode;
+                pump(0.3);
+                var row = shell.NowPlaying.GetVisualDescendants().OfType<RowPress>().Last(r => AutomationProperties.GetName(r) == songs[2].DisplayTitle);
+                if (Menu(row, r => r.OnHold!(r)) != (mode == RepeatMode.All)) return $"the last row's menu is wrong with Repeat {mode}";
+            }
+            // (one after the other: a song that a jump skips would come after it)
+            for (var i = 0; i < 2; i++)
+            {
+                player.Next();
+                pump(1);
+            }
+            if (player.Current?.Id != songs[2].Id) return "the last song doesn't play";
+            foreach (var mode in new[] { RepeatMode.All, RepeatMode.Off, RepeatMode.All })
+            {
+                player.RepeatMode = mode;
+                pump(0.3);
+                var symbol = shell.NowPlaying.GetVisualDescendants().OfType<Press>().Single(p => AutomationProperties.GetName(p) == L.T("Transition into the Next Song")).GetVisualDescendants().OfType<Symbol>().Single();
+                if ((symbol.Icon == FlowText.OwnSymbol) != (mode == RepeatMode.All)) return $"the queue's symbol is {symbol.Icon} with Repeat {mode}";
+            }
+            var info = SettingsSheet.ForStreamInfo();
+            model.ShowSheet(info);
+            pump(0.8);
+            if (!info.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == Own)) return "Stream Info doesn't say it";
+            shell.CloseOverlays();
+            shell.NowPlaying.ShowAtOnce(PlayerMode.Artwork);
+            pump(0.8);
+            var more = shell.NowPlaying.GetVisualDescendants().OfType<Press>().First(p => p.IsEffectivelyVisible && AutomationProperties.GetName(p) == L.T("More"));
+            return Menu(more, m => m.OnTap!()) ? null : "the song's menu doesn't say it";
+
+            // Whether the menu a button opens says it.
+            bool Menu(Press press, Action<Press> open)
+            {
+                open(press);
+                pump(0.6);
+                var says = shell.GetVisualDescendants().OfType<GlassMenu>().Last().GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == Own);
+                shell.CloseOverlays();
+                pump(0.6);
+                return says;
+            }
+        }
+        finally { (player.RepeatMode, player.Autoplay) = (repeat, autoplay); }
     });
 
     public static void Pictures(Action<string, double, Action> take, Action<double> wait, Action<Task> finish, AppModel model, Shell shell) => Guarded(model, shell, wait, mix =>

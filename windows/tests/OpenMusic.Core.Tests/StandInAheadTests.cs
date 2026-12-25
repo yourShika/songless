@@ -273,6 +273,40 @@ public class StandInAheadTests
         await s.Playing(songs[1]);
     });
 
+    /// <summary>What a song's menu, the queue's symbol and Stream Info name the transition into.</summary>
+    [Fact]
+    public void WithRepeatAllTheLastSongIsFollowedByTheFirstThatPlays() => OnMain(async () =>
+    {
+        var s = new Setup();
+        var songs = await s.PlayAsync(4, broken: 1);
+        await s.Prepared(songs[2].Id);
+        string? After(int index) => s.Player.EntryAfter(s.Uid(index))?.Track.Id;
+        Assert.Equal((songs[2].Id, songs[2].Id, songs[3].Id, null), (s.Player.NextEntry?.Track.Id, After(1), After(2), After(3)));
+        Assert.Null(s.Player.EntryAfter(Guid.NewGuid()));
+        s.Player.RepeatMode = RepeatMode.All;
+        Assert.Equal((songs[2].Id, songs[0].Id), (s.Player.NextEntry?.Track.Id, After(3)));
+
+        // At the last song the first one can't be opened any more.
+        s.Break(songs[0]);
+        s.Player.Next();
+        await s.Playing(songs[2]);
+        s.Player.Next();
+        await s.Playing(songs[3]);
+        await s.Prepared(songs[2].Id);
+        Assert.Equal((songs[2].Id, songs[2].Id), (s.Player.NextEntry?.Track.Id, After(3)));
+        s.Player.RepeatMode = RepeatMode.Off;
+        Assert.Equal((null, null), (s.Player.NextEntry, After(3)));
+    });
+
+    [Fact]
+    public void ASongThatRepeatsAloneIsNotFollowedByItself() => OnMain(async () =>
+    {
+        var s = new Setup();
+        s.Player.RepeatMode = RepeatMode.All;
+        await s.PlayAsync(1);
+        Assert.Equal((null, null), (s.Player.NextEntry, s.Player.EntryAfter(s.Uid(0))));
+    });
+
     // MARK: While a playlist repeats: what comes instead is its copy or a song of the playlist, never one of Autoplay's.
 
     private static readonly PlaybackContext List = new(PlaybackContextKind.Playlist, "Late Night", "PL1", ProviderId.SoundCloud);

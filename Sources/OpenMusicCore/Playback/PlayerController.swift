@@ -309,6 +309,12 @@ public final class PlayerController {
         guard currentIndex != nil, let n = nextIndex(wrapping: repeatMode == .all), n != currentIndex else { return nil }
         return queue[n]
     }
+    /// The same for a row of Up Next, in the queue as it stands.
+    public func entryAfter(_ uid: UUID) -> QueueEntry? {
+        guard let at = queue.firstIndex(where: { $0.uid == uid }) else { return nil }
+        if let next = queue[(at + 1)...].first(where: { passedOver($0.uid) == nil }) { return next }
+        return repeatMode == .all ? queue[..<at].first { passedOver($0.uid) == nil } : nil
+    }
     /// What Previous goes back to: the last one before the current entry that isn't passed over.
     public var entryBefore: QueueEntry? { currentIndex.flatMap(indexBefore).map { queue[$0] } }
 

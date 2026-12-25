@@ -303,7 +303,7 @@ public sealed partial class NowPlayingView : Panel
     {
         var lines = Menus.For(MediaItem.Of(track)).ToList();
         lines.Add(MenuLine.Gap);
-        lines.Add(Menus.Transition(track, _model.Following?.Track));
+        lines.Add(Menus.Transition(track, _player.NextEntry?.Track));
         lines.AddRange(Menus.Adjust(track));
         if (track.IsOwn || _model.Can(ProviderCapabilities.Lyrics, track.Provider)) lines.Add(new(L.T("Choose Lyrics…"), "text.magnifyingglass", () => _model.ShowSheet(Pages.SettingsSheet.ForLyricsVersions(track))));
         lines.Add(new(L.T("Auto Mode"), "car", _model.Auto.Open));

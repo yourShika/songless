@@ -55,7 +55,8 @@ public sealed partial class AppModel
     /// <summary>Whether another service's copy may play for <paramref name="song"/>: only then "no copy found" is true.</summary>
     internal bool TakesCopies(Track song) => PlaysFrom(song) is not null || SourceOf(song.Provider) != SongSource.OwnOnly;
 
-    /// <summary>The next song of the queue that plays: one that will be skipped isn't it.</summary>
+    /// <summary>The next song of Up Next that plays: one that will be skipped isn't it. (With Repeat All the first song follows the
+    /// last one: <see cref="PlayerController.NextEntry"/>.)</summary>
     public QueueEntry? Following => Player.UpNext.FirstOrDefault(e => !Player.IsPassedOver(e.Uid));
 
     // MARK: What the player asks and says

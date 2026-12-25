@@ -426,6 +426,19 @@ public sealed partial class PlayerController : INotifyPropertyChanged
 
     public IReadOnlyList<QueueEntry> UpNext => new ArraySegment<QueueEntry>((QueueEntry[])Queue, UpNextStartIndex, _queue.Count - UpNextStartIndex);
 
+    /// <summary>What plays after the current entry: the next one that isn't passed over, from the front again with Repeat All.
+    /// Null at the end. (Repeat One's own next time round isn't it.) Port: nextEntry.</summary>
+    public QueueEntry? NextEntry => _currentIndex is { } i && NextIndex(_repeatMode == RepeatMode.All) is { } n && n != i ? _queue[n] : null;
+
+    /// <summary>The same for a row of Up Next, in the queue as it stands. Port: entryAfter.</summary>
+    public QueueEntry? EntryAfter(Guid uid)
+    {
+        var at = _queue.FindIndex(e => e.Uid == uid);
+        if (at < 0) return null;
+        if (_queue.FindIndex(at + 1, e => !IsPassedOver(e.Uid)) is var next and >= 0) return _queue[next];
+        return _repeatMode == RepeatMode.All ? _queue.Take(at).FirstOrDefault(e => !IsPassedOver(e.Uid)) : null;
+    }
+
     /// <summary>Queue entries before the current one, in queue order: songs that were current, or passed over because they
     /// can't play. Not a record of listening (<see cref="ListeningHistory"/>).</summary>
     public IReadOnlyList<QueueEntry> PreviousEntries =>

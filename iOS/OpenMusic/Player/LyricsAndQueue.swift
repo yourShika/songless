@@ -767,7 +767,7 @@ private struct ReorderableQueue: View {
                             }
                         }
                         if whySkipped != nil { versionButton(entry) }
-                        TransitionMenu(track: entry.track, next: entries[(offset + 1)...].first { model.whySkipped($0) == nil }?.track)
+                        TransitionMenu(track: entry.track, next: player.entryAfter(uid)?.track)
                         if uid == next { FlowEditorButton() }
                         Divider()
                         Button("Remove from Queue", systemImage: "minus.circle", role: .destructive) { remove(uid) }
