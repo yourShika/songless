@@ -32,11 +32,14 @@ public sealed partial class TransitionEditor
     private readonly RepeatButton _longer = Nudge("\uE710", T("Longer"), "TransitionLonger", T("Length"));
     private readonly RepeatButton _earlierA = Nudge("\uE738", T("Earlier"), "TransitionOutEarlier", T("Ending song")), _laterA = Nudge("\uE710", T("Later"), "TransitionOutLater", T("Ending song"));
     private readonly RepeatButton _earlierB = Nudge("\uE738", T("Earlier"), "TransitionInEarlier", T("Next song")), _laterB = Nudge("\uE710", T("Later"), "TransitionInLater", T("Next song"));
-    /// <summary>What the buttons that are only their text have on its left, beside their edge: the other values start there too.</summary>
-    private const double ValueInset = 10;
+    /// <summary>The menus' arrows have a column of their own right of the values, also in the rows without one: the numbers end on one
+    /// line (an arrow, the space on both its sides, the button's edge).</summary>
+    private const double ArrowRoom = 8 + 12 + 8 + 1;
     private readonly TextBlock _lengthText = new() { TextTrimming = TextTrimming.CharacterEllipsis };
-    private readonly DropDownButton _length = new() { Height = RowHeight, Padding = new Thickness(ValueInset, 0, 8, 0), HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly DropDownButton _length = new() { MinHeight = RowHeight, Padding = new Thickness(10, 0, 8, 0), HorizontalAlignment = HorizontalAlignment.Right };
     private readonly MenuFlyout _lengths = new();
+    /// <summary>One table: the names, the values, and what changes them at the right edge.</summary>
+    private readonly Grid _places = new() { RowSpacing = RowGap, ColumnSpacing = 8 };
     private readonly TextBlock _timeA = PlaceTime("TransitionOutTime"), _timeB = PlaceTime("TransitionInTime");
     private ChoiceRow<PlaceStep> _steps = null!;
     private PlaceStep _step = PlaceStep.Beat;
@@ -81,7 +84,7 @@ public sealed partial class TransitionEditor
 
     private static TextBlock PlaceTime(string id)
     {
-        var time = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(ValueInset + 1, 0, 0, 0) };
+        var time = new TextBlock { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, ArrowRoom, 0) };
         AutomationProperties.SetAutomationId(time, id);
         return time;
     }
@@ -139,12 +142,10 @@ public sealed partial class TransitionEditor
             button.MinWidth = 40;
         }
 
-        // One table: the names, the values, and what changes them at the right edge.
-        var table = new Grid { RowSpacing = RowGap, ColumnSpacing = 8 };
         var names = new ColumnDefinition { Width = GridLength.Auto };
         foreach (var column in new[] { names, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = GridLength.Auto } })
-            table.ColumnDefinitions.Add(column);
-        var tempo = new StackPanel { Orientation = Orientation.Horizontal, Children = { _tempoBox, _tempoMenu } };
+            _places.ColumnDefinitions.Add(column);
+        var tempo = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { _tempoBox, _tempoMenu } };
         Row(T("Step in beats"), null, _steps);
         Row(T("Length"), _length, _shorter, _longer);
         Row(T("Ending song"), _timeA, _earlierA, _laterA);
@@ -171,11 +172,10 @@ public sealed partial class TransitionEditor
         Grid.SetRowSpan(ground, 2);
         strips.Children.Add(ground);
         _positionPanel.Children.Add(strips);
-        _positionPanel.Children.Add(table);
-        table.SizeChanged += (_, _) =>
+        _positionPanel.Children.Add(_places);
+        _places.SizeChanged += (_, _) =>
         {
-            // The strips begin where the values do.
-            var width = Math.Ceiling(names.ActualWidth) + table.ColumnSpacing + ValueInset + 1;
+            var width = Math.Ceiling(names.ActualWidth) + 16;
             if (Math.Abs(width - _nameWidth) < 1) return;
             (_nameWidth, captions.Width) = (width, new GridLength(width));
             ShowPlaces();
@@ -183,8 +183,8 @@ public sealed partial class TransitionEditor
 
         void Row(string name, FrameworkElement? value, params FrameworkElement[] buttons)
         {
-            var row = table.RowDefinitions.Count;
-            table.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto, MinHeight = RowHeight });
+            var row = _places.RowDefinitions.Count;
+            _places.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto, MinHeight = RowHeight });
             var label = Label(name);
             Put(label, 0);
             if (value is not null) Put(value, 1);
@@ -200,7 +200,7 @@ public sealed partial class TransitionEditor
             {
                 Grid.SetRow(part, row);
                 Grid.SetColumn(part, column);
-                table.Children.Add(part);
+                _places.Children.Add(part);
             }
         }
     }

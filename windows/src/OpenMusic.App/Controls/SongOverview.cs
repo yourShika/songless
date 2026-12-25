@@ -76,18 +76,18 @@ internal partial class PictureSlider : UserControl
 /// </summary>
 internal sealed partial class SongOverview : PictureSlider
 {
-    /// <summary>The strip, and what there is to touch.</summary>
-    public const double StripHeight = 32, TouchHeight = 44;
-    private const double Top = (TouchHeight - StripHeight) / 2, LeastWindow = 14;
+    private const double LeastWindow = 14;
+    /// <summary>The strip, and what there is to touch (<see cref="SetHeight"/>).</summary>
+    private double _strip, _touch;
 
-    private readonly Canvas _canvas = new() { Background = new SolidColorBrush(Colors.Transparent), Height = TouchHeight };
-    private readonly Rectangle _ground = new() { Height = StripHeight, RadiusX = 4, RadiusY = 4, Fill = new SolidColorBrush(Colors.White) { Opacity = 0.05 } };
+    private readonly Canvas _canvas = new() { Background = new SolidColorBrush(Colors.Transparent) };
+    private readonly Rectangle _ground = new() { RadiusX = 4, RadiusY = 4, Fill = new SolidColorBrush(Colors.White) { Opacity = 0.05 } };
     private readonly Path _quiet = new() { Stroke = new SolidColorBrush(Colors.White) { Opacity = 0.28 }, StrokeThickness = 1 };
     private readonly Path _full = new();
     private readonly Path _low = new();
     private readonly Rectangle _before = Dim(), _after = Dim();
-    private readonly Rectangle _window = new() { Height = StripHeight + 4, RadiusX = 4, RadiusY = 4, StrokeThickness = 1.5, Stroke = new SolidColorBrush(Colors.White) { Opacity = 0.85 }, Fill = new SolidColorBrush(Colors.White) { Opacity = 0.1 } };
-    private readonly Rectangle _piece = new() { Height = StripHeight, RadiusX = 1, RadiusY = 1, Fill = new SolidColorBrush(Colors.White) { Opacity = 0.6 } };
+    private readonly Rectangle _window = new() { RadiusX = 4, RadiusY = 4, StrokeThickness = 1.5, Stroke = new SolidColorBrush(Colors.White) { Opacity = 0.85 }, Fill = new SolidColorBrush(Colors.White) { Opacity = 0.1 } };
+    private readonly Rectangle _piece = new() { RadiusX = 1, RadiusY = 1, Fill = new SolidColorBrush(Colors.White) { Opacity = 0.6 } };
     private readonly TextBlock _time = new() { FontSize = 12, Foreground = new SolidColorBrush(Colors.White) };
     private readonly Border _bubble;
 
@@ -107,7 +107,6 @@ internal sealed partial class SongOverview : PictureSlider
 
     public SongOverview((Windows.UI.Color Full, Windows.UI.Color Low) colors)
     {
-        Height = TouchHeight;
         _full.Fill = new SolidColorBrush(colors.Full);
         _low.Fill = new SolidColorBrush(colors.Low);
         _bubble = new Border
@@ -116,8 +115,7 @@ internal sealed partial class SongOverview : PictureSlider
             Background = new SolidColorBrush(Windows.UI.Color.FromArgb(230, 45, 45, 48)),
         };
         foreach (var part in new UIElement[] { _ground, _quiet, _full, _low, _before, _after, _piece, _window, _bubble }) _canvas.Children.Add(part);
-        foreach (var part in new FrameworkElement[] { _ground, _before, _after, _piece }) Canvas.SetTop(part, Top);
-        Canvas.SetTop(_window, Top - 2);
+        SetHeight(32, 44);
         Content = _canvas;
         PointerPressed += Overview_PointerPressed;
         PointerMoved += Overview_PointerMoved;
@@ -127,7 +125,23 @@ internal sealed partial class SongOverview : PictureSlider
         LostFocus += (_, _) => Bubble(false);
     }
 
-    private static Rectangle Dim() => new() { Height = StripHeight, Fill = new SolidColorBrush(Windows.UI.Color.FromArgb(180, 20, 20, 22)) };
+    /// <summary>The strip that high, in the middle of what there is to touch. The waveform follows with the next <see cref="Show"/>.</summary>
+    public void SetHeight(double strip, double touch)
+    {
+        if ((strip, touch) == (_strip, _touch)) return;
+        (_strip, _touch, _drawn) = (strip, touch, null);
+        var top = (touch - strip) / 2;
+        Height = _canvas.Height = touch;
+        foreach (var part in new FrameworkElement[] { _ground, _before, _after, _piece })
+        {
+            part.Height = strip;
+            Canvas.SetTop(part, top);
+        }
+        _window.Height = strip + 4;
+        Canvas.SetTop(_window, top - 2);
+    }
+
+    private static Rectangle Dim() => new() { Fill = new SolidColorBrush(Windows.UI.Color.FromArgb(180, 20, 20, 22)) };
 
     /// <summary>A pointer holds it.</summary>
     public bool IsHeld => _pressedAt is not null;
@@ -188,14 +202,14 @@ internal sealed partial class SongOverview : PictureSlider
         var (from, to) = Window;
         var size = _bubble.DesiredSize;
         Canvas.SetLeft(_bubble, from + to < _width ? to + 6 : Math.Max(0, from - 6 - size.Width));
-        Canvas.SetTop(_bubble, (TouchHeight - size.Height) / 2);
+        Canvas.SetTop(_bubble, (_touch - size.Height) / 2);
     }
 
     /// <summary>The waveform where it is known, a quiet line where it isn't.</summary>
     private void Draw(SongWaveform wave)
     {
         const double step = 2;
-        const double center = TouchHeight / 2, half = StripHeight / 2 - 1;
+        double center = _touch / 2, half = _strip / 2 - 1;
         var full = new PathGeometry { FillRule = FillRule.Nonzero };
         var low = new PathGeometry { FillRule = FillRule.Nonzero };
         var quiet = new PathGeometry();

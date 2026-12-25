@@ -23,6 +23,7 @@ public sealed partial class ChoiceRow<T> : UserControl where T : struct
     {
         (_pick, _framed, _spacing) = (pick, columns == 0, columns == 0 ? 0 : 8);
         IsTabStop = false;
+        _grid.GettingFocus += Grid_GettingFocus;
         foreach (var (value, content, id) in choices)
         {
             var button = new RadioButton { Content = content, Style = Ui.Style(_framed ? "SegmentStyle" : "ChoiceStyle") };
@@ -91,6 +92,15 @@ public sealed partial class ChoiceRow<T> : UserControl where T : struct
         var at = _buttons.FindIndex(b => EqualityComparer<T>.Default.Equals(b.Value, value));
         _buttons[at].Button.Visibility = hidden ? Visibility.Collapsed : Visibility.Visible;
         _grid.ColumnDefinitions[at].Width = hidden ? new GridLength(0) : new GridLength(1, HorizontalAlignment == HorizontalAlignment.Stretch ? GridUnitType.Star : GridUnitType.Auto);
+    }
+
+    /// <summary>Tab comes in at the one that is picked, not at the first: the arrows go on from there.</summary>
+    private void Grid_GettingFocus(UIElement sender, GettingFocusEventArgs e)
+    {
+        if (e.Direction is not (FocusNavigationDirection.Next or FocusNavigationDirection.Previous)
+            || _buttons.Exists(b => ReferenceEquals(b.Button, e.OldFocusedElement))
+            || _buttons.Find(b => b.Button.IsChecked == true).Button is not { } picked || ReferenceEquals(picked, e.NewFocusedElement)) return;
+        e.TrySetNewFocusedElement(picked);
     }
 
     private void Picked(T value)

@@ -1,6 +1,8 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using OpenMusic.App.Services;
 using OpenMusic.Core;
@@ -19,14 +21,17 @@ public sealed partial class TransitionEditor
     private TransitionPage? _editing;
 
     private ChoiceRow<TransitionPage> _parts = null!;
-    private readonly Button _customize = new() { MinHeight = RowHeight, HorizontalAlignment = HorizontalAlignment.Right };
+    /// <summary>One of the part's ways too, marked as they are while its curves are one's own.</summary>
+    private readonly RadioButton _customize = new() { Style = Ui.Style("ChoiceStyle"), HorizontalAlignment = HorizontalAlignment.Right };
+    private readonly FontIcon _customizeIcon = new() { Glyph = "\uE9E9", FontSize = 14 };
     private readonly Dictionary<TransitionPage, (FrameworkElement Ways, Action<TransitionMix> Show)> _ways = [];
     private readonly TextBlock _soundNote = new() { Style = Ui.Style("OpenMusicSecondaryTextStyle") };
     /// <summary>What the panel is while a part is customized.</summary>
-    private readonly Grid _customizing = new() { ColumnSpacing = 10, Height = RowHeight, VerticalAlignment = VerticalAlignment.Top };
+    private readonly Grid _customizing = new() { ColumnSpacing = 10, MinHeight = RowHeight, VerticalAlignment = VerticalAlignment.Top };
     private readonly Ellipse _customDot = new() { Width = 10, Height = 10, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _customHint = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _customTitle = new() { Style = Ui.Style("BodyStrongTextBlockStyle"), VerticalAlignment = VerticalAlignment.Center };
+    private readonly Button _customDone = new() { MinHeight = RowHeight };
 
     private static string PageTitle(TransitionPage page) => page switch
     {
@@ -50,7 +55,8 @@ public sealed partial class TransitionEditor
             Refresh();
         });
         foreach (var (button, page) in _parts.Buttons.Zip(Enum.GetValues<TransitionPage>())) AutomationProperties.SetName(button, PageTitle(page));
-        _customize.Content = T("Customize");
+        _customize.Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _customizeIcon, new TextBlock { Text = T("Customize") } } };
+        AutomationProperties.SetName(_customize, T("Customize"));
         AutomationProperties.SetAutomationId(_customize, "TransitionCustomize");
         _customize.Click += (_, _) => Customize(_page);
         _soundPanel.Children.Add(new Grid { MinHeight = RowHeight, Children = { _parts, _customize } });
@@ -62,12 +68,13 @@ public sealed partial class TransitionEditor
 
         foreach (var width in new[] { GridLength.Auto, GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto, GridLength.Auto }) _customizing.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
         _customHint.Text = T("Drag points. Click to add or remove.");
-        var (reset, done) = (new Button { Content = T("Reset"), MinHeight = RowHeight }, new Button { Content = T("Done"), MinHeight = RowHeight });
+        var reset = new Button { Content = T("Reset"), MinHeight = RowHeight };
+        _customDone.Content = T("Done");
         AutomationProperties.SetAutomationId(reset, "TransitionCustomizeReset");
-        AutomationProperties.SetAutomationId(done, "TransitionCustomizeDone");
+        AutomationProperties.SetAutomationId(_customDone, "TransitionCustomizeDone");
         reset.Click += (_, _) => ResetCurves();
-        done.Click += (_, _) => EndCustomize();
-        foreach (var (part, column) in new (FrameworkElement, int)[] { (_customDot, 0), (_customTitle, 1), (_customHint, 2), (reset, 3), (done, 4) })
+        _customDone.Click += (_, _) => EndCustomize();
+        foreach (var (part, column) in new (FrameworkElement, int)[] { (_customDot, 0), (_customTitle, 1), (_customHint, 2), (reset, 3), (_customDone, 4) })
         {
             Grid.SetColumn(part, column);
             _customizing.Children.Add(part);
@@ -92,6 +99,8 @@ public sealed partial class TransitionEditor
         _parts.Show(_page);
         _customize.Visibility = _page == TransitionPage.Effect || cut ? Visibility.Collapsed : Visibility.Visible;
         _customize.IsEnabled = _plan is not null;
+        _customize.IsChecked = Curves(mix, _page) is not null;
+        _customizeIcon.Visibility = Narrow ? Visibility.Collapsed : Visibility.Visible;
         _soundNote.Text = cut ? T("A cut has no overlap to shape.")
             : _page != TransitionPage.Volume && !FlowHost.EffectsAvailable ? T("Filters and echo aren't available on this PC: only the volume part plays.") : "";
         _soundNote.Visibility = _soundNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -101,7 +110,11 @@ public sealed partial class TransitionEditor
             show(mix);
         }
         _customizing.Visibility = _editing is null ? Visibility.Collapsed : Visibility.Visible;
-        if (_editing is not { } editing) return;
+        if (_editing is { } editing) DressCustomize(editing);
+    }
+
+    private void DressCustomize(TransitionPage editing)
+    {
         (_customDot.Fill, _customTitle.Text) = (Solid(PageColor(editing)), PageTitle(editing));
         // Two small lines are as high as the buttons beside them.
         _customHint.Style = Ui.Style(Narrow ? "OpenMusicSecondaryCaptionStyle" : "SecondaryBodyTextStyle");
@@ -132,6 +145,7 @@ public sealed partial class TransitionEditor
     private void Customize(TransitionPage part)
     {
         if (_plan is not { } plan) return;
+        var fromPanel = HasFocus(_soundPanel);
         var mix = _choice.Mix ?? plan.Parts;
         Func<FlowLayers, (double A, double B)> level = part switch
         {
@@ -152,6 +166,15 @@ public sealed partial class TransitionEditor
         var style = _choice.Style == TransitionStyle.Auto ? TransitionStyle.Blend : _choice.Style;
         if (_choice.Mix != mix || _choice.Style != style) Change(_choice.Styled(_plan, style, mix));
         else Refresh();
+        // The panel went with what had the focus in it, and the dialog would give it to Save.
+        if (fromPanel) _customDone.Focus(FocusState.Programmatic);
+    }
+
+    private bool HasFocus(UIElement within)
+    {
+        var at = _root.XamlRoot is { } root ? FocusManager.GetFocusedElement(root) as DependencyObject : null;
+        while (at is not null && !ReferenceEquals(at, within)) at = VisualTreeHelper.GetParent(at);
+        return at is not null;
     }
 
     private static CurvePair? Curves(TransitionMix mix, TransitionPage part) => part switch
