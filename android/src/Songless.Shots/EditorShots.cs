@@ -162,8 +162,27 @@ internal static class EditorShots
         var editor = new TransitionEditor(a, b);
         model.ShowSheet(editor);
         for (var i = 0; i < 200 && (editor.Work.IsLoading || editor.Work.Plan is null); i++) pump(0.05);
-        pump(0.7);
+        Settle(editor, pump);
         return editor.Work.Plan is null ? null : editor;
+    }
+
+    /// <summary>Until the songs stay where they are: a busy PC takes its time.</summary>
+    private static void Settle(TransitionEditor editor, Action<double> pump)
+    {
+        var deck = editor.GetVisualDescendants().OfType<TransitionDeck>().Single();
+        (Point?, Size) Place() => (deck.TranslatePoint(default, (Visual)TopLevel.GetTopLevel(editor)!), deck.Bounds.Size);
+        pump(0.3);
+        for (var (i, still, last) = (0, 0, Place()); i < 200 && still < 4; i++)
+        {
+            pump(0.05);
+            (still, last) = (Place() == last ? still + 1 : 0, Place());
+        }
+    }
+
+    private static bool Soon(Action<double> pump, Func<bool> done)
+    {
+        for (var i = 0; i < 200 && !done(); i++) pump(0.05);
+        return done();
     }
 
     private static Press? Named(TransitionEditor editor, string name) => editor.GetVisualDescendants().OfType<Press>().FirstOrDefault(p => p.IsEffectivelyVisible && AutomationProperties.GetName(p) == name);
@@ -204,7 +223,7 @@ internal static class EditorShots
                 editor.Show(EditorTab.Sound, part);
                 pump(0.5);
                 if (Tap(window, editor, L.T("Customize")) is { } missing) return $"{here}: {missing}";
-                pump(0.6);
+                Settle(editor, pump);
                 if (work.Editing != part || work.Drawn is not { } drawn) return $"{here}: nothing is drawn";
                 var deck = editor.GetVisualDescendants().OfType<TransitionDeck>().Single();
                 var screen = new Rect(window.ClientSize).Deflate(new Thickness(0, Shell.Current.Safe.Top, 0, Shell.Current.Safe.Bottom));
@@ -248,8 +267,7 @@ internal static class EditorShots
                     if (work.Editing != part || TransitionWork.Curves(work.Mix, part) is not null || !work.Drawn!.Equals(drawn)) return $"{here}: Reset doesn't bring back the preset";
                 }
                 if (Tap(window, editor, L.T("Done")) is { } stuck) return $"{here}: {stuck}";
-                pump(0.6);
-                if (work.Editing is not null || Named(editor, L.T("Customize")) is null) return $"{here}: after Done the panel isn't back";
+                if (!Soon(pump, () => work.Editing is null && Named(editor, L.T("Customize")) is not null)) return $"{here}: after Done the panel isn't back";
             }
         }
         return checkedPoints == 8 * 2 * 3 * 10 ? null : $"{checkedPoints} points checked";
@@ -266,7 +284,7 @@ internal static class EditorShots
         var work = editor.Work;
         var deck = editor.GetVisualDescendants().OfType<TransitionDeck>().Single();
         bool Kept() => ShotPlatform.Kept is { } kept && Math.Abs(kept.Y - deck.TranslatePoint(default, (Visual)shell)!.Value.Y) < 1.5 && Math.Abs(kept.Height - deck.Bounds.Height) < 1.5;
-        if (!Kept()) return $"at the songs' edge Android goes back: {ShotPlatform.Kept}";
+        if (!Soon(pump, Kept)) return $"at the songs' edge Android goes back: {ShotPlatform.Kept}";
         editor.Show(EditorTab.Sound, TransitionPart.EQ);
         pump(0.4);
         foreach (var (name, end) in new (string, Action)[] { ("Back", () => shell.Back()), ("a style", () => work.Pick(TransitionStyle.Echo)), ("a way", () => work.SetMix(m => m with { EQ = MixEQ.None })), ("the other Flow", () => work.Use(FlowVersion.Experimental)) })
@@ -274,7 +292,7 @@ internal static class EditorShots
             work.Customize(TransitionPart.EQ);
             pump(0.6);
             if (work.Editing is null) return $"{name}: nothing to end";
-            if (!Kept()) return $"while drawing Android goes back at the songs' edge: {ShotPlatform.Kept}";
+            if (!Soon(pump, Kept)) return $"while drawing Android goes back at the songs' edge: {ShotPlatform.Kept}";
             end();
             pump(0.6);
             if (work.Editing is not null) return $"{name} doesn't end drawing";
@@ -282,8 +300,8 @@ internal static class EditorShots
         }
         if (!shell.Back()) return "Back leaves the app";
         pump(0.6);
-        if (!shell.IsQuiet) return "Back doesn't close the editor";
-        return ShotPlatform.Kept == edge ? null : $"closed, it still holds the edge at {ShotPlatform.Kept}";
+        if (!Soon(pump, () => shell.IsQuiet)) return "Back doesn't close the editor";
+        return Soon(pump, () => ShotPlatform.Kept == edge) ? null : $"closed, it still holds the edge at {ShotPlatform.Kept}";
     }
 
     /// <summary>It opens on Style; each tab shows its own page and only that, keeps its place and part, and each Flow has its
@@ -296,23 +314,23 @@ internal static class EditorShots
         if (!Seen("Why This Transition") || Seen("Longer") || Seen("Filter")) return "it doesn't open on Style";
         if (Tap(window, editor, L.T("Position")) is { } a) return a;
         pump(0.5);
-        if (!Seen("Longer") || Seen("Why This Transition") || Seen("Filter")) return "Position doesn't show its page";
+        if (!Soon(pump, () => Seen("Longer") && !Seen("Why This Transition") && !Seen("Filter"))) return "Position doesn't show its page";
         if (Tap(window, editor, L.T("Sound")) is { } b) return b;
         pump(0.5);
-        if (!Seen("Customize") || Seen("Longer")) return "Sound doesn't show its page";
+        if (!Soon(pump, () => Seen("Customize") && !Seen("Longer"))) return "Sound doesn't show its page";
         if (Tap(window, editor, L.T("Filter")) is { } c) return c;
         pump(0.4);
         if (editor.Work.Part != TransitionPart.Filter) return "Filter isn't turned to";
         foreach (var name in new[] { "Style", "Sound" }) { if (Tap(window, editor, L.T(name)) is { } d) return d; pump(0.5); }
-        if (editor.Work.Part != TransitionPart.Filter || Named(editor, L.T("Filter")) is not { IsChecked: true }) return "back at Sound it isn't Filter any more";
+        if (!Soon(pump, () => editor.Work.Part == TransitionPart.Filter && Named(editor, L.T("Filter")) is { IsChecked: true })) return "back at Sound it isn't Filter any more";
         editor.Work.Pick(TransitionStyle.Cut);
         pump(0.3);
-        if (Seen("Customize")) return "a cut can be customized";
+        if (!Soon(pump, () => !Seen("Customize"))) return "a cut can be customized";
         editor.Work.Use(FlowVersion.Experimental);
         pump(0.6);
-        if (Seen("Sound") || !Seen("Style") || !Seen("Another Variant")) return "Flow Experimental has the wrong tabs";
+        if (!Soon(pump, () => !Seen("Sound") && Seen("Style") && Seen("Another Variant"))) return "Flow Experimental has the wrong tabs";
         editor.Work.Use(FlowVersion.Classic);
         pump(0.6);
-        return Seen("Sound") ? null : "back in Flow Classic there is no Sound";
+        return Soon(pump, () => Seen("Sound")) ? null : "back in Flow Classic there is no Sound";
     }
 }
