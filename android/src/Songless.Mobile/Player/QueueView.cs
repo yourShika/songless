@@ -164,7 +164,7 @@ public sealed partial class QueueView : Panel
         void Now()
         {
             press.IsVisible = _player.Current is not null;
-            if (_player.Current is { } track) icon.Icon = Menus.Transition(track).Symbol!;
+            if (_player.Current is { } track) icon.Icon = Menus.Transition(track, _model.Following?.Track).Symbol!;
         }
         return press.While(() => { _model.FlowChanged += Now; Now(); }, () => _model.FlowChanged -= Now);
     }
@@ -253,7 +253,7 @@ public sealed partial class QueueView : Panel
             _row = new RowPress
             {
                 OnTap = () => queue._model.Jump(entry.Uid), OnHold = from => Menus.Show(from, MediaItem.Of(entry.Track), () => queue.Remove(entry, at), "Remove from Queue", dark: true,
-                    second: queue._player.IsPassedOver(entry.Uid) && !entry.Track.IsOwn ? Menus.Versions(entry.Track) : null, more: [Menus.Transition(entry.Track)]),
+                    second: queue._player.IsPassedOver(entry.Uid) && !entry.Track.IsOwn ? Menus.Versions(entry.Track) : null, more: [Menus.Transition(entry.Track, queue._player.UpNext.Skip(at + 1).FirstOrDefault(e => !queue._player.IsPassedOver(e.Uid))?.Track)]),
                 Child = Ui.Row(12, art, words, handle).Pad(24, 0, 12, 0),
             }.Named(entry.Track.DisplayTitle);
             Children.Add(_bin);

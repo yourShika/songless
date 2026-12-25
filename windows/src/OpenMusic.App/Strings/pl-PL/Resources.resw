@@ -7360,6 +7360,10 @@
     <value>Otwórz [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) i kliknij „Create app”.</value>
     <comment>Open the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) and click Create app.</comment>
   </data>
+  <data name="T_A6CB7DA0" xml:space="preserve">
+    <value>Własne przejście w {0}</value>
+    <comment>Your Transition at {0}</comment>
+  </data>
   <data name="T_A7168D2C" xml:space="preserve">
     <value>Pobierz okładki i teksty</value>
     <comment>Get Covers and Lyrics</comment>
@@ -11183,6 +11187,10 @@
   <data name="T_FC63B3CF" xml:space="preserve">
     <value>Twój tydzień, dzień po dniu</value>
     <comment>Your week, day by day</comment>
+  </data>
+  <data name="T_FC658DC5" xml:space="preserve">
+    <value>Własne przejście</value>
+    <comment>Your Transition</comment>
   </data>
   <data name="T_FCA7F693" xml:space="preserve">
     <value>Wybierz inną wersję</value>

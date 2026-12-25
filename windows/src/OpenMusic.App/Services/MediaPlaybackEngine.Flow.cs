@@ -39,6 +39,12 @@ public sealed partial class MediaPlaybackEngine
     /// <summary>Whether the song has a transition of its own (one picked for it plays even within an album).</summary>
     public Func<string, string?, bool>? HasOwnTransition { get; set; }
 
+    /// <summary>Whether the transition was made for exactly these two songs: it is shown as the listener's own
+    /// (<see cref="FlowMark.IsOwn"/>).</summary>
+    public Func<string, string?, bool>? IsPairTransition { get; set; }
+
+    private bool IsOwnPair(Track current, Track next) => IsPairTransition?.Invoke(FlowId(current), FlowId(next)) == true;
+
     /// <summary>Flow is on for the playlist (or album) that plays: its songs blend even where Gapless Albums would keep
     /// two songs of one album together.</summary>
     public Func<bool>? FlowOnForContext { get; set; }
@@ -129,6 +135,8 @@ public sealed partial class MediaPlaybackEngine
         public Track From { get; } = from;
         /// <summary>A's own tempo: its time runs this much faster than the clock.</summary>
         public double RateA { get; init; } = 1;
+        /// <summary>It was made for these two songs.</summary>
+        public bool IsOwn { get; init; }
         /// <summary>How fast A's player really went before it (<see cref="PaceMeter"/>), for the log.</summary>
         public double? PaceA { get; set; }
         public CancellationTokenSource Cancel { get; } = new();
@@ -211,7 +219,7 @@ public sealed partial class MediaPlaybackEngine
         if (held.OutAt is not null) (_flowEarliest, _flowRetries) = (null, 0);
         var made = PlanFromHere(current, next, held, edges, CurrentTime);
         (_flowEarliest, _flowRetries) = before;
-        return made is { } chosen && IsShown(chosen, current, next) ? FlowMark.Of(chosen.Plan, current.Id, next.Id, PlayingRate(current)) : null;
+        return made is { } chosen && IsShown(chosen, current, next) ? FlowMark.Of(chosen.Plan, current.Id, next.Id, PlayingRate(current), IsOwnPair(current, next)) : null;
     }
 
     private bool IsOpen(Track next) => _standby is { Ready: true } open && open.TrackId == next.Id;
@@ -378,14 +386,14 @@ public sealed partial class MediaPlaybackEngine
             Log.Info($"flow: planned {FlowPlanner.Trace(plan, edges.EndFor(choice), FlowAnalyzer?.Cached(AudioOf(current)), FlowAnalyzer?.Cached(NextAudioOf(next)), choice)}; A {FlowAnalyzer?.Origin(AudioOf(current))}, B {FlowAnalyzer?.Origin(NextAudioOf(next))}");
         }
         (_flowPlan, _flowPlanReady) = (plan, ready);
-        if (IsShown(chosen, current, next)) FlowMarker.Set(FlowMark.Of(plan, current.Id, next.Id, rate));
+        if (IsShown(chosen, current, next)) FlowMarker.Set(FlowMark.Of(plan, current.Id, next.Id, rate, IsOwnPair(current, next)));
         else FlowMarker.Clear();
         CueAtPlace(plan, choice, ready);
         if (!ready || _standby is not { Ready: true } standby || standby.TrackId != next.Id) return;
         var lead = (plan.OutStart - now) / rate;
         // A filter may close over some bars before the next song comes in.
         if (lead > Math.Max(3 + Math.Max(MaxRunUp, RunUp), (plan.OutStart - plan.LeadStart) / rate + 0.5)) return;
-        StartFlow(plan.LeadingFrom(now), standby, current);
+        StartFlow(plan.LeadingFrom(now), standby, current, IsOwnPair(current, next));
     }
 
     /// <summary><see cref="MakeFlowPlan"/>, planned anew when its start can't be made any more from here.</summary>
@@ -546,7 +554,7 @@ public sealed partial class MediaPlaybackEngine
 
     /// <summary>Starts the next song (silently, <see cref="MaxRunUp"/> early where it can) so that it reaches
     /// <see cref="FlowPlan.InStart"/> when this one reaches <see cref="FlowPlan.OutStart"/>.</summary>
-    private async void StartFlow(FlowPlan plan, Standby standby, Track from)
+    private async void StartFlow(FlowPlan plan, Standby standby, Track from, bool isOwn)
     {
         var a = Active;
         var b = Other;
@@ -560,7 +568,7 @@ public sealed partial class MediaPlaybackEngine
         var early = byPlace ? Math.Max(StartEarly, RunUp - runUp) : 0;
         // By the clock only the volumes can be moved.
         if (!byPlace && plan.Score is { } score) plan = plan with { Score = score.VolumeOnly };
-        var run = new FlowRun(plan, a, b, _active, 1 - _active, standby, from) { RateA = rateA, Early = early, SetRight = !byPlace, ByPlace = byPlace };
+        var run = new FlowRun(plan, a, b, _active, 1 - _active, standby, from) { RateA = rateA, IsOwn = isOwn, Early = early, SetRight = !byPlace, ByPlace = byPlace };
         _flowRun = run;
         var token = run.Cancel.Token;
         try
@@ -859,7 +867,7 @@ public sealed partial class MediaPlaybackEngine
         run.LastA = Sounding(run.SlotA);
         run.AStillSince = run.Clock.Elapsed.TotalSeconds;
         // The new song is the current one: the mark is where it comes in now.
-        if (_track is { } came) FlowMarker.Set(FlowMark.Of(run.Plan, run.From.Id, came.Id, run.RateA) with { Begun = true });
+        if (_track is { } came) FlowMarker.Set(FlowMark.Of(run.Plan, run.From.Id, came.Id, run.RateA, run.IsOwn) with { Begun = true });
         // What Automatic played, for it to vary the next ones (UX-03); a song that repeats always goes the same way.
         if (run.From.Id != _track?.Id) FlowVariety.Shared.Played(run.Plan);
         Log.Info(FormattableString.Invariant($"flow: began {WayOf(run.Plan)}, {PairTitles(finished, _track, repeats)}, at A {run.LastA:F3} s (planned {run.Plan.OutStart:F3}), B {bPos:F3} s (planned {run.Plan.InStart:F3}), off by {(run.Error ?? double.NaN) * 1000:+0;-0} ms"));

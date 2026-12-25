@@ -183,7 +183,8 @@ extension FlowPlan {
 }
 
 extension FlowMark {
-    var title: LocalizedStringKey { blend?.title ?? recipe?.title ?? style.title }
+    /// The way it goes; one made for the two songs is the listener's own, whatever it came from.
+    var title: LocalizedStringKey { isOwn ? "Your Transition" : blend?.title ?? recipe?.title ?? style.title }
 }
 
 extension PlaybackSettings {
@@ -192,14 +193,16 @@ extension PlaybackSettings {
 }
 
 /// "Blend · 16 beats"; with an automatic length "Blend · Automatic Length", Flow (Automatic) alone, and a way of Flow
-/// Experimental kept for the songs by its name.
-func transitionLine(_ choice: TransitionChoice) -> Text {
-    if choice.version == .experimental, let blend = choice.blend { return Text(blend.title) }
-    if choice.style == .cut { return Text(choice.style.title) }
-    if choice.isAutomaticLength {
-        return choice.style == .auto ? Text(choice.style.title) : Text("\(Text(choice.style.title)) · Automatic Length")
-    }
-    return Text("\(Text(choice.style.title)) · \(choice.beats) beats")
+/// Experimental kept for the songs by its name. `isOwn`: made for two songs, "Your Transition · Blend · 16 beats"
+/// (`TransitionChoice.wording`).
+func transitionLine(_ choice: TransitionChoice, isOwn: Bool = false) -> Text { transitionLine(choice.wording(isOwn: isOwn)) }
+
+func transitionLine(_ words: TransitionWording) -> Text {
+    let way = words.isCustom ? Text("Custom") : (words.blend?.title ?? words.style?.title).map { Text($0) }
+    let own = Text("Your Transition")
+    let line = words.isOwn ? way.map { Text("\(own) · \($0)") } ?? own : way ?? Text(TransitionStyle.auto.title)
+    if let beats = words.beats { return Text("\(line) · \(beats) beats") }
+    return words.saysAutomaticLength ? Text("\(line) · Automatic Length") : line
 }
 
 /// A length to pick: "Automatic" (Flow picks it for each pair of songs) or "16 beats".
@@ -210,6 +213,8 @@ func lengthTitle(_ beats: Int) -> Text {
 /// The transition after one song: its own, or the default (Flow) / none (Flow off).
 struct TransitionMenu: View {
     let track: Track
+    /// The song after it: with a transition made for the two, that one plays, whatever is picked here.
+    var next: Track?
     /// The touch area's side, where the menu is only its symbol.
     var area: CGFloat?
     @Environment(AppModel.self) private var model
@@ -218,6 +223,7 @@ struct TransitionMenu: View {
         let settings = model.playback.settings
         let id = DownloadCenter.songID(track)
         let own = settings.transition(after: id)
+        let pair = next.flatMap { settings.transition(from: id, to: DownloadCenter.songID($0)) }
         let current = own ?? settings.defaultTransition
         Menu {
             Section {
@@ -251,14 +257,16 @@ struct TransitionMenu: View {
                 }
             }
         } label: {
-            if let area { label(own).frame(width: area, height: area).contentShape(.rect) } else { label(own) }
+            if let area { label(own, pair).frame(width: area, height: area).contentShape(.rect) } else { label(own, pair) }
         }
     }
 
-    private func label(_ own: TransitionChoice?) -> some View {
+    private func label(_ own: TransitionChoice?, _ pair: TransitionChoice?) -> some View {
         let settings = model.playback.settings
         return Label {
-            if let own {
+            if let pair {
+                transitionLine(pair, isOwn: true)
+            } else if let own {
                 transitionLine(own)
             } else if settings.flow {
                 transitionLine(settings.defaultTransition)
@@ -266,7 +274,7 @@ struct TransitionMenu: View {
                 Text("Transition")
             }
         } icon: {
-            Image(systemName: (own ?? (settings.flow ? settings.defaultTransition : nil))?.style.symbol ?? "arrow.triangle.merge")
+            Image(systemName: pair != nil ? "slider.horizontal.3" : (own ?? (settings.flow ? settings.defaultTransition : nil))?.style.symbol ?? "arrow.triangle.merge")
         }
     }
 

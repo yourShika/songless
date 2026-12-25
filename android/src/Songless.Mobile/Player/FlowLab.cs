@@ -350,26 +350,62 @@ internal sealed class FlowSongLine : Panel
         var busy = bpm is null && FlowLab.IsMeasuring(_track);
         // Measured, and there is none. A song that couldn't be loaded or measured keeps the dash.
         var tempo = bpm is { } beats ? L.F("%lld BPM", (int)Math.Round(beats)) : FlowLab.Info(_track) is not null ? L.T("No steady beat") : L.T("– BPM");
-        string? line = null, symbol = null;
+        string[] lines = [];
+        string? symbol = null;
         if (_next is not null)
         {
             var (a, b) = (AppModel.FlowId(_track), AppModel.FlowId(_next));
             var own = flow.TransitionBetween(a, b);
             var choice = own ?? flow.TransitionAfter(a) ?? FlowText.Default(flow);
-            (line, symbol) = (FlowText.Line(choice), own is null ? FlowText.Symbol(choice.Style) : "slider.horizontal.3");
+            (lines, symbol) = (FlowText.Lines(choice, isOwn: own is not null), own is null ? FlowText.Symbol(choice.Style) : FlowText.OwnSymbol);
         }
         // The measurements of a whole page come one by one: only what changed is drawn again.
-        var written = $"{tempo}|{busy}|{line}|{symbol}";
+        var written = $"{tempo}|{busy}|{lines.FirstOrDefault()}|{symbol}";
         if (written == _written) return;
         _written = written;
+        (_lines, _words, _beside) = (lines, null, -1);
         Children.Clear();
         Children.Add(Ui.Row(4, Ui.Icon("metronome", 14, Look.Secondary), busy ? new Spinner().Frame(14, 14) : Ui.Text(tempo, Style.Caption, Look.Secondary, FontWeight.Medium)).Leading());
-        if (_next is not { } next || line is null) return;
+        if (_next is not { } next || lines is not [var line, ..]) return;
+        _words = Ui.Text(line, Style.Caption, _accent, FontWeight.Medium);
         Children.Add(new Press
         {
             Shrink = 1, Dim = 0.6, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right, Padding = new Thickness(12, 0, 0, 0),
-            Child = Ui.Row(4, Ui.Icon(symbol!, 14, _accent), Ui.Text(line, Style.Caption, _accent, FontWeight.Medium), Ui.Icon("chevron.right", 11, _accent)),
+            Child = Ui.Row(4, Ui.Icon(symbol!, 14, _accent), _words, Ui.Icon("chevron.right", 11, _accent)),
             OnTap = () => AppModel.Current.ShowSheet(new TransitionEditor(_track, next)),
-        }.Named(L.T("Edit Transition")));
+        }.Named($"{L.T("Edit Transition")}, {line}")); // (TalkBack says all of it, however short it stands there)
+    }
+
+    private string[] _lines = [];
+    private TextBlock? _words;
+    private double _beside;
+
+    /// <summary>On a small phone it says less instead of running into the tempo.</summary>
+    protected override Size MeasureOverride(Size available)
+    {
+        if (_words is { } words)
+        {
+            var (tempo, button) = (Children[0], Children[1]);
+            tempo.Measure(Size.Infinity);
+            var room = available.Width - tempo.DesiredSize.Width;
+            words.MaxWidth = double.PositiveInfinity;
+            words.Text = _lines[0];
+            words.Measure(Size.Infinity);
+            // What lies beside the words. Other words alone don't have the button measured again, so this is only taken once.
+            if (_beside < 0)
+            {
+                button.Measure(Size.Infinity);
+                _beside = button.DesiredSize.Width - words.DesiredSize.Width;
+            }
+            room = Math.Max(0, room - _beside);
+            foreach (var line in _lines)
+            {
+                words.Text = line;
+                words.Measure(Size.Infinity);
+                if (words.DesiredSize.Width <= room) break;
+            }
+            words.MaxWidth = room;
+        }
+        return base.MeasureOverride(available);
     }
 }

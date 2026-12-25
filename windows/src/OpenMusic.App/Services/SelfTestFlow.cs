@@ -10,7 +10,7 @@ namespace OpenMusic.App.Services;
 /// <c>flow-audio &lt;bpm&gt; &lt;bpm&gt; …</c> (drum tracks at those tempos for the first songs of the test playlist, written
 /// where the mock resolver looks), <c>flow-play [index] [twice]</c> (plays the test playlist, that song two times in a row), <c>flow-playlist on|off</c>,
 /// <c>flow-file &lt;i&gt; [file]</c> (song i kept as played before, with that file as it is, as an older version may have left it; without
-/// one it only logs what is kept), <c>flow-pair &lt;i&gt; &lt;style&gt; &lt;beats&gt; &lt;outShift&gt; &lt;inShift&gt;</c>, <c>flow-places &lt;i&gt; &lt;out ms|-&gt; &lt;in ms|-&gt; [beats] [style] [version]</c>,
+/// one it only logs what is kept), <c>flow-pair &lt;i&gt; &lt;style&gt; &lt;beats&gt; &lt;outShift&gt; &lt;inShift&gt;</c>, <c>flow-places &lt;i&gt; &lt;out ms|-&gt; &lt;in ms|-&gt; [beats] [style] [version] [blend]</c>, <c>flow-rows</c> (what the rows on screen say of their transitions, and what is read out),
 /// <c>flow-source &lt;i&gt; &lt;url&gt; &lt;mime&gt; &lt;seconds&gt;</c> (what song i plays), <c>flow-decode &lt;i&gt; &lt;from&gt; &lt;to&gt; &lt;file&gt;</c> (a piece of it as it is
 /// measured, as raw floats), <c>flow-after &lt;i&gt; &lt;style&gt; [beats|auto]</c>, <c>flow-open</c> (the playlist's page),
 /// <c>flow-version classic|experimental</c>, <c>flow-tip on|off</c>, <c>flow-mark [begun] &lt;start&gt; &lt;end&gt;|off</c> (marked by hand), <c>flow-colored on|off</c>, <c>flow-show on|off</c>, <c>flow-contrast on|off</c>, <c>flow-calm on|off</c> (as with Windows' animation effects off), <c>flow-tempo &lt;rate&gt;</c>, <c>flow-line</c>, <c>flow-edit &lt;i&gt;</c> (the transition editor from song i into song i + 1) and <c>flow-marker</c> (logs the progress
@@ -183,9 +183,26 @@ internal static class SelfTestFlow
                     Beats = words.Length > 3 ? Length(words[3]) : TransitionChoice.AutomaticBeats,
                     Style = words.Length > 4 ? TransitionStyles.Parse(words[4]) ?? TransitionStyle.Auto : TransitionStyle.Auto,
                     Version = words.Length > 5 ? Enum.Parse<FlowVersion>(words[5], ignoreCase: true) : flow.Version,
+                    Blend = words.Length > 6 ? Enum.Parse<FlowBlend>(words[6], ignoreCase: true) : null,
                 }, _tracks[i].Id, _tracks[i + 1].Id);
                 return true;
             }
+            case "flow-rows":
+                foreach (var column in SelfTest.FindAll<Controls.FlowRowLine>(ShellPage.Current).Where(p => p.ActualWidth > 0))
+                {
+                    double X(Microsoft.UI.Xaml.UIElement e) => e.TransformToVisual(column).TransformPoint(default).X;
+                    var button = SelfTest.FindAll<Microsoft.UI.Xaml.Controls.HyperlinkButton>(column).First();
+                    var row = (Microsoft.UI.Xaml.FrameworkElement)((Microsoft.UI.Xaml.FrameworkElement)column.Parent).Parent;
+                    var tempo = (Microsoft.UI.Xaml.Controls.TextBlock)column.Children[0];
+                    Log.Info(FormattableString.Invariant($"selftest: flow-line \"{tempo.Text}\" to {tempo.ActualWidth:F0}, the button {X(button):F0} to {X(button) + button.ActualWidth:F0} of {column.ActualWidth:F0}, tip \"{Microsoft.UI.Xaml.Controls.ToolTipService.GetToolTip(button)}\", row {row.ActualHeight:F0} high"));
+                    var panel = (Controls.FirstFitPanel)column.Children[2];
+                    if (panel.Visibility != Microsoft.UI.Xaml.Visibility.Visible) continue;
+                    var line = panel.Children.OfType<Microsoft.UI.Xaml.Controls.TextBlock>().First(t => X(t) >= 0);
+                    var said = Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.CreatePeerForElement(panel);
+                    var edits = Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.CreatePeerForElement(button);
+                    Log.Info(FormattableString.Invariant($"selftest: flow-row \"{line.Text}\"{(line.IsTextTrimmed ? " trimmed" : "")}, {X(panel):F0} to {X(panel) + panel.ActualWidth:F0} of {column.ActualWidth:F0}, read as {said.GetAutomationControlType()} \"{said.GetName()}\" ({said.GetChildren()?.Count ?? 0} inside), the button \"{edits.GetName()}\", \"{edits.GetHelpText()}\""));
+                }
+                return true;
             case "flow-source":
             {
                 await PickPlaylistAsync(2);

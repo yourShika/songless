@@ -71,6 +71,16 @@ public class FlowMarkTests
         Assert.Equal(12.4, mark.NextEnd, 6);
     }
 
+    /// <summary>Made for the two songs or taken back, it looks different even where the same is played.</summary>
+    [Fact]
+    public void ThePairsOwnIsToldApart()
+    {
+        var plan = new FlowPlan(TransitionStyle.Blend, 180, 190, 4, 1, 0.5, 20);
+        var (own, flows) = (FlowMark.Of(plan, "a", "b", isOwn: true), FlowMark.Of(plan, "a", "b"));
+        Assert.True(own.IsOwn && !flows.IsOwn && own != flows);
+        Assert.True(!own.LooksLike(flows) && !flows.LooksLike(own) && own.LooksLike(own with { Start = 180.004 }));
+    }
+
     [Fact]
     public void TremblingPlacesLookTheSame()
     {

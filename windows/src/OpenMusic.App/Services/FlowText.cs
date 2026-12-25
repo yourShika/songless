@@ -113,7 +113,9 @@ public static class FlowText
     /// <summary>A planned transition's way: what Flow found, else the style.</summary>
     public static string Way(FlowPlan plan) => Way(plan.Style, plan.Recipe, plan.Score?.Blend);
 
-    public static string Way(FlowMark mark) => Way(mark.Style, mark.Recipe, mark.Blend);
+    /// <summary>The same for what is shown while it plays: one made for the two songs is the listener's own, whatever it came
+    /// from.</summary>
+    public static string Way(FlowMark mark) => mark.IsOwn ? T("Your Transition") : Way(mark.Style, mark.Recipe, mark.Blend);
 
     private static string Way(TransitionStyle style, FlowRecipe? recipe, FlowBlend? blend) =>
         blend is { } b ? Title(b) : recipe is { } r ? Title(r) : Title(style);
@@ -126,11 +128,11 @@ public static class FlowText
     public static string Seconds(double seconds) => F("{0} s", (int)Math.Round(seconds, MidpointRounding.AwayFromZero));
 
     /// <summary>"Transition at 3:58 · Harmonic Blend · 11 s" (a cut has no length). Without the <paramref name="way"/>:
-    /// "Transition at 3:58 · 11 s".</summary>
+    /// "Transition at 3:58 · 11 s". One made for the two songs: "Your Transition at 3:58 · 11 s", either way.</summary>
     public static string Line(FlowMark mark, bool way = true)
     {
-        var line = F("Transition at {0}", ViewModels.Format.Time(mark.Start));
-        if (way) line += $" · {Way(mark)}";
+        var line = F(mark.IsOwn ? "Your Transition at {0}" : "Transition at {0}", ViewModels.Format.Time(mark.Start));
+        if (way && !mark.IsOwn) line += $" · {Way(mark)}";
         return mark.Length >= 0.5 ? $"{line} · {Seconds(mark.Length)}" : line;
     }
 
@@ -142,13 +144,21 @@ public static class FlowText
 
     /// <summary>"Blend · 16 beats", "Blend · Automatic Length" (Flow (Automatic) alone: its text says it picks the
     /// length), "Silk Blend" for a way of Flow Experimental kept for two songs, or "Transition" when the song has none of its own.</summary>
-    public static string Line(TransitionChoice? choice) =>
-        choice is null ? T("Transition")
-        : choice is { Style: TransitionStyle.Auto, Mix: null, Version: FlowVersion.Experimental, Blend: { } kept } ? Title(kept)
-        : choice.Style == TransitionStyle.Cut ? Title(choice.Style)
-        : !choice.IsAutomaticLength ? $"{Title(choice.Style)} · {Beats(choice.Beats)}"
-        : choice.Style == TransitionStyle.Auto ? Title(choice.Style)
-        : F("{0} · Automatic Length", Title(choice.Style));
+    /// <param name="isOwn">Made for two songs: "Your Transition · Blend · 16 beats" (<see cref="TransitionWording"/>).</param>
+    public static string Line(TransitionChoice? choice, bool isOwn = false)
+    {
+        return choice is null ? T("Transition") : Line(TransitionWording.Of(choice, isOwn));
+    }
+
+    /// <summary>The same, and shorter for where that doesn't fit (<see cref="TransitionWording.Forms"/>).</summary>
+    public static string[] Lines(TransitionChoice choice, bool isOwn) => [.. TransitionWording.Of(choice, isOwn).Forms().Select(Line)];
+
+    private static string Line(TransitionWording words)
+    {
+        var way = words.IsCustom ? T("Custom") : words.Blend is { } blend ? Title(blend) : words.Style is { } style ? Title(style) : null;
+        var line = !words.IsOwn ? way! : way is null ? T("Your Transition") : $"{T("Your Transition")} · {way}";
+        return words.Beats is { } beats ? $"{line} · {Beats(beats)}" : words.SaysAutomaticLength ? F("{0} · Automatic Length", line) : line;
+    }
 
     /// <summary>Under a length picker while the length is automatic.</summary>
     public static string AutomaticLengthDetail => T("Flow picks how many beats each transition takes, to fit the two songs.");

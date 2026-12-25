@@ -1113,6 +1113,8 @@
 "Flow in %@" = "Flow in %@";
 "Flow into %@" = "Flow into %@";
 "Transition at %@" = "Transition at %@";
+"Your Transition" = "Your Transition";
+"Your Transition at %@" = "Your Transition at %@";
 /* First run: Your Music, Your other devices */
 "Search and play without an account. Sign in for your likes, playlists and the artists you follow." = "Search and play without an account. Sign in for your likes, playlists and the artists you follow.";
 "Sign in to SoundCloud" = "Sign in to SoundCloud";

@@ -493,7 +493,7 @@ struct NowPlayingView: View {
             Menu {
                 TrackMenu(track: track, removesTrim: false)
                 Divider()
-                TransitionMenu(track: track)
+                TransitionMenu(track: track, next: model.player.nextEntry?.track)
                 AdjustMenu(track: track)
                 if model.hasLyricsSource(track) {
                     Button("Choose Lyrics…", systemImage: "text.magnifyingglass") { lyricsChooser = track }
