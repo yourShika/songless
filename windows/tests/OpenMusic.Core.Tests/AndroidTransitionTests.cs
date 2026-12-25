@@ -113,6 +113,27 @@ public class AndroidTransitionTests
         Assert.True(matched > 40 && free > 100 && plain > 20, $"{matched}, {free}, {plain}");
     }
 
+    /// <summary>The ending song has no trusted beat at its end (a fade-out): what the editor plans for an echo or a cut, a plain fade,
+    /// has the picked tempo as playback does, and the row says the same.</summary>
+    [Theory]
+    [InlineData(TransitionStyle.Echo)]
+    [InlineData(TransitionStyle.Cut)]
+    [InlineData(TransitionStyle.Fade)]
+    public void WithoutABeatToTimeItByThePickedTempoCountsToo(TransitionStyle style)
+    {
+        foreach (var rateB in new[] { 1.0, 0.95 })
+            foreach (var (a, b) in FlowChooserTests.Pairs(5))
+            {
+                var pair = new TransitionPair(a with { Tail = null }, b, End, 1, rateB, repeats: false);
+                var choice = Automatic with { Version = FlowVersion.Classic, Style = style, TempoRate = 1.2 };
+                var plan = pair.Plan(choice, null)!;
+                Assert.Equal(TransitionStyle.Fade, plan.Style);
+                Assert.Equal(1.2 * rateB, plan.Rate, 1e-6);
+                Assert.Equal(1.2, pair.Tempo(choice, plan).Rate, 1e-6);
+                Assert.Equal(rateB, pair.Plan(choice with { TempoRate = null }, null)!.Rate, 1e-6);
+            }
+    }
+
     [Fact]
     public void AMovePastTheEndStopsThere()
     {
