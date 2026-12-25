@@ -67,6 +67,20 @@ import Testing
         #expect(device.told.isEmpty)
     }
 
+    /// A list started at its 61st song, as the player sends it: all of it gets there, in the order it plays in here.
+    @Test func theFrontOfAListComesAfterItsLastPage() async {
+        let (starts, device) = make()
+        let list = songs(500)
+        starts.play(Array(list[60...]), at: 0, shuffled: false, on: pc())
+        starts.more(songs(3, "page"))
+        starts.more(Array(list[..<60]))
+        await settle { device.sent.count == 4 }
+        #expect(device.sent[0].track?.id == "s60")
+        #expect(device.sent[0].index == 0)
+        let there = (device.sent[0].queue ?? []) + device.sent.dropFirst().flatMap { $0.tracks ?? [] }
+        #expect(there.map(\.id) == (60..<500).map { "s\($0)" } + (0..<3).map { "page\($0)" } + (0..<60).map { "s\($0)" })
+    }
+
     @Test func shuffleAndRepeatOneAreSetOnceItPlays() async {
         let (starts, device) = make()
         device.state = HubPlaybackState(track: songs(1, "old")[0], positionMs: 0, isPlaying: true, repeat: "one")

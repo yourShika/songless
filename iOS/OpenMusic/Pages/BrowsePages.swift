@@ -62,7 +62,7 @@ private struct TrackColumns: View {
                 ForEach(Array(columns.enumerated()), id: \.offset) { c, column in
                     VStack(spacing: 0) {
                         ForEach(Array(column.enumerated()), id: \.element.id) { r, track in
-                            TrackRow(track: track) {
+                            TrackRow(track: track, source: nil) {
                                 model.play(tracks, startAt: c * 4 + r, from: PlaybackContext(kind: .other, title: shelf.title))
                             }
                             .padding(.vertical, 5)
@@ -311,7 +311,7 @@ private struct ShelfContent: View {
     var body: some View {
         let tint = PageTint(palette: palette, scheme: scheme)
         let context = PlaybackContext(kind: .other, title: shelf.title)
-        let isCurrent = model.player.currentContext == context
+        let isCurrent = model.isSource(context)
         let cover = shelf.items.lazy.compactMap(\.artwork).first
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
@@ -332,7 +332,7 @@ private struct ShelfContent: View {
                     .padding(.horizontal, Metrics.gutter)
                     .padding(.bottom, 18)
                     ForEach(Array(tracks.enumerated()), id: \.element.id) { i, track in
-                        SongRow(track: track, subtitle: track.artistLine, showsDuration: true) { model.play(tracks, startAt: i, from: context) }
+                        SongRow(track: track, source: context, subtitle: track.artistLine, showsDuration: true) { model.play(tracks, startAt: i, from: context) }
                             .padding(.vertical, 5)
                             .padding(.horizontal, Metrics.gutter)
                     }

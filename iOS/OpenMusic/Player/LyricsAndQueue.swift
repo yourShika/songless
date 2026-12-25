@@ -581,7 +581,7 @@ struct QueuePane: View {
                 if let current = player.current {
                     Menu {
                         // The whole list as it shows (Android saves the same): the songs played, the current one and
-                        // what follows; Autoplay's songs only when there is nothing else.
+                        // what follows (also a list's front behind its end); Autoplay's songs only when there is nothing else.
                         Button("Save Queue as Playlist", systemImage: "text.badge.plus") {
                             let own = player.queue.filter { !$0.isAutoplay }.map(\.track)
                             let tracks = !own.isEmpty ? own : (oneList || showsPlayed ? played.map(\.track) : []) + [current] + upNext.map(\.track)
@@ -695,7 +695,7 @@ private struct PlayedBefore: View {
 
 private struct ReorderableQueue: View {
     let entries: [QueueEntry]
-    /// One list (`QueuePane`): the songs of the list before the current one, and the current one.
+    /// One list (`QueuePane`): the songs reached before the current one, and the current one.
     var before: [QueueEntry] = []
     var current: QueueEntry?
     @Environment(AppModel.self) private var model
@@ -720,8 +720,8 @@ private struct ReorderableQueue: View {
         ScrollView {
             LazyVStack(spacing: 0) {
                 if let current {
-                    // Ids of their own as well: a song picked further down moves the songs it skipped from below the
-                    // current one to above it, and under the same uid they stayed drawn as songs still to come.
+                    // Ids of their own as well: a song that was heard moves from below the current one to above it (and
+                    // back with Previous), and under the same uid it stayed drawn as a song still to come.
                     ForEach(before, id: \.playedRowID) { entry in
                         PlayedRow(entry: entry)
                             .frame(height: rowHeight)
@@ -937,7 +937,7 @@ private extension QueueEntry {
     var playedRowID: String { "played." + uid.uuidString }
 }
 
-/// A song of the one-list queue that played already (dimmed; tap to go back to it), or the current one (marked).
+/// A song of the one-list queue that was reached already (dimmed; tap to go back to it), or the current one (marked).
 private struct PlayedRow: View {
     let entry: QueueEntry
     var isCurrent = false

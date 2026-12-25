@@ -19,7 +19,7 @@ struct EarlierQueueTests {
         let (player, provider) = make()
         var told: EarlierQueue?
         player.onQueueReplaced = { told = $0 }
-        player.play(makeTracks(5, prefix: "a"), startAt: 2, from: album("a"))
+        player.play(makeTracks(5, prefix: "a"), goingTo: 2, from: album("a"))
         await player.settle()
         provider.engine.tick(42)
         player.addToQueue(makeTracks(1, prefix: "mine"))

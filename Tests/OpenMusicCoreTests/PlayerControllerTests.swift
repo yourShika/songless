@@ -25,8 +25,9 @@ struct PlayerControllerMockProviderTests {
         let tracks = provider.sampleTracks(5)
         player.play(tracks, startAt: 2)
         #expect(player.current?.id == tracks[2].id)
-        #expect(player.upNext.count == 2)
-        #expect(player.previousEntries.count == 2)
+        // The rest of the list comes next, then its front; nothing unheard lies before.
+        #expect(player.upNext.map(\.track.id) == [3, 4, 0, 1].map { tracks[$0].id })
+        #expect(player.previousEntries.isEmpty)
         await player.settle()
         #expect(player.state == .playing)
     }
@@ -46,8 +47,9 @@ struct PlayerControllerMockProviderTests {
         let picks = player.pickCount
         player.play(Array(tracks[0..<3]), startAt: 1)
         #expect(player.queue.isEmpty)
-        #expect(taken.first?.songs == tracks[0..<3].map(\.id))
-        #expect(taken.first?.index == 1)
+        // In the order it plays in: from the picked song on, then the front.
+        #expect(taken.first?.songs == [1, 2, 0].map { tracks[$0].id })
+        #expect(taken.first?.index == 0)
         // Shuffle as it is there, not here; and what still loads to be played is out of date.
         #expect(taken.first?.shuffled == false)
         #expect(player.pickCount == picks + 1)
@@ -162,9 +164,12 @@ struct PlayerControllerTests {
     @Test func playWithDuplicateTracksStartsAtExactIndex() async {
         let (player, _) = make()
         let t = makeTracks(1)[0]
-        player.play([t, t, t], startAt: 1)
-        #expect(player.currentIndex == 1)
-        #expect(player.previousEntries.count == 1)
+        var second = t
+        second.title = "The second one"
+        player.play([t, second, t], startAt: 1)
+        #expect(player.currentIndex == 0)
+        #expect(player.current?.title == second.title)
+        #expect(player.previousEntries.isEmpty)
         #expect(Set(player.queue.map(\.uid)).count == 3)
     }
 
@@ -242,7 +247,7 @@ struct PlayerControllerTests {
     @Test func insertAtIndexClampsIntoUpNext() async {
         let (player, _) = make()
         let tracks = makeTracks(5)
-        player.play(tracks, startAt: 2)
+        player.play(tracks, goingTo: 2)
         let x = makeTracks(1, prefix: "x")
         player.insert(x, at: 0)
         #expect(player.currentIndex == 2)
@@ -266,7 +271,7 @@ struct PlayerControllerTests {
     @Test func moveKeepsCurrentEntry() async {
         let (player, _) = make()
         let tracks = makeTracks(5)
-        player.play(tracks, startAt: 1)
+        player.play(tracks, goingTo: 1)
         // Move the current entry to the end.
         player.move(fromOffsets: IndexSet(integer: 1), toOffset: 5)
         #expect(player.current?.id == tracks[1].id)
@@ -283,7 +288,7 @@ struct PlayerControllerTests {
     @Test func moveUpNextUsesUpNextOffsets() async {
         let (player, _) = make()
         let tracks = makeTracks(5)
-        player.play(tracks, startAt: 1)
+        player.play(tracks, goingTo: 1)
         // Up Next is t2 t3 t4; move t4 to the front.
         player.moveUpNext(fromOffsets: IndexSet(integer: 2), toOffset: 0)
         #expect(player.upNext.map(\.track.id) == [tracks[4], tracks[2], tracks[3]].map(\.id))
@@ -323,7 +328,7 @@ struct PlayerControllerTests {
     @Test func removeBeforeCurrentShiftsIndex() async {
         let (player, _) = make()
         let tracks = makeTracks(4)
-        player.play(tracks, startAt: 2)
+        player.play(tracks, goingTo: 2)
         player.remove(player.queue[0].uid)
         #expect(player.currentIndex == 1)
         #expect(player.current?.id == tracks[2].id)
@@ -346,7 +351,7 @@ struct PlayerControllerTests {
     @Test func removeLastCurrentEnds() async {
         let (player, provider) = make()
         let tracks = makeTracks(2)
-        player.play(tracks, startAt: 1)
+        player.play(tracks, goingTo: 1)
         await player.settle()
         player.remove(player.queue[1].uid)
         #expect(player.state == .ended)
@@ -359,7 +364,7 @@ struct PlayerControllerTests {
 
     @Test func clearUpNextKeepsHistoryAndCurrent() async {
         let (player, _) = make()
-        player.play(makeTracks(5), startAt: 2)
+        player.play(makeTracks(5), goingTo: 2)
         player.clearUpNext()
         #expect(player.queue.count == 3)
         #expect(player.currentIndex == 2)
@@ -512,7 +517,7 @@ struct PlayerControllerTests {
     @Test func previousRestartsAfterThreeSeconds() async {
         let (player, provider) = make()
         let tracks = makeTracks(3)
-        player.play(tracks, startAt: 1)
+        player.play(tracks, goingTo: 1)
         await player.settle()
         provider.engine.play(until: 10)
         player.previous()
@@ -556,7 +561,7 @@ struct PlayerControllerTests {
     @Test func endOfQueueStopsAndResumeRestarts() async {
         let (player, provider) = make()
         let tracks = makeTracks(2)
-        player.play(tracks, startAt: 1)
+        player.play(tracks, goingTo: 1)
         await player.settle()
         provider.engine.finish()
         #expect(player.state == .ended)
@@ -572,7 +577,7 @@ struct PlayerControllerTests {
         let (player, provider) = make()
         let tracks = makeTracks(2)
         player.repeatMode = .all
-        player.play(tracks, startAt: 1)
+        player.play(tracks, goingTo: 1)
         await player.settle()
         #expect(provider.engine.lastPrepared == tracks[0].id)
         provider.engine.finish()
@@ -644,7 +649,7 @@ struct PlayerControllerTests {
     @Test func shuffleKeepsHistoryAndCurrent() async {
         let (player, _) = make()
         let tracks = makeTracks(12)
-        player.play(tracks, startAt: 4)
+        player.play(tracks, goingTo: 4)
         let history = player.previousEntries.map(\.uid)
         player.shuffle = true
         #expect(player.previousEntries.map(\.uid) == history)
@@ -662,16 +667,21 @@ struct PlayerControllerTests {
         player.next()
         await player.settle()
         let now = player.current!
+        let at = tracks.firstIndex(of: now)!
+        let heard = Set(player.previousEntries.map(\.track.id))
         let loads = provider.engine.loads.count
         player.shuffle = false
-        // The whole list is back in its order; the song that plays goes on, and the one after it in the list is next.
-        #expect(player.queue.map(\.track.id) == tracks.map(\.id))
+        // The whole list is back in its order; the song that plays goes on, and the one after it in the list is next. Songs
+        // before it that weren't heard yet follow after the list's end.
+        let before = tracks[..<at].filter { heard.contains($0.id) }, waiting = tracks[..<at].filter { !heard.contains($0.id) }
+        let expected = before + tracks[at...] + waiting
+        #expect(player.queue.map(\.track.id) == expected.map(\.id))
         #expect(player.current?.id == now.id)
-        #expect(player.currentIndex == tracks.firstIndex(of: now))
+        #expect(player.currentIndex == before.count)
         await player.settle()
         #expect(provider.engine.loads.count == loads)
         let following = player.currentIndex! + 1
-        #expect(provider.engine.lastPrepared == .some(following < tracks.count ? tracks[following].id : nil))
+        #expect(provider.engine.lastPrepared == .some(following < expected.count ? expected[following].id : nil))
     }
 
     @Test func shuffleOffKeepsWhatWasQueuedNextAndWhatWasHeardBehind() async {
@@ -687,7 +697,9 @@ struct PlayerControllerTests {
         let now = player.current!
         player.shuffle = false
         let at = tracks.firstIndex(of: now)!
-        let expected: [Track] = Array(tracks[..<at]) + heard + [now] + waiting + Array(tracks[(at + 1)...])
+        // The first one was heard: it lies behind where the list has it before the current one, else it plays again.
+        let first = at > 2 ? [tracks[2]] : []
+        let expected: [Track] = first + heard + [now] + waiting + Array(tracks[(at + 1)...]) + tracks[..<at].filter { !first.contains($0) }
         #expect(player.queue.map(\.track.id) == expected.map(\.id))
         #expect(player.current?.id == now.id)
     }
@@ -696,10 +708,8 @@ struct PlayerControllerTests {
         let (player, provider) = make(autoplay: true)
         provider.radioResult = makeTracks(3, prefix: "r")
         let album = makeTracks(10, prefix: "c")
-        player.play(album)
-        await player.settle()
         // Reach the end so autoplay appends radio, then go back to the start of the album.
-        player.jump(to: player.queue[9].uid)
+        player.play(album, goingTo: 9)
         await player.settle()
         #expect(player.queue.count == 13)
         player.jump(to: player.queue[0].uid)
@@ -778,8 +788,9 @@ struct PlayerControllerTests {
         #expect(Set(player.queue.map(\.track.id)) == Set(all.map(\.id)))
         #expect(player.queue.suffix(40).map(\.track.id) != all[20...].map(\.id))
         player.shuffle = false
-        #expect(player.queue.map(\.track.id) == all.map(\.id))
-        #expect(player.currentIndex == 3)
+        // From the current song on, then the front, which wasn't heard.
+        #expect(player.queue.map(\.track.id) == (all[3...] + all[..<3]).map(\.id))
+        #expect(player.currentIndex == 0)
     }
 
     // MARK: Stations of songs another service plays (the Main Service)
@@ -901,6 +912,204 @@ struct PlayerControllerTests {
         player.addToQueue(makeTracks(2, prefix: "q"))
         player.pause()
         #expect(player.moveCount == before)
+    }
+
+    // MARK: nothing unheard before the current song
+
+    /// As the listener sees it: a tap far down in a playlist, and the rest of its songs after it.
+    @Test func aListStartedFurtherDownGoesOnWithItsRestAndThenItsFront() async {
+        let (player, provider) = make(autoplay: true)
+        provider.radioResult = makeTracks(2, prefix: "r")
+        let tracks = makeTracks(6)
+        player.play(tracks, startAt: 3)
+        await player.settle()
+        #expect(player.previousEntries.isEmpty && player.entryBefore == nil)
+        #expect(player.upNext.map(\.track.id) == [4, 5, 0, 1, 2].map { tracks[$0].id })
+        // Previous starts the song again; nothing lies before it.
+        provider.engine.play(until: 2)
+        player.previous()
+        #expect(player.current?.id == tracks[3].id && player.currentTime == 0)
+        // Every song plays once, and only what was heard lies behind. Autoplay comes after the whole list.
+        for song in [4, 5, 0, 1, 2] {
+            let heard = player.queue[...player.currentIndex!].map(\.uid)
+            if song != 2 { #expect(!player.queue.contains { $0.isAutoplay }) }
+            player.next()
+            await player.settle()
+            #expect(player.current?.id == tracks[song].id)
+            #expect(player.previousEntries.map(\.uid) == heard)
+        }
+        player.next()
+        await player.settle()
+        #expect(player.current?.id == "youtubeMusic:r0")
+    }
+
+    @Test func theSleepTimerAtTheEndOfTheListWaitsForItsFrontToo() async {
+        let (player, provider) = make()
+        let tracks = makeTracks(3)
+        player.play(tracks, startAt: 2)
+        await player.settle()
+        player.setSleepTimerEndOfList()
+        for song in 0..<2 {
+            provider.engine.finish()
+            await player.settle()
+            #expect(player.current?.id == tracks[song].id && player.state == .playing)
+        }
+        provider.engine.finish()
+        await player.settle()
+        #expect(player.state == .ended)
+    }
+
+    @Test func aJumpTakesNothingBehind() async {
+        let (player, provider) = make(autoplay: true)
+        provider.radioResult = makeTracks(3, prefix: "r")
+        let tracks = makeTracks(6)
+        player.play(tracks)
+        player.next()
+        let mine = makeTracks(1, prefix: "mine")
+        player.playNext(mine)
+        await player.settle()
+        var told = 0
+        player.addChangeHandler { if $0 == .queue { told += 1 } }
+        let target = player.queue[5].uid, asked = player.jumped(to: target)
+        #expect(asked?.index == 2)
+        #expect(told == 0 && player.currentIndex == 1)
+        player.jump(to: target)
+        await player.settle()
+        // Next what was put next by hand, then the rest of the list, then what the jump skipped.
+        #expect(player.queue.map(\.track.id) == [tracks[0], tracks[1], tracks[4], mine[0], tracks[5], tracks[2], tracks[3]].map(\.id))
+        #expect(player.queue == asked?.queue)
+        #expect(player.currentIndex == 2 && player.current?.id == tracks[4].id)
+        #expect(provider.engine.lastPrepared == mine[0].id)
+        #expect(told > 0)
+        // Previous goes to the song heard before. Going back moves nothing.
+        player.previous()
+        #expect(player.current?.id == tracks[1].id)
+        let order = player.queue.map(\.uid)
+        player.jump(to: order[0])
+        await player.settle()
+        #expect(player.queue.map(\.uid) == order && player.currentIndex == 0)
+        #expect(player.jumped(to: UUID()) == nil)
+    }
+
+    /// Another device gets the same order; the queue here stays.
+    @Test func aJumpIntoAutoplaysSongsKeepsTheListBeforeThem() async {
+        let (player, provider) = make(autoplay: true)
+        provider.radioResult = makeTracks(3, prefix: "r")
+        player.play(makeTracks(2))
+        await player.settle()
+        #expect(player.queue.map(\.track.providerID) == ["t0", "t1", "r0", "r1", "r2"])
+        let there = player.jumped(to: player.queue[3].uid)
+        #expect(there?.queue.map(\.track.providerID) == ["t0", "r1", "t1", "r2", "r0"])
+        #expect(player.queue.map(\.track.providerID) == ["t0", "t1", "r0", "r1", "r2"])
+        player.jump(to: player.queue[3].uid)
+        await player.settle()
+        #expect(player.queue.prefix(5).map(\.track.providerID) == ["t0", "r1", "t1", "r2", "r0"])
+    }
+
+    @Test func laterPagesGoBeforeTheFrontOfTheList() async {
+        let (player, _) = make()
+        let all = makeTracks(9)
+        player.play(Array(all[..<4]), startAt: 2)
+        player.addToQueue(makeTracks(1, prefix: "q"))
+        player.appendToContext(Array(all[4..<6]))
+        #expect(player.queue.map(\.track.providerID) == ["t2", "t3", "t4", "t5", "t0", "t1", "q0"])
+        // Songs a jump skipped wait there too.
+        player.jump(to: player.queue[3].uid)
+        #expect(player.queue.map(\.track.providerID) == ["t2", "t5", "t0", "t1", "t3", "t4", "q0"])
+        player.appendToContext([all[6]])
+        #expect(player.queue.map(\.track.providerID) == ["t2", "t5", "t6", "t0", "t1", "t3", "t4", "q0"])
+        // One the listener moves by hand is where they want it: pages keep to the ones after it.
+        player.moveUpNext(uid: player.queue[3].uid, by: -1)
+        player.appendToContext([all[7]])
+        #expect(player.queue.map(\.track.providerID) == ["t2", "t5", "t0", "t6", "t7", "t1", "t3", "t4", "q0"])
+        // The front is reached: the list goes on after its last song that waits.
+        for _ in 0..<6 { player.next() }
+        #expect(player.current?.providerID == "t4")
+        player.appendToContext([all[8]])
+        #expect(player.upNext.map(\.track.providerID) == ["q0", "t8"])
+        // Another list knows nothing of it.
+        player.play(Array(all[..<2]))
+        player.appendToContext([all[2]])
+        #expect(player.queue.map(\.track.providerID) == ["t0", "t1", "t2"])
+        await player.settle()
+    }
+
+    @Test func aPageThatCameWhileShufflingStandsBeforeTheFrontAfterwards() async {
+        let (player, _) = make()
+        let all = makeTracks(8)
+        player.play(Array(all[..<5]), startAt: 2)
+        player.shuffle = true
+        player.appendToContext(Array(all[5...]))
+        #expect(Set(player.queue.map(\.track.id)) == Set(all.map(\.id)))
+        player.shuffle = false
+        #expect(player.queue.map(\.track.providerID) == ["t2", "t3", "t4", "t5", "t6", "t7", "t0", "t1"])
+        // And one after it.
+        player.appendToContext(makeTracks(1, prefix: "p"))
+        #expect(player.queue.map(\.track.providerID) == ["t2", "t3", "t4", "t5", "t6", "t7", "p0", "t0", "t1"])
+        await player.settle()
+    }
+
+    /// Started shuffled, then in order: its front waits behind the end, and pages go before it.
+    @Test func laterPagesGoBeforeWhatShuffleOffMoved() async {
+        let (player, _) = make()
+        let all = makeTracks(6)
+        player.play(Array(all[..<4]), startAt: 2, shuffled: true)
+        player.shuffle = false
+        #expect(player.queue.map(\.track.providerID) == ["t2", "t3", "t0", "t1"])
+        player.appendToContext(Array(all[4...]))
+        #expect(player.queue.map(\.track.providerID) == ["t2", "t3", "t4", "t5", "t0", "t1"])
+        await player.settle()
+    }
+
+    /// On another device songs only go to the end of the queue: the front of the list waits here for the last page.
+    @Test func theFrontOfAListFollowsItsLastPageOnAnotherDevice() async {
+        let (player, _) = make()
+        let all = makeTracks(8)
+        var taken: [[String]] = [], more: [[String]] = []
+        player.startsElsewhere = { [unowned player] songs, index, _ in
+            #expect(index == 0)
+            taken.append(songs.map(\.track.providerID))
+            player.listTakenElsewhere()
+            return true
+        }
+        player.moreElsewhere = { more.append($0.map(\.providerID)) }
+        player.play(Array(all[..<4]), startAt: 2, shuffled: false, pagesFollow: true)
+        #expect(taken.last == ["t2", "t3"])
+        let list = player.startedList
+        player.append(Array(all[4..<6]), to: list)
+        player.append(Array(all[6...]), to: list)
+        player.listEnded(list)
+        player.listEnded(list)
+        #expect(more == [["t4", "t5"], ["t6", "t7"], ["t0", "t1"]])
+        // No pages: all of it goes at once.
+        player.play(Array(all[..<4]), startAt: 2, shuffled: false)
+        #expect(taken.last == ["t2", "t3", "t0", "t1"])
+        player.listEnded(player.startedList)
+        #expect(more.count == 3)
+        // Shuffled there is no front.
+        player.play(Array(all[..<4]), startAt: 2, shuffled: true, pagesFollow: true)
+        #expect(taken.last?.count == 4)
+        player.listEnded(player.startedList)
+        #expect(more.count == 3)
+        // Something else plays by now: neither the old list's front nor a new one's.
+        player.play(Array(all[..<4]), startAt: 2, shuffled: false, pagesFollow: true)
+        let old = player.startedList
+        player.play([all[7]])
+        player.listEnded(old)
+        player.listEnded(player.startedList)
+        #expect(more.count == 3)
+    }
+
+    /// Here the front waits in the queue from the start, whether pages come or not.
+    @Test func theFrontOfAListIsThereAtOnceOnThisDevice() async {
+        let (player, _) = make()
+        player.startsElsewhere = { _, _, _ in false }
+        player.moreElsewhere = { _ in Issue.record("sent") }
+        player.play(makeTracks(4), startAt: 2, pagesFollow: true)
+        #expect(player.queue.map(\.track.providerID) == ["t2", "t3", "t0", "t1"])
+        player.listEnded(player.startedList)
+        #expect(player.queue.count == 4)
+        await player.settle()
     }
 
     // MARK: before the engine has the song
@@ -1044,7 +1253,7 @@ struct PlayerControllerTests {
     @Test func offlineWithoutADownloadedSongItWaitsAndGoesOn() async {
         let tracks = makeTracks(3)
         let (player, provider) = makeOffline(tracks, startAt: 1)
-        #expect(player.currentIndex == 1)
+        #expect(player.currentIndex == 0)
         #expect(player.current?.id == tracks[1].id)
         #expect(player.isWaitingForConnection)
         #expect(player.state == .loading)
@@ -1290,7 +1499,7 @@ struct PlayerControllerTests {
         let (player, provider) = make()
         let tracks = makeTracks(5)
         provider.engine.failingIDs = [tracks[1].id, tracks[2].id]
-        player.play(tracks, startAt: 3)
+        player.play(tracks, goingTo: 3)
         await player.settle()
         player.previous()
         await player.settle()
@@ -1308,7 +1517,7 @@ struct PlayerControllerTests {
         let (player, provider) = make()
         let tracks = makeTracks(4)
         provider.engine.failingIDs = [tracks[0].id, tracks[1].id]
-        player.play(tracks, startAt: 2)
+        player.play(tracks, goingTo: 2)
         await player.settle()
         player.backOneEntry()
         await player.settle()
@@ -1320,7 +1529,7 @@ struct PlayerControllerTests {
     @Test func brokenLaterAfterBackSkipsForward() async {
         let (player, provider) = make()
         let tracks = makeTracks(3)
-        player.play(tracks, startAt: 2)
+        player.play(tracks, goingTo: 2)
         await player.settle()
         player.previous()
         await player.settle()
@@ -1333,8 +1542,11 @@ struct PlayerControllerTests {
     /// Offline, back goes to the downloaded song before.
     @Test func offlineBackGoesToTheDownloadedSongBefore() async {
         let tracks = makeTracks(5)
-        let (player, _) = makeOffline(tracks, saved: [0, 3], startAt: 3)
+        let (player, _) = makeOffline(tracks, saved: [0, 3])
         await player.settle()
+        player.next()
+        await player.settle()
+        #expect(player.currentIndex == 3)
         player.previous()
         await player.settle()
         #expect(player.currentIndex == 0)
@@ -1456,7 +1668,7 @@ struct PlayerControllerTests {
     @Test func autoplayAtEndFetchesRadioOnceAndAdvances() async {
         let (player, provider) = make(autoplay: false)
         let tracks = makeTracks(2)
-        player.play(tracks, startAt: 1)
+        player.play(tracks, goingTo: 1)
         await player.settle()
         provider.radioResult = [tracks[0], tracks[1]] + makeTracks(3, prefix: "r") + makeTracks(3, prefix: "r")
         provider.holdRadio = true
@@ -1478,7 +1690,7 @@ struct PlayerControllerTests {
         let (player, provider) = make(autoplay: true)
         provider.holdRadio = true
         provider.radioResult = makeTracks(3, prefix: "r")
-        player.play(makeTracks(2), startAt: 1)
+        player.play(makeTracks(2), goingTo: 1)
         await waitUntil { provider.radioCalls.count == 1 }
         return (player, provider)
     }

@@ -340,6 +340,15 @@ enum AudioFixture {
 
 // MARK: - Waiting
 
+extension PlayerController {
+    /// Plays `tracks` from the top and goes on to the one at `index` with Next, so the songs before it were reached. (A list
+    /// started at that song has them behind its end.) The engine is only asked for the last one.
+    func play(_ tracks: [Track], goingTo index: Int, from context: PlaybackContext? = nil) {
+        play(tracks, startAt: 0, from: context)
+        for _ in 0..<index { next() }
+    }
+}
+
 /// Polls `condition` on the main actor until it's true or the timeout passes. Test-only.
 @MainActor
 @discardableResult

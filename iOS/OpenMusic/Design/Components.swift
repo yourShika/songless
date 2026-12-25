@@ -304,6 +304,8 @@ struct Carousel<Content: View>: View {
 /// A song in a list: `SongRow`, so every list looks the same (cover scaled with the text size, menu, marks).
 struct TrackRow: View {
     let track: Track
+    /// `SongRow.source`.
+    let source: PlaybackContext?
     /// Track number for album lists; nil shows artwork.
     var number: Int?
     var showsArtist = true
@@ -312,7 +314,7 @@ struct TrackRow: View {
     let play: () -> Void
 
     var body: some View {
-        SongRow(track: track, leading: number.map { .number($0) } ?? .artwork,
+        SongRow(track: track, source: source, leading: number.map { .number($0) } ?? .artwork,
                 subtitle: showsArtist ? track.artistLine : nil, service: service, play: play)
     }
 }

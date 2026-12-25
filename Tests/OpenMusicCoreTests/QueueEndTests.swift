@@ -82,7 +82,7 @@ struct QueueEndTests {
         var tracks = makeTracks(2)
         tracks[0].duration = 100
         tracks[1].duration = 300
-        player.play(tracks, startAt: 1)
+        player.play(tracks, goingTo: 1)
         await player.settle()
         player.remove(player.queue[1].uid)
         await player.settle()

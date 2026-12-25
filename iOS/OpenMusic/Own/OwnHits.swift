@@ -61,7 +61,7 @@ struct OwnHitsSection: View {
                     }
                 }
                 ForEach(found.own) { track in
-                    SongRow(track: track, subtitle: track.artistLine, showsDuration: true) {
+                    SongRow(track: track, source: nil, subtitle: track.artistLine, showsDuration: true) {
                         model.play([track], from: PlaybackContext(kind: .search, title: model.submittedQuery))
                     }
                     .padding(.vertical, 5)

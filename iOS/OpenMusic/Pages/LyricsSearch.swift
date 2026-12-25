@@ -34,7 +34,7 @@ struct LyricsHits: View {
 
     var body: some View {
         ForEach(found) { hit in
-            SongRow(track: hit.track, subtitle: "“\(hit.text)”", service: hit.track.provider) { model.play(hit, query: query) }
+            SongRow(track: hit.track, source: nil, subtitle: "“\(hit.text)”", service: hit.track.provider) { model.play(hit, query: query) }
                 .accessibilityHint("Plays the song from this line")
                 .padding(.vertical, 6)
                 .padding(.horizontal, Metrics.gutter)

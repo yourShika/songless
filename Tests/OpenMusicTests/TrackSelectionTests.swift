@@ -140,12 +140,12 @@ import Testing
         let a = song("a", "Alpha"), b = song("b", "Bravo"), c = song("c", "Charlie")
         let context = AppModel.PlayingFrom(title: "Twice")
         await model.playPlaylist([b, a, c, a], continuation: nil, provider: .spotify, startAt: 1, from: context)
-        #expect(model.player.queue.filter { !$0.isAutoplay }.map(\.track.title) == ["Bravo", "Alpha", "Charlie"])
+        #expect(model.player.queue.filter { !$0.isAutoplay }.map(\.track.title) == ["Alpha", "Charlie", "Bravo"])
         #expect(model.player.current?.title == "Alpha")
         await model.playPlaylistSorted([b, a, c], continuation: nil, provider: .spotify, sort: TrackSort(key: .title, ascending: true),
                                        startID: c.id, from: context)
-        #expect(model.player.queue.filter { !$0.isAutoplay }.map(\.track.title) == ["Alpha", "Bravo", "Charlie"])
-        #expect(model.player.currentIndex == 2)
+        #expect(model.player.queue.filter { !$0.isAutoplay }.map(\.track.title) == ["Charlie", "Alpha", "Bravo"])
+        #expect(model.player.currentIndex == 0)
     }
 
     // MARK: Rows that change under the selection

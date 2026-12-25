@@ -145,7 +145,7 @@ struct StatsPage: View {
                     if song.track.isImportedName {
                         ImportedSongRow(rank: index + 1, song: song)
                     } else {
-                        SongRow(track: song.track, leading: .rankedArtwork(index + 1),
+                        SongRow(track: song.track, source: nil, leading: .rankedArtwork(index + 1),
                                 subtitle: [String(localized: "\(song.plays) plays", bundle: .app), song.track.artistLine]
                                     .filter { !$0.isEmpty }.joined(separator: " · ")) {
                             model.play(songs.map(\.track), startAt: index,

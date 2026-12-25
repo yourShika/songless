@@ -430,7 +430,7 @@ private struct TopResults: View {
                             }
                         }
                         ForEach(Array(results.tracks.prefix(4).enumerated()), id: \.element.id) { i, track in
-                            SongRow(track: track, subtitle: track.artistLine, service: results.isMixed ? track.provider : nil) { play(i) }
+                            SongRow(track: track, source: nil, subtitle: track.artistLine, service: results.isMixed ? track.provider : nil) { play(i) }
                                 .padding(.vertical, 5)
                                 .padding(.horizontal, Metrics.gutter)
                         }
@@ -565,7 +565,7 @@ private struct ScopedResults: View {
             case .songs, .all:
                 LazyVStack(spacing: 0) {
                     ForEach(Array(results.tracks.enumerated()), id: \.element.id) { i, track in
-                        SongRow(track: track, subtitle: track.artistLine, service: results.isMixed ? track.provider : nil, showsDuration: true) {
+                        SongRow(track: track, source: nil, subtitle: track.artistLine, service: results.isMixed ? track.provider : nil, showsDuration: true) {
                             model.play([track], from: PlaybackContext(kind: .search, title: model.submittedQuery))
                         }
                         .padding(.vertical, 6)
