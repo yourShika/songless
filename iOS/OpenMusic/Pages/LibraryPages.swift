@@ -435,9 +435,9 @@ struct LibraryListPage: View {
             if !tracks.isEmpty {
                 TintedPlayButtons(
                     tint: PageTint(palette: nil, scheme: scheme),
-                    isCurrentPlaying: model.player.currentContext == context && model.player.isPlaying,
+                    isCurrentPlaying: model.isSource(context) && model.player.isPlaying,
                     play: {
-                        if model.togglesHere(model.player.currentContext == context) { model.player.togglePlayPause() } else { playAll() }
+                        if model.togglesHere(model.isSource(context)) { model.player.togglePlayPause() } else { playAll() }
                     },
                     shuffle: { playAll(shuffled: true) }
                 )
@@ -478,7 +478,7 @@ struct LibraryListPage: View {
     private func row(_ item: MediaItem, tracks: [Track], tags: Bool) -> some View {
         switch item {
         case .track(let track):
-            SongRow(track: track, subtitle: track.artistLine, service: tags ? track.provider : nil) {
+            SongRow(track: track, source: context, subtitle: track.artistLine, service: tags ? track.provider : nil) {
                 playAll(from: track)
             }
         default:

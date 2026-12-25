@@ -175,6 +175,9 @@ struct SongRow: View {
     enum Leading { case number(Int), rankedArtwork(Int), artwork }
 
     let track: Track
+    /// The page's own context: the row marks the song only while the music plays from there. Nil for a list without one (a
+    /// search, a shelf, the History), which marks it wherever it plays from. No default, so every list says which it is.
+    let source: PlaybackContext?
     var leading: Leading = .artwork
     var subtitle: String?
     var service: ProviderID?
@@ -186,7 +189,7 @@ struct SongRow: View {
     @ScaledMetric(relativeTo: .body) private var artSide: CGFloat = 46
 
     var body: some View {
-        let isCurrent = model.player.current?.id == track.id
+        let isCurrent = model.isPlaying(track, from: source)
         let own = model.ownRow(track)
         let services = services(own)
         Button { tapped(own) } label: {

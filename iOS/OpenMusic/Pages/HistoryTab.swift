@@ -23,7 +23,7 @@ struct HistoryTab: View {
                         ForEach(days, id: \.title) { day in
                             Section {
                                 ForEach(day.entries) { entry in
-                                    TrackRow(track: entry.track, service: entry.track.provider) { play(entry, in: days) }
+                                    TrackRow(track: entry.track, source: nil, service: entry.track.provider) { play(entry, in: days) }
                                         .listRowBackground(Color.clear)
                                         .swipeActions {
                                             Button("Remove", systemImage: "trash", role: .destructive) { remove(entry.heard) }

@@ -29,7 +29,7 @@ struct YourMixPage: View {
     private func list(_ mix: DayMix) -> some View {
         let suggestions = model.suggestions
         let tint = PageTint(palette: palette, scheme: scheme)
-        let isCurrent = model.player.currentContext == mix.context
+        let isCurrent = model.isSource(mix.context)
         let playlist = Mix(title: mix.context.title, tracks: mix.tracks)
         let cover = MixArtwork.covers(playlist).first
         return List {
@@ -55,7 +55,7 @@ struct YourMixPage: View {
             .listRowBackground(Color.clear)
             Section {
                 ForEach(mix.tracks) { track in
-                    SongRow(track: track, subtitle: subtitle(track, in: mix), service: track.provider, showsDuration: true) { suggestions.playMix(from: track) }
+                    SongRow(track: track, source: mix.context, subtitle: subtitle(track, in: mix), service: track.provider, showsDuration: true) { suggestions.playMix(from: track) }
                         .listRowBackground(Color.clear)
                         .listRowSeparatorTint(.white.opacity(0.12))
                 }
@@ -149,7 +149,7 @@ struct YearAgoPage: View {
             if let day {
                 Section {
                     ForEach(Array(day.songs.enumerated()), id: \.element.id) { offset, song in
-                        TrackRow(track: song, service: song.provider) { Self.play(day, from: offset, model: model) }
+                        TrackRow(track: song, source: nil, service: song.provider) { Self.play(day, from: offset, model: model) }
                     }
                 } header: {
                     Text(Self.line(day)).font(.subheadline).foregroundStyle(.secondaryText).textCase(nil).padding(.bottom, 6)
@@ -196,7 +196,7 @@ private struct FindRow: View {
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(song.displayTitle)
-                            .foregroundStyle(model.player.current?.id == song.id ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+                            .foregroundStyle(model.isPlaying(song, from: nil) ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
                             .lineLimit(1)
                         HStack(spacing: 5) {
                             ServiceTag(provider: song.provider)

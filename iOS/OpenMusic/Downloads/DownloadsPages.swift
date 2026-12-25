@@ -124,7 +124,7 @@ struct DownloadsPage: View {
                 Section {
                     ForEach(Array(songs.enumerated()), id: \.element.id) { index, song in
                         VStack(alignment: .leading, spacing: 2) {
-                            SongRow(track: song.track, subtitle: song.track.artistLine, service: song.track.provider) { play(songs, from: index) }
+                            SongRow(track: song.track, source: Self.context, subtitle: song.track.artistLine, service: song.track.provider) { play(songs, from: index) }
                             if downloads.holdsAnotherVersion(song) {
                                 // It isn't played. Download in the song's menu, or a swipe, gets the song itself.
                                 Label("This download holds another version of the song.", systemImage: "exclamationmark.triangle")
@@ -211,9 +211,9 @@ struct DownloadsPage: View {
             if !songs.isEmpty {
                 TintedPlayButtons(
                     tint: PageTint(palette: nil, scheme: scheme),
-                    isCurrentPlaying: model.player.currentContext == context && model.player.isPlaying,
+                    isCurrentPlaying: model.isSource(context) && model.player.isPlaying,
                     play: {
-                        if model.togglesHere(model.player.currentContext == context) { model.player.togglePlayPause() } else { play(songs) }
+                        if model.togglesHere(model.isSource(context)) { model.player.togglePlayPause() } else { play(songs) }
                     },
                     shuffle: { play(songs, shuffled: true) }
                 )

@@ -62,7 +62,7 @@ struct VersionsPage: View {
             ForEach(sections, id: \.group) { section in
                 Section(Self.name(section.group)) {
                     ForEach(Array(section.tracks.enumerated()), id: \.element.id) { i, track in
-                        SongRow(track: track, subtitle: track.artistLine, service: track.provider, showsDuration: true) {
+                        SongRow(track: track, source: nil, subtitle: track.artistLine, service: track.provider, showsDuration: true) {
                             model.play(section.tracks, startAt: i, from: PlaybackContext(kind: .other, title: String(localized: "Other Versions", bundle: .app)))
                         }
                     }

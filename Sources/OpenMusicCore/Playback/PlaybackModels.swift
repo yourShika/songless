@@ -4,53 +4,6 @@ public enum RepeatMode: String, CaseIterable, Sendable, Codable {
     case off, all, one
 }
 
-/// Where the music in the queue came from. Drives the "Playing from …" label.
-public struct PlaybackContext: Hashable, Sendable, Codable {
-    public enum Kind: String, Hashable, Sendable, Codable {
-        case album, playlist, artist, radio, search, library, likedSongs, autoplay, other
-    }
-
-    public var kind: Kind
-    /// Provider-native id of the album/playlist/artist, when there is one.
-    public var id: String?
-    public var title: String
-    public var provider: ProviderID?
-
-    public init(kind: Kind, id: String? = nil, title: String, provider: ProviderID? = nil) {
-        self.kind = kind
-        self.id = id
-        self.title = title
-        self.provider = provider
-    }
-
-    public static func album(_ album: Album) -> PlaybackContext {
-        PlaybackContext(kind: .album, id: album.providerID, title: album.title, provider: album.provider)
-    }
-
-    public static func playlist(_ playlist: Playlist) -> PlaybackContext {
-        PlaybackContext(kind: .playlist, id: playlist.providerID, title: playlist.title, provider: playlist.provider)
-    }
-
-    public static func artist(_ artist: Artist) -> PlaybackContext {
-        PlaybackContext(kind: .artist, id: artist.providerID, title: artist.name, provider: artist.provider)
-    }
-
-    public static func radio(title: String, seedID: String? = nil, provider: ProviderID? = nil) -> PlaybackContext {
-        PlaybackContext(kind: .radio, id: seedID, title: title, provider: provider)
-    }
-
-    public static let autoplay = PlaybackContext(kind: .autoplay, title: "Autoplay")
-
-    /// "Playing from Discovery", "Playing from Daft Punk Radio", "Autoplay".
-    public var label: String {
-        switch kind {
-        case .autoplay: "Autoplay"
-        case .radio: title.hasSuffix("Radio") ? "Playing from \(title)" : "Playing from \(title) Radio"
-        default: "Playing from \(title)"
-        }
-    }
-}
-
 /// One entry in the play queue. `uid` keeps duplicates of the same track distinct.
 public struct QueueEntry: Identifiable, Hashable, Sendable, Codable {
     public var uid: UUID

@@ -274,7 +274,7 @@ struct YourMusicContent: View {
                 if !results.tracks.isEmpty {
                     SectionTitle("Songs")
                     ForEach(Array(results.tracks.enumerated()), id: \.element.id) { i, track in
-                        SongRow(track: track, subtitle: track.artistLine, service: track.provider, showsDuration: true) {
+                        SongRow(track: track, source: nil, subtitle: track.artistLine, service: track.provider, showsDuration: true) {
                             model.play(Array(results.tracks[i...]), startAt: 0, from: PlaybackContext(kind: .search, title: query))
                         }
                         .padding(.vertical, 6)

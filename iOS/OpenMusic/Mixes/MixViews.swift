@@ -412,7 +412,7 @@ struct MixPage: View {
     }
 
     private func content(_ mix: Mix) -> some View {
-        let isCurrent = model.player.currentContext == mix.context
+        let isCurrent = model.isSource(mix.context)
         let flowOn = model.playback.settings.isFlowOn(mix.context)
         let side: CGFloat = isShortScreen ? 180 : 260
         let tint = PageTint(palette: palette, scheme: scheme)
@@ -495,7 +495,7 @@ struct MixPage: View {
             Section {
                 ForEach(Array(mix.tracks.enumerated()), id: \.element.id) { i, track in
                     VStack(alignment: .leading, spacing: 4) {
-                        SongRow(track: track, subtitle: track.artistLine, service: track.provider, showsDuration: true,
+                        SongRow(track: track, source: mix.context, subtitle: track.artistLine, service: track.provider, showsDuration: true,
                                 remove: { model.remove([track], fromMix: mix.id) }) { model.play(mix, startAt: i) }
                         if flowOn {
                             FlowSongLine(track: track, next: i + 1 < mix.tracks.count ? mix.tracks[i + 1] : nil)

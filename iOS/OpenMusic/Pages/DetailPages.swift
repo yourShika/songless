@@ -161,7 +161,7 @@ private struct AlbumContent: View {
         let album = detail.album
         let tint = PageTint(palette: palette, scheme: scheme)
         let context = PlaybackContext.album(album)
-        let isCurrent = model.player.currentContext == context
+        let isCurrent = model.isSource(context)
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 CoverHeader(
@@ -196,7 +196,7 @@ private struct AlbumContent: View {
                     ExpandableText(text: summary).padding(.horizontal, Metrics.gutter).padding(.bottom, 16)
                 }
                 ForEach(Array(detail.tracks.enumerated()), id: \.element.id) { i, track in
-                    SongRow(track: track, leading: .number(track.trackNumber ?? i + 1),
+                    SongRow(track: track, source: context, leading: .number(track.trackNumber ?? i + 1),
                             subtitle: track.artistLine != album.artistLine ? track.artistLine : nil, showsDuration: true) {
                         model.play(detail.tracks, startAt: i, from: context)
                     }
@@ -355,7 +355,7 @@ private struct PlaylistContent: View {
         let own = model.editablePlaylists[playlist.provider]?.contains { $0.id == playlist.id } == true
         let tint = PageTint(palette: palette, scheme: scheme)
         let context = PlaybackContext.playlist(playlist)
-        let isCurrent = model.player.currentContext == context
+        let isCurrent = model.isSource(context)
         let flowOn = model.playback.settings.isFlowOn(context)
         let count = playlist.trackCount.map { String(localized: "\($0) songs", bundle: .app) }
         ScrollView {
@@ -399,7 +399,7 @@ private struct PlaylistContent: View {
                     // One view per song: a lazy stack mixes up two views under one id when Flow adds or removes the
                     // line under each song.
                     VStack(alignment: .leading, spacing: 0) {
-                        SongRow(track: track, subtitle: track.artistLine, showsDuration: true,
+                        SongRow(track: track, source: context, subtitle: track.artistLine, showsDuration: true,
                                 remove: own ? { remove(track, from: playlist) } : nil) {
                             Task { await model.playPlaylist(tracks, continuation: continuation, playlist: playlist, startAt: i) }
                         }

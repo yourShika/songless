@@ -884,6 +884,15 @@ final class AppModel {
         player.play(tracks, startAt: index, shuffled: PlayStart.shuffle(asked: shuffled, index: index, count: tracks.count), from: context)
     }
 
+    /// Whether the music plays from this page: its Play button pauses then, and its rows mark the song.
+    func isSource(_ page: PlaybackContext) -> Bool { PlaybackContext.marks(playing: player.currentContext, on: page) }
+
+    /// Whether a row shows `track` as the one that plays. A song a stand-in plays for counts as itself.
+    /// - Parameter source: the page's own context, or nil for a list that has none (`PlaybackContext.marks`).
+    func isPlaying(_ track: Track, from source: PlaybackContext?) -> Bool {
+        player.current?.chosenID == track.chosenID && PlaybackContext.marks(playing: player.currentContext, on: source)
+    }
+
     @ObservationIgnored private var playTickets = PlayTickets()
     /// The "Loading" note of a tap whose songs take a moment (`withLoadingHint`).
     @ObservationIgnored private var loadingHint: Toast?

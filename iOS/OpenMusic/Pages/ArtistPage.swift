@@ -164,7 +164,7 @@ private struct ArtistContent: View {
 
     private func controls(_ view: ArtistView) -> some View {
         let context = view.context
-        let isCurrent = model.player.currentContext == context
+        let isCurrent = model.isSource(context)
         return HStack(spacing: 10) {
             TintedPlayButtons(
                 tint: tint,
@@ -328,7 +328,7 @@ private struct ArtistContent: View {
             }
             .padding(.bottom, 4)
             ForEach(Array(shown.enumerated()), id: \.element.id) { i, song in
-                SongRow(track: song.track, leading: .rankedArtwork(i + 1), subtitle: song.track.album?.title,
+                SongRow(track: song.track, source: view.context, leading: .rankedArtwork(i + 1), subtitle: song.track.album?.title,
                         service: view.showsTags ? song.track.provider : nil) {
                     model.play(tracks, startAt: i, from: view.context)
                 }
@@ -360,7 +360,7 @@ private struct ArtistContent: View {
                 ServiceMark(id: .soundcloud, size: 24)
             }
             ForEach(Array(view.soundCloudTracks.enumerated()), id: \.element.id) { i, track in
-                SongRow(track: track, subtitle: track.artistLine) {
+                SongRow(track: track, source: view.context, subtitle: track.artistLine) {
                     model.play(view.soundCloudTracks, startAt: i, from: view.context)
                 }
                 .padding(.horizontal, Metrics.gutter)

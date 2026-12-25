@@ -46,12 +46,7 @@ struct OwnSongsPage: View {
         }
     }
 
-    private var context: PlaybackContext {
-        switch list {
-        case .all: PlaybackContext(kind: .library, id: SuggestionCenter.ownFilesID, title: title)
-        default: PlaybackContext(kind: .library, title: title)
-        }
-    }
+    private var context: PlaybackContext { list.context(title: title) }
 
     var body: some View {
         let own = model.own
@@ -204,7 +199,7 @@ struct OwnSongsPage: View {
                 Text("The file doesn't say who the artist is, so Songless doesn't look for a match by itself.").font(.subheadline).foregroundStyle(.secondaryText)
             default:
                 if !listing.tracks.isEmpty {
-                    let isCurrent = model.player.currentContext == context
+                    let isCurrent = model.isSource(context)
                     TintedPlayButtons(tint: PageTint(palette: nil, scheme: scheme), isCurrentPlaying: isCurrent && model.player.isPlaying,
                                       play: { if model.togglesHere(isCurrent) { model.player.togglePlayPause() } else { play(listing.tracks) } },
                                       shuffle: { play(listing.tracks, shuffled: true) })
@@ -245,7 +240,7 @@ struct OwnSongsPage: View {
             nothing("No Songs", "music.note")
         }
         ForEach(listing.tracks) { track in
-            SongRow(track: track, subtitle: track.artistLine, showsDuration: true) {
+            SongRow(track: track, source: context, subtitle: track.artistLine, showsDuration: true) {
                 // What there is to do here is choosing the match.
                 if list == .toCheck { model.ownMatching = track } else { play(listing.tracks, from: track) }
             }
@@ -376,6 +371,24 @@ struct OwnSongsPage: View {
     private var isAlbum: Bool { if case .album = list { true } else { false } }
 }
 
+extension OwnList {
+    /// What a list of Your Files plays from. Each has an id of its own: an album, its artist and a list of the library can
+    /// have one name. Windows: `OwnFiles.ContextOf`.
+    @MainActor func context(title: String) -> PlaybackContext {
+        let all = SuggestionCenter.ownFilesID
+        let id = switch self {
+        case .all: all
+        case .album(let key, _): "\(all):album:\(key)"
+        case .artist(let name): "\(all):artist:\(OwnListing.fold(name))"
+        case .toCheck: "\(all):toCheck"
+        case .noArtist: "\(all):noArtist"
+        case .hidden: "\(all):hidden"
+        case .refused: "\(all):refused"
+        }
+        return PlaybackContext(kind: .library, id: id, title: title)
+    }
+}
+
 /// The menu of an album or artist in the list: its songs are looked up when something is chosen.
 private struct OwnGroupMenu: View {
     let list: OwnList
@@ -383,8 +396,8 @@ private struct OwnGroupMenu: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        Button("Play", systemImage: "play") { with { model.play($0, from: PlaybackContext(kind: .library, title: title)) } }
-        Button("Shuffle", systemImage: "shuffle") { with { model.play($0, shuffled: true, from: PlaybackContext(kind: .library, title: title)) } }
+        Button("Play", systemImage: "play") { with { model.play($0, from: list.context(title: title)) } }
+        Button("Shuffle", systemImage: "shuffle") { with { model.play($0, shuffled: true, from: list.context(title: title)) } }
         Divider()
         Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") { with { model.playNext($0) } }
         Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward") { with { model.addToQueue($0) } }
