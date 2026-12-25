@@ -26,7 +26,7 @@ SOURCE = "https://raw.githubusercontent.com/yourShika/songless/main/sidestore/so
 ALTSTORE = "https://altstore.io/source/" + SOURCE.removeprefix("https://") + "?app=dev.openmusic.OpenMusicMobile"
 LANGS = {"en": "English", "de": "Deutsch", "pl": "Polski"}
 PAGES = {"index": "", "install": "install/", "updates": "updates/", "privacy": "privacy/", "terms": "terms/"}
-ART = ["sp-al2", "yt-al14", "sp-al12", "yt-al16", "yt-al21", "sp-al16", "yt-al5", "sc-al6"]
+ART = ["sc-al15", "sp-al2", "yt-al14", "sp-al12", "yt-al16", "yt-al21", "sp-al16", "yt-al5", "sc-al6"]
 e = functools.partial(html.escape, quote=True)
 
 

@@ -38,6 +38,7 @@
  "more": {
   "h": "Und da ist noch mehr.", "back": "Vorherige anzeigen", "on": "Weitere anzeigen",
   "cards": [
+   ["Eigene Dateien", "Deine eigenen Dateien in MP3, M4A oder FLAC neben deinen Diensten, mit passendem Cover, Songtext und Canvas. Die Originale werden nie verändert."],
    ["Dein Mix", "Jeden Tag eine neue Mischung aus dem, was du liebst, und dem, was du noch nicht kennst. Aus allen drei Diensten."],
    ["Schlaue Playlists", "Regeln statt Sortieren: die Top-Songs der letzten 30 Tage, lange nicht gehört, 120 bis 128 BPM."],
    ["Hey Siri", "Spiel eine Playlist, deine Lieblingssongs oder deine Downloads per Sprache oder aus der Kurzbefehle-App."],
@@ -70,6 +71,7 @@
   "items": [
    ["Was kostet Songless?", "Nichts. Es gibt keine Werbung von uns, kein Abo und keine Bezahlversion."],
    ["Brauche ich Spotify Premium?", "Für Songs von Spotify ja, dazu eine eigene Client-ID, die du einmal in zwei Minuten anlegst. Geht ein Song dort nicht, spielt Songless denselben Song von YouTube Music."],
+   ["Kann ich eigene Musikdateien abspielen?", "Ja: MP3, M4A, FLAC, WAV und mehr, in allen drei Apps. Songless liest deine Dateien nur. Die iPhone-App legt Kopien der Dateien an, die du auswählst. Dateien mit Kopierschutz lassen sich nicht abspielen."],
    ["Warum gibt es Songless nicht im App Store?", "Songless verbindet Dienste auf eine Art, die der App Store nicht erlaubt. Deshalb installierst du es selbst mit deiner eigenen Apple-ID."],
    ["Warum warnt Windows mich?", "Der Installer ist nicht signiert, denn ein Zertifikat kostet ein paar hundert Euro im Jahr. Wähle „Weitere Informationen“, dann „Trotzdem ausführen“. Der Code ist offen, du kannst ihn prüfen."],
    ["Gehört Songless zu YouTube, Spotify oder SoundCloud?", "Nein. Es ist ein unabhängiges Projekt ohne Verbindung zu ihnen. Ihre Namen und Marken gehören ihnen."]
@@ -107,6 +109,7 @@
   "now": "Aktuelle Versionen", "list": "Alle Änderungen", "listp": "Jede Version mit Datum, auf Englisch.", "listlink": "Änderungsliste öffnen",
   "how": "So kommen Updates an", "howp": "Auf dem iPhone bietet SideStore oder AltStore die neue Version an. Songless zeigt auch selbst einen Hinweis und was sich geändert hat. Unter Windows lädt Songless den neuen Installer im Hintergrund und fragt, bevor es neu startet. Auf Android zeigt Songless die neue Version an und installiert sie, wenn du sie antippst. Deine Playlists, Downloads und Einstellungen bleiben.",
   "news": [
+   ["Eigene Musikdateien", "MP3, M4A, FLAC und mehr spielen jetzt neben deinen Diensten, auf iPhone, Windows und Android: in der Suche, in Playlists und mit Flow. Songless holt Cover, Songtext und Canvas vom passenden Song dazu und verändert deine Originale nie."],
    ["Android zieht nach", "Fast alles vom iPhone gibt es jetzt auch auf Android: Downloads, Hub, Equalizer, Flow, schlaue Playlists, Rückblick, Sicherungen und Auto-Modus. Und alles läuft viel flüssiger."],
    ["Songs und Playlists", "Schlaue Playlists mit Regeln, Ordner, verbundene Playlists, frühere Warteschlangen, Fundstücke, Dein Mix und Release-Radar. Teile eine Playlist samt Übergängen als Datei, oder mach eine aus einem Screenshot."],
    ["Klang", "Flow wählt den Übergang für jedes Songpaar, genau auf den Beat. Tempo und Tonhöhe, eigener Anfang und Schluss pro Song, ein weiches Weiter, gleich laute Songs unter Windows und Starts ohne Lücke."],
@@ -122,7 +125,7 @@
  "privacy": {
   "title": "Datenschutz bei Songless",
   "h": "Datenschutz",
-  "p": "Songless hat kein Konto, keinen Server, keine Werbung und kein Tracking. Hier steht, welche Daten trotzdem wohin gehen. Stand: 14. Dezember 2026.",
+  "p": "Songless hat kein Konto, keinen Server, keine Werbung und kein Tracking. Hier steht, welche Daten trotzdem wohin gehen. Stand: 25. Dezember 2026.",
   "parts": [
    ["Wer verantwortlich ist", [
     "Songless ist ein privates Hobbyprojekt von yourShika auf GitHub. Fragen zum Datenschutz stellst du dort. Schreib bitte nichts Persönliches hinein, denn die Einträge sind öffentlich. Für Vertrauliches bitte dort nur um einen privaten Kontakt.",
@@ -135,11 +138,12 @@
     [["https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement", "Datenschutz bei GitHub (Englisch)"]]
    ]],
    ["Was auf deinen Geräten bleibt", [
-    "Playlists, Verlauf, Statistik, Einstellungen, Downloads und Songtexte liegen nur auf deinen Geräten. Dort bleiben auch bis zu 1 GB gehörte Songs von YouTube Music, damit Songless YouTube seltener fragt; das kannst du ausschalten. Deine Anmeldungen liegen dort verschlüsselt. Wir können nichts davon sehen. Deshalb können wir es auch nicht wiederherstellen: Mach dir eine Sicherung."
+    "Playlists, Verlauf, Statistik, Einstellungen, Downloads und Songtexte liegen nur auf deinen Geräten. Dort bleiben auch bis zu 1 GB gehörte Songs von YouTube Music, damit Songless YouTube seltener fragt; das kannst du ausschalten. Fügst du eigene Musikdateien hinzu, bleiben auch sie auf deinem Gerät: Songless liest sie nur, und die iPhone-App legt dort Kopien davon an. Deine Anmeldungen liegen dort verschlüsselt. Wir können nichts davon sehen. Deshalb können wir es auch nicht wiederherstellen: Mach dir eine Sicherung. Musikdateien und Downloads sind darin nicht enthalten."
    ]],
    ["An wen die Apps etwas senden", [
     "YouTube Music, Spotify und SoundCloud bekommen deine Suchen, die Songs, die du öffnest, und deine Anmeldung, falls du dich angemeldet hast. Songless fragt sie auch von selbst, zum Beispiel einmal am Tag für Dein Mix und den Release-Radar. Beides lässt sich ausschalten.",
     "LRCLIB bekommt Titel, Künstler, Album und Länge eines Songs, wenn der Dienst keinen Songtext hat.",
+    "Bei eigenen Musikdateien bekommen die Dienste Titel und Künstler eines Songs, wenn du ihn abspielst oder er als Nächstes dran ist, und LRCLIB dazu Album und Länge. So findet Songless Cover, Songtext und Canvas. Wählst du „Cover und Songtexte holen“, fragt es für alle Songs, denen etwas fehlt. Stehen diese Angaben nicht in der Datei, kommen sie aus dem Namen der Datei und ihres Ordners. Die Datei selbst und ihr Ort werden nie gesendet. Mit „Online ergänzen“ auf der Seite „Eigene Dateien“ schaltest du das aus. Suchst du selbst nach einem passenden Song, Songtext oder Canvas, gehen Titel und Künstler trotzdem an den Dienst.",
     "GitHub bekommt eine Anfrage, ob es eine neue Version gibt.",
     "Discord bekommt den laufenden Song, aber nur, wenn du den Status einschaltest.",
     "Wenn du Songtexte übersetzen lässt, lädt dein Gerät die nötige Sprache bei Apple oder dem Hersteller deines Handys. Der Text selbst bleibt auf dem Gerät.",

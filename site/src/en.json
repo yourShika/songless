@@ -38,6 +38,7 @@
  "more": {
   "h": "And there is more.", "back": "Show previous", "on": "Show more",
   "cards": [
+   ["Your Files", "Your own MP3, M4A and FLAC files next to your services, with the matching cover, lyrics and Canvas. The originals are never changed."],
    ["Your Mix", "A fresh mix every day from what you love and what you don't know yet, from all three services."],
    ["Smart playlists", "Set rules instead of sorting: top songs of the last 30 days, not heard in a year, 120 to 128 BPM."],
    ["Hey Siri", "Play a playlist, your liked songs or your downloads by voice or from the Shortcuts app."],
@@ -70,6 +71,7 @@
   "items": [
    ["What does it cost?", "Nothing. There are no ads of ours, no subscription and no paid version."],
    ["Do I need Spotify Premium?", "For Spotify songs, yes, and a Client ID of your own that you make once in two minutes. If a song can't play there, Songless plays the same song from YouTube Music."],
+   ["Can I play my own music files?", "Yes: MP3, M4A, FLAC, WAV and more, on all three apps. Songless only reads your files. The iPhone app makes copies of the ones you choose. Files with copy protection can't be played."],
    ["Why isn't it in the App Store?", "Songless connects services in a way the App Store doesn't allow. That's why you install it yourself with your own Apple ID."],
    ["Why does Windows warn me?", "The installer isn't signed, because a certificate costs a few hundred euros a year. Choose More info, then Run anyway. The code is open, so you can check it."],
    ["Does Songless belong to YouTube, Spotify or SoundCloud?", "No. It is an independent project and has no connection with them. Their names and marks belong to them."]
@@ -107,6 +109,7 @@
   "now": "Current versions", "list": "The full list of changes", "listp": "Every version with its date.", "listlink": "Open the changelog",
   "how": "How updates arrive", "howp": "On the iPhone, SideStore or AltStore offers the new version. Songless itself also shows a note, and what has changed. On Windows, Songless downloads the new installer in the background and asks before it restarts. On Android, Songless shows the new version and installs it when you tap it. Your playlists, downloads and settings stay.",
   "news": [
+   ["Your own music files", "MP3, M4A, FLAC and more play next to your services now, on the iPhone, Windows and Android: in search, in playlists and with Flow. Songless adds the cover, lyrics and Canvas of the matching song and never changes your originals."],
    ["Android catches up", "Almost everything from the iPhone is on Android now: downloads, the hub, the equalizer, Flow, smart playlists, the Recap, backups and Auto Mode. And it runs much more smoothly."],
    ["Songs and playlists", "Smart playlists with rules, folders, linked playlists, earlier queues, Finds, Your Mix and Release Radar. Share a playlist with its transitions as a file, or make one from a screenshot."],
    ["Sound", "Flow picks the transition for each pair of songs, on the beat. Tempo and pitch, your own start and end for a song, a soft Next, songs at the same loudness on Windows, and starts without a gap."],
@@ -122,7 +125,7 @@
  "privacy": {
   "title": "Privacy at Songless",
   "h": "Privacy",
-  "p": "Songless has no account, no server, no ads and no tracking. This page says which data still goes where. Last changed: 14 December 2026.",
+  "p": "Songless has no account, no server, no ads and no tracking. This page says which data still goes where. Last changed: 25 December 2026.",
   "parts": [
    ["Who is responsible", [
     "Songless is a private hobby project by yourShika on GitHub. Ask questions about privacy there. Please write nothing personal, because the entries are public. For something confidential, only ask there for a private contact.",
@@ -135,11 +138,12 @@
     [["https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement", "GitHub's privacy statement"]]
    ]],
    ["What stays on your devices", [
-    "Playlists, history, statistics, settings, downloads and lyrics are only on your devices. So are up to 1 GB of YouTube Music songs you played, so that Songless asks YouTube less; you can turn that off. Your sign-ins are stored there encrypted. We can't see any of it. That also means we can't bring it back: make a backup."
+    "Playlists, history, statistics, settings, downloads and lyrics are only on your devices. So are up to 1 GB of YouTube Music songs you played, so that Songless asks YouTube less; you can turn that off. If you add your own music files, they stay on your device too: Songless only reads them, and the iPhone app makes copies of them there. Your sign-ins are stored there encrypted. We can't see any of it. That also means we can't bring it back: make a backup. Music files and downloads are not in it."
    ]],
    ["Whom the apps send something", [
     "YouTube Music, Spotify and SoundCloud get your searches, the songs you open, and your sign-in if you signed in. Songless also asks them by itself, for example once a day for Your Mix and Release Radar. Both can be turned off.",
     "LRCLIB gets a song's title, artist, album and length when the service has no lyrics.",
+    "With your own music files, the services get a song's title and artist when you play it or when it is up next, and LRCLIB also gets the album and length. That is how Songless finds the cover, lyrics and Canvas. When you choose Get Covers and Lyrics, it asks for all songs that lack them. If a file has no such details, they come from the name of the file and its folder. The file itself and where it is are never sent. You can turn this off with Look Up Online on the page Your Files. If you look for a matching song, lyrics or a Canvas yourself, the title and artist still go to the service.",
     "GitHub gets a request for whether there is a new version.",
     "Discord gets the song that plays, but only if you turn the status on.",
     "When you have lyrics translated, your device loads the language it needs from Apple or your phone's maker. The lyrics stay on the device.",

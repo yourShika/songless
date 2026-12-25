@@ -41,7 +41,7 @@ Each of them sees your network address, as any web service does.
 | Linked playlists | the playlist's service for its songs, when you open the playlist, and once a day with Also Check Once a Day | Options… in the playlist's menu, or End the Link |
 | Keep Downloaded | the album's or playlist's service for new songs, when Songless starts or comes back | the album's or playlist's menu |
 | Smart Downloads (off until you turn it on) | the services for the songs you'll probably want to hear, one every few minutes, and for the playlists you chose | Settings › Downloads |
-| Your Files | the services for the title and artist of a file when you play it, and for the album's cover with Get Covers and Lyrics; LRCLIB for title, artist, album and length. A file without these in its tags gets the title and artist from its name and the album from its folder's name. Never the file itself or where it is, and nothing in a Private Session | Look Up Online, on the page Your Files |
+| Your Files | the services for the title and artist of a file when you play it or it is up next, and for the album's cover with Get Covers and Lyrics; LRCLIB for title, artist, album and length. A file without these in its tags gets the title and artist from its name and the album from its folder's name. Never the file itself or where it is. In a Private Session nothing is asked, except that the iPhone and Windows still look for the song's Canvas on YouTube | Look Up Online, on the page Your Files. Looking for a match, lyrics or a Canvas yourself still asks |
 | Links for All Services, Other Versions, Convert Playlist, Look for Replacements | the other services for the song's title and artist | only when you open them |
 
 ## The hub

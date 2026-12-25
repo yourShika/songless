@@ -38,6 +38,7 @@
  "more": {
   "h": "A to jeszcze nie wszystko.", "back": "Pokaż poprzednie", "on": "Pokaż więcej",
   "cards": [
+   ["Własne pliki", "Twoje pliki MP3, M4A i FLAC obok serwisów, z pasującą okładką, tekstem i Canvas. Oryginały nigdy nie są zmieniane."],
    ["Twój miks", "Codziennie nowa mieszanka tego, co lubisz, i tego, czego jeszcze nie znasz. Ze wszystkich trzech serwisów."],
    ["Inteligentne playlisty", "Reguły zamiast układania: najczęściej grane z 30 dni, dawno niesłuchane, od 120 do 128 BPM."],
    ["Hey Siri", "Włącz playlistę, ulubione utwory lub pobrane głosem albo z aplikacji Skróty."],
@@ -70,6 +71,7 @@
   "items": [
    ["Ile to kosztuje?", "Nic. Nie ma naszych reklam, abonamentu ani płatnej wersji."],
    ["Czy potrzebuję Spotify Premium?", "Do utworów ze Spotify tak, a do tego własnego Client ID, który tworzy się raz w dwie minuty. Gdy utwór tam nie działa, Songless odtwarza ten sam utwór z YouTube Music."],
+   ["Czy mogę odtwarzać własne pliki muzyczne?", "Tak: MP3, M4A, FLAC, WAV i inne, we wszystkich trzech aplikacjach. Songless tylko odczytuje twoje pliki. Aplikacja na iPhone'a tworzy kopie plików, które wybierzesz. Plików z zabezpieczeniem przed kopiowaniem nie da się odtworzyć."],
    ["Dlaczego Songless nie ma w App Store?", "Songless łączy serwisy w sposób, na który App Store nie pozwala. Dlatego instalujesz go samodzielnie, z własnym Apple ID."],
    ["Dlaczego Windows mnie ostrzega?", "Instalator nie jest podpisany, bo certyfikat kosztuje kilkaset euro rocznie. Wybierz „Więcej informacji”, a potem „Uruchom mimo to”. Kod jest otwarty, więc możesz go sprawdzić."],
    ["Czy Songless należy do YouTube, Spotify lub SoundCloud?", "Nie. To niezależny projekt, niezwiązany z nimi. Ich nazwy i znaki należą do nich."]
@@ -107,6 +109,7 @@
   "now": "Aktualne wersje", "list": "Wszystkie zmiany", "listp": "Każda wersja z datą, po angielsku.", "listlink": "Otwórz listę zmian",
   "how": "Jak przychodzą aktualizacje", "howp": "Na iPhonie nową wersję proponuje SideStore lub AltStore. Songless sam też pokazuje informację i listę zmian. W Windows Songless pobiera nowy instalator w tle i pyta, zanim uruchomi się ponownie. Na Androidzie Songless pokazuje nową wersję i instaluje ją, gdy ją stukniesz. Playlisty, pobrane utwory i ustawienia zostają.",
   "news": [
+   ["Własne pliki muzyczne", "MP3, M4A, FLAC i inne grają teraz obok serwisów, na iPhonie, w Windows i na Androidzie: w wyszukiwarce, na playlistach i z Flow. Songless dodaje okładkę, tekst i Canvas pasującego utworu i nigdy nie zmienia oryginałów."],
    ["Android nadrabia", "Prawie wszystko z iPhone'a jest teraz na Androidzie: pobieranie, hub, korektor, Flow, inteligentne playlisty, podsumowanie, kopie zapasowe i tryb samochodowy. I działa znacznie płynniej."],
    ["Utwory i playlisty", "Inteligentne playlisty z regułami, foldery, połączone playlisty, poprzednie kolejki, znaleziska, Twój miks i radar premier. Wyślij playlistę z przejściami jako plik albo zrób ją ze zrzutu ekranu."],
    ["Dźwięk", "Flow dobiera przejście do każdej pary utworów, w takt. Tempo i tonacja, własny początek i koniec utworu, miękkie przejście dalej, równa głośność utworów w Windows i start bez przerwy."],
@@ -122,7 +125,7 @@
  "privacy": {
   "title": "Prywatność w Songless",
   "h": "Prywatność",
-  "p": "Songless nie ma konta, serwera, reklam ani śledzenia. Tutaj piszemy, jakie dane mimo to dokąd trafiają. Stan: 14 grudnia 2026.",
+  "p": "Songless nie ma konta, serwera, reklam ani śledzenia. Tutaj piszemy, jakie dane mimo to dokąd trafiają. Stan: 25 grudnia 2026.",
   "parts": [
    ["Kto odpowiada", [
     "Songless to prywatny projekt hobbystyczny yourShika na GitHubie. Tam możesz zadać pytania o prywatność. Nie pisz niczego osobistego, bo wpisy są publiczne. W sprawach poufnych poproś tam tylko o prywatny kontakt.",
@@ -135,11 +138,12 @@
     [["https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement", "Prywatność w GitHubie (po angielsku)"]]
    ]],
    ["Co zostaje na twoich urządzeniach", [
-    "Playlisty, historia, statystyki, ustawienia, pobrane utwory i teksty są tylko na twoich urządzeniach. Zostaje tam też do 1 GB odtworzonych utworów z YouTube Music, żeby Songless rzadziej pytał YouTube; możesz to wyłączyć. Dane logowania są tam zaszyfrowane. Niczego z tego nie widzimy. Dlatego nie możemy też tego przywrócić: zrób kopię zapasową."
+    "Playlisty, historia, statystyki, ustawienia, pobrane utwory i teksty są tylko na twoich urządzeniach. Zostaje tam też do 1 GB odtworzonych utworów z YouTube Music, żeby Songless rzadziej pytał YouTube; możesz to wyłączyć. Jeśli dodasz własne pliki muzyczne, one też zostają na twoim urządzeniu: Songless tylko je odczytuje, a aplikacja na iPhone'a tworzy tam ich kopie. Dane logowania są tam zaszyfrowane. Niczego z tego nie widzimy. Dlatego nie możemy też tego przywrócić: zrób kopię zapasową. Nie zawiera ona plików muzycznych ani pobranych utworów."
    ]],
    ["Komu aplikacje coś wysyłają", [
     "YouTube Music, Spotify i SoundCloud dostają twoje wyszukiwania, otwierane utwory i dane logowania, jeśli się zalogujesz. Songless pyta je też samo, na przykład raz dziennie dla Twojego miksu i Radaru premier. Obie funkcje można wyłączyć.",
     "LRCLIB dostaje tytuł, wykonawcę, album i długość utworu, gdy serwis nie ma tekstu.",
+    "W przypadku własnych plików muzycznych serwisy dostają tytuł i wykonawcę utworu, gdy go odtwarzasz lub gdy jest następny w kolejce, a LRCLIB także album i długość. Tak Songless znajduje okładkę, tekst i Canvas. Gdy wybierzesz „Pobierz okładki i teksty”, pyta o wszystkie utwory, którym czegoś brakuje. Jeśli w pliku nie ma tych danych, pochodzą one z nazwy pliku i jego folderu. Sam plik i jego położenie nigdy nie są wysyłane. Możesz to wyłączyć opcją „Uzupełniaj online” na stronie „Własne pliki”. Gdy samodzielnie szukasz pasującego utworu, tekstu lub Canvas, tytuł i wykonawca i tak trafiają do serwisu.",
     "GitHub dostaje pytanie, czy jest nowa wersja.",
     "Discord dostaje odtwarzany utwór, ale tylko gdy włączysz status.",
     "Gdy tłumaczysz teksty, urządzenie pobiera potrzebny język od Apple lub producenta telefonu. Sam tekst zostaje na urządzeniu.",
