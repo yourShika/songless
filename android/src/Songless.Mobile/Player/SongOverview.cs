@@ -14,7 +14,9 @@ internal sealed class SongOverview : Panel
 {
     /// <summary>To touch, and to see.</summary>
     public const double Tall = 44, Strip = 32;
-    private const double Top = (Tall - Strip) / 2, Least = 14;
+    /// <summary>What there is to touch above the strip and below it.</summary>
+    public const double Beyond = (Tall - Strip) / 2;
+    private const double Top = Beyond, Least = 14;
 
     private readonly TransitionWork _work;
     private readonly bool _first;

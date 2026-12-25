@@ -5,70 +5,63 @@ using OpenMusic.Core;
 
 namespace Songless.Mobile.PlayerViews;
 
-/// <summary>Under the deck: for how many beats the songs play together, to the beat, and where each one goes, by bars down to
-/// 10 ms; and how their tempos go together. Built once, then only written.</summary>
-internal sealed class TransitionSteps : Border
+/// <summary>The Position tab's table: for how many beats the songs play together, to the beat, and where each one goes, by bars down
+/// to 10 ms; and how their tempos go together. Built once, then only written.</summary>
+internal sealed class TransitionSteps : Panel
 {
-    private static readonly IBrush Dim = Look.White(0.6);
-
     private readonly TransitionWork _work;
-    private readonly TextBlock _beats = Ui.Text("", Style.Body, Brushes.White, FontWeight.Medium), _seconds = Ui.Text("", Style.Caption, Dim);
-    private readonly Press _length, _shorter, _longer;
-    private readonly Line _ending, _next;
-    private readonly TextBlock _tempo = Ui.Text("", Style.Subheadline, Dim, lines: 2);
-    private readonly Segments _picker;
-    private readonly double _widest;
+    private readonly EditorLine _head, _tempoLine;
+    private readonly EditorRow _length;
+    private readonly Press _shorter, _longer;
+    private readonly Place _ending, _next;
+    private readonly TextBlock _tempo = Ui.Text("", Style.Subheadline, Brushes.White, FontWeight.Medium, lines: 2);
     private PlaceStep _step = PlaceStep.Beat;
 
     public TransitionSteps(TransitionWork work)
     {
         _work = work;
-        (Background, CornerRadius, Padding) = (Look.White(0.075), new CornerRadius(22), new Thickness(16, 6));
-
-        _length = new Press
-        {
-            Shrink = 1, Dim = 0.6, Height = Math.Max(44, 40 * Ui.TextScale), DisabledOpacity = 0.6,
-            Child = Ui.Row(7, Ui.Column(0, new Fit { Child = _beats }.Center(), new Fit { Child = _seconds }.Center()).Center().Grow(), Ui.Icon("chevron.down", 12, Dim)).PadX(8),
-        };
-        _length.OnTap = () => Menus.Show(_length, Lengths(_work), dark: true);
-        // As wide as its longest text: minus and plus stay where they are.
-        _widest = new[] { L.F("%lld beats", 64), Under(true, 88.8) }.Zip([Style.Body, Style.Caption], (text, style) => Scrubber.WidthOf(text, Ui.SizeOf(style))).Max() + 12 + 7 + 16 + 4;
-        (_shorter, _longer) = (Button("minus", L.T("Shorter"), () => By(-1)), Button("plus", L.T("Longer"), () => By(1)));
-
         PlaceStep[] steps = [PlaceStep.Bar, PlaceStep.Beat, PlaceStep.Quarter, PlaceStep.Fine];
-        _picker = new Segments(["4", "1", "¼", "10 ms"], 1, i => _step = steps[i], dark: true, height: 44,
-            spoken: [L.F("%lld beats", 4), L.F("%lld beats", 1), L.T("¼ beat"), "10 ms"]);
-        (_ending, _next) = (new Line(this, true), new Line(this, false));
-        static Border Rule() => new() { Height = 1, Background = Look.White(0.08) };
-        Child = Ui.Column(0, new Beside { Halves = true, Children = { Row(L.T("Length"), Ui.Row(4, _shorter, _length, _longer)), Row(L.T("Step in beats"), _picker) } },
-            Rule(), new Beside { Halves = true, Children = { _ending.View, _next.View } }, Rule(), Row(L.T("Tempo"), _tempo));
+        _head = new EditorLine(Ui.Text(L.T("Step in beats"), Style.Subheadline, EditorGrid.Dim), new Segments(["4", "1", "¼", "10 ms"], 1, i => _step = steps[i], dark: true,
+            spoken: [L.F("%lld beats", 4), L.F("%lld beats", 1), L.T("¼ beat"), "10 ms"], calm: true, hugs: true));
+        (_shorter, _longer) = (EditorGrid.Step("minus", L.T("Shorter"), () => By(-1)), EditorGrid.Step("plus", L.T("Longer"), () => By(1)));
+        _length = new EditorRow(L.T("Length"), _shorter, _longer, from => Menus.Show(from, Lengths(_work), dark: true)) { Longest = $"{L.T("Automatic")} · {L.F("%lld beats", 16)}" };
+        (_ending, _next) = (new Place(this, true), new Place(this, false));
+        _tempoLine = new EditorLine(Ui.Text(L.T("Tempo"), Style.Subheadline, Brushes.White), _tempo);
+        Children.AddRange([_head, _length, _ending.Row, _next.Row, _tempoLine]);
     }
 
-    /// <summary>On a small phone, or beside the songs on one held sideways, what fits.</summary>
     protected override Size MeasureOverride(Size available)
     {
-        var wide = Beside.Each(available.Width - Padding.Left - Padding.Right);
-        _length.Width = Math.Min(Math.Min(_widest, 200), wide - 2 * (48 + 4));
-        _picker.Width = Math.Min(216 + 60 * (Ui.TextScale - 1), wide);
-        return base.MeasureOverride(available);
+        var rows = Children.OfType<EditorRow>().Where(r => r.IsVisible).ToList();
+        // (one for all: the values stay below each other)
+        var tall = rows.Any(r => r.Least > available.Width);
+        foreach (var row in rows) row.IsTall = tall;
+        double high = 0;
+        foreach (var view in Children.Where(c => c.IsVisible))
+        {
+            view.Measure(new Size(available.Width, double.PositiveInfinity));
+            high += (high > 0 ? EditorGrid.Row : 0) + view.DesiredSize.Height;
+        }
+        return new Size(available.Width, high);
     }
 
-    private static Beside Row(string title, Control control) => new() { Children = { Ui.Text(title, Style.Body, Brushes.White, lines: 2), control } };
-
-    private static Press Button(string icon, string name, Action tapped) => new Press
+    protected override Size ArrangeOverride(Size final)
     {
-        Shrink = 0.92, Width = 48, Height = 44, DisabledOpacity = 0.35, OnTap = tapped, Child = Ui.Rounded(Ui.Icon(icon, 17, Brushes.White).Center(), Look.White(0.1), 14),
-    }.Named(name);
+        var y = 0.0;
+        foreach (var view in Children.Where(c => c.IsVisible))
+        {
+            view.Arrange(new Rect(0, y, final.Width, view.DesiredSize.Height));
+            y += view.DesiredSize.Height + EditorGrid.Row;
+        }
+        return final;
+    }
 
-    private void By(int beats)
+    private bool By(int beats)
     {
-        if (_work.Plan is not { } plan) return;
-        Haptics.Selection();
+        if (_work.Plan is not { } plan) return false;
         _work.Take(plan.Beats + beats);
+        return true;
     }
-
-    private static string Under(bool automatic, double seconds) =>
-        (automatic ? L.T("Automatic") + " · " : "") + L.F("%@ s", seconds.ToString("0.0", L.Culture));
 
     /// <summary>The lengths of the menu. Any other one is a few steps from one of them.</summary>
     public static readonly int[] Options = [TransitionChoice.AutomaticBeats, 4, 8, 12, 16, 20, 24, 28, 32];
@@ -81,20 +74,21 @@ internal sealed class TransitionSteps : Border
             Checked: beats == TransitionChoice.AutomaticBeats ? work.Choice.IsAutomaticLength : work.Choice.Beats == beats, IsOff: beats > longest))];
     }
 
-    /// <summary>What is chosen now.</summary>
+    /// <summary>What is chosen now. Without a plan the songs' place says why, and only a length can be picked.</summary>
     public void Write()
     {
         var plan = _work.Plan;
         var cut = plan is null or { Style: TransitionStyle.Cut };
-        _beats.Text = plan is null ? _work.LengthTitle(_work.Choice.Beats) : cut ? FlowText.Title(TransitionStyle.Cut)
-            : _work.NoBeat ? L.F("%@ s", _work.Heard.ToString("0.0", L.Culture)) : L.F("%lld beats", plan.Beats);
-        _seconds.Text = plan is null || cut ? "" : !_work.NoBeat ? Under(_work.Choice.IsAutomaticLength, _work.Heard) : _work.Choice.IsAutomaticLength ? L.T("Automatic") : "";
-        _seconds.IsVisible = _seconds.Text.Length > 0;
-        _length.Named($"{L.T("Length")}, {_work.LengthLine()}");
-        _length.IsEnabled = !_work.IsLoading && _work.Choice.Style != TransitionStyle.Cut;
-        _tempo.Text = plan is null ? "–" : _work.TempoLine();
+        IsVisible = !_work.IsLoading;
+        foreach (var view in Children) view.IsVisible = plan is not null || view == _length;
+        // (its seconds stand in the box)
+        var beats = plan is null ? _work.LengthTitle(_work.Choice.Beats) : _work.NoBeat ? L.F("%@ s", _work.Heard.ToString("0.0", L.Culture)) : L.F("%lld beats", plan.Beats);
+        _length.Value = cut && plan is not null ? L.T("Automatic") : _work.Choice.IsAutomaticLength && plan is not null ? $"{L.T("Automatic")} · {beats}" : beats;
+        _length.Opens!.Named($"{L.T("Length")}, {_work.LengthLine()}");
+        _length.Opens!.IsEnabled = _work.Choice.Style != TransitionStyle.Cut;
         _shorter.IsEnabled = !cut && plan!.Beats > 1;
         _longer.IsEnabled = !cut && plan!.Beats < _work.Longest;
+        _tempo.Text = plan is null ? "" : _work.TempoLine();
         Places();
     }
 
@@ -106,89 +100,36 @@ internal sealed class TransitionSteps : Border
     }
 
     /// <summary>One song: where the transition is in it, and one step earlier or later.</summary>
-    private sealed class Line
+    private sealed class Place
     {
         private readonly TransitionSteps _of;
         private readonly bool _first;
-        private readonly TextBlock _time = Ui.Text("", Style.Body, Brushes.White, FontWeight.Medium);
         private readonly Press _earlier, _later;
-        public Control View { get; }
+        public EditorRow Row { get; }
 
-        public Line(TransitionSteps of, bool first)
+        public Place(TransitionSteps of, bool first)
         {
             (_of, _first) = (of, first);
             var name = L.T(first ? "Ending song" : "Next song");
-            _earlier = Button("chevron.left", $"{name}, {L.T("Earlier")}", () => Go(-1));
-            _later = Button("chevron.right", $"{name}, {L.T("Later")}", () => Go(1));
-            View = Ui.Row(8, Ui.Column(1, new Fit { Child = Ui.Text(name, Style.Footnote, Dim) }, new Fit { Child = _time }).At(Avalonia.Layout.HorizontalAlignment.Stretch).Grow(), _earlier, _later).Pad(0, 7, 0, 7);
+            _earlier = EditorGrid.Step("minus", $"{name}, {L.T("Earlier")}", () => Go(-1));
+            _later = EditorGrid.Step("plus", $"{name}, {L.T("Later")}", () => Go(1));
+            Row = new EditorRow(name, _earlier, _later) { Longest = "88:88.88" };
         }
 
-        private void Go(int count)
+        private bool Go(int count)
         {
-            Haptics.Selection();
             _of._work.Move(_first, count, _of._step);
+            return true;
         }
 
         public void Write()
         {
             var work = _of._work;
-            _time.Text = work.Plan is null ? "–" : SongOverview.Clock(work.Place(_first));
+            Row.Value = work.Plan is null ? "" : SongOverview.Clock(work.Place(_first));
+            Row.Waits = work.IsMeasuringAt(_first);
             var range = work.Range(_first);
             _earlier.IsEnabled = range is { } r && work.Place(_first) > r.First + 0.0005;
             _later.IsEnabled = range is { } s && work.Place(_first) < s.Last - 0.0005;
         }
-    }
-}
-
-/// <summary>Two things beside each other where there is room for both, else one below the other: a name and what is set for it
-/// (that at the right edge), or two halves.</summary>
-internal sealed class Beside : Panel
-{
-    /// <summary>Two of the same width, on a wide screen.</summary>
-    public bool Halves { get; init; }
-    private const double Gap = 12, Wide = 620, Between = 28, Least = 58;
-    private bool _stacked;
-
-    /// <summary>How wide one half is.</summary>
-    public static double Each(double wide) => wide < Wide ? wide : (wide - Between) / 2;
-
-    protected override Size MeasureOverride(Size available)
-    {
-        var (a, b, wide) = (Children[0], Children[1], available.Width);
-        if (Halves)
-        {
-            _stacked = wide < Wide;
-            var each = new Size(Each(wide), double.PositiveInfinity);
-            a.Measure(each);
-            b.Measure(each);
-            return new Size(wide, _stacked ? a.DesiredSize.Height + b.DesiredSize.Height : Math.Max(a.DesiredSize.Height, b.DesiredSize.Height));
-        }
-        b.Measure(new Size(wide, double.PositiveInfinity));
-        a.Measure(Size.Infinity);
-        _stacked = a.DesiredSize.Width + Gap + b.DesiredSize.Width > wide;
-        a.Measure(new Size(wide, double.PositiveInfinity));
-        return new Size(wide, _stacked ? a.DesiredSize.Height + b.DesiredSize.Height + 22 : Math.Max(Least, Math.Max(a.DesiredSize.Height, b.DesiredSize.Height)));
-    }
-
-    protected override Size ArrangeOverride(Size final)
-    {
-        var (a, b) = (Children[0], Children[1]);
-        if (Halves)
-        {
-            var half = (final.Width - Between) / 2;
-            a.Arrange(_stacked ? new Rect(0, 0, final.Width, a.DesiredSize.Height) : new Rect(0, 0, half, final.Height));
-            b.Arrange(_stacked ? new Rect(0, a.DesiredSize.Height, final.Width, b.DesiredSize.Height) : new Rect(half + Between, 0, half, final.Height));
-            return final;
-        }
-        var wide = Math.Min(final.Width, b.DesiredSize.Width);
-        if (_stacked)
-        {
-            a.Arrange(new Rect(0, 8, final.Width, a.DesiredSize.Height));
-            b.Arrange(new Rect(0, 14 + a.DesiredSize.Height, wide, b.DesiredSize.Height));
-            return final;
-        }
-        a.Arrange(new Rect(0, (final.Height - a.DesiredSize.Height) / 2, final.Width - wide - Gap, a.DesiredSize.Height));
-        b.Arrange(new Rect(final.Width - wide, (final.Height - b.DesiredSize.Height) / 2, wide, b.DesiredSize.Height));
-        return final;
     }
 }

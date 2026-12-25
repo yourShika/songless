@@ -31,7 +31,7 @@ internal sealed class TransitionDeck : Panel
     private readonly Border _head = new() { Width = 3, CornerRadius = new CornerRadius(1.5), Background = Look.AccentOnDark, IsHitTestVisible = false, IsVisible = false };
     private readonly Symbol _wand = Ui.Icon("wand.and.stars", 13, Look.White(0.55));
     private readonly TextBlock _length = Ui.Text("", Style.Caption2, Look.White(0.7), FontWeight.SemiBold);
-    private readonly Border _label;
+    private readonly Fit _label;
     private readonly Motion _slideA, _slideB;
 
     public TransitionDeck(TransitionWork work)
@@ -43,9 +43,8 @@ internal sealed class TransitionDeck : Panel
         _over = new Over(this);
         _slideA = new Motion(this, a.Slide);
         _slideB = new Motion(this, b.Slide);
-        // Between the songs, where no curve runs.
-        // (legible also where one does)
-        _label = Ui.Rounded(Ui.Row(4, _wand, _length), Look.Solid(Color.FromRgb(38, 38, 38).Fade(0.85)), 8, new Thickness(6, 1)).At(Avalonia.Layout.HorizontalAlignment.Center, Avalonia.Layout.VerticalAlignment.Center);
+        // Over the curves, at the box's upper edge.
+        _label = new Fit { Child = Ui.Row(4, _wand, _length), Least = 0.4 }.At(Avalonia.Layout.HorizontalAlignment.Center, Avalonia.Layout.VerticalAlignment.Top).Pad(0, 5, 0, 0);
         _label.IsHitTestVisible = false;
         Children.Add(new Under(this));
         Children.Add(a);
@@ -74,11 +73,11 @@ internal sealed class TransitionDeck : Panel
         foreach (var view in Children) if (view != _head && view != _label) view.InvalidateVisual();
     }
 
-    /// <summary>That the beat there is being measured, else for how many beats they play together. (Flow Experimental says how
-    /// long it takes below, beside its way, and while curves are drawn their points lie there.)</summary>
+    /// <summary>That the beat there is being measured, else how long they play together. (While curves are drawn their points lie
+    /// there.)</summary>
     private void Say()
     {
-        _length.Text = _work.IsMeasuring ? L.T("Measuring the beat…") : _work.Version == FlowVersion.Classic && _work.Editing is null ? _work.Beats : "";
+        _length.Text = _work.IsMeasuring ? L.T("Measuring the beat…") : _work.Editing is null ? _work.BoxLine : "";
         _label.IsVisible = _length.Text.Length > 0;
         _wand.IsVisible = !_work.IsMeasuring && _work.Choice.IsAutomaticLength;
     }
@@ -128,8 +127,9 @@ internal sealed class TransitionDeck : Panel
 
     private Rect Box => new(X(_work.Plan!.OutStart), 0, Math.Max(6, _work.Plan.Length * Scale), Tall);
 
-    private const double CurveTop = 12;
-    private double CurveBottom => Tall - CurveTop;
+    /// <summary>Under the length, which goes while curves are drawn.</summary>
+    private double CurveTop => 12 + 11 * Ui.TextScale * (1 - Opened);
+    private double CurveBottom => Tall - 12;
     private double Reach => Math.Max(1, (CurveBottom - CurveTop) * 0.47);
 
     private Point At(double x, double y, int song, Rect box) => new(box.X + x * box.Width, song == 0 ? CurveTop + (1 - y) * Reach : CurveBottom - y * Reach);

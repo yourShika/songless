@@ -93,11 +93,13 @@ public class Press : Decorator
     private readonly ScaleTransform _scale = new(1, 1);
     private Point _start;
     private bool _down, _held;
-    private DispatcherTimer? _hold;
+    private DispatcherTimer? _hold, _again;
 
     public Action? OnTap { get; set; }
     /// <summary>OnHold: the item's menu. Null has none.</summary>
     public Action<Control>? OnHold { get; set; }
+    /// <summary>For a button that steps: held down it goes on, as long as this says so.</summary>
+    public Func<bool>? OnHeld { get; set; }
     /// <summary>The size while held: 0.86 for symbols (PressScale), 1 for rows, which light up instead.</summary>
     public double Shrink { get; set; } = 0.97;
     public double Dim { get; set; } = 0.7;
@@ -147,7 +149,12 @@ public class Press : Decorator
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == IsEffectivelyEnabledProperty) Opacity = IsEffectivelyEnabled ? 1 : DisabledOpacity;
+        if (change.Property == IsEffectivelyEnabledProperty)
+        {
+            // (at its end under the finger)
+            if (!IsEffectivelyEnabled) Cancel();
+            Opacity = IsEffectivelyEnabled ? 1 : DisabledOpacity;
+        }
         if (change.Property == Avalonia.Automation.AutomationProperties.NameProperty) Spoken.Changed(this);
     }
 
@@ -164,18 +171,26 @@ public class Press : Decorator
         e.Handled = true;
         (_down, _held, _start) = (true, false, e.GetPosition(this));
         _press.Spring(1, 0.22, 0.9);
-        if (OnHold is null) return;
+        if (OnHold is null && OnHeld is null) return;
         _hold ??= new DispatcherTimer(TimeSpan.FromMilliseconds(430), DispatcherPriority.Input, (_, _) =>
         {
             _hold!.Stop();
             if (!_down) return;
             _held = true;
+            if (OnHeld is not null) { Again(); return; }
             Haptics.Impact();
             Cancel();
             OnHold?.Invoke(this);
         });
         _hold.Stop();
         _hold.Start();
+    }
+
+    private void Again()
+    {
+        _again ??= new DispatcherTimer(TimeSpan.FromMilliseconds(110), DispatcherPriority.Input, (_, _) => { if (!_down || !IsEffectivelyEnabled || OnHeld?.Invoke() != true) _again!.Stop(); });
+        _again.Stop();
+        if (OnHeld!()) _again.Start();
     }
 
     private void Moved(object? sender, PointerEventArgs e)
@@ -199,6 +214,7 @@ public class Press : Decorator
         if (!_down) return;
         _down = false;
         _hold?.Stop();
+        _again?.Stop();
         _press.Spring(0, 0.3, 0.75);
     }
 }
@@ -386,7 +402,8 @@ public sealed class Fit : Decorator
         Child.Measure(new Size(double.PositiveInfinity, available.Height));
         var whole = Child.DesiredSize;
         _scale = double.IsInfinity(available.Width) || whole.Width <= available.Width || whole.Width <= 0 ? 1 : Math.Max(Least, available.Width / whole.Width);
-        if (_scale < 1) Child.Measure(new Size(available.Width / _scale, available.Height));
+        // Only where it ends in "…": held to a width it needn't be, longer words that come later would stay in it, cut off.
+        if (whole.Width * _scale > available.Width + 0.01) Child.Measure(new Size(available.Width / _scale, available.Height));
         // The height stays: what follows doesn't move up when a title is long.
         return new Size(Math.Min(Child.DesiredSize.Width * _scale, double.IsInfinity(available.Width) ? double.MaxValue : available.Width), Child.DesiredSize.Height);
     }

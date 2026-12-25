@@ -257,6 +257,8 @@ internal sealed class TransitionWork(Track a, Track b)
     public double Length(bool first) => first ? LengthA : LengthB;
     /// <summary>The beat at a chosen place is being measured.</summary>
     public bool IsMeasuring { get; private set; }
+    /// <summary>That in this song.</summary>
+    public bool IsMeasuringAt(bool first) => IsMeasuring && Waits(first);
     private bool _isClosed;
 
     /// <summary>A finger is on a song or on the box: what it does isn't done yet.</summary>
@@ -574,8 +576,8 @@ internal sealed class TransitionWork(Track a, Track b)
     public string LengthTitle(int beats) => beats <= TransitionChoice.AutomaticBeats ? L.T("Automatic")
         : NoBeat && !IsLoading ? L.F("%@ s", (beats * 0.5).ToString("0.0", L.Culture)) : L.F("%lld beats", beats);
 
-    /// <summary>In the box: how many beats it takes. The seconds stand beside its way.</summary>
-    public string Beats => Plan is { Style: not TransitionStyle.Cut } plan && !NoBeat ? L.F("%lld beats", plan.Beats) : "";
+    /// <summary>In the box: how long it is, "16 beats · 7.5 s".</summary>
+    public string BoxLine => Plan is not { Style: not TransitionStyle.Cut } plan ? "" : Heard.ToString("0.0", L.Culture) is var seconds && NoBeat ? L.F("%@ s", seconds) : L.F("%lld beats · %@ s", plan.Beats, seconds);
 
     public string TempoLine() => Plan is { } plan && _pair is not null && _pair.Bend(plan) is var bend && Math.Abs(bend - 1) > 0.0005 ? L.F("Matched, next song %@", ((bend - 1) * 100).ToString("+0.0;−0.0", L.Culture) + "\u00A0%")
         : L.T(TemposTooFar ? "Too far apart to match" : "Same tempo");

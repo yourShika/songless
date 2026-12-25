@@ -17,8 +17,7 @@ internal enum EditorTab { Style, Position, Sound }
 /// Playing.</summary>
 internal sealed class TransitionEditor : Panel, IDarkSheet, IPages
 {
-    private static readonly IBrush Dim = Look.White(0.6);
-    private static string OwnMix => L.T("Your own mix of volume, EQ, filter and effect.");
+    private static readonly IBrush Dim = EditorGrid.Dim;
 
     private readonly TransitionWork _work;
     private readonly TransitionDeck _deck;
@@ -26,13 +25,15 @@ internal sealed class TransitionEditor : Panel, IDarkSheet, IPages
     private readonly TransitionSteps _steps;
     private readonly FlowCurves _curves;
     private readonly Panel _play = new(), _save = new(), _headA = new(), _headB = new(), _stage = new() { ClipToBounds = true }, _tabs = new(), _panel = new() { ClipToBounds = true };
-    private readonly Panel _versions = new(), _presets = new(), _variants = new(), _reasons = new(), _reset = new(), _whyRow = new();
+    private readonly Panel _versions = new(), _variants = new(), _reasons = new(), _whyRow = new();
+    private readonly (Chip Chip, TransitionStyle Style)[] _presets;
     private readonly TextBlock _way = Ui.Text("", Style.Title3, Brushes.White, FontWeight.SemiBold), _seconds = Ui.Text("", Style.Body, Dim);
     private readonly Sentence _detail = new();
-    private readonly TextBlock _notice = Ui.Text("", Style.Footnote, Dim, lines: 3).Centered();
-    private readonly Control _top, _what, _whyMore, _placeHint, _dragHint;
+    private readonly TextBlock _lost = Ui.Text(L.T("Couldn't load the songs for the preview."), Style.Footnote, Look.Red, lines: 3).Centered(),
+        _byTime = Ui.Text(L.T("No beat known here: the songs go by time."), Style.Footnote, Dim, lines: 3).Centered();
+    private readonly Control _notice, _top, _what, _whyMore, _style, _presetGrid, _wholes;
     private readonly ScrollViewer[] _pages;
-    private readonly PartRow _parts;
+    private readonly Segments _parts;
     private readonly Ways[] _ways;
     private readonly DrawBar _bar;
     private readonly DispatcherTimer _clock, _restart;
@@ -58,25 +59,30 @@ internal sealed class TransitionEditor : Panel, IDarkSheet, IPages
 
         var more = Round("ellipsis", 20, L.T("More"), from => Menus.Show(from, Lines(), dark: true));
         // (large text on a small phone: Save still fits)
-        _top = Ui.Row(Ui.TextScale > 1.15 ? 6 : 12, Round("xmark", 18, L.T("Cancel"), _ => Sheet.CloseFrom(this)), Ui.Spacer(), _play, more, _save).Pad(18, 20, 18, 4);
+        _top = Ui.Row(Ui.TextScale > 1.15 ? 6 : 12, Round("xmark", 18, L.T("Cancel"), _ => Sheet.CloseFrom(this)), Ui.Spacer(), _play, more, _save).Pad(EditorGrid.Edge, 20, EditorGrid.Edge, 4);
 
-        _whyMore = Ui.Column(12, _reasons, _curves).Pad(0, 4, 0, 0);
-        _what = Ui.Column(3, Ui.Row(12, new Fit { Child = _way }.Grow(), _seconds), _detail).Pad(0, 16, 0, 0);
-        var style = Ui.Column(0, _versions, _what, _presets.Pad(0, 14, 0, 0), _variants.Pad(0, 14, 0, 0), _whyRow.Pad(0, 10, 0, 0), _whyMore);
-        _placeHint = Ui.Text(L.T("Tap the whole song to go to any place in it."), Style.Footnote, Dim, lines: 3).Centered().Pad(0, 6, 0, 14);
-        _dragHint = Ui.Text(L.T("Drag a song sideways to move it, the right edge of the box to change how long they play together."), Style.Footnote, Dim, lines: 5).Pad(2, 12, 2, 0);
-        var position = Ui.Column(0, _wholeA, _wholeB.Pad(0, 2, 0, 0), _placeHint, _steps, _reset, _dragHint);
+        _whyMore = Ui.Column(EditorGrid.Row, _reasons, _curves);
+        _what = Ui.Column(3, Ui.Row(12, new Fit { Child = _way }.Grow(), _seconds), _detail);
+        _presets = [.. TransitionStyles.All.Select(style => (new Chip(FlowText.Title(style), FlowText.Symbol(style), () => _work.Pick(style)), style))];
+        _presetGrid = new ChipGrid(_presets.Select(p => p.Chip));
+        _style = Ui.Column(EditorGrid.Group, _versions, _presetGrid, _what, _variants, _whyRow, _whyMore);
+        // (the strips are lower than what there is to touch: as far apart as the rows)
+        _wholes = Ui.Column(EditorGrid.Row - 2 * SongOverview.Beyond, _wholeA, _wholeB).Pad(0, -SongOverview.Beyond, 0, -SongOverview.Beyond);
+        var position = Ui.Column(EditorGrid.Group, _wholes, _steps);
         _ways = [.. Enum.GetValues<TransitionPart>().Select(part => new Ways(_work, part))];
         var ways = Ui.Layers(_ways);
         _other = new Motion(this, v => ways.Opacity = v) { Fades = true };
-        _parts = new PartRow(_work, Turn);
-        var sound = Ui.Column(0, _parts, ways.Pad(0, 12, 0, 0));
-        _pages = [.. new Control[] { style, position, sound }.Select(page => new ScrollViewer
+        var parts = Enum.GetValues<TransitionPart>();
+        _parts = new Segments([.. parts.Select(Name)], (int)_work.Part, i => Turn(parts[i]), dark: true, calm: true, dots: [.. parts.Select(TransitionDeck.ColorOf)]);
+        var sound = Ui.Column(EditorGrid.Group, _parts, ways);
+        _pages = [.. new[] { _style, position, sound }.Select(page => new ScrollViewer
         {
-            Content = page.Pad(18, 2, 18, 24), IsVisible = page == style,
+            Content = page.Pad(EditorGrid.Edge, 0, EditorGrid.Edge, EditorGrid.Group), IsVisible = page == _style,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden,
         })];
         _panel.Children.AddRange(_pages);
+        (_lost.IsVisible, _byTime.IsVisible) = (false, false);
+        _notice = Ui.Column(0, _lost.Pad(EditorGrid.Edge, 8, EditorGrid.Edge, 0), _byTime.Pad(EditorGrid.Edge, 8, EditorGrid.Edge, 0));
         _bar = new DrawBar(_work) { IsVisible = false, Opacity = 0 };
 
         foreach (var view in new Control[] { _headA, _headB, _panel, _tabs, _bar, _notice, _stage, _top }) Children.Add(view);
@@ -84,7 +90,7 @@ internal sealed class TransitionEditor : Panel, IDarkSheet, IPages
         _turn = new Motion(this, Turning) { Fades = true };
         _tell = new Motion(this, v => { _notice.Opacity = v; InvalidateMeasure(); }) { Fades = true };
         _draw = new Motion(this, _ => Grow()) { Fades = true };
-        _notice.Opacity = 0;
+        (_notice.Opacity, _notice.IsHitTestVisible) = (0, false);
 
         _clock = new DispatcherTimer(TimeSpan.FromMilliseconds(33), DispatcherPriority.Render, (_, _) => Follow());
         _clock.Stop();
@@ -156,9 +162,10 @@ internal sealed class TransitionEditor : Panel, IDarkSheet, IPages
 
     // MARK: Where everything is
 
-    private const double TabsTall = 44, OverTabs = 8, UnderTabs = 12;
-    /// <summary>The songs' least and most height, and what the panel has at least.</summary>
-    private const double Least = 160, Most = 300, PanelLeast = 230;
+    private const double TabsTall = EditorGrid.Control, OverTabs = 8, UnderTabs = EditorGrid.Group;
+    /// <summary>The songs' least and most height, and what the panel has at least: what Position takes, so that on most phones
+    /// nothing in it has to be scrolled to.</summary>
+    private const double Least = 160, Most = 300, PanelLeast = 344;
 
     /// <summary>What a song's line needs.</summary>
     private double _head;
@@ -188,12 +195,12 @@ internal sealed class TransitionEditor : Panel, IDarkSheet, IPages
             // (behind the songs, as far as they grow)
             var tabs = left + songs;
             return new Places(new(left, top, songs, head), new(left, top + head, songs, high), new(left, top + head + high, songs, head), new(x, top, wide - songs, notice),
-                new(tabs + 18, y + 2, panel - 36, TabsTall), new(tabs, y + 2 + TabsTall + UnderTabs, panel, Math.Max(0, body - 2 - TabsTall - UnderTabs - notice)), new(left + wide - side, y, side, Math.Max(0, body - notice)));
+                new(tabs + EditorGrid.Edge, y + 2, panel - 2 * EditorGrid.Edge, TabsTall), new(tabs, y + 2 + TabsTall + UnderTabs, panel, Math.Max(0, body - 2 - TabsTall - UnderTabs - notice)), new(left + wide - side, y, side, Math.Max(0, body - notice)));
         }
         var under = OverTabs + TabsTall + UnderTabs;
         // (a window of half a screen: less of the songs, or there would be no panel)
         var free = body - 2 * head - under;
-        var tall = Math.Clamp(free - PanelLeast, Math.Clamp(free - 90, 60, Least), Most);
+        var tall = Math.Clamp(free - PanelLeast - safe.Bottom, Math.Clamp(free - 90, 60, Least), Most);
         // The panel keeps its size and only moves out of the way.
         var rest = Math.Max(0, free - tall - notice);
         // (there its hint scrolls)
@@ -206,7 +213,7 @@ internal sealed class TransitionEditor : Panel, IDarkSheet, IPages
         }
         var at = top + 2 * head + tall;
         return new Places(new(left, top, wide, head), new(0, top + head, all.Width, tall), new(left, top + head + tall, wide, head), new(left, at, wide, notice),
-            new(left + 18, at + notice + OverTabs, wide - 36, TabsTall), new(left, at + notice + under, wide, rest), new(left, at + notice, wide, bar));
+            new(left + EditorGrid.Edge, at + notice + OverTabs, wide - 2 * EditorGrid.Edge, TabsTall), new(left, at + notice + under, wide, rest), new(left, at + notice, wide, bar));
     }
 
     /// <summary>How far the songs are grown for drawing. With Reduce Motion they are where they go at once, unseen in between.</summary>
@@ -304,7 +311,7 @@ internal sealed class TransitionEditor : Panel, IDarkSheet, IPages
     {
         // (a cut has none)
         _parts.IsVisible = !_work.IsLocked;
-        _parts.Write();
+        _parts.Choose((int)_work.Part);
         foreach (var ways in _ways) ways.Write();
     }
 
@@ -372,7 +379,7 @@ internal sealed class TransitionEditor : Panel, IDarkSheet, IPages
         _deck.Again();
         _wholeA.Again();
         _wholeB.Again();
-        _wholeA.IsVisible = _wholeB.IsVisible = _placeHint.IsVisible = _dragHint.IsVisible = _work.Plan is not null;
+        _wholes.IsVisible = _work.Plan is not null;
         _steps.Write();
         Tell();
         Head(_headA, _work.A);
@@ -381,12 +388,12 @@ internal sealed class TransitionEditor : Panel, IDarkSheet, IPages
         Versions();
         About();
         // Flow Classic's; the other one picks everything itself, and has other ways instead.
-        _presets.IsVisible = _work.Version == FlowVersion.Classic;
+        _presetGrid.IsVisible = _work.Version == FlowVersion.Classic;
         _variants.IsVisible = _work.Version == FlowVersion.Experimental && _work.Plan is not null;
-        if (_presets.IsVisible) Presets();
-        else Variants();
+        // (changed part by part it is none of them any more: its name says Custom)
+        foreach (var (chip, style) in _presets) chip.IsOn = _work.Choice.Style == style && _work.Choice.Mix is null;
+        if (_variants.IsVisible) Variants();
         Why();
-        Reset();
         Parts();
         Saving();
         PlayButton();
@@ -413,19 +420,15 @@ internal sealed class TransitionEditor : Panel, IDarkSheet, IPages
         _steps.Places();
     }
 
-    /// <summary>Between the songs and the panel, whatever is open there: that the preview couldn't be loaded, or that there is no
+    /// <summary>Between the songs and the panel, whatever is open there: that the preview couldn't be loaded, and that there is no
     /// beat to go by. Not anew with every place a finger passes.</summary>
     private void Tell()
     {
-        if (!_failed && (_work.IsMeasuring || _work.IsSliding)) return;
-        var says = _failed ? "Couldn't load the songs for the preview." : _work.GoesByTime ? "No beat known here: the songs go by time." : null;
-        if (says is not null)
-        {
-            _notice.Text = L.T(says);
-            _notice.Foreground = _failed ? Look.Red : Dim;
-            _notice.Margin = new Thickness(18, 8, 18, 0);
-        }
-        if (_tell.Goal != (says is null ? 0 : 1)) _tell.Ease(says is null ? 0 : 1, 0.2);
+        var byTime = _work.IsMeasuring || _work.IsSliding ? _byTime.IsVisible && _tell.Goal > 0 : _work.GoesByTime;
+        var says = _failed || byTime;
+        // (what goes keeps its words while it fades)
+        if (says) (_lost.IsVisible, _byTime.IsVisible) = (_failed, byTime);
+        if (_tell.Goal != (says ? 1 : 0)) _tell.Ease(says ? 1 : 0, 0.2, () => { if (_tell.Goal == 0) (_lost.IsVisible, _byTime.IsVisible) = (false, false); });
     }
 
     private void Head(Panel into, Track track)
@@ -435,12 +438,12 @@ internal sealed class TransitionEditor : Panel, IDarkSheet, IPages
         var tempo = FlowLab.Bpm(track) is { } beats ? Ui.Row(4, far ? Ui.Icon("exclamationmark.circle.fill", 14, ink) : null, Ui.Text(L.F("%lld BPM", (int)Math.Round(beats)), Style.Footnote, ink, FontWeight.Medium)) : null;
         into.Children.Clear();
         into.Children.Add(Ui.Row(10, new ArtworkView(track.Artwork) { CornerRadius = 5 }.Frame(28, 28),
-            Ui.Text(track.DisplayTitle, Style.Subheadline, Brushes.White, FontWeight.Medium).Grow(), tempo).Pad(18, 5, 18, 5));
+            Ui.Text(track.DisplayTitle, Style.Subheadline, Brushes.White, FontWeight.Medium).Grow(), tempo).Pad(EditorGrid.Edge, 5, EditorGrid.Edge, 5));
     }
 
-    private static Press Round(string icon, double size, string name, Action<Press> tapped, IBrush? ink = null, IBrush? back = null)
+    private static Press Round(string icon, double size, string name, Action<Press> tapped)
     {
-        var press = new Press { Shrink = 0.9, Width = 44, Height = 44, Child = Ui.Rounded(Ui.Icon(icon, size, ink ?? Brushes.White).Center(), back ?? Look.White(0.08), 22) };
+        var press = new Press { Shrink = 0.9, Width = 44, Height = 44, Child = Ui.Rounded(Ui.Icon(icon, size, Brushes.White).Center(), Look.White(0.08), 22) };
         press.OnTap = () => tapped(press);
         return press.Named(name);
     }
@@ -467,7 +470,7 @@ internal sealed class TransitionEditor : Panel, IDarkSheet, IPages
         if (tabs.Length == _tabCount) return;
         _tabCount = tabs.Length;
         _tabs.Children.Clear();
-        _tabs.Children.Add(new Segments([.. tabs.Select(tab => L.T(tab.ToString()))], (int)at, i => Go(tabs[i]), dark: true, height: TabsTall));
+        _tabs.Children.Add(new Segments([.. tabs.Select(tab => L.T(tab.ToString()))], (int)at, i => Go(tabs[i]), dark: true, calm: true));
     }
 
     // MARK: Style
@@ -483,7 +486,8 @@ internal sealed class TransitionEditor : Panel, IDarkSheet, IPages
         var at = _work.IsLoading && AppModel.Current.Flow.Version == FlowVersion.Experimental ? 1 : (int)_work.Version;
         _versions.Children.Clear();
         // Their names, as in Settings: not translated.
-        _versions.Children.Add(new Segments(["Classic", "Experimental"], at, picked => _work.Use((_tapped = (FlowVersion)picked).Value), dark: true));
+        _versions.Children.Add(new EditorLine(Ui.Text(L.T("Flow Version"), Style.Subheadline, Brushes.White),
+            new Segments(["Classic", "Experimental"], at, picked => _work.Use((_tapped = (FlowVersion)picked).Value), dark: true, calm: true, hugs: true)));
     }
 
     /// <summary>The way it goes, in words.</summary>
@@ -494,45 +498,21 @@ internal sealed class TransitionEditor : Panel, IDarkSheet, IPages
         _what.IsVisible = plan is not null || _work.Version == FlowVersion.Classic;
         _way.Text = own ? L.T("Custom") : plan is null ? FlowText.Title(_work.Choice.Style) : FlowText.Way(plan);
         _seconds.Text = plan is null or { Style: TransitionStyle.Cut } ? "" : FlowText.Seconds(_work.Heard);
-        _detail.Say(own ? OwnMix : plan is null ? FlowText.Detail(_work.Choice.Style) : FlowText.WayDetail(plan),
+        _detail.IsVisible = !own;
+        _detail.Say(plan is null ? FlowText.Detail(_work.Choice.Style) : FlowText.WayDetail(plan),
             _work.Version == FlowVersion.Experimental ? Enum.GetValues<FlowBlend>().Select(FlowText.Detail)
-                : TransitionStyles.All.Select(FlowText.Detail).Concat(Enum.GetValues<FlowRecipe>().Select(FlowText.Detail)).Append(OwnMix));
+                : TransitionStyles.All.Select(FlowText.Detail).Concat(Enum.GetValues<FlowRecipe>().Select(FlowText.Detail)));
     }
-
-    private void Presets()
-    {
-        var row = new WrapPanel { ItemSpacing = 8, LineSpacing = 8 };
-        static Control Chip(string icon, string text, bool picked, Action? tapped)
-        {
-            IBrush ink = picked ? Brushes.Black : Brushes.White;
-            return new Press
-            {
-                Shrink = 0.96, Height = 44, OnTap = tapped, IsChecked = picked,
-                Child = Ui.Rounded(Ui.Row(7, Ui.Icon(icon, 16, ink), Ui.Text(text, Style.Subheadline, ink, FontWeight.Medium)).Center(), picked ? Brushes.White : Look.White(0.1), 12, new Thickness(13, 0)),
-            }.Named(text);
-        }
-        var choice = _work.Choice;
-        if (choice.Mix is not null) row.Children.Add(Chip("slider.horizontal.3", L.T("Custom"), true, null));
-        foreach (var style in TransitionStyles.All)
-            row.Children.Add(Chip(FlowText.Symbol(style), FlowText.Title(style), choice.Style == style && choice.Mix is null, () => { Haptics.Selection(); _work.Pick(style); }));
-        _presets.Children.Clear();
-        _presets.Children.Add(row);
-    }
-
-    private static Press Pill(string icon, string text, bool on, Action tapped) => new Press
-    {
-        Shrink = 0.97, Height = 46, IsEnabled = on, OnTap = tapped,
-        Child = Ui.Rounded(new Fit { Child = Ui.Row(7, Ui.Icon(icon, 16, Brushes.White), Ui.Text(text, Style.Subheadline, Brushes.White, FontWeight.Medium)) }.Center(), Look.White(0.1), 14, new Thickness(10, 0)),
-    }.Named(text);
 
     /// <summary>The other ways there are for these songs.</summary>
     private void Variants()
     {
         var count = _work.Variants.Count;
         _variants.Children.Clear();
-        _variants.Children.Add(Ui.Column(8, Pill("shuffle", L.T("Another Variant"), count > 1, () => { Haptics.Selection(); _work.NextVariant(); }),
-            // (a way kept that is none of them now has no number; its line stays)
-            Ui.Text(count > 1 ? _work.Variant >= 0 ? L.F("Variant %lld of %lld", _work.Variant + 1, count) : "\u00A0" : L.T("Flow found no other way that suits these songs."), Style.Footnote, Dim, lines: 3).Centered()));
+        // (a way kept that is none of them now has no number; its line stays)
+        _variants.Children.Add(count < 2 ? Ui.Text(L.T("Flow found no other way that suits these songs."), Style.Footnote, Dim, lines: 3)
+            : new EditorLine(Ui.Text(_work.Variant >= 0 ? L.F("Variant %lld of %lld", _work.Variant + 1, count) : "", Style.Subheadline, Brushes.White),
+                EditorGrid.Small(L.T("Another Variant"), _work.NextVariant)));
     }
 
     /// <summary>What spoke for it and what happens to its bass, middle and highs, for whoever wants to know.</summary>
@@ -545,9 +525,9 @@ internal sealed class TransitionEditor : Panel, IDarkSheet, IPages
         _whyRow.Children.Clear();
         _whyRow.Children.Add(new Press
         {
-            Shrink = 1, Dim = 0.6, Height = 46, IsChecked = _whyOpen, OnTap = () => { Haptics.Selection(); _whyOpen = !_whyOpen; Why(); if (_whyOpen) Dispatcher.UIThread.Post(_whyMore.BringIntoView, DispatcherPriority.Loaded); },
+            Shrink = 1, Dim = 0.6, Height = EditorGrid.Control, IsChecked = _whyOpen, OnTap = () => { Haptics.Selection(); _whyOpen = !_whyOpen; Why(); if (_whyOpen) Dispatcher.UIThread.Post(_whyMore.BringIntoView, DispatcherPriority.Loaded); },
             Child = Ui.Row(8, Ui.Text(L.T("Why This Transition"), Style.Subheadline, Brushes.White, FontWeight.Medium).Grow(), Ui.Icon(_whyOpen ? "chevron.up" : "chevron.down", 14, Dim)),
-        }.Named(L.T("Why This Transition")));
+        }.Named(L.T("Why This Transition")).Reach(0, 6));
         if (!_whyMore.IsVisible) return;
         _curves.IsVisible = hasCurves;
         _curves.Again();
@@ -594,119 +574,46 @@ internal sealed class TransitionEditor : Panel, IDarkSheet, IPages
         }
     }
 
-    // MARK: Position
-
-    private void Reset()
-    {
-        _reset.IsVisible = _work.CanReset;
-        if (!_work.CanReset || _reset.Children.Count > 0) return;
-        _reset.Children.Add(Pill("arrow.uturn.backward", L.T("Reset Positions"), true, () => { Haptics.Selection(); _work.Reset(); }).Pad(0, 10, 0, 0));
-    }
-
     // MARK: Sound
 
     private static string Name(TransitionPart part) => L.T(part.ToString());
 
-    /// <summary>The parts beside each other, the one shown in its colour.</summary>
-    private sealed class PartRow : Panel
-    {
-        private const double Gap = 4;
-        private double[] _widths = [];
-        private readonly TransitionWork _work;
-        private readonly Action<TransitionPart> _tapped;
-
-        public PartRow(TransitionWork work, Action<TransitionPart> tapped) => (_work, _tapped) = (work, tapped);
-
-        /// <summary>As wide as its name, and what is left shared out: a long one needn't be cut off beside short ones.</summary>
-        private double[] Widths(double wide)
-        {
-            var room = Math.Max(0, wide - Gap * (Children.Count - 1));
-            var (own, all) = (Children.Select(c => c.DesiredSize.Width).ToArray(), Children.Sum(c => c.DesiredSize.Width));
-            return [.. own.Select(w => all <= 0 ? 0 : all <= room ? w + (room - all) / own.Length : w * room / all)];
-        }
-
-        protected override Size MeasureOverride(Size available)
-        {
-            foreach (var child in Children) child.Measure(Size.Infinity);
-            _widths = Widths(available.Width);
-            for (var i = 0; i < _widths.Length; i++) Children[i].Measure(new Size(_widths[i], available.Height));
-            return new Size(available.Width, 44);
-        }
-
-        protected override Size ArrangeOverride(Size final)
-        {
-            var x = 0.0;
-            for (var i = 0; i < _widths.Length; i++)
-            {
-                Children[i].Arrange(new Rect(x, 0, _widths[i], final.Height));
-                x += _widths[i] + Gap;
-            }
-            return final;
-        }
-
-        public void Write()
-        {
-            var parts = Enum.GetValues<TransitionPart>();
-            if (Children.Count == 0)
-                foreach (var part in parts)
-                    Children.Add(new Press { Shrink = 0.96, Height = 44, OnTap = () => { Haptics.Selection(); _tapped(part); } }.Named(Name(part)));
-            for (var i = 0; i < parts.Length; i++)
-            {
-                var (press, on, color) = ((Press)Children[i], _work.Part == parts[i], TransitionDeck.ColorOf(parts[i]));
-                if (press.IsChecked == on) continue;
-                press.IsChecked = on;
-                press.Child = Ui.Rounded(new Fit { Child = Ui.Text(Name(parts[i]), Style.Subheadline, on ? Look.Solid(color) : Dim, on ? FontWeight.SemiBold : FontWeight.Medium) }.Center(), on ? Look.Solid(color.Fade(0.16)) : null, 17, new Thickness(6, 0)).Frame(height: 34);
-            }
-        }
-    }
-
-    /// <summary>A part's ways, the one in use checked, and the way to curves of one's own.</summary>
+    /// <summary>A part's ways, the one in use marked, and in the first row's corner the way to curves of one's own: at one place for
+    /// every part, and never to be scrolled to.</summary>
     private sealed class Ways : Panel
     {
         private readonly TransitionWork _work;
         private readonly TransitionPart _part;
-        private readonly List<(RowPress Row, Control Check, Func<TransitionMix, bool> Is)> _all = [];
-        private readonly RowPress _custom;
-        private readonly Control _own, _list;
-        private readonly TextBlock _locked = Ui.Text(L.T("A cut has no overlap to shape."), Style.Subheadline, Dim, lines: 3).Centered().Pad(0, 24, 0, 0);
+        private readonly List<(Chip Chip, Func<TransitionMix, bool> Is)> _all = [];
+        private readonly Chip? _own;
+        private readonly Control _grid;
+        private readonly TextBlock _locked = Ui.Text(L.T("A cut has no overlap to shape."), Style.Footnote, Dim, lines: 3);
 
         public Ways(TransitionWork work, TransitionPart part)
         {
             (_work, _part) = (work, part);
-            var rows = new Stack();
-            _custom = Way(L.T("Custom"), null, _ => true);
-            rows.Children.Add(_custom);
             switch (part)
             {
                 case TransitionPart.Volume:
-                    foreach (var v in Enum.GetValues<MixVolume>()) rows.Children.Add(Way(FlowText.Title(v), m => m with { Volume = v, CustomVolume = null }, m => m.Volume == v));
+                    foreach (var v in Enum.GetValues<MixVolume>()) Way(FlowText.Title(v), m => m with { Volume = v, CustomVolume = null }, m => m.Volume == v);
                     break;
                 case TransitionPart.EQ:
-                    foreach (var v in Enum.GetValues<MixEQ>()) rows.Children.Add(Way(FlowText.Title(v), m => m with { EQ = v, CustomEQ = null }, m => m.EQ == v));
+                    foreach (var v in Enum.GetValues<MixEQ>()) Way(FlowText.Title(v), m => m with { EQ = v, CustomEQ = null }, m => m.EQ == v);
                     break;
                 case TransitionPart.Filter:
-                    foreach (var v in Enum.GetValues<MixFilter>()) rows.Children.Add(Way(FlowText.Title(v), m => m with { Filter = v, CustomFilter = null }, m => m.Filter == v));
+                    foreach (var v in Enum.GetValues<MixFilter>()) Way(FlowText.Title(v), m => m with { Filter = v, CustomFilter = null }, m => m.Filter == v);
                     break;
                 default:
-                    foreach (var v in Enum.GetValues<MixEffect>()) rows.Children.Add(Way(FlowText.Title(v), m => m with { Effect = v }, m => m.Effect == v));
+                    foreach (var v in Enum.GetValues<MixEffect>()) Way(FlowText.Title(v), m => m with { Effect = v }, m => m.Effect == v);
                     break;
             }
-            _own = Pill("slider.horizontal.3", L.T("Customize"), true, Draw).Pad(0, 0, 0, 10);
-            _list = Ui.Rounded(rows.Pad(0, 4, 0, 4), Look.White(0.075), 18);
-            Children.Add(Ui.Column(0, _own, _list, _locked));
+            _own = part == TransitionPart.Effect ? null : new Chip(L.T("Customize"), "slider.horizontal.3", () => _work.Customize(_part));
+            _grid = new ChipGrid(_all.Select(way => way.Chip), _own);
+            Children.Add(_grid);
+            Children.Add(_locked.Top());
         }
 
-        private void Draw() { Haptics.Selection(); _work.Customize(_part); }
-
-        /// <summary>One line; without <paramref name="set"/> the curves drawn by hand.</summary>
-        private RowPress Way(string text, Func<TransitionMix, TransitionMix>? set, Func<TransitionMix, bool> isPicked)
-        {
-            var check = Ui.Icon("checkmark", 17, Look.AccentOnDark);
-            var row = new RowPress { MinHeight = 48, Child = Ui.Row(12, Ui.Text(text, Style.Body, Brushes.White, lines: 2).Grow(), check).Pad(16, 6, 16, 6) }.Named(text);
-            row.OnTap = set is null ? Draw : () => { Haptics.Selection(); _work.SetMix(set); };
-            if (set is not null) _all.Add((row, check, isPicked));
-            return row;
-        }
+        private void Way(string text, Func<TransitionMix, TransitionMix> set, Func<TransitionMix, bool> isPicked) => _all.Add((new Chip(text, null, () => _work.SetMix(set)), isPicked));
 
         public void Write()
         {
@@ -714,10 +621,9 @@ internal sealed class TransitionEditor : Panel, IDarkSheet, IPages
             if (!IsVisible) return;
             var (mix, locked) = (_work.Mix, _work.IsLocked);
             var custom = TransitionWork.Curves(mix, _part) is not null;
-            (_custom.IsVisible, _custom.IsChecked) = (custom, custom);
-            (_locked.IsVisible, _list.IsVisible) = (locked, !locked);
-            _own.IsVisible = _part != TransitionPart.Effect && !locked && _work.Plan is not null;
-            foreach (var (row, check, isPicked) in _all) row.IsChecked = check.IsVisible = !custom && isPicked(mix);
+            (_locked.IsVisible, _grid.IsVisible) = (locked, !locked);
+            if (_own is not null) (_own.IsVisible, _own.IsOn) = (_work.Plan is not null, custom);
+            foreach (var (chip, isPicked) in _all) chip.IsOn = !custom && isPicked(mix);
         }
     }
 
@@ -730,7 +636,7 @@ internal sealed class TransitionEditor : Panel, IDarkSheet, IPages
         private readonly Control _all;
 
         /// <summary>What the phone's own bar takes below.</summary>
-        public double Foot { set { if (_all.Margin.Bottom != value + 12) _all.Margin = new Thickness(18, 10, 18, value + 12); } }
+        public double Foot { set { if (_all.Margin.Bottom != value + EditorGrid.Row) _all.Margin = new Thickness(EditorGrid.Edge, EditorGrid.Row, EditorGrid.Edge, value + EditorGrid.Row); } }
 
         protected override Type StyleKeyOverride => typeof(ScrollViewer);
 
@@ -738,14 +644,9 @@ internal sealed class TransitionEditor : Panel, IDarkSheet, IPages
         {
             _work = work;
             (HorizontalScrollBarVisibility, VerticalScrollBarVisibility) = (ScrollBarVisibility.Disabled, ScrollBarVisibility.Hidden);
-            Press Button(string text, IBrush ink, IBrush back, Action tapped) => new Press
-            {
-                Shrink = 0.96, Height = 44, OnTap = () => { Haptics.Selection(); tapped(); },
-                Child = Ui.Rounded(Ui.Text(text, Style.Subheadline, ink, FontWeight.SemiBold).Center(), back, 22, new Thickness(16, 0)),
-            }.Named(text);
-            _back = Button(L.T("Reset"), Brushes.White, Look.White(0.1), work.Restore);
-            _all = Ui.Column(8, new Titled { Children = { new Fit { Child = _name }, _back, Button(L.T("Done"), Brushes.Black, Look.AccentOnDark, work.StopDrawing) } },
-                Ui.Text(L.T("Drag the points in the box: the upper line is this song, the lower one the next. Tap the box to add a point, tap a point to remove it."), Style.Footnote, Dim, lines: 12)).Pad(18, 10, 18, 12);
+            _back = EditorGrid.Small(L.T("Reset"), work.Restore);
+            _all = Ui.Column(8, new Titled { Children = { new Fit { Child = _name }, _back, EditorGrid.Small(L.T("Done"), work.StopDrawing) } },
+                Ui.Text(L.T("Drag the points in the box: the upper line is this song, the lower one the next. Tap the box to add a point, tap a point to remove it."), Style.Footnote, Dim, lines: 12)).Pad(EditorGrid.Edge, EditorGrid.Row, EditorGrid.Edge, EditorGrid.Row);
             Content = _all;
         }
 
@@ -801,8 +702,8 @@ internal sealed class TransitionEditor : Panel, IDarkSheet, IPages
             if (!FlowLab.IsPreviewing) { Preview(); return; }
             FlowLab.Stop();
             Follow();
-        }, on ? Brushes.Black : Brushes.White, on ? Look.AccentOnDark : null);
-        if (starting && button.Child is Border round) round.Child = new Spinner { Foreground = Brushes.Black }.Frame(20, 20).Center();
+        });
+        if (starting && button.Child is Border round) round.Child = new Spinner { Foreground = Brushes.White }.Frame(20, 20).Center();
         _play.Children.Add(button);
     }
 

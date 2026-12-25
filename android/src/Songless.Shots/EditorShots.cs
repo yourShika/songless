@@ -196,7 +196,7 @@ internal static class EditorShots
         press.BringIntoView();
         PlaceChecks.Run(0.05);
         var at = press.TranslatePoint(new Point(press.Bounds.Width / 2, press.Bounds.Height / 2), window)!.Value;
-        if (!new Rect(window.ClientSize).Contains(at) || (window.InputHitTest(at) as Visual)?.GetSelfAndVisualAncestors().Contains(press) != true) return $"\"{name}\" can't be tapped at {at}";
+        if (!new Rect(window.ClientSize).Contains(at) || (window.InputHitTest(at) as Visual)?.GetSelfAndVisualAncestors().Contains(press) != true) return $"\"{name}\" can't be tapped at {at}: {(press.IsEffectivelyEnabled ? window.InputHitTest(at) : "disabled")}";
         window.MouseDown(at, MouseButton.Left);
         window.MouseUp(at, MouseButton.Left);
         return null;
@@ -296,6 +296,22 @@ internal static class EditorShots
                 (window.Width, window.Height, Ui.TextScale) = (wide, high, text);
                 pump(0.2);
                 if (Open(model, shell, pump) is not { } editor) return "no transition";
+                foreach (var version in new[] { FlowVersion.Experimental, FlowVersion.Classic })
+                {
+                    editor.Work.Use(version);
+                    foreach (var tab in Enum.GetValues<EditorTab>())
+                    {
+                        if (tab == EditorTab.Sound && version == FlowVersion.Experimental) continue;
+                        foreach (var part in tab == EditorTab.Sound ? Enum.GetValues<TransitionPart>() : [TransitionPart.Volume])
+                        {
+                            editor.Show(tab, part);
+                            pump(0.4);
+                            if (!Soon(pump, () => Cut(editor) is null)) return $"{language}, {wide}x{high}, text {text}, {version}, {tab} {part}: {Cut(editor)}";
+                            // Customize is there without scrolling.
+                            if (tab == EditorTab.Sound && part != TransitionPart.Effect && high >= 560 && !Seen(window, Named(editor, L.T("Customize")))) return $"{language}, {wide}x{high}, text {text}, {part}: Customize has to be scrolled to";
+                        }
+                    }
+                }
                 editor.Show(EditorTab.Sound, TransitionPart.Filter);
                 editor.Work.Customize(TransitionPart.Filter);
                 Settle(editor, pump);
@@ -305,6 +321,9 @@ internal static class EditorShots
         }
         finally { L.Apply("en"); }
     }
+
+    /// <summary>All of it is on the screen.</summary>
+    private static bool Seen(Window window, Press? press) => press?.TranslatePoint(new Point(0, press.Bounds.Height), window) is { } foot && foot.Y <= window.ClientSize.Height - Shell.Current.Safe.Bottom + 1;
 
     /// <summary>The first words that end in "…" or are pressed out of their button, but for the songs' titles.</summary>
     private static string? Cut(TransitionEditor editor)
