@@ -276,6 +276,7 @@ if (only.Count == 0 || only.Any(o => o.StartsWith("flow-own"))) OwnTransitionChe
 FlowShots.Run(Take, Wait, model, shell, window, only);
 if (only.Contains("motion")) FlowMotion.Pictures(folder, Wait, model, shell, songs.Tracks, window);
 if (Wanted("fx-") || only.Any(o => o.StartsWith("fx"))) FlowLookShots.Run(Take, Wait, model, shell, songs.Tracks, window);
+if (only.Count == 0 || only.Any(o => o.StartsWith("editor"))) EditorShots.Run(Take, Wait, model, shell, songs.Tracks, window);
 AutoShots.Run(Take, Wait, model, shell, window, only);
 Songless.Mobile.Onboarding.FirstRunView.SetUpHub = () => { };
 var intro = new Songless.Mobile.Onboarding.FirstRunView(model);
@@ -352,6 +353,9 @@ internal sealed class ShotPlatform(string folder) : Platform
     public static bool IsCalm { get; set; }
     public override IPlaybackEngine MakeEngine(IStreamResolver streams) => new ReportingEngine();
     public override bool RemovesAnimations => IsCalm;
+    /// <summary>Where a finger from the screen's edge is the app's.</summary>
+    public static PixelRect? Kept { get; private set; }
+    public override void KeepFromBack(PixelRect? place) => Kept = place;
     public override bool IsInForeground => !IsAway;
 
     /// <summary>The phone's music list, as a plain folder; null: this phone has none.</summary>

@@ -15,10 +15,10 @@ using static OpenMusic.App.Services.Strings;
 namespace OpenMusic.App.Controls;
 
 /// <summary>
-/// Where the transition leaves the one song and comes into the other, and how long it is, for both Flows: a strip of each
-/// whole song around the deck, under it the length, the size of a step and one step back or on for each song. Any place can
-/// be chosen. The beat around it is measured when it isn't known yet, from the stream there is; until then, and where there
-/// is none, it goes by time. What the changes do to the choice is <see cref="TransitionEdits"/>'.
+/// The tab Position, for both Flows: a strip of each whole song, and under them one table of where the transition leaves the one
+/// song and comes into the other, how long it is and how fast the next song plays (TransitionEditor.Tempo.cs), with a value and
+/// - and + in every row. Any place can be chosen. The beat around it is measured when it isn't known yet, from the stream there
+/// is; until then, and where there is none, it goes by time. What the changes do to the choice is <see cref="TransitionEdits"/>'.
 /// </summary>
 public sealed partial class TransitionEditor
 {
@@ -28,20 +28,24 @@ public sealed partial class TransitionEditor
     private readonly PictureSlider _edge = new() { Width = 24, Height = 60 };
     private readonly Canvas _front = new() { IsHitTestVisible = false };
 
-    /// <summary>The length and the step; under it both songs' places.</summary>
-    private readonly FlowPanel _lengthRow = new() { Spacing = 20, LineSpacing = 8 };
-    private readonly Button _shorter = Nudge("\uE738", T("Shorter"), "TransitionShorter");
-    private readonly Button _longer = Nudge("\uE710", T("Longer"), "TransitionLonger");
-    private readonly DropDownButton _length = new() { MinHeight = 44, MinWidth = 180, HorizontalContentAlignment = HorizontalAlignment.Left };
+    private readonly RepeatButton _shorter = Nudge("\uE738", T("Shorter"), "TransitionShorter", T("Length"));
+    private readonly RepeatButton _longer = Nudge("\uE710", T("Longer"), "TransitionLonger", T("Length"));
+    private readonly RepeatButton _earlierA = Nudge("\uE738", T("Earlier"), "TransitionOutEarlier", T("Ending song")), _laterA = Nudge("\uE710", T("Later"), "TransitionOutLater", T("Ending song"));
+    private readonly RepeatButton _earlierB = Nudge("\uE738", T("Earlier"), "TransitionInEarlier", T("Next song")), _laterB = Nudge("\uE710", T("Later"), "TransitionInLater", T("Next song"));
+    /// <summary>The menus' arrows have a column of their own right of the values, also in the rows without one: the numbers end on one
+    /// line (an arrow, the space on both its sides, the button's edge).</summary>
+    private const double ArrowRoom = 8 + 12 + 8 + 1;
+    private readonly TextBlock _lengthText = new() { TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly DropDownButton _length = new() { MinHeight = RowHeight, Padding = new Thickness(10, 0, 8, 0), HorizontalAlignment = HorizontalAlignment.Right };
     private readonly MenuFlyout _lengths = new();
-
-    private readonly FlowPanel _stepRow = new() { Spacing = 20, LineSpacing = 8 };
-    private readonly List<(PlaceStep Step, ToggleButton Button)> _stepButtons = [];
+    /// <summary>One table: the names, the values, and what changes them at the right edge.</summary>
+    private readonly Grid _places = new() { RowSpacing = RowGap, ColumnSpacing = 8 };
+    private readonly TextBlock _timeA = PlaceTime("TransitionOutTime"), _timeB = PlaceTime("TransitionInTime");
+    private ChoiceRow<PlaceStep> _steps = null!;
     private PlaceStep _step = PlaceStep.Beat;
-    private readonly TextBlock _timeA = PlaceTime(), _timeB = PlaceTime();
-    private readonly Button _resetPlaces = new() { MinHeight = 44 };
-    /// <summary>Under the deck: that any place can be tapped, or that the songs go by time there.</summary>
-    private readonly TextBlock _hint = new() { TextWrapping = TextWrapping.Wrap, Style = Ui.Style("CaptionTextBlockStyle"), Opacity = 0.8 };
+    /// <summary>The names' column, for the strips as for the table.</summary>
+    private double _nameWidth;
+    private double StripWidth => Math.Max(60, _deckWidth - _nameWidth);
 
     /// <summary>The choice with the places that count, and what is known around them, as last planned with.</summary>
     private TransitionChoice? _held;
@@ -76,9 +80,14 @@ public sealed partial class TransitionEditor
     /// <summary>The plan shown knows the beats it goes by, or that there are none.</summary>
     private bool Sure => _taken is null && _around is { A.IsSettled: true, B.IsSettled: true };
 
-    private bool IsMoved => _choice.HasPlace || _choice.Recipe is not null || _choice.OutShift != 0 || _choice.InShift != 0;
+    private bool IsMoved => _choice.HasPlace || _choice.HasTempo || _choice.Recipe is not null || _choice.OutShift != 0 || _choice.InShift != 0;
 
-    private static TextBlock PlaceTime() => new() { VerticalAlignment = VerticalAlignment.Center, MinWidth = 58 };
+    private static TextBlock PlaceTime(string id)
+    {
+        var time = new TextBlock { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, ArrowRoom, 0) };
+        AutomationProperties.SetAutomationId(time, id);
+        return time;
+    }
 
     // MARK: Layout
 
@@ -89,6 +98,7 @@ public sealed partial class TransitionEditor
             AutomationProperties.SetName(overview, name);
             AutomationProperties.SetAutomationId(overview, id);
             AutomationProperties.SetHelpText(overview, T("Tap the whole song to go to any place in it."));
+            ToolTipService.SetToolTip(overview, T("Tap the whole song to go to any place in it."));
             overview.Dragged = at => Drag(leaving, at);
             overview.Released = moved => LetGo(leaving, moved);
             overview.State = () => PlaceOf(leaving) is { } at && RangeOf(leaving) is { } range
@@ -111,60 +121,108 @@ public sealed partial class TransitionEditor
         _shorter.Click += (_, _) => LengthBy(-1);
         _longer.Click += (_, _) => LengthBy(1);
         AutomationProperties.SetAutomationId(_length, "TransitionLength");
+        Plain(_length);
+        _length.Content = _lengthText;
         _length.Flyout = _lengths;
         _lengths.Opening += (_, _) => FillLengths();
-        _lengthRow.Children.Add(Pair(Label(T("Length")), _shorter, _length, _longer));
-
-        var steps = Pair(Label(T("Step in beats")));
-        steps.Spacing = 4;
-        foreach (var (step, text, name, id) in new[]
+        foreach (var (button, leaving, by) in new[] { (_earlierA, true, -1), (_laterA, true, 1), (_earlierB, false, -1), (_laterB, false, 1) })
+            button.Click += (_, _) =>
+            {
+                Step(leaving, _step, by);
+                Says(leaving ? _timeA : _timeB, Exact(PlaceOf(leaving) ?? 0));
+            };
+        _steps = new ChoiceRow<PlaceStep>(
+            [(PlaceStep.Bar, "4", "TransitionStep-bar"), (PlaceStep.Beat, "1", "TransitionStep-beat"), (PlaceStep.Quarter, "¼", "TransitionStep-quarter"), (PlaceStep.Fine, "10 ms", "TransitionStep-fine")],
+            SetStep) { HorizontalAlignment = HorizontalAlignment.Right };
+        AutomationProperties.SetName(_steps, T("Step in beats"));
+        foreach (var (button, name) in _steps.Buttons.Zip([FlowText.Beats(4), FlowText.Beats(1), T("¼ beat"), "10 ms"]))
         {
-            (PlaceStep.Bar, "4", FlowText.Beats(4), "bar"), (PlaceStep.Beat, "1", FlowText.Beats(1), "beat"),
-            (PlaceStep.Quarter, "¼", T("¼ beat"), "quarter"), (PlaceStep.Fine, "10 ms", "10 ms", "fine"),
-        })
-        {
-            var button = new ToggleButton { Content = text, MinWidth = 44, MinHeight = 44, Padding = new Thickness(8, 4, 8, 5), IsChecked = step == _step };
             AutomationProperties.SetName(button, name);
-            AutomationProperties.SetAutomationId(button, "TransitionStep-" + id);
             ToolTipService.SetToolTip(button, name);
-            button.Click += (_, _) => SetStep(step);
-            _stepButtons.Add((step, button));
-            steps.Children.Add(button);
+            button.MinWidth = 40;
         }
-        _lengthRow.Children.Add(steps);
-        foreach (var (leaving, title, time, id) in new[] { (true, T("Ending song"), _timeA, "TransitionOut"), (false, T("Next song"), _timeB, "TransitionIn") })
+
+        var names = new ColumnDefinition { Width = GridLength.Auto };
+        foreach (var column in new[] { names, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = GridLength.Auto } })
+            _places.ColumnDefinitions.Add(column);
+        var tempo = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { _tempoBox, _tempoMenu } };
+        Row(T("Step in beats"), null, _steps);
+        Row(T("Length"), _length, _shorter, _longer);
+        Row(T("Ending song"), _timeA, _earlierA, _laterA);
+        Row(T("Next song"), _timeB, _earlierB, _laterB);
+        Row(T("Tempo"), tempo, _slower, _faster);
+
+        var strips = new Grid();
+        var captions = new ColumnDefinition { Width = GridLength.Auto };
+        strips.ColumnDefinitions.Add(captions);
+        strips.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        foreach (var (overview, name, row) in new[] { (_overviewA, T("Ending song"), 0), (_overviewB, T("Next song"), 1) })
         {
-            var (earlier, later) = (Nudge("\uE76B", T("Earlier"), id + "Earlier", title), Nudge("\uE76C", T("Later"), id + "Later", title));
-            earlier.Click += (_, _) => Step(leaving, _step, -1);
-            later.Click += (_, _) => Step(leaving, _step, 1);
-            AutomationProperties.SetAutomationId(time, id + "Time");
-            _stepRow.Children.Add(Pair(Label(title), time, earlier, later));
+            strips.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var caption = Label(name);
+            Grid.SetRow(caption, row);
+            strips.Children.Add(caption);
         }
-        _resetPlaces.Content = T("Reset Positions");
-        AutomationProperties.SetAutomationId(_resetPlaces, "TransitionResetPositions");
-        _resetPlaces.Click += (_, _) => Change(_choice.Unpinned());
-        _stepRow.Children.Add(_resetPlaces);
-        AutomationProperties.SetAutomationId(_hint, "TransitionPlaceHint");
-        AutomationProperties.SetLiveSetting(_hint, AutomationLiveSetting.Polite);
+        var ground = new Border
+        {
+            Child = new StackPanel { Children = { _overviewA, _overviewB } }, CornerRadius = new CornerRadius(6),
+            Background = new SolidColorBrush(StageColor), RequestedTheme = ElementTheme.Dark,
+        };
+        Grid.SetColumn(ground, 1);
+        Grid.SetRowSpan(ground, 2);
+        strips.Children.Add(ground);
+        _positionPanel.Children.Add(strips);
+        _positionPanel.Children.Add(_places);
+        _places.SizeChanged += (_, _) =>
+        {
+            var width = Math.Ceiling(names.ActualWidth) + 16;
+            if (Math.Abs(width - _nameWidth) < 1) return;
+            (_nameWidth, captions.Width) = (width, new GridLength(width));
+            ShowPlaces();
+        };
+
+        void Row(string name, FrameworkElement? value, params FrameworkElement[] buttons)
+        {
+            var row = _places.RowDefinitions.Count;
+            _places.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto, MinHeight = RowHeight });
+            var label = Label(name);
+            Put(label, 0);
+            if (value is not null) Put(value, 1);
+            if (buttons is [var one])
+            {
+                Put(one, 1);
+                Grid.SetColumnSpan(one, 3);
+                return;
+            }
+            for (var i = 0; i < buttons.Length; i++) Put(buttons[i], 2 + i);
+
+            void Put(FrameworkElement part, int column)
+            {
+                Grid.SetRow(part, row);
+                Grid.SetColumn(part, column);
+                _places.Children.Add(part);
+            }
+        }
     }
 
-    private static StackPanel Pair(params UIElement[] parts)
-    {
-        var pair = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        foreach (var part in parts) pair.Children.Add(part);
-        return pair;
-    }
+    private static TextBlock Label(string text) => new() { Text = text, VerticalAlignment = VerticalAlignment.Center, Style = Ui.Style("OpenMusicSecondaryTextStyle"), TextWrapping = TextWrapping.NoWrap };
 
-    private static TextBlock Label(string text) => new() { Text = text, VerticalAlignment = VerticalAlignment.Center };
-
-    /// <param name="song">Whose place it moves, for its name.</param>
-    private static Button Nudge(string glyph, string name, string id, string? song = null)
+    /// <summary>- or + of a row (one kind for all of them); held, it repeats.</summary>
+    /// <param name="row">What it changes, for its name.</param>
+    private static RepeatButton Nudge(string glyph, string name, string id, string row)
     {
-        var button = new Button { Content = new FontIcon { Glyph = glyph, FontSize = 12 }, Width = 44, Height = 44, Padding = new Thickness(0) };
-        AutomationProperties.SetName(button, song is null ? name : $"{song}: {name}");
+        var button = new RepeatButton { Content = new FontIcon { Glyph = glyph, FontSize = 12 }, Style = Ui.Style("NudgeButtonStyle") };
+        AutomationProperties.SetName(button, $"{row}: {name}");
         AutomationProperties.SetAutomationId(button, id);
         ToolTipService.SetToolTip(button, name);
         return button;
+    }
+
+    /// <summary>A menu's button that is only its text until the pointer is on it.</summary>
+    private static void Plain(DropDownButton button)
+    {
+        foreach (var key in new[] { "ButtonBackground", "ButtonBackgroundDisabled", "ButtonBorderBrush", "ButtonBorderBrushDisabled", "ButtonBorderBrushPointerOver", "ButtonBorderBrushPressed" })
+            button.Resources[key] = new SolidColorBrush(Colors.Transparent);
     }
 
     // MARK: What is shown
@@ -181,23 +239,22 @@ public sealed partial class TransitionEditor
     private (int First, int Last)? RangeOf(bool leaving) =>
         _songs is { } songs && (_taken ?? _plan) is { } plan ? _choice.Fitted(songs.Edges).Pinned(plan).Range(songs.Edges, leaving) : null;
 
-    /// <summary>The strips, the rows and the hint, as the plan has them now.</summary>
+    /// <summary>The songs' lines, the strips, the rows and what there is to say, as the plan has them now.</summary>
     private void ShowPlaces()
     {
         var known = _plan is not null && _songs is not null;
         _overviewA.IsEnabled = _overviewB.IsEnabled = known;
         _edge.Visibility = known && _plan!.Style != TransitionStyle.Cut ? Visibility.Visible : Visibility.Collapsed;
-        foreach (var (step, button) in _stepButtons) button.IsChecked = step == _step;
-        _resetPlaces.IsEnabled = IsMoved;
-        foreach (var part in _stepRow.Children)
-            if (part is Panel { Children: var buttons })
-                foreach (var button in buttons.OfType<Button>()) button.IsEnabled = known;
+        _steps.Show(_step);
+        foreach (var button in new[] { _earlierA, _laterA, _earlierB, _laterB }) button.IsEnabled = known;
+        ShowTempo();
+        ShowSongs();
+        ShowStatus();
         if (!known)
         {
-            _hint.Text = "";
             (_timeA.Text, _timeB.Text) = ("", "");
-            _overviewA.Show(SongWaveform.Empty, 1, _deckWidth, (0, 1), (0, 0), (0, 0), 0, "");
-            _overviewB.Show(SongWaveform.Empty, 1, _deckWidth, (0, 1), (0, 0), (0, 0), 0, "");
+            _overviewA.Show(SongWaveform.Empty, 1, StripWidth, (0, 1), (0, 0), (0, 0), 0, "");
+            _overviewB.Show(SongWaveform.Empty, 1, StripWidth, (0, 1), (0, 0), (0, 0), 0, "");
             ShowLength();
             return;
         }
@@ -206,18 +263,19 @@ public sealed partial class TransitionEditor
         var beside = _deckWidth / 2 / Scale;
         double pace = plan.Rate / RateA, middle = plan.Length / 2;
         var analyzer = S.FlowAnalyzer;
-        _overviewA.Show(analyzer.WaveOf(songs.A.Audio), songs.A.Length ?? songs.End, _deckWidth, (songs.Edges.StartA, songs.End),
+        _overviewA.Show(analyzer.WaveOf(songs.A.Audio), songs.A.Length ?? songs.End, StripWidth, (songs.Edges.StartA, songs.End),
             (plan.OutStart + middle - beside, plan.OutStart + middle + beside), (plan.OutStart, plan.OutEnd), plan.OutStart, ViewModels.Format.Time(plan.OutStart));
         var lengthB = songs.B.Length ?? plan.InStart + 60;
-        _overviewB.Show(analyzer.WaveOf(songs.B.Audio), lengthB, _deckWidth, (songs.Edges.StartB, songs.Edges.EndB ?? lengthB),
+        _overviewB.Show(analyzer.WaveOf(songs.B.Audio), lengthB, StripWidth, (songs.Edges.StartB, songs.Edges.EndB ?? lengthB),
             (plan.InStart + (middle - beside) * pace, plan.InStart + (middle + beside) * pace), (plan.InStart, plan.InStart + plan.Length * pace), plan.InStart, ViewModels.Format.Time(plan.InStart));
         (_timeA.Text, _timeB.Text) = (Exact(plan.OutStart), Exact(plan.InStart));
-        var unknown = Sure && _held is { } held && (held.OutAt is not null && GridA is not { IsTrusted: true } || held.InAt is not null && GridB is not { IsTrusted: true });
-        _hint.Text = Measuring ? T("Measuring the beat…")
-            : unknown || NoBeat && _choice.HasPlace ? T("No beat known here: the songs go by time.")
-            : T("Tap the whole song to go to any place in it.");
         ShowLength();
     }
+
+    /// <summary>A length as it is counted here: beats, or seconds where the songs just crossfade.</summary>
+    private string LengthText(FlowPlan plan) => NoBeat
+        ? F("{0} s", Heard(plan).ToString("0.0", CultureInfo.CurrentCulture))
+        : FlowText.Beats(plan.Beats);
 
     /// <summary>"Automatic · 16 beats · 8.0 s", "14 beats · 6.9 s": what plays, also when less fits than was picked.</summary>
     private string LengthValue()
@@ -231,7 +289,7 @@ public sealed partial class TransitionEditor
     {
         var cut = _choice.Style == TransitionStyle.Cut || _choice.Recipe == FlowRecipe.Cut;
         var length = _plan?.Beats ?? 0;
-        _length.Content = LengthValue();
+        _lengthText.Text = Narrow && _plan is { } narrow && !cut ? _choice.IsAutomaticLength ? $"{T("Automatic")} · {LengthText(narrow)}" : LengthText(narrow) : LengthValue();
         AutomationProperties.SetName(_length, $"{T("Length")}: {LengthValue()}");
         _length.IsEnabled = _plan is not null && !cut;
         _shorter.IsEnabled = _plan is not null && !cut && _plan.Style != TransitionStyle.Cut && length > 1;
@@ -272,13 +330,13 @@ public sealed partial class TransitionEditor
     private void LengthBy(int beats)
     {
         if (_plan is { } plan && plan.Style != TransitionStyle.Cut && _choice.Style != TransitionStyle.Cut) SetLength(plan.Beats + beats);
+        Says(_length, LengthValue());
     }
 
     private void SetStep(PlaceStep step)
     {
         _step = step;
-        // A toggle button unchecks itself on a second click: the picked one stays picked.
-        foreach (var (its, button) in _stepButtons) button.IsChecked = its == step;
+        _steps.Show(step);
     }
 
     private void Step(bool leaving, PlaceStep step, int count)

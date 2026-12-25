@@ -175,8 +175,14 @@ public static class FlowTempo
     /// <paramref name="rate"/>. At its own tempo not at all; bent, the sound goes through a time stretcher whose delay the
     /// place leaves out. Measured at what the players hand to Windows, against a player at ×1 (seven rates from ×0.93 to
     /// ×1.04): 48 to 50 ms above ×1, 36 to 40 below. Not allowed for, a song that comes in bent plays that much after the
-    /// other one's beat, while every place says it is on it.</summary>
-    public static double Behind(double rate) => !(Math.Abs(rate - 1) > 0.000005) ? 0 : (rate > 1 ? 0.049 : 0.038) * rate;
+    /// other one's beat, while every place says it is on it.
+    /// <para>Further from ×1 than Flow bends unasked (a tempo picked for the transition, or a song's own) it is measured by the
+    /// clicks of a song that comes in on another one's beat: 54 ms at ×0.714, 55 at ×0.8, 38 at ×1.2, 34 to 37 at ×1.4, each click
+    /// up to 6 ms beside that, as the stretcher cuts the sound.</para></summary>
+    public static double Behind(double rate) =>
+        !(Math.Abs(rate - 1) > 0.000005) ? 0
+        : TempoPatience.IsFar(rate, 1) ? 0.0245 + 0.0195 * rate
+        : (rate > 1 ? 0.049 : 0.038) * rate;
 
     /// <summary><see cref="FlowPlanner.FallbackFade"/> for songs that play at a tempo of their own.</summary>
     /// <param name="choice">What is chosen for the two: the next song comes in at the tempo picked there. On the beat only where both

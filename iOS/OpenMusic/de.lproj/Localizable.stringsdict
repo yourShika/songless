@@ -937,22 +937,6 @@
 			<string>%lld Songs nehmen</string>
 		</dict>
 	</dict>
-	<key>Moved by %lld and %lld beats.</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>Verschoben um %1$lld und %2$#@second@.</string>
-		<key>second</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>%lld Beats</string>
-			<key>other</key>
-			<string>%lld Beats</string>
-		</dict>
-	</dict>
 	<key>and %lld more</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

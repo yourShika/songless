@@ -29,11 +29,16 @@ public sealed partial class ExoEngine
     private sealed class Preview(ExoEngine engine, FlowPlan plan, double around) : ITransitionPreview
     {
         private const int Idle = 1; // Player.STATE_IDLE: nothing open, or it broke off
+        /// <summary>What a player has worked out ahead (s): a new tempo is heard that much later.</summary>
+        private const double InHand = 0.75;
         private readonly CancellationTokenSource _stop = new();
         private DispatcherTimer? _step;
         private Deck? _a, _b;
         private bool _heard;
-        private double _rateA = 1;
+        private double _rateA = 1, _rateB = 1;
+        /// <summary>The next song has its own tempo again since (s from the transition's start). Its player's clock is off from
+        /// there on.</summary>
+        private (double At, System.Diagnostics.Stopwatch Since)? _back;
 
         public double? Position { get; private set; }
         public bool IsOver { get; private set; }
@@ -48,7 +53,7 @@ public sealed partial class ExoEngine
             var (from, to) = (_a, _b);
             // Both songs at the tempo and in the pitch the listener gave them, as playback has them.
             var tempo = engine.AdjustmentOf(a).Tempo;
-            _rateA = tempo.Rate;
+            (_rateA, _rateB) = (tempo.Rate, engine.AdjustmentOf(b).Tempo.Rate);
             var begin = Math.Max(0, plan.OutStart - around * _rateA);
             async Task Open(Deck deck, Track track, double at, bool isOpen)
             {
@@ -87,12 +92,14 @@ public sealed partial class ExoEngine
             to.SetTempo(plan.Rate, engine.AdjustmentOf(b).Tempo.KeepPitch);
             from.Player.PlayWhenReady = true;
             for (var waited = 0; waited < 3000 && !from.IsPlaying; waited += 15) await Task.Delay(15, token);
-            double Left() => (plan.OutStart - from.Seconds) / _rateA;
-            to.CueBehindSilence(plan.InStart, Math.Max(0, Left() - _startLatency) * plan.Rate);
-            to.Player.PlayWhenReady = true;
             _heard = true;
             _step = Timer(33, Step);
             _step.Start();
+            double Left() => (plan.OutStart - from.Seconds) / _rateA;
+            // As late as in playback: a player that has just started at another tempo doesn't tell its place well yet.
+            while (Left() > RunUp) await Task.Delay(15, token);
+            to.CueBehindSilence(plan.InStart, Math.Max(0, Left() - _startLatency) * plan.Rate);
+            to.Player.PlayWhenReady = true;
             if (await MeasureAsync(to, plan.InStart, Left, plan.Rate, token) is { } late)
                 Log.Info(FormattableString.Invariant($"flow: preview, the next song's start was {late * 1000:+0;-0} ms late before it was set right"));
         }
@@ -103,8 +110,15 @@ public sealed partial class ExoEngine
             var left = a.Seconds - plan.OutStart;
             if (left >= plan.Length && a.Player.PlayWhenReady) a.Player.PlayWhenReady = false;
             // Once this one is gone, the next one tells the place (in this one's seconds, as the plan counts).
-            var t = a.Player.PlayWhenReady && a.Player.PlaybackState != Ended ? left : Math.Max(Position ?? 0, (b.Seconds - plan.InStart) / plan.Rate * _rateA);
+            var t = _back is { } back ? back.At + back.Since.Elapsed.TotalSeconds * _rateA
+                : a.Player.PlayWhenReady && a.Player.PlaybackState != Ended ? left : Math.Max(Position ?? 0, (b.Seconds - plan.InStart) / plan.Rate * _rateA);
             Position = t;
+            // Far from its own tempo, the next song is back in it about as soon as in the player.
+            if (_back is null && t > plan.Length + (TempoPatience.FarLeads[0] - InHand) * _rateA && TempoPatience.IsFar(plan.Rate, _rateB) && b.IsPlaying)
+            {
+                b.TurnTo(_rateB);
+                _back = (t, System.Diagnostics.Stopwatch.StartNew());
+            }
             if (t < plan.Length + around * _rateA && b.Player.PlaybackState != Ended) return;
             Dispose();
         }

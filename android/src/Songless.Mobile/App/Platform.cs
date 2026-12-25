@@ -59,6 +59,24 @@ public partial class Platform
     public virtual bool IsOnline => true;
 }
 
+/// <summary>Who keeps Android's way back off a place at the screen's edge (<see cref="Platform.KeepFromBack"/>): the last one
+/// that came, and once it goes the one before again.</summary>
+internal static class ScreenEdge
+{
+    private static readonly List<(object Owner, Avalonia.PixelRect Place)> Held = [];
+    private static Avalonia.PixelRect? _now;
+
+    public static void Keep(object owner, Avalonia.PixelRect? place)
+    {
+        var at = Held.FindIndex(h => h.Owner == owner);
+        if (place is not { } rect) { if (at >= 0) Held.RemoveAt(at); }
+        else if (at >= 0) Held[at] = (owner, rect);
+        else Held.Add((owner, rect));
+        Avalonia.PixelRect? next = Held.Count > 0 ? Held[^1].Place : null;
+        if (next != _now) Platform.Current.KeepFromBack(_now = next);
+    }
+}
+
 /// <summary>Plays nothing, at the right speed: for tests and screenshots.</summary>
 public sealed class SilentEngine : IPlaybackEngine
 {

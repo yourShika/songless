@@ -21,6 +21,16 @@ public sealed partial class ExoEngine
     /// <summary>The song's own tempo on the player that sounds, at once.</summary>
     internal void TestStep() => ApplyTempo(Active, _track);
 
+    /// <summary>The editor's preview of the transition that is planned, to its end.</summary>
+    internal async Task TestPreviewAsync(double around)
+    {
+        if (_flowPlan is not { } plan || _track is not { } from || _next is not { } to) return;
+        using var preview = MakePreview(plan, around);
+        await preview.StartAsync(from, to, CancellationToken.None);
+        while (!preview.IsOver) await Task.Delay(50);
+        Log.Info(FormattableString.Invariant($"flow: preview over at {preview.Position:F2} s of {plan.Length:F2}"));
+    }
+
     private DispatcherTimer? _watch;
     private readonly Stopwatch _watchClock = new();
     private double _expectUntil, _lastWatch, _lastPlace, _stoodSince = -1, _bothSince = -1, _quietSince = -1, _wrongSince = -1;

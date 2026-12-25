@@ -32,13 +32,13 @@ internal static class PlaceChecks
         ("flow-places-touch", () => Guarded(model, shell, pump, () => Touched(model, shell, pump))),
     ];
 
-    private static (Track A, Track B) Songs(AppModel model)
+    internal static (Track A, Track B) Songs(AppModel model)
     {
         var tracks = model.Providers.OfType<MockProvider>().First(p => p.Id == ProviderId.YouTubeMusic).SampleTracks(5);
         return (tracks[2], tracks[3]);
     }
 
-    private static string? Guarded(AppModel model, Shell shell, Action<double> pump, Func<string?> check)
+    internal static string? Guarded(AppModel model, Shell shell, Action<double> pump, Func<string?> check)
     {
         var flow = model.Flow;
         var (was, (a, b)) = (flow.Version, Songs(model));
@@ -362,14 +362,14 @@ internal static class PlaceChecks
         }
     }
 
-    private static bool Until(Action<double> pump, Func<bool> done)
+    internal static bool Until(Action<double> pump, Func<bool> done)
     {
         // A busy PC takes its time.
         for (var i = 0; i < 600 && !done(); i++) pump(0.05);
         return done();
     }
 
-    private sealed class Preview : ITransitionPreview
+    internal sealed class Preview : ITransitionPreview
     {
         public double? Position => 0;
         public bool IsOver { get; private set; }
@@ -392,7 +392,7 @@ internal static class PlaceChecks
         foreach (var (name, change) in new (string, Action)[]
         {
             ("a step", () => work.Move(true, -1)), ("a length", () => work.Take(12)), ("a variant", work.NextVariant), ("Classic", () => work.Use(FlowVersion.Classic)),
-            ("a style", () => work.Pick(TransitionStyle.Echo)), ("a part", () => work.SetMix(m => m with { Effect = MixEffect.None })), ("Reset", work.Reset),
+            ("a style", () => work.Pick(TransitionStyle.Echo)), ("a part", () => work.SetMix(m => m with { Effect = MixEffect.None })), ("a tempo", () => work.StepTempo(true)), ("Reset", work.Reset),
         })
         {
             plays = 0;
@@ -433,6 +433,8 @@ internal static class PlaceChecks
         var work = editor.Work;
         if (!Until(pump, () => !work.IsLoading && work.Plan is not null)) return "no transition";
         pump(0.8);
+        editor.Show(EditorTab.Position);
+        pump(0.4);
         var strips = editor.GetVisualDescendants().OfType<SongOverview>().ToList();
         if (strips.Count != 2) return $"{strips.Count} whole songs to see";
         // Tapped at three quarters of the first, a quarter of the second.
@@ -484,11 +486,10 @@ internal static class PlaceChecks
         // The box's edge: from bar to bar.
         work.Take(14);
         var deck = editor.GetVisualDescendants().OfType<TransitionDeck>().Single();
-        deck.BringIntoView();
         pump(0.3);
         var plan = work.Plan!;
         var scale = deck.Bounds.Width / (plan.Length + 2 * TransitionDeck.Around(plan));
-        var edge = deck.TranslatePoint(new Point(deck.Bounds.Width / 2 + plan.Length / 2 * scale, 165), window)!.Value;
+        var edge = deck.TranslatePoint(new Point(deck.Bounds.Width / 2 + plan.Length / 2 * scale, deck.Bounds.Height / 2), window)!.Value;
         window.MouseDown(edge, MouseButton.Left);
         for (var i = 1; i <= 8; i++) window.MouseMove(edge + new Point(i * plan.Beat * scale * 0.7, 0), RawInputModifiers.LeftMouseButton);
         window.MouseUp(edge + new Point(8 * plan.Beat * scale * 0.7, 0), MouseButton.Left);

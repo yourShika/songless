@@ -5,8 +5,8 @@ using Songless.Mobile.Audio;
 
 namespace Songless.Mobile.PlayerViews;
 
-/// <summary>The parts of a transition, each a page of the editor.</summary>
-internal enum TransitionPart { Volume, EQ, Filter, Effect, Timing }
+/// <summary>The parts a transition's sound is made of.</summary>
+internal enum TransitionPart { Volume, EQ, Filter, Effect }
 
 /// <summary>The transition being edited, without its looks: the choice, the plan it makes of these two songs, and what
 /// moving a song, a length or a curve's point does to it.</summary>
@@ -50,7 +50,8 @@ internal sealed class TransitionWork(Track a, Track b)
     public IReadOnlyList<FlowPlan> Variants { get; private set; } = [];
     /// <summary>What spoke for the way it goes now. One only looked at here isn't kept yet.</summary>
     public IReadOnlyList<FlowReason> Reasons => Plan is not { } plan ? [] : IsChanged ? [.. plan.Reasons.Where(r => r != FlowReason.Kept)] : plan.Reasons;
-    public int Variant => Plan?.Score is { } score ? Math.Max(0, Variants.TakeWhile(p => p.Score?.Blend != score.Blend).Count()) : 0;
+    /// <summary>Which of them is shown; -1 for one that isn't among them.</summary>
+    public int Variant => Plan?.Score is { } score ? Variants.ToList().FindIndex(p => p.Score?.Blend == score.Blend) : -1;
 
     /// <summary>What a pair without a transition of its own gets in this Flow.</summary>
     private TransitionChoice Fresh(FlowVersion version) => version == FlowVersion.Experimental ? new TransitionChoice()
@@ -184,9 +185,7 @@ internal sealed class TransitionWork(Track a, Track b)
     /// <summary>One beat of a song, in seconds of the ending song.</summary>
     public double Step(bool first) => _pair?.Step(Choice, Plan, first) ?? 0.5;
 
-    public bool TemposTooFar => TransitionPair.TemposTooFar(FlowLab.Bpm(a), FlowLab.Bpm(b), _rateA, _rateB);
-
-    /// <summary>The parts as the pages show them: picked, else what the style does.</summary>
+    /// <summary>The parts as the editor shows them: picked, else what the style does.</summary>
     public TransitionMix Mix => Choice.Mix ?? Plan?.Parts ?? TransitionMix.Of(Choice.Style);
     /// <summary>A cut has no overlap to shape.</summary>
     public bool IsLocked => Choice.Style == TransitionStyle.Cut && Choice.Mix is null;
@@ -213,6 +212,7 @@ internal sealed class TransitionWork(Track a, Track b)
 
     private bool IsOnlyMoved(FlowPlan shown) =>
         _plannedFor is { } before && Choice.HasPlace && before.Style == Choice.Style && before.Mix == Choice.Mix
+        && (before.TempoMatch, before.TempoRate) == (Choice.TempoMatch, Choice.TempoRate)
         && (Choice.IsAutomaticLength ? before.IsAutomaticLength : Choice.Beats == shown.Beats)
         && (Choice.Blend == before.Blend || Choice.Blend == shown.Score?.Blend) && (Choice.Recipe == before.Recipe || Choice.Recipe == shown.Recipe);
 
@@ -256,6 +256,8 @@ internal sealed class TransitionWork(Track a, Track b)
     public double Length(bool first) => first ? LengthA : LengthB;
     /// <summary>The beat at a chosen place is being measured.</summary>
     public bool IsMeasuring { get; private set; }
+    /// <summary>That in this song.</summary>
+    public bool IsMeasuringAt(bool first) => IsMeasuring && Waits(first);
     private bool _isClosed;
 
     /// <summary>A finger is on a song or on the box: what it does isn't done yet.</summary>
@@ -346,9 +348,71 @@ internal sealed class TransitionWork(Track a, Track b)
         Snapped?.Invoke(first, (bar - place) / 1000.0);
     }
 
-    public bool CanReset => Choice.HasPlace || Choice.Recipe is not null || Choice is not { OutShift: 0, InShift: 0 };
-    /// <summary>Both songs back to where Flow puts them; style and length stay.</summary>
+    public bool CanReset => Choice.HasPlace || Choice.HasTempo || Choice.Recipe is not null || Choice is not { OutShift: 0, InShift: 0 };
+    /// <summary>Both songs back to where Flow puts them, and the next one to the tempo Flow gives it; style and length
+    /// stay.</summary>
     public void Reset() => Set(Choice.Unpinned());
+
+    // MARK: The next song's tempo
+
+    /// <summary>The Tempo row: the next song's tempo in the transition, and what - and + make of it.</summary>
+    public TempoRow Tempo => _pair?.Tempo(Choice, Plan) ?? new TempoRow(1, null, null, TempoMode.Automatic, false);
+
+    public void Take(TempoPick pick) => Set(Choice.Paced(Plan, pick));
+
+    /// <summary>- (<paramref name="up"/> false) or +.</summary>
+    /// <returns>It came to a tempo to stop at, the one that meets the beat or the song's own: a button that is held goes no
+    /// further.</returns>
+    public bool StepTempo(bool up)
+    {
+        var pick = Tempo.Step(up);
+        Take(pick);
+        return pick.Match || pick.Rate == 1;
+    }
+
+    /// <summary>The menu on its value, the one in use checked. A tempo set by - and + is none of them.</summary>
+    public IReadOnlyList<(string Title, TempoPick Pick, bool IsChecked, bool IsOff)> TempoChoices
+    {
+        get
+        {
+            var row = Tempo;
+            return
+            [
+                (L.T("Automatic"), TempoPick.Automatic, row.Mode == TempoMode.Automatic, false),
+                (L.T("Match the Beat"), TempoPick.OnBeat, row.Mode == TempoMode.Match, row.Match is null),
+                (L.T("Own Tempo"), TempoPick.Own, row.Mode == TempoMode.Own, false),
+            ];
+        }
+    }
+
+    /// <summary>"124 BPM"; "+3 %" where the next song has no beat to count.</summary>
+    public string TempoText => Tempo is { IsPercent: true } row ? row.Value.ToString("+0.#;−0.#;0", L.Culture) + " %" : Bpm(Tempo.Value);
+
+    /// <summary>Beside the next song's title, "90 → 126 BPM". Null: it isn't bent, or has no beat.</summary>
+    public string? TempoChange => Tempo is { From: { } own } row ? L.F("%@ BPM", $"{Number(own)} → {Number(row.Value)}") : null;
+
+    /// <summary>Beside a song's title: its beat as it is heard in the transition, "90 → 126 BPM" where that is another than its own.
+    /// Null: none is known.</summary>
+    public string? BpmOf(bool first)
+    {
+        if (!first && !Tempo.IsPercent) return TempoChange ?? TempoText;
+        if (FlowLab.Bpm(first ? a : b) is not { } own) return null;
+        own *= first ? _rateA : _rateB;
+        // (none where it comes in: by the one known of the song)
+        var (was, now) = (Number(own), Number(first ? own : own * Tempo.Rate));
+        return L.F("%@ BPM", was == now ? now : $"{was} → {now}");
+    }
+
+    /// <summary>For TalkBack: where the row's number can go, and going there.</summary>
+    public (double Least, double Most) TempoEnds => Tempo.Own is { } own ? (own * TransitionChoice.LeastRate, own * TransitionChoice.MostRate)
+        : ((TransitionChoice.LeastRate - 1) * 100, (TransitionChoice.MostRate - 1) * 100);
+    public void SetTempo(double value) { if (Tempo.Typed(value) is { } pick) Take(pick); }
+
+    /// <summary>For TalkBack: the value, and which line of the menu it is.</summary>
+    public string TempoSpoken => TempoChoices.FirstOrDefault(c => c.IsChecked).Title is { } title ? $"{TempoText}, {title}" : TempoText;
+
+    private static string Number(double bpm) => bpm.ToString("0.#", L.Culture);
+    private static string Bpm(double bpm) => L.F("%@ BPM", Number(bpm));
 
     // What is measured around them
 
@@ -473,22 +537,41 @@ internal sealed class TransitionWork(Track a, Track b)
     };
 
     /// <summary>The curves whose points can be dragged now.</summary>
-    public CurvePair? Drawn => Editing == Part && Choice.Mix is { } mix ? Curves(mix, Part) : null;
+    public CurvePair? Drawn => Editing == Part && Choice.Mix is { } mix ? Curves(mix, Part) ?? _preset : null;
 
-    /// <summary>Customize: the part's curves become points, starting from what the preset does.</summary>
-    public void Customize(TransitionPart part)
+    /// <summary>The part's preset as points, while its curves are drawn.</summary>
+    private CurvePair? _preset;
+    public bool CanRestore => Editing is { } part && Choice.Mix is { } mix && Curves(mix, part) is { } drawn && drawn != _preset;
+    /// <summary>Back to the part's preset; its points can still be dragged.</summary>
+    public void Restore()
     {
-        if (Plan is not { } plan) return;
-        var mix = Choice.Mix ?? plan.Parts;
+        if (!CanRestore) return;
+        var next = Choice with { Mix = WithCurves(Choice.Mix!, Part, null) };
+        // (Automatic may close its filters only partly; picked part by part they close all the way, as the line does now)
+        if (_pair?.Plan(next, Taste) is { } plan) _preset = Points(plan, Part);
+        Set(next);
+    }
+
+    private static CurvePair Points(FlowPlan plan, TransitionPart part)
+    {
         Func<FlowLayers, (double A, double B)> level = part switch
         {
             TransitionPart.EQ => l => (FlowLayers.Level(l.EqA), FlowLayers.Level(l.EqB)),
             TransitionPart.Filter => l => (FlowLayers.Level(l.FilterA), FlowLayers.Level(l.FilterB)),
             _ => l => (l.VolumeA, l.VolumeB),
         };
-        mix = WithCurves(mix, part, Curves(mix, part) ?? new CurvePair(
-            TransitionCurve.Sampled(x => level(plan.Layers(x * plan.Length)).A), TransitionCurve.Sampled(x => level(plan.Layers(x * plan.Length)).B)));
-        Editing = part;
+        return new CurvePair(TransitionCurve.Sampled(x => level(plan.Layers(x * plan.Length)).A), TransitionCurve.Sampled(x => level(plan.Layers(x * plan.Length)).B));
+    }
+
+    /// <summary>Customize: the part's curves become points, starting from what the preset does.</summary>
+    public void Customize(TransitionPart part)
+    {
+        if (Plan is not { } plan) return;
+        var mix = Choice.Mix ?? plan.Parts;
+        // (drawn before: the preset is what plays without that)
+        _preset = Points(Curves(mix, part) is null ? plan : _pair?.Plan(Choice with { Mix = WithCurves(mix, part, null) }, Taste) ?? plan, part);
+        mix = WithCurves(mix, part, Curves(mix, part) ?? _preset);
+        (Part, Editing) = (part, part);
         var next = Choice with { Style = Choice.Style == TransitionStyle.Auto ? TransitionStyle.Blend : Choice.Style, Mix = mix, Recipe = null };
         if (next == Choice) Changed?.Invoke(false);
         else Set(next);
@@ -554,9 +637,6 @@ internal sealed class TransitionWork(Track a, Track b)
     public string LengthTitle(int beats) => beats <= TransitionChoice.AutomaticBeats ? L.T("Automatic")
         : NoBeat && !IsLoading ? L.F("%@ s", (beats * 0.5).ToString("0.0", L.Culture)) : L.F("%lld beats", beats);
 
-    /// <summary>In the box: how many beats it takes. The seconds stand beside its way.</summary>
-    public string Beats => Plan is { Style: not TransitionStyle.Cut } plan && !NoBeat ? L.F("%lld beats", plan.Beats) : "";
-
-    public string TempoLine() => Plan is { } plan && _pair is not null && _pair.Bend(plan) is var bend && Math.Abs(bend - 1) > 0.0005 ? L.F("Matched, next song %@", ((bend - 1) * 100).ToString("+0.0;−0.0", L.Culture) + " %")
-        : L.T(TemposTooFar ? "Too far apart to match" : "Same tempo");
+    /// <summary>In the box: how long it is, "16 beats · 7.5 s".</summary>
+    public string BoxLine => Plan is not { Style: not TransitionStyle.Cut } plan ? "" : Heard.ToString("0.0", L.Culture) is var seconds && NoBeat ? L.F("%@ s", seconds) : L.F("%lld beats · %@ s", plan.Beats, seconds);
 }

@@ -470,13 +470,14 @@ public sealed partial class MediaPlaybackEngine
         FlowPlan? plan;
         if (repeats)
         {
-            // Planned at the song's own tempo: the one a round came in at is a hair off it, and only moves the next one's.
+            // Planned at the song's own tempo: the one a round came in at is a hair off it, and only moves the next one's. A tempo
+            // picked for the transition counts against the song's own, whatever this round still plays at.
             var own = RateOf(current);
             plan = _repeatPlan.Plan(new RepeatPlan.Basis(audioA == audioB ? audioA : $"{audioA}>{audioB}", choice, taste, effects, own, ownIn, OwnEnd(Duration),
                     placeA.Stretch, placeB.Stretch), infoA, aEnd,
                 _flowEarliest is null && _flowRetries == 0, () => Make(own),
                 choice.HasPlace ? (choice.OutAt is null ? infoA.Tail is not null : placeA.IsSettled) && (choice.InAt is null ? infoA.Intro is not null : placeB.IsSettled) : null);
-            if (plan is not null && own > 0 && rateA != own) plan = plan with { Rate = plan.Rate * (rateA / own) };
+            if (plan is { RunsFree: false } && own > 0 && rateA != own) plan = plan with { Rate = plan.Rate * (rateA / own) };
         }
         else plan = Make(rateA);
         var isFallback = plan is null;

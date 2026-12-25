@@ -11,7 +11,8 @@ namespace Songless.Droid.Playback;
 /// moves over within 80 ms, by the place in each song (<see cref="Songless.Mobile.Audio.SongSound.Mix"/>), and the two
 /// are a hair apart at most. When that can't be done (a stream that doesn't open, the end too near, each start too late to
 /// set right), the song keeps the tempo it has (<see cref="KeepTempo"/>): a new one on the player that sounds is a jump in
-/// place, and silence in the middle of the song.
+/// place, and silence in the middle of the song. Only a song that is far from its own tempo, as the listener may have set it for
+/// the transition, takes its own at once then (<see cref="TempoPatience.IsFar"/>).
 /// </summary>
 public sealed partial class ExoEngine
 {
@@ -63,6 +64,8 @@ public sealed partial class ExoEngine
         var bent = deck.Rate;
         // As good as its own (as the iPhone): setting the rest would be a jump in place, for nothing.
         if (Math.Abs(bent - own) < 0.0005) return;
+        var isFar = TempoPatience.IsFar(bent, own);
+        var meets = isFar ? TempoPatience.FarLeads : TempoMeets;
         var fresh = deck == _decks[0] ? _decks[1] : _decks[0];
         if (deck != Active || deck.Stream is not { } stream || deck.LandsRoughly || _standbyWanted is not null || LeavesAt(track, deck.Seconds) - deck.Seconds < 15)
         {
@@ -75,20 +78,21 @@ public sealed partial class ExoEngine
         try
         {
             // (Not for ever: until this is over the next song can't open on that player.)
-            var patience = Math.Clamp((LeavesAt(track, deck.Seconds) - deck.Seconds) / bent - 45 ?? 20, 8, 20);
-            await fresh.OpenAsync(stream, track, deck.Seconds + (TempoMeets[0] + 0.5) * bent, token).WaitAsync(TimeSpan.FromSeconds(patience), token);
+            var patience = isFar ? TempoPatience.FarOpening : Math.Clamp((LeavesAt(track, deck.Seconds) - deck.Seconds) / bent - 45 ?? 20, 8, 20);
+            await fresh.OpenAsync(stream, track, deck.Seconds + (meets[0] + 0.5) * bent, token).WaitAsync(TimeSpan.FromSeconds(patience), token);
             if (!Current()) return;
             ApplyTempo(fresh, track);
             // As loud as it is heard now: a song measured since it was opened would step to its new level with the player.
             fresh.LoudnessDb = deck.LoudnessDb;
             fresh.Player.Volume = LevelOf(deck);
-            foreach (var lead in TempoMeets)
+            for (var attempt = 0; attempt < meets.Count; attempt++)
             {
+                var lead = meets[attempt];
                 // A place a little ahead: the playing song reaches it in `Left` s; the second one is heard from there on.
                 var meet = deck.Seconds + lead * bent;
                 double Left() => (meet - deck.Seconds) / bent;
-                // The same place of the song by the second one's clock.
-                var there = Math.Max(0, meet + deck.Off - fresh.OffAt(meet));
+                // The same place of the song by the second one's clock (in the middle of the move, at tempos far apart).
+                var there = Math.Max(0, meet + TempoPatience.Beside(bent, own, TempoSwap / 2) + deck.Off - fresh.OffAt(meet));
                 fresh.Sound.Mix = at => new FlowFX { Gain = run.Goes ? (float)Math.Clamp((at - there) / (TempoSwap * own), 0, 1) : 0 };
                 deck.Sound.Mix = at => new FlowFX { Gain = run.Goes ? 1 - (float)Math.Clamp((at - meet) / (TempoSwap * bent), 0, 1) : 1 };
                 fresh.CueBehindSilence(there, Math.Max(0, Left() - _startLatency) * own);
@@ -116,7 +120,7 @@ public sealed partial class ExoEngine
                 deck.Clear();
                 fresh.Sound.Mix = null;
                 Level();
-                TempoReturnResult = FormattableString.Invariant($"without a gap, {apart * 1000:+0.0;-0.0} ms apart, try {Array.IndexOf(TempoMeets, lead) + 1}");
+                TempoReturnResult = FormattableString.Invariant($"without a gap, {apart * 1000:+0.0;-0.0} ms apart, try {attempt + 1}");
                 Log.Info($"flow: back to the song's own tempo {TempoReturnResult}");
                 return;
             }
@@ -141,9 +145,16 @@ public sealed partial class ExoEngine
 
     /// <summary>The song stays at the tempo it came in at, until another try (<see cref="TempoPatience"/>), or a pause, a jump
     /// or the next song hides the change. What is planned and shown meanwhile goes by the tempo it has
-    /// (<see cref="PaceOf"/>).</summary>
+    /// (<see cref="PaceOf"/>). Far from its own it doesn't: a moment's gap is heard less than a song that runs wrong.</summary>
     private async void KeepTempo(Deck deck, Track track, string why, bool tryAgain = true)
     {
+        if (TempoPatience.IsFar(deck.Rate, RateOf(track)))
+        {
+            TempoReturnResult = FormattableString.Invariant($"at once, from ×{deck.Rate:F3} ({why})");
+            Log.Info($"flow: back to the song's own tempo {TempoReturnResult}");
+            ApplyTempo(deck, track);
+            return;
+        }
         deck.KeepsBend = true;
         var left = (LeavesAt(track, deck.Seconds) - deck.Seconds) / deck.Rate ?? double.PositiveInfinity;
         var wait = tryAgain ? TempoPatience.Again(++_tempoFailed, left) : null;

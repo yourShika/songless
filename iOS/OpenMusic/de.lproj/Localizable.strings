@@ -775,7 +775,7 @@
 "The last beat echoes away while the next song starts on the bar." = "Der letzte Beat hallt als Echo aus, während der nächste Song auf dem Takt beginnt.";
 "Straight into the next song, on the beat." = "Direkt in den nächsten Song, auf den Beat.";
 "A plain crossfade, without matching beats." = "Ein einfaches Überblenden, ohne Beats anzugleichen.";
-"Here: %@" = "Hier: %@";
+
 "The next song builds up underneath, and its drop takes over." = "Der nächste Song baut sich darunter auf, und sein Drop übernimmt.";
 "A short mix on one beat, then the next song has the bass." = "Ein kurzer Mix auf gleichem Beat, dann hat der nächste Song den Bass.";
 "Highs, middle and bass pass to the next song one after another." = "Höhen, Mitten und Bass gehen nacheinander an den nächsten Song.";
@@ -994,7 +994,7 @@
 /* Transition editor (pages) */
 "Filter" = "Filter";
 "Effect" = "Effekt";
-"Timing" = "Timing";
+
 "A cut has no overlap to shape." = "Ein harter Schnitt hat keine Überblendung, die man gestalten kann.";
 "Seamless Crossfade" = "Nahtlos überblenden";
 "Even Crossfade" = "Gleichmäßig überblenden";
@@ -1093,7 +1093,7 @@
 "Both songs are calm there." = "Beide Songs sind dort ruhig.";
 "The songs already go together well." = "Die Songs passen schon gut zusammen.";
 "Not everything could be measured, so it stays simple." = "Nicht alles ließ sich messen, darum bleibt es einfach.";
-"Play Again" = "Nochmal abspielen";
+
 "Another Variant" = "Andere Variante";
 "Flow found no other way that suits these songs." = "Flow kennt keine andere Art, die zu diesen Songs passt.";
 "Variant %lld of %lld" = "Variante %1$lld von %2$lld";

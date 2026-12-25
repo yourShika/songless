@@ -79,6 +79,61 @@ public class AndroidTransitionTests
         }
     }
 
+    /// <summary>What the Tempo row shows is what plays, at the ends of the songs and at places in them, and the other Flow has it
+    /// too. Also where it can only be a plain fade: an echo without a beat to time it by.</summary>
+    [Fact]
+    public void ThePickedTempoIsTheOneThatPlays()
+    {
+        int matched = 0, free = 0, plain = 0;
+        foreach (var (rateA, rateB) in new[] { (1.0, 1.0), (1.1, 0.95) })
+            foreach (var (a, b) in FlowChooserTests.Pairs(25).Concat(Unsure(10)))
+                foreach (var places in new[] { false, true })
+                {
+                    var pair = Measured(a, b, rateA, rateB);
+                    var start = places ? Automatic with { OutAt = 71_234, InAt = 33_321 } : Automatic;
+                    var shown = pair.Plan(start, Taste)!;
+                    var row = pair.Tempo(start, shown);
+                    Assert.Equal(TempoMode.Automatic, row.Mode);
+                    foreach (var pick in new[] { TempoPick.OnBeat, TempoPick.Own, new TempoPick(false, 0.8), new TempoPick(false, 1.31) })
+                        foreach (var (taste, style) in new[] { (Taste, TransitionStyle.Auto), (null, TransitionStyle.Auto), ((FlowTaste?)null, TransitionStyle.Echo) })
+                        {
+                            var choice = start.Paced(shown, pick);
+                            if (taste is null) choice = TransitionPair.Across(Automatic with { Version = FlowVersion.Classic, Style = style }, choice);
+                            Assert.Equal((pick.Match, pick.Rate), (choice.TempoMatch, choice.TempoRate));
+                            var plan = pair.Plan(choice, taste)!;
+                            if (plan.Style == TransitionStyle.Cut) continue;
+                            if (style == TransitionStyle.Echo && plan.Style == TransitionStyle.Fade) plain++;
+                            var now = pair.Tempo(choice, plan);
+                            Assert.Equal(plan.Rate / rateB, now.Rate, 1e-6);
+                            if (pick.Match && row.Match is null) Assert.Equal(TempoMode.Automatic, now.Mode);
+                            else if (pick.Match) { Assert.Equal(row.Match!.Value, now.Rate, 1e-6); matched++; }
+                            else { Assert.True(plan.RunsFree || now.Mode == TempoMode.Match, $"{pick}"); free++; }
+                        }
+                }
+        Assert.True(matched > 40 && free > 100 && plain > 20, $"{matched}, {free}, {plain}");
+    }
+
+    /// <summary>The ending song has no trusted beat at its end (a fade-out): what the editor plans for an echo or a cut, a plain fade,
+    /// has the picked tempo as playback does, and the row says the same.</summary>
+    [Theory]
+    [InlineData(TransitionStyle.Echo)]
+    [InlineData(TransitionStyle.Cut)]
+    [InlineData(TransitionStyle.Fade)]
+    public void WithoutABeatToTimeItByThePickedTempoCountsToo(TransitionStyle style)
+    {
+        foreach (var rateB in new[] { 1.0, 0.95 })
+            foreach (var (a, b) in FlowChooserTests.Pairs(5))
+            {
+                var pair = new TransitionPair(a with { Tail = null }, b, End, 1, rateB, repeats: false);
+                var choice = Automatic with { Version = FlowVersion.Classic, Style = style, TempoRate = 1.2 };
+                var plan = pair.Plan(choice, null)!;
+                Assert.Equal(TransitionStyle.Fade, plan.Style);
+                Assert.Equal(1.2 * rateB, plan.Rate, 1e-6);
+                Assert.Equal(1.2, pair.Tempo(choice, plan).Rate, 1e-6);
+                Assert.Equal(rateB, pair.Plan(choice with { TempoRate = null }, null)!.Rate, 1e-6);
+            }
+    }
+
     [Fact]
     public void AMovePastTheEndStopsThere()
     {
@@ -228,19 +283,13 @@ public class AndroidTransitionTests
     [Fact]
     public void ASongsOwnTempoIsNoBend()
     {
-        // 120 and 132: apart as measured, one tempo as they are played, and the other way round.
-        Assert.True(TransitionPair.TemposTooFar(120, 132, 1, 1));
-        Assert.False(TransitionPair.TemposTooFar(120, 132, 1.1, 1));
-        Assert.False(TransitionPair.TemposTooFar(120, 120, 1, 1));
-        Assert.True(TransitionPair.TemposTooFar(120, 120, 1, 1.15));
-        Assert.False(TransitionPair.TemposTooFar(null, 120, 1, 1));
         var unmatched = 0;
         foreach (var (a, b) in FlowChooserTests.Pairs(60))
         {
             var pair = new TransitionPair(a, b, End, 1, 1.1, repeats: false);
             var plan = pair.Plan(Automatic, Taste)!;
             if (plan.Style == TransitionStyle.Blend) continue;
-            Assert.Equal(1, pair.Bend(plan), 1e-9);
+            Assert.Equal(1, pair.Tempo(Automatic, plan).Rate, 1e-9);
             unmatched++;
         }
         Assert.True(unmatched > 10, $"{unmatched}");

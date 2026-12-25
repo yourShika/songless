@@ -96,7 +96,7 @@ public sealed class SongBar : Panel
         this.While(() => { if (Shell.Current is { } shell) shell.NowPlaying.CoveringChanged += Guard; Guard(); }, () =>
         {
             if (Shell.Current is { } shell) shell.NowPlaying.CoveringChanged -= Guard;
-            if (_guarded is not null) Platform.Current.KeepFromBack(_guarded = null);
+            ScreenEdge.Keep(this, null);
         });
         this.OnPlayer(() => { if (TrimEditing.Is(player.Current)) return; TrimEditing.Set(null); Now(); }, nameof(PlayerController.Current));
         this.OnPlayer(Now, nameof(PlayerController.CurrentTrim), nameof(PlayerController.Rate), nameof(PlayerController.Duration));
@@ -113,16 +113,12 @@ public sealed class SongBar : Panel
         else _aside.Ease(_flow.Shows ? 0 : 1, Motion.Calm ? FlowMarkMotion.CalmSeconds : FlowMarkMotion.WordsSeconds);
     }
 
-    private PixelRect? _guarded;
-
     private void Guard()
     {
         PixelRect? place = null;
         if (Shell.Current?.NowPlaying.IsCovering == true && IsEffectivelyVisible && TopLevel.GetTopLevel(this) is { } top && this.TranslatePoint(default, top) is { } at)
             place = PixelRect.FromRect(new Rect(0, at.Y - 22, top.Bounds.Width, 68), top.RenderScaling);
-        if (place == _guarded) return;
-        _guarded = place;
-        Platform.Current.KeepFromBack(place);
+        ScreenEdge.Keep(this, place);
     }
 
     internal double Length => _player.Duration ?? _player.Current?.Duration ?? 0;

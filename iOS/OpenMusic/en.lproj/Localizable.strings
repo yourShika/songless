@@ -775,7 +775,7 @@
 "The last beat echoes away while the next song starts on the bar." = "The last beat echoes away while the next song starts on the bar.";
 "Straight into the next song, on the beat." = "Straight into the next song, on the beat.";
 "A plain crossfade, without matching beats." = "A plain crossfade, without matching beats.";
-"Here: %@" = "Here: %@";
+
 "The next song builds up underneath, and its drop takes over." = "The next song builds up underneath, and its drop takes over.";
 "A short mix on one beat, then the next song has the bass." = "A short mix on one beat, then the next song has the bass.";
 "Highs, middle and bass pass to the next song one after another." = "Highs, middle and bass pass to the next song one after another.";
@@ -994,7 +994,7 @@
 /* Transition editor (pages) */
 "Filter" = "Filter";
 "Effect" = "Effect";
-"Timing" = "Timing";
+
 "A cut has no overlap to shape." = "A cut has no overlap to shape.";
 "Seamless Crossfade" = "Seamless Crossfade";
 "Even Crossfade" = "Even Crossfade";
@@ -1093,7 +1093,7 @@
 "Both songs are calm there." = "Both songs are calm there.";
 "The songs already go together well." = "The songs already go together well.";
 "Not everything could be measured, so it stays simple." = "Not everything could be measured, so it stays simple.";
-"Play Again" = "Play Again";
+
 "Another Variant" = "Another Variant";
 "Flow found no other way that suits these songs." = "Flow found no other way that suits these songs.";
 "Variant %lld of %lld" = "Variant %1$lld of %2$lld";
