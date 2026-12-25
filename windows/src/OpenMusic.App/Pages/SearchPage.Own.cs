@@ -14,7 +14,7 @@ namespace OpenMusic.App.Pages;
 public sealed partial class SearchPage
 {
     private readonly StackPanel _own = new() { Spacing = 6, Margin = new Thickness(0, 12, 0, 4), Visibility = Visibility.Collapsed };
-    private readonly TrackList _ownRows = new() { Embedded = true };
+    private readonly TrackList _ownRows = new() { Embedded = true, MarksAnywhere = true };
     private readonly HyperlinkButton _ownAll = new() { VerticalAlignment = VerticalAlignment.Center };
     private string _ownShown = "";
 

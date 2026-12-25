@@ -189,14 +189,14 @@ public sealed class AlbumPage(Album album) : CoverPage
         if (_copies.Count > 0) column.Children.Add(Services());
         // One row: Play, Shuffle, and Download as a round button; then the songs. What a download needs to say comes below.
         _downloads = new DownloadRow(() => tracks, KeptCollection.Of(shown), Tint) { Compact = true };
-        column.Children.Add(Parts.PlayButtons(Tint, () => Model.Player.CurrentContext == context, () => Model.Play(tracks, context), () => Model.Play(tracks, context, shuffled: true), tracks.Count > 0, _downloads).Pad(0, 0, 0, 8));
+        column.Children.Add(Parts.PlayButtons(Tint, context, () => Model.Play(tracks, context), () => Model.Play(tracks, context, shuffled: true), tracks.Count > 0, _downloads).Pad(0, 0, 0, 8));
         column.Children.Add(_downloads.Notes);
         for (var i = 0; i < tracks.Count; i++)
         {
             var at = i;
             var track = tracks[i];
             var other = track.ArtistLine != shown.ArtistLine ? track.ArtistLine : null;
-            var row = Parts.SongRow(track, () => Model.Play(tracks, context, at), track.TrackNumber ?? i + 1, other, duration: true, accent: Tint.Accent);
+            var row = Parts.SongRow(track, context, () => Model.Play(tracks, context, at), track.TrackNumber ?? i + 1, other, duration: true, accent: Tint.Accent);
             row.Height = other is null ? 54 : 60;
             column.Children.Add(row);
             if (i < tracks.Count - 1) column.Children.Add(Ui.Divider(Ui.Gutter + 38));
@@ -256,14 +256,14 @@ public sealed partial class PlaylistPage(Playlist playlist) : CoverPage
         _list = new Lazy(_tracks.Count, i =>
         {
             var track = _tracks[i];
-            var row = Parts.SongRow(track, () => Play(i), subtitle: track.ArtistLine, duration: true, accent: Tint.Accent, remove: shown.IsEditable ? () => Remove(track) : null);
+            var row = Parts.SongRow(track, context, () => Play(i), subtitle: track.ArtistLine, duration: true, accent: Tint.Accent, remove: shown.IsEditable ? () => Remove(track) : null);
             return _flow ? PlayerViews.FlowSongLine.Under(row, track, i + 1 < _tracks.Count ? _tracks[i + 1] : null, Tint.Accent) : row;
         }) { Extent = Parts.SongRowHeight + (_flow ? PlayerViews.FlowSongLine.Tall : 0), NearEnd = LoadMore };
         var count = shown.TrackCount is { } n ? L.F("%lld songs", n) : null;
         return Ui.Column(0,
             Header(new ArtworkView(playlist.Artwork ?? shown.Artwork) { CornerRadius = 14, HasBorder = true, Placeholder = "music.note.list" }, shown.Title, shown.Owner, null,
                 string.Join(" · ", new[] { shown.Provider.DisplayName(), count }.OfType<string>())),
-            Parts.PlayButtons(Tint, () => Model.Player.CurrentContext == context, () => Play(null), () => Play(null, true), _tracks.Count > 0).Pad(0, 0, 0, 20),
+            Parts.PlayButtons(Tint, context, () => Play(null), () => Play(null, true), _tracks.Count > 0).Pad(0, 0, 0, 20),
             _downloads = new DownloadRow(() => _tracks, KeptCollection.Of(shown), Tint, () => _next is not null, LoadAllAsync, shown.TrackCount),
             string.IsNullOrEmpty(shown.Summary) ? null : Summary(shown.Summary), _list);
     }

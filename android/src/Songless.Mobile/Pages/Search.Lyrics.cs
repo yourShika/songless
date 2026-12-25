@@ -22,7 +22,7 @@ public sealed partial class SearchPage
             if (found.Count == 0) return;
             place.Margin = new Avalonia.Thickness(0, 28, 0, 0);
             place.Children.Add(Parts.SectionHeader(L.T("In Your Songs' Lyrics")).Pad(0, 0, 0, 6));
-            foreach (var hit in found.Take(5)) place.Children.Add(Parts.SongRow(hit.Track, () => Play(hit, query), subtitle: $"“{hit.Text}”", service: hit.Track.Provider));
+            foreach (var hit in found.Take(5)) place.Children.Add(Parts.SongRow(hit.Track, null, () => Play(hit, query), subtitle: $"“{hit.Text}”", service: hit.Track.Provider));
         }
     }
 

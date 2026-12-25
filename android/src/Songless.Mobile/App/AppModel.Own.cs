@@ -151,7 +151,7 @@ public sealed partial class AppModel
     }
 
     /// <summary>The songs of an album or artist of Your Files.</summary>
-    private (IReadOnlyList<Track>, PlaybackContext?) OwnTracks(MediaItem item) => ([.. OwnGroups.Of(item, Own.Library.Shown).Select(s => s.Track)], OwnGroups.ContextOf(item));
+    private (IReadOnlyList<Track>, PlaybackContext?) OwnTracks(MediaItem item) => ([.. OwnGroups.Of(item, Own.Library.Shown).Select(s => s.Track)], OwnGroups.ContextOf(item, Own.Library.Shown));
 
     /// <summary>The song a pasted link leads to; null when it leads to none.</summary>
     public async Task<Track?> TrackOfLinkAsync(string text)
@@ -165,9 +165,16 @@ public sealed partial class AppModel
 /// <summary>Your Files by album and by artist, as the files' own tags have it.</summary>
 public static class OwnGroups
 {
+    /// <summary>The lists of Your Files are told apart by ids, as on Windows: an album may be called like its artist, or like
+    /// another one.</summary>
+    private const string ContextId = "songless-own";
+
     /// <summary>What plays when a list of Your Files does.</summary>
-    public static PlaybackContext Context => new(PlaybackContextKind.Library, L.T("Your Files"));
-    public static PlaybackContext ContextOf(MediaItem group) => new(PlaybackContextKind.Library, group.Title);
+    public static PlaybackContext Context => new(PlaybackContextKind.Library, L.T("Your Files"), ContextId);
+    /// <param name="songs">The songs of Your Files: an album opened from one of its artists is the album all of them are on.</param>
+    public static PlaybackContext ContextOf(MediaItem group, IEnumerable<OwnSong> songs) => new(PlaybackContextKind.Library, group.Title,
+        group is MediaItem.AlbumItem { Album: var album } ? $"{ContextId}:album:{Now(album, songs)?.Key ?? album.ProviderID}"
+        : group is MediaItem.ArtistItem { Artist: var artist } ? $"{ContextId}:artist:{artist.ProviderID}" : null);
 
     public static bool HasPicture(OwnSong song) => song.Cover is not null || song.Link?.Song?.Artwork is not null;
 
@@ -200,16 +207,19 @@ public static class OwnGroups
         [.. songs.SelectMany(s => Names(s).Select(n => (Key: YourMusicResults.Fold(n), Name: n, Song: s))).GroupBy(n => n.Key)
             .Select(g => new Artist { ProviderID = g.Key, Provider = ProviderId.Local, Name = g.First().Name, Artwork = g.Select(n => n.Song).FirstOrDefault(HasPicture)?.Track.Artwork })];
 
+    /// <summary>The album as the files have it now.</summary>
+    private static OwnAlbum? Now(Album album, IEnumerable<OwnSong> songs)
+    {
+        var named = Named(album.Title, songs);
+        // The first check may have told the folders since the page was opened: then it is the album of the same people.
+        var whose = SongMatching.Fold(album.ArtistLine);
+        return named.FirstOrDefault(a => a.Key == album.ProviderID) ?? named.FirstOrDefault(a => a.Songs.Any(s => Names(s).Any(n => whose.Contains(SongMatching.Fold(n), StringComparison.Ordinal))));
+    }
+
     /// <summary>An album's songs in its order; an artist's by album.</summary>
     public static List<OwnSong> Of(MediaItem group, IEnumerable<OwnSong> songs)
     {
-        if (group is MediaItem.AlbumItem { Album: var album })
-        {
-            var named = Named(album.Title, songs);
-            // The first check may have told the folders since the page was opened: then it is the album of the same people.
-            var whose = SongMatching.Fold(album.ArtistLine);
-            return [.. (named.FirstOrDefault(a => a.Key == album.ProviderID) ?? named.FirstOrDefault(a => a.Songs.Any(s => Names(s).Any(n => whose.Contains(SongMatching.Fold(n), StringComparison.Ordinal)))))?.Songs ?? []];
-        }
+        if (group is MediaItem.AlbumItem { Album: var album }) return [.. Now(album, songs)?.Songs ?? []];
         var key = group is MediaItem.ArtistItem { Artist: var artist } ? artist.ProviderID : "";
         return [.. songs.Where(s => Names(s).Any(n => YourMusicResults.Fold(n) == key)).OrderBy(s => s.Album is null).ThenBy(s => s.Year ?? 0).ThenBy(s => s.Album, StringComparer.CurrentCultureIgnoreCase)
             .ThenBy(s => s.Disc ?? 0).ThenBy(s => s.Number ?? 0).ThenBy(s => s.ShownTitle, StringComparer.CurrentCultureIgnoreCase)];

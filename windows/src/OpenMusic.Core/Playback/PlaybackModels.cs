@@ -54,6 +54,21 @@ public sealed record PlaybackContext
         new(PlaybackContextKind.Radio, title, seedId, provider);
     public static PlaybackContext Autoplay { get; } = new(PlaybackContextKind.Autoplay, "Autoplay");
 
+    /// <summary>Whether both name the same page to play from. Not <c>==</c>, which takes the title too: a playlist can be renamed
+    /// while it plays, and Liked Songs is called something else in another language. Autoplay is no page.</summary>
+    public bool IsSameSource(PlaybackContext? other)
+    {
+        if (other is null || Kind != other.Kind || Provider != other.Provider || Kind == PlaybackContextKind.Autoplay) return false;
+        if (Kind == PlaybackContextKind.LikedSongs) return true;
+        return Id is null && other.Id is null ? Title == other.Title : Id == other.Id;
+    }
+
+    /// <summary>Whether a list marks what plays from <paramref name="playing"/>. <paramref name="page"/> is the list's own
+    /// source: a song of a playlist that was started elsewhere isn't playing from that playlist. Null: a list without one (a
+    /// search, a shelf, History), which marks its song wherever it plays from. The cases are shared with the iPhone
+    /// (<c>sources</c> in queue-order.json).</summary>
+    public static bool Marks(PlaybackContext? playing, PlaybackContext? page) => page is null || page.IsSameSource(playing);
+
     /// <summary>"Playing from Discovery", "Playing from Daft Punk Radio", "Autoplay".</summary>
     [JsonIgnore]
     public string Label => Kind switch
@@ -97,6 +112,11 @@ public sealed record QueueEntry
         IsUserQueued = isUserQueued;
         Context = context;
     }
+
+    /// <summary>Whether the row of <paramref name="song"/> in a list with the source <paramref name="page"/> is this entry: the
+    /// song that was chosen, also while a copy plays for it, and played from there (<see cref="PlaybackContext.Marks"/>).</summary>
+    public bool IsRow(Track song, PlaybackContext? page) =>
+        PlaybackContext.Marks(Context, page) && Track.Chosen().Id == song.Chosen().Id;
 }
 
 /// <summary>A track the listener actually heard (30 s, or half its length if shorter).</summary>

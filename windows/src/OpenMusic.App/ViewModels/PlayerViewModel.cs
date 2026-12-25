@@ -276,7 +276,8 @@ public sealed partial class PlayerViewModel : ObservableObject
 
     public void Play(QueueRow row) => Transport.Jump(row.Entry.Uid);
 
-    public void PlayFromHistory(QueueRow row) => Transport.PlayNow(row.Entry.Track, row.Entry.Context);
+    /// <summary>Picked by itself: it doesn't play from the playlist it was heard in then.</summary>
+    public void PlayFromHistory(QueueRow row) => Transport.PlayNow(row.Entry.Track, null);
 
     public void SeekToLyric(LyricRow row)
     {

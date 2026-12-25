@@ -132,6 +132,7 @@ public sealed partial class HistoryPage : Page
             var list = new TrackList
             {
                 Embedded = true,
+                MarksAnywhere = true,
                 Context = _context,
                 PlayFrom = row => (all, row.Index),
                 RemoveRows = (Strings.T("Remove from History"), Remove),

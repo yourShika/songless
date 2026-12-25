@@ -170,7 +170,25 @@ public sealed partial class TrackList : UserControl
         }
     }
 
-    internal PlaybackContext? Context { get; set; }
+    /// <summary>What a song started here plays from, and which song the rows mark (<see cref="Page"/>).</summary>
+    internal PlaybackContext? Context
+    {
+        get => _context;
+        set
+        {
+            _context = value;
+            // A playlist's page learns it after its rows.
+            NowPlayingMarker.Track(_rows, Page);
+        }
+    }
+
+    private PlaybackContext? _context;
+
+    /// <summary>A search, History or Other Versions: nothing one goes back to and plays on, so the rows mark their song
+    /// wherever it plays from. Set before <see cref="Rows"/>.</summary>
+    internal bool MarksAnywhere { get; set; }
+
+    private PlaybackContext? Page => MarksAnywhere ? null : _context;
 
     public IReadOnlyList<TrackRow> Rows
     {
@@ -179,7 +197,7 @@ public sealed partial class TrackList : UserControl
         {
             if (_rows is System.Collections.Specialized.INotifyCollectionChanged old) old.CollectionChanged -= Rows_CollectionChanged;
             _rows = value;
-            NowPlayingMarker.Track(value);
+            NowPlayingMarker.Track(value, Page);
             SongMarks.Track(value);
             if (value is System.Collections.Specialized.INotifyCollectionChanged live) live.CollectionChanged += Rows_CollectionChanged;
             ApplyFilter();
@@ -190,7 +208,7 @@ public sealed partial class TrackList : UserControl
     {
         if (e.NewItems is { } added)
         {
-            NowPlayingMarker.Mark(added.OfType<TrackRow>());
+            NowPlayingMarker.Mark(added.OfType<TrackRow>(), Page);
             SongMarks.Mark(added.OfType<TrackRow>());
         }
         if (_rows.Count < 2) UpdateColumns();
@@ -322,10 +340,10 @@ public sealed partial class TrackList : UserControl
     }
 
     /// <summary>Plays the rows shown from <paramref name="row"/>, on the device that plays now. The song already playing (or
-    /// paused) there doesn't start over: it pauses or goes on.</summary>
+    /// paused) from this list doesn't start over: it pauses or goes on.</summary>
     private void Play(TrackRow row)
     {
-        if (!Transport.ToggleIfCurrent(row.Track)) PlayFromRow(row);
+        if (!Transport.ToggleIfCurrent(row.Track, Page)) PlayFromRow(row);
     }
 
     private void PlayFromRow(TrackRow row)

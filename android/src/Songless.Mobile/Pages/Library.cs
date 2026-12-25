@@ -168,7 +168,7 @@ public sealed class HistoryPage : Page
             };
             Body.Children.Add(Ui.Row(8, Parts.ColorTile(symbol, Look.Tint(color), 24), Ui.Text(title, Style.Headline)).Pad(Ui.Gutter, 14, Ui.Gutter, 4));
             var songs = day.Songs;
-            Body.Children.Add(new Lazy(songs.Count, i => Parts.SongRow(songs[i].Track, () => Play(shown, songs[i].Track), subtitle: songs[i].Track.ArtistLine, service: songs[i].Track.Provider,
+            Body.Children.Add(new Lazy(songs.Count, i => Parts.SongRow(songs[i].Track, null, () => Play(shown, songs[i].Track), subtitle: songs[i].Track.ArtistLine, service: songs[i].Track.Provider,
                 remove: () => Model.Player.RemoveFromHistory(songs[i].Ids), removeText: "Remove from History")) { Extent = Parts.SongRowHeight });
         }
     }

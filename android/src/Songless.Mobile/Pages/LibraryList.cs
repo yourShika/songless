@@ -381,9 +381,9 @@ public sealed class LibraryListPage(LibraryKind kind) : Page
         if (HasSongs)
         {
             if (_shown.Any(i => i is MediaItem.TrackItem))
-                buttons = Parts.PlayButtons(new PageTint(null), () => Model.Player.CurrentContext == Context, () => PlayAll(null), () => PlayAll(null, true)).Pad(0, 0, 0, 14);
+                buttons = Parts.PlayButtons(new PageTint(null), Context, () => PlayAll(null), () => PlayAll(null, true)).Pad(0, 0, 0, 14);
             _list = new Lazy(_shown.Count, i => _shown[i] is MediaItem.TrackItem { Track: var track }
-                ? Parts.SongRow(track, () => PlayAll(track), subtitle: track.ArtistLine, service: tags ? track.Provider : null) : Parts.MediaCard(_shown[i])) { Extent = Parts.SongRowHeight, NearEnd = More };
+                ? Parts.SongRow(track, Context, () => PlayAll(track), subtitle: track.ArtistLine, service: tags ? track.Provider : null) : Parts.MediaCard(_shown[i])) { Extent = Parts.SongRowHeight, NearEnd = More };
         }
         else if (kind == LibraryKind.Artists)
             _list = new Lazy(_shown.Count, i => Parts.ArtistCircle(((MediaItem.ArtistItem)_shown[i]).Artist, 104)) { MinCell = 104, Below = 30, Spacing = 14, LineSpacing = 22, NearEnd = More, Margin = new Thickness(Ui.Gutter, 0) };

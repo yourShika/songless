@@ -6,11 +6,12 @@ using OpenMusic.Core;
 namespace OpenMusic.App.ViewModels;
 
 /// <summary>
-/// The Play button of an album or playlist page, kept in step with the player: "Pause" while one of the list's songs
-/// plays, "Play" otherwise. Pressing it pauses or resumes that song rather than starting the list over. The page attaches
-/// it while it's on screen (the player outlives every page).
+/// The Play button of an album or playlist page, kept in step with the player: "Pause" while the list plays, "Play"
+/// otherwise, also when one of its songs plays from elsewhere (as the rows are marked, <see cref="PlaybackContext.Marks"/>).
+/// Pressing it pauses or resumes the list rather than starting it over. The page attaches it while it's on screen (the
+/// player outlives every page).
 /// </summary>
-public sealed partial class ListPlayState(Func<IReadOnlyCollection<string>> trackIds, Action playFromStart) : ObservableObject
+public sealed partial class ListPlayState(Func<PlaybackContext?> page, Action playFromStart) : ObservableObject
 {
     private const string PlayGlyphText = "";
     private const string PauseGlyphText = "";
@@ -20,8 +21,8 @@ public sealed partial class ListPlayState(Func<IReadOnlyCollection<string>> trac
 
     private PlayerController Player => App.Services.Player;
 
-    /// <summary>One of the list's songs is the current one (playing or paused).</summary>
-    public bool IsCurrent => Player.Current is { } t && trackIds().Contains(t.Id);
+    /// <summary>The current song (playing or paused) was started from this list.</summary>
+    public bool IsCurrent => page() is { } from && from.IsSameSource(Player.CurrentContext);
 
     public void Attach()
     {
@@ -38,7 +39,7 @@ public sealed partial class ListPlayState(Func<IReadOnlyCollection<string>> trac
         else playFromStart();
     }
 
-    /// <summary>The list's songs changed (loaded, more pages).</summary>
+    /// <summary>The page shows another list now (loaded, another service's copy).</summary>
     public void Update()
     {
         var playing = IsCurrent && Player.IsPlaying;

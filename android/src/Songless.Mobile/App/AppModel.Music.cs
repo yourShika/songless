@@ -178,23 +178,25 @@ public sealed partial class AppModel
         }
     }
 
-    public async void PlayNext(MediaItem item) => await QueueAsync(item, tracks => Player.PlayNext(tracks), "Playing Next", "text.line.first.and.arrowtriangle.forward");
-    public async void AddToQueue(MediaItem item) => await QueueAsync(item, tracks => Player.AddToQueue(tracks), "Added to Queue", "text.append");
+    public async void PlayNext(MediaItem item) => await QueueAsync(item, Player.PlayNext, "Playing Next", "text.line.first.and.arrowtriangle.forward");
+    public async void AddToQueue(MediaItem item) => await QueueAsync(item, Player.AddToQueue, "Added to Queue", "text.append");
 
-    private async Task QueueAsync(MediaItem item, Func<IReadOnlyList<Track>, IReadOnlyList<Guid>> add, string said, string symbol)
+    /// <summary>A whole album or playlist says where its songs play from, a song by itself doesn't.</summary>
+    private async Task QueueAsync(MediaItem item, Func<IReadOnlyList<Track>, PlaybackContext?, IReadOnlyList<Guid>> add, string said, string symbol)
     {
         try
         {
             // A playlist with all its pages; a part only when the listener takes it.
             IReadOnlyList<Track> tracks;
+            PlaybackContext? from;
             if (item is MediaItem.PlaylistItem)
             {
                 if (await AllTracksAsync(item) is not { } list || !await ConfirmedAsync(list)) return;
-                tracks = list.Tracks;
+                (tracks, from) = (list.Tracks, list.Context);
             }
-            else (tracks, _) = await TracksAsync(item);
+            else (tracks, from) = await TracksAsync(item);
             if (tracks.Count == 0) return;
-            var added = add(tracks);
+            var added = add(tracks, from);
             Show(L.T(said), symbol, () => Player.Unqueue(added));
         }
         catch (Exception e)

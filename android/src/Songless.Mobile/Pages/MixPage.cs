@@ -99,11 +99,11 @@ public sealed partial class MixPage : CoverPage
                 : Parts.Unavailable(L.T("No Songs Yet"), "text.badge.plus", L.T("Add songs from YouTube Music, Spotify or SoundCloud with “Add to Playlist” in any song's menu."), Look.Tint("indigo"),
                     Parts.Button(L.T("Add Songs"), AddSongs, prominent: true, icon: "plus", accent: Tint.Accent)).Pad(24, 20, 24, 20));
         return Ui.Column(0, header, about, _status,
-            Parts.PlayButtons(Tint, () => Model.Player.CurrentContext == mix.Context, () => Model.Play(mix), () => Model.Play(mix, shuffled: true)),
+            Parts.PlayButtons(Tint, mix.Context, () => Model.Play(mix), () => Model.Play(mix, shuffled: true)),
             Extras(mix, takes) is { Children.Count: > 0 } extras ? extras.Center().Pad(0, 6, 0, 10) : new Border { Height = 18 },
             _editing ? Editing(mix, takes) : new Lazy(tracks.Count, i =>
             {
-                var row = new SwipeRow(Parts.SongRow(tracks[i], () => Model.Play(mix, i), subtitle: tracks[i].ArtistLine, service: tracks[i].Provider,
+                var row = new SwipeRow(Parts.SongRow(tracks[i], mix.Context, () => Model.Play(mix, i), subtitle: tracks[i].ArtistLine, service: tracks[i].Provider,
                     duration: true, accent: Tint.Accent, remove: () => Model.Remove([tracks[i]], Id)), () => Model.Remove([tracks[i]], Id));
                 return _flow ? FlowSongLine.Under(row, tracks[i], i + 1 < tracks.Count ? tracks[i + 1] : null, Tint.Accent) : row;
             }) { Extent = Parts.SongRowHeight + (_flow ? FlowSongLine.Tall : 0) });

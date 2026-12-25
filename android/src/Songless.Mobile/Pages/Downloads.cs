@@ -91,7 +91,7 @@ public sealed class DownloadsPage : Page
     private Control Head() => Ui.Column(16,
         Ui.Row(16, Parts.ColorTile("arrow.down.circle.fill", Green, 72), Ui.Column(4, Ui.Text(L.T("Downloads"), Style.LargeTitle, weight: FontWeight.Bold),
             _summary = _songs.Count == 0 ? null : Ui.Text("", Style.Subheadline, Look.Secondary, FontWeight.SemiBold)).Grow()).PadX(Ui.Gutter),
-        _songs.Count == 0 ? null : Parts.PlayButtons(new PageTint(null), () => Model.Player.CurrentContext == Context, () => Play(), () => Play(shuffled: true)),
+        _songs.Count == 0 ? null : Parts.PlayButtons(new PageTint(null), Context, () => Play(), () => Play(shuffled: true)),
         !Model.IsOffline ? null : Ui.Row(8, Ui.Icon("wifi.slash", 16, Look.Secondary), DownloadViews.Line(L.T("You're offline. Downloaded songs still play."))).PadX(Ui.Gutter)).Pad(0, 8, 0, 14);
 
     // MARK: The songs
@@ -108,7 +108,7 @@ public sealed class DownloadsPage : Page
             Center.IsDownloaded(song.Track) ? null : L.T(Center.HoldsAnotherVersion(song.Track) ? "This download holds another version of the song." : "Damaged"),
         }.OfType<string>());
         // Where the song is when it is tapped: newer ones come in above it.
-        return Ui.Column(0, Parts.SongRow(song.Track, () => Play(_lines.FindIndex(l => l.Id == song.Id) is >= 0 and var at ? at : null), subtitle: song.Track.ArtistLine, service: song.Track.Provider),
+        return Ui.Column(0, Parts.SongRow(song.Track, Context, () => Play(_lines.FindIndex(l => l.Id == song.Id) is >= 0 and var at ? at : null), subtitle: song.Track.ArtistLine, service: song.Track.Provider),
             Ui.Text(words, Style.Caption, Look.Secondary).Pad(Ui.Gutter + 58, -4, Ui.Gutter, 0));
     }
 

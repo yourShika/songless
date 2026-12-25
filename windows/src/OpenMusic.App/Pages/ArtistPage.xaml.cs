@@ -79,7 +79,7 @@ public sealed partial class ArtistPage : Page, IRefreshable
         TopSongs.Context = ViewModel.Context;
         TopSongs.Rows = ViewModel.TopTracks;
         ShelfHost.Children.Clear();
-        foreach (var shelf in ViewModel.Shelves) ShelfHost.Children.Add(new ShelfView { Shelf = shelf });
+        foreach (var shelf in ViewModel.Shelves) ShelfHost.Children.Add(new ShelfView { Context = ViewModel.Context, Shelf = shelf });
     }
 
     /// <summary>All, then each service that has the artist (still loading ones dimmed): shows that service's music.</summary>
