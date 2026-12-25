@@ -119,7 +119,7 @@ public class PartyQueueTests
         player.Register(new FakeProvider { RadioResult = T.MakeTracks(3, "radio") });
         var party = new PartyWishes(player);
         player.AddChangeHandler(change => { if (change is PlayerChange.Queue or PlayerChange.Track) party.PlayerChanged(); });
-        player.Play(T.MakeTracks(3), startAt: 2, context: new PlaybackContext(PlaybackContextKind.LikedSongs, "Liked Songs"));
+        player.PlayUpTo(T.MakeTracks(3), 2, new PlaybackContext(PlaybackContextKind.LikedSongs, "Liked Songs"));
         await player.SettleAsync();
         player.Next();
         await player.SettleAsync();

@@ -168,6 +168,8 @@ public static class SelfTest
                 // Skips to the next song Shuffle & Discover put in.
                 services.Player.Jump(services.Player.UpNext.First(q => q.IsDiscovery).Uid);
                 break;
+            // "jump <n>": a click on the n-th song of Up Next.
+            case "jump": Transport.Jump(services.Player.UpNext[int.Parse(arg, System.Globalization.CultureInfo.InvariantCulture) - 1].Uid); break;
             case "jump-last": services.Player.Jump(services.Player.Queue[^1].Uid); break;
             case "seek-end": services.Player.Seek(Math.Max(0, (services.Player.Duration ?? 0) - double.Parse(arg, System.Globalization.CultureInfo.InvariantCulture))); break;
             case "pause": services.Player.Pause(); break;

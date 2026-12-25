@@ -379,10 +379,18 @@ public class SyncPlayerTests
         Assert.Single(pc.Engine.Loads);
         AssertTogether(pc, other);
         // Another list played on one of them is everybody's.
-        other.Player.Play(Songs(3), startAt: 2);
+        var list = Songs(3);
+        other.Player.Play(list, startAt: 2);
         await world.Run(2);
         AssertTogether(pc, other);
-        Assert.Equal((3, 2), (pc.Player.Queue.Count, pc.Player.CurrentIndex));
+        Assert.Equal(0, pc.Player.CurrentIndex);
+        Assert.Equal([list[2].Id, list[0].Id, list[1].Id], pc.Player.Queue.Select(e => e.Track.Id));
+        // A song picked further down comes next there too, and the one skipped after it.
+        other.Player.Jump(other.Player.Queue[2].Uid);
+        await world.Run(2);
+        AssertTogether(pc, other);
+        Assert.Equal(1, pc.Player.CurrentIndex);
+        Assert.Equal([list[2].Id, list[1].Id, list[0].Id], pc.Player.Queue.Select(e => e.Track.Id));
     });
 
     [Fact]
@@ -599,7 +607,7 @@ public class SyncPlayerTests
         var list = Songs(6);
         pc.Provider.RadioResult = Songs(3);
         pc.Player.Autoplay = true;
-        starter.Player.Play(list, startAt: 5, context: List);
+        starter.Player.PlayUpTo(list, 5, List);
         await world.Run(2);
         Assert.Equal((9, 9), (pc.Player.Queue.Count, other.Player.Queue.Count));
         starter.Player.RepeatMode = RepeatMode.All;
@@ -630,7 +638,7 @@ public class SyncPlayerTests
             var world = new World();
             var pc = new Device(world, "pc");
             var other = new Device(world, "other");
-            pc.Player.Play(Songs(500), startAt: 120);
+            pc.Player.PlayUpTo(Songs(500), 120);
             await world.Run(0.2);
             pc.Start();
             other.Join();

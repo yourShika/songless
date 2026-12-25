@@ -269,7 +269,7 @@ public class PlaybackReliabilityTests
         var (player, provider, _) = Make(autoplay: true);
         provider.HoldRadio = true;
         provider.RadioResult = MakeTracks(3, "r");
-        player.Play(MakeTracks(2), startAt: 1);
+        player.PlayUpTo(MakeTracks(2), 1);
         await WaitUntil(() => provider.RadioCalls.Count == 1);
         provider.Engine.PlayUntil(200);
         provider.Engine.Finish();
@@ -367,7 +367,7 @@ public class PlaybackReliabilityTests
     public void OfflineBackGoesToTheDownloadedSongBefore() => OnMain(async () =>
     {
         var (player, _, _, _, skipped) = MakeOffline("t0", "t3");
-        player.Play(MakeTracks(5), startAt: 3);
+        player.PlayUpTo(MakeTracks(5), 3);
         await player.SettleAsync();
         player.Previous();
         await player.SettleAsync();
@@ -381,7 +381,7 @@ public class PlaybackReliabilityTests
     {
         var (player, provider, clock, setOnline, skipped) = MakeOffline();
         provider.Engine.FailingIds = [];
-        player.Play(MakeTracks(10), startAt: 3);
+        player.PlayUpTo(MakeTracks(10), 3);
         await player.SettleAsync();
         provider.Engine.PlayUntil(70);
         // The buffer ran out in the middle of the song.
@@ -465,7 +465,7 @@ public class PlaybackReliabilityTests
         var (player, provider, clock) = Make();
         var online = true;
         player.IsOnline = () => online;
-        player.Play(MakeTracks(10), startAt: 2);
+        player.PlayUpTo(MakeTracks(10), 2);
         await player.SettleAsync();
         provider.Engine.FailWith = ProviderException.Network("No such host is known.");
         provider.Engine.FailingIds = MakeTracks(10).Select(t => t.Id).ToHashSet();
@@ -537,7 +537,7 @@ public class PlaybackReliabilityTests
         var (player, provider, clock) = Make();
         var online = true;
         player.IsOnline = () => online;
-        player.Play(MakeTracks(10), startAt: 2);
+        player.PlayUpTo(MakeTracks(10), 2);
         await player.SettleAsync();
         provider.Engine.PlayUntil(70);
         provider.Engine.FailWith = loss switch
@@ -570,7 +570,7 @@ public class PlaybackReliabilityTests
         var (player, provider, _) = Make();
         var online = true;
         player.IsOnline = () => online;
-        player.Play(MakeTracks(10), startAt: 2);
+        player.PlayUpTo(MakeTracks(10), 2);
         await player.SettleAsync();
         provider.Engine.PlayUntil(70);
         provider.Engine.FailWith = ProviderException.Network("gone");
@@ -842,41 +842,42 @@ public class PlaybackReliabilityTests
         }
         var places = order.Split(' ');
         var rank = entries.Where(e => places.Contains(e.Track.ProviderID)).ToDictionary(e => e.Uid, e => Array.IndexOf(places, e.Track.ProviderID));
-        var (result, at) = QueueOrder.Unshuffled(entries, current, rank);
+        var (result, at, _) = QueueOrder.Unshuffled(entries, current, rank);
         Assert.Equal(current is null ? null : entries[current.Value], at is { } i ? result[i] : null);
         return string.Join(' ', result.Select((e, i) => i == at ? $"[{e.Track.ProviderID}]" : e.Track.ProviderID));
     }
 
     [Theory]
-    // What follows the current song in the list follows it, heard or not; what was before it there goes before it.
-    [InlineData("4 1 [3] 5 2", "1 2 3 4 5", "1 2 [3] 4 5")]
-    [InlineData("[3] 5 2 1 4", "1 2 3 4 5", "1 2 [3] 4 5")]
+    // What follows the current song in the list follows it, heard or not. What was before it there stays before it when it
+    // was heard, and waits behind the list's end when it wasn't.
+    [InlineData("4 1 [3] 5 2", "1 2 3 4 5", "1 [3] 4 5 2")]
+    [InlineData("[3] 5 2 1 4", "1 2 3 4 5", "[3] 4 5 1 2")]
     // Songs the listener queued stay right behind it, and autoplay's last.
-    [InlineData("4 [3] +x +y 5 2 1 ~a", "1 2 3 4 5", "1 2 [3] x y 4 5 a")]
+    [InlineData("4 [3] +x +y 5 2 1 ~a", "1 2 3 4 5", "[3] x y 4 5 1 2 a")]
     // Queued further down since the shuffle: behind the list. Queued before it, at a place passed by now: next.
-    [InlineData("[3] 2 1 4 5 +x", "1 2 3 4 5", "1 2 [3] 4 5 x")]
-    [InlineData("[4] 5 +x 1 3 2", "1 2 x 3 4 5", "1 2 3 [4] x 5")]
+    [InlineData("[3] 2 1 4 5 +x", "1 2 3 4 5", "[3] 4 5 1 2 x")]
+    [InlineData("[4] 5 +x 1 3 2", "1 2 x 3 4 5", "[4] x 5 1 2 3")]
     // Queued and heard: not again.
     [InlineData("2 +x [1] 3", "1 2 x 3", "x [1] 2 3")]
     // A queued song plays (no place in the list): on behind the list's song before it.
-    [InlineData("5 3 +x [+y] 1 4 2", "1 2 3 4 5", "1 2 3 x [y] 4 5")]
+    [InlineData("5 3 +x [+y] 1 4 2", "1 2 3 4 5", "3 x [y] 4 5 1 2")]
     [InlineData("[+y] 2 1", "1 2", "[y] 1 2")]
     // Autoplay plays: the list is through.
     [InlineData("2 3 1 ~a [~b] ~c", "1 2 3", "1 2 3 a [b] c")]
     [InlineData("2 1", "1 2", "1 2")]
     // The cases of the iPhone's QueueOrderTests.swift.
-    [InlineData("5 1 [3] 4 2 0", "0 1 2 3 4 5", "0 1 2 [3] 4 5")]
-    [InlineData("[2] 0 1", "0 1 2", "0 1 [2]")]
+    [InlineData("5 1 [3] 4 2 0", "0 1 2 3 4 5", "1 [3] 4 5 0 2")]
+    [InlineData("[2] 0 1", "0 1 2", "[2] 0 1")]
     [InlineData("2 [0] +q1 +q2 1 3 +q3 ~a1", "0 1 2 3", "[0] q1 q2 1 2 3 q3 a1")]
-    [InlineData("3 +q1 d1 [1] 2 d2 0", "0 1 2 3", "0 q1 d1 [1] 2 3 d2")]
-    [InlineData("2 [+q1] 0 1 3", "0 1 2 3", "0 1 2 [q1] 3")]
+    [InlineData("3 +q1 d1 [1] 2 d2 0", "0 1 2 3", "q1 d1 [1] 2 3 0 d2")]
+    [InlineData("2 [+q1] 0 1 3", "0 1 2 3", "2 [q1] 3 0 1")]
     [InlineData("[d1] 1 0 2", "0 1 2", "[d1] 0 1 2")]
-    [InlineData("1 0 [~a2] ~a1", "0 1 a1 a2", "0 1 a1 [a2]")]
+    [InlineData("1 0 [~a2] ~a1", "0 1 a1 a2", "0 1 [a2] a1")]
     [InlineData("1 0 [~a1] ~a2", "0 1", "0 1 [a1] a2")]
     [InlineData("[0] +q1 2 1", "0 1 q1 2", "[0] q1 1 2")]
     [InlineData("+q1 [0] 2 1", "0 1 q1 2", "q1 [0] 1 2")]
-    [InlineData("[4] +q2 5 +q1 1 3 2", "1 2 q1 3 4 5", "1 2 3 [4] q2 q1 5")]
-    [InlineData("[2] 4 +q1 1 3", "1 2 3 q1 4", "1 [2] 3 q1 4")]
+    [InlineData("[4] +q2 5 +q1 1 3 2", "1 2 q1 3 4 5", "[4] q2 q1 5 1 2 3")]
+    [InlineData("[2] 4 +q1 1 3", "1 2 3 q1 4", "[2] 3 q1 4 1")]
     public void TurningShuffleOffGoesOnAfterTheCurrentSong(string queue, string order, string expected) =>
         Assert.Equal(expected, Unshuffled(queue, order));
 
@@ -890,6 +891,8 @@ public class PlaybackReliabilityTests
         player.Next();
         player.Jump(player.Queue.First(e => e.Track.ProviderID == "t12").Uid);
         player.PlayNext(MakeTracks(1, "n"));
+        var heard = Ids(player.PreviousEntries).ToHashSet();
+        Assert.InRange(heard.Count, 1, 3); // fewer when chance had t12 come early
         var currents = new List<string?>();
         player.PropertyChanged += (_, e) =>
         {
@@ -898,8 +901,10 @@ public class PlaybackReliabilityTests
         player.Shuffle = false;
         Assert.Equal("t12", player.Current?.ProviderID);
         Assert.All(currents, c => Assert.Equal("t12", c)); // no other song shows in between
-        Assert.Equal(tracks.Take(12).Select(t => t.ProviderID), Ids(player.PreviousEntries));
-        Assert.Equal(["n0", .. tracks.Skip(13).Select(t => t.ProviderID)], Ids(player.UpNext));
+        // The songs before it in the list: the ones heard stand before it, the others follow after the list's end.
+        var front = tracks.Take(12).Select(t => t.ProviderID).ToLookup(heard.Contains);
+        Assert.Equal(front[true], Ids(player.PreviousEntries));
+        Assert.Equal(["n0", .. tracks.Skip(13).Select(t => t.ProviderID), .. front[false]], Ids(player.UpNext));
         await player.SettleAsync();
     });
 

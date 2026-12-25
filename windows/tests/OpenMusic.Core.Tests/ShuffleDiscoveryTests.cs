@@ -162,7 +162,9 @@ public sealed class ShuffleDiscoveryTests
         player.ShuffleMode = ShuffleMode.Off;
         Assert.DoesNotContain(player.UpNext, e => e.IsDiscovery);
         var left = player.UpNext.Select(e => e.Uid).ToList();
-        Assert.Equal(order.Where(left.Contains), left); // Autoplay's own order is back
+        // Autoplay's own order is back: on from the playing song, then the ones before it that weren't reached.
+        var place = order.IndexOf(player.CurrentEntry!.Uid);
+        Assert.Equal(order.Skip(place + 1).Concat(order.Take(place + 1)).Where(left.Contains), left);
         player.Pause();
     });
 

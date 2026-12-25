@@ -82,6 +82,29 @@ public class PlaylistPlaybackTests
         Assert.Equal(["s1-0", "s1-1", "s2-0", "s2-1"], more);
         Assert.Empty(player.Queue);
 
+        // Started further down: the front waits for the last page, as songs only go to the end there.
+        more.Clear();
+        pages = new Pages(3, 3) { Gates = { ["p1"] = new TaskCompletionSource() } };
+        var further = PlaylistPlayback.PlayAsync(player, pages.Pager(), pages.Fetch, Context, startAt: 1, shuffled: false);
+        Assert.Equal(["s0-1", "s0-2"], first);
+        Assert.Empty(more);
+        pages.Gates["p1"].SetResult();
+        Assert.Equal(PlaylistPlayback.Result.Whole, (await further).Result);
+        Assert.Equal(["s1-0", "s1-1", "s1-2", "s2-0", "s2-1", "s2-2", "s0-0"], more);
+        // A page that doesn't come doesn't keep it back, and Try Again doesn't send it twice.
+        more.Clear();
+        pages = new Pages(2, 2) { Failures = { ["p1"] = 1 } };
+        pager = pages.Pager();
+        partial = await PlaylistPlayback.PlayAsync(player, pager, pages.Fetch, Context, startAt: 1, shuffled: false);
+        Assert.Equal(["s0-0"], more);
+        await PlaylistPlayback.ContinueAsync(player, pager, pages.Fetch, Context, partial);
+        Assert.Equal(["s0-0", "s1-0", "s1-1"], more);
+        // All of it known: it goes in one piece.
+        more.Clear();
+        await PlaylistPlayback.PlayAsync(player, new Pages(1, 3).Pager(), pages.Fetch, Context, startAt: 1, shuffled: false);
+        Assert.Equal(["s0-1", "s0-2", "s0-0"], first);
+        Assert.Empty(more);
+
         // A song of the history picked meanwhile plays in front of the rest.
         more.Clear();
         pages = new Pages(3, 2) { Gates = { ["p1"] = new TaskCompletionSource() } };
@@ -124,7 +147,8 @@ public class PlaylistPlaybackTests
         player.PlayNext(MakeTracks(1, "mine"));
         pages.Gates["p1"].SetResult();
         await playing;
-        Assert.Equal(["s0-0", "s0-1", "mine0", "s1-0", "s1-1"], player.Queue.Select(e => e.Track.ProviderID));
+        // (And before the front of the list, which follows after its end.)
+        Assert.Equal(["s0-1", "mine0", "s1-0", "s1-1", "s0-0"], player.Queue.Select(e => e.Track.ProviderID));
         Assert.Equal("s0-1", player.Current?.ProviderID);
         await player.SettleAsync();
     });
@@ -190,10 +214,10 @@ public class PlaylistPlaybackTests
         await playing;
         Assert.Equal(100, player.Queue.Count);
         Assert.Contains(player.Queue.Take(30), e => !e.Track.ProviderID.StartsWith("s0-", StringComparison.Ordinal));
-        // Shuffle off puts every song back in the playlist's order and goes on after the playing one.
+        // Shuffle off puts every song back in the playlist's order and goes on after the playing one, its front at the end.
         player.Shuffle = false;
-        Assert.Equal(pager.Tracks.Select(t => t.Id), player.Queue.Select(e => e.Track.Id));
-        Assert.Equal(pager.Tracks.Skip(8).Select(t => t.Id), player.UpNext.Select(e => e.Track.Id));
+        Assert.Empty(player.PreviousEntries);
+        Assert.Equal(pager.Tracks.Skip(7).Concat(pager.Tracks.Take(7)).Select(t => t.Id), player.Queue.Select(e => e.Track.Id));
         await player.SettleAsync();
     });
 
@@ -211,7 +235,7 @@ public class PlaylistPlaybackTests
         Assert.Equal("before0", player.Current?.ProviderID);
         pages.Gates["p2"].SetResult();
         Assert.Equal(PlaylistPlayback.Result.Whole, (await playing).Result);
-        Assert.Equal(["s2-1", "s2-0", "s1-1", "s1-0", "s0-1", "s0-0"], player.Queue.Select(e => e.Track.ProviderID));
+        Assert.Equal(["s2-0", "s1-1", "s1-0", "s0-1", "s0-0", "s2-1"], player.Queue.Select(e => e.Track.ProviderID));
         Assert.Equal("s2-0", player.Current?.ProviderID);
         await player.SettleAsync();
     });

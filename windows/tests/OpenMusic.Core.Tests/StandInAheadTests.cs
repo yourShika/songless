@@ -285,7 +285,7 @@ public class StandInAheadTests
         s.SoundCloud.RadioResult = MakeTracks(14, prefix: "new", provider: ProviderId.SoundCloud);
         var songs = MakeTracks(count, provider: ProviderId.SoundCloud);
         s.Break(songs[broken]);
-        s.Player.Play(songs, startAt, context: List);
+        s.Player.PlayUpTo(songs, startAt, List);
         await s.Playing(songs[startAt]);
         s.Player.RepeatMode = RepeatMode.All;
         return (s, songs);
@@ -331,7 +331,7 @@ public class StandInAheadTests
         s.SoundCloud.RadioResult = MakeTracks(14, prefix: "new", provider: ProviderId.SoundCloud);
         var songs = MakeTracks(4, provider: ProviderId.SoundCloud);
         s.Break(songs[0]);
-        s.Player.Play(songs, 3, context: List);
+        s.Player.PlayUpTo(songs, 3, List);
         await s.Playing(songs[3]);
         Assert.True(await WaitUntil(() => s.Player.UpNext.Any(e => e.IsAutoplay)));
         s.Player.RepeatMode = RepeatMode.All;
@@ -356,7 +356,7 @@ public class StandInAheadTests
         // The last one before the start.
         var order = s.Player.Queue.Select(e => e.Track).ToList();
         s.Break(order[5]);
-        s.Player.Jump(s.Uid(4));
+        for (var i = 0; i < 4; i++) s.Player.Next();
         await s.Playing(order[4]);
         if (!copies) Assert.True(await WaitUntil(() => s.Player.IsPassedOver(s.Uid(5))));
         // (The start of the queue is mixed again when chance left it in the list's order.)
@@ -754,7 +754,7 @@ public class StandInAheadTests
         s.Player.RepeatMode = RepeatMode.All;
         var songs = MakeTracks(3, provider: ProviderId.SoundCloud);
         s.Break(songs[0]);
-        s.Player.Play(songs, startAt: 2);
+        s.Player.PlayUpTo(songs, 2);
         await s.Playing(songs[2]);
         await s.Prepared(songs[1].Id);
         s.Player.RepeatMode = RepeatMode.Off;

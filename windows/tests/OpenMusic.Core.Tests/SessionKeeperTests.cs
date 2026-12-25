@@ -74,7 +74,7 @@ public sealed class SessionKeeperTests : IDisposable
         Device pc = new(_folder, "pc"), phone = new(_folder, "phone");
         pc.Provider.RadioResult = T.MakeTracks(3, "radio");
         pc.Player.Autoplay = true;
-        pc.Player.Play(T.MakeTracks(5, "a"), startAt: 4, context: new PlaybackContext(PlaybackContextKind.LikedSongs, "Liked Songs"));
+        pc.Player.PlayUpTo(T.MakeTracks(5, "a"), 4, new PlaybackContext(PlaybackContextKind.LikedSongs, "Liked Songs"));
         await pc.Player.SettleAsync();
         pc.Keeper.Seen(1000);
         pc.Player.Pause();
@@ -96,7 +96,7 @@ public sealed class SessionKeeperTests : IDisposable
         phone.Player.Pause();
         phone.Keeper.Seen(600);
 
-        pc.Player.Play(T.MakeTracks(5, "a"), startAt: 2);
+        pc.Player.PlayUpTo(T.MakeTracks(5, "a"), 2);
         pc.Player.RepeatMode = RepeatMode.All;
         await pc.Player.SettleAsync();
         pc.Provider.Engine.Tick(42);
@@ -184,7 +184,7 @@ public sealed class SessionKeeperTests : IDisposable
     public void Songs_this_device_cannot_play_are_left_out() => T.OnMain(async () =>
     {
         Device pc = new(_folder, "pc"), phone = new(_folder, "phone", t => t.ProviderID != "a1");
-        pc.Player.Play(T.MakeTracks(4, "a"), startAt: 2);
+        pc.Player.PlayUpTo(T.MakeTracks(4, "a"), 2);
         await pc.Player.SettleAsync();
         pc.State(900);
         pc.Player.Pause();

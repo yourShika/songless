@@ -17,6 +17,14 @@ internal static class T
 
     public static void OnMain(Func<Task> body) => MainThreadContext.Run(body);
 
+    /// <summary>A list played in order from its first song on, up to the one at <paramref name="at"/>: the ones before it were
+    /// current and stand before it. (A list started there has them behind its end.)</summary>
+    public static void PlayUpTo(this PlayerController player, IReadOnlyList<Track> tracks, int at, PlaybackContext? context = null)
+    {
+        player.Play(tracks, 0, shuffled: false, context);
+        for (var i = 0; i < at; i++) player.Next();
+    }
+
     /// <summary>Polls <paramref name="condition"/> on the context until it's true or the timeout passes.</summary>
     public static async Task<bool> WaitUntil(Func<bool> condition, double timeout = 10)
     {

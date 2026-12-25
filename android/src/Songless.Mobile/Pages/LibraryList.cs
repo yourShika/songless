@@ -429,7 +429,8 @@ public sealed class LibraryListPage(LibraryKind kind) : Page
         }
         var list = Songs;
         var before = Model.Player.Started;
-        Model.Play(list, Context, from is null ? null : Math.Max(0, list.FindIndex(t => t.Id == from.Id)), shuffled ? true : null);
+        var pagesFollow = !shuffled && !IsRearranged && _next.Keys.Any(s => _only is null || s == _only);
+        Model.Play(list, Context, from is null ? null : Math.Max(0, list.FindIndex(t => t.Id == from.Id)), shuffled ? true : null, pagesFollow);
         // A song that can't play, or no connection: what played before plays on and gets none of this list.
         if (shuffled || IsRearranged || Model.Player.Started == before) return;
         // The rest of the list follows what plays, also when this page is gone.
@@ -448,6 +449,7 @@ public sealed class LibraryListPage(LibraryKind kind) : Page
                 if (!Model.Player.Append(fresh, started, context)) return;
                 list.AddRange(fresh);
             }
+        Model.Player.PagesEnd(started);
     }
 
     /// <summary>The whole list as shown, for Select Songs: the pages left load while the sheet is open.</summary>

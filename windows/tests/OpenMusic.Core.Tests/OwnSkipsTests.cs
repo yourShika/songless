@@ -47,7 +47,7 @@ public class OwnSkipsTests
         }
 
         public async Task Prepared(string id) => Assert.True(await WaitUntil(() => Engine.LastPrepared.Id == id), $"{Engine.LastPrepared.Id} instead of {id}");
-        public bool IsSkipped => Player.IsPassedOver(Player.Queue[1].Uid);
+        public bool IsSkipped => Player.IsPassedOver(Player.Queue.Single(e => (e.PlaysFor ?? e.Track).Id == Songs[1].Id).Uid);
     }
 
     [Fact]
@@ -79,9 +79,9 @@ public class OwnSkipsTests
         s.Player.RepeatMode = RepeatMode.All;
         s.Lose(s.Songs[1]);
         await s.PlayAsync(1);
-        Assert.True(await WaitUntil(() => s.Player.CurrentIndex == 2 && s.Player.State == PlaybackState.Playing));
+        Assert.True(await WaitUntil(() => s.Player.Current?.Id == s.Songs[2].Id && s.Player.State == PlaybackState.Playing));
         s.Player.Next();
-        Assert.True(await WaitUntil(() => s.Player.CurrentIndex == 0 && s.Player.State == PlaybackState.Playing && s.IsSkipped));
+        Assert.True(await WaitUntil(() => s.Player.Current?.Id == s.Songs[0].Id && s.Player.State == PlaybackState.Playing && s.IsSkipped));
         s.Here.Add(s.Songs[1].Id);
         s.Engine.UnpreparableIds.Clear();
         s.Engine.FailingIds.Clear();
