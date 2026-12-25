@@ -123,20 +123,6 @@ internal sealed class TransitionPair(FlowInfo a, FlowInfo b, double end, double 
         return shown with { OutStart = outAt, OutEnd = Math.Min(outAt + shown.Length, Math.Max(outAt + 0.03, end)), InStart = inAt };
     }
 
-    /// <summary>What one Flow goes on with when the other one is picked: its own picks (<paramref name="picks"/>), at the
-    /// places, in the tempo and for the length that were chosen in <paramref name="from"/>.</summary>
-    public static TransitionChoice Across(TransitionChoice picks, TransitionChoice from)
-    {
-        var beats = from.IsAutomaticLength || picks.Style == TransitionStyle.Cut ? picks.Beats : from.Beats;
-        // Looked at and back again: as it was.
-        if ((picks.OutAt, picks.InAt, picks.OutShift, picks.InShift, picks.Beats, picks.TempoMatch, picks.TempoRate) == (from.OutAt, from.InAt, 0, 0, beats, from.TempoMatch, from.TempoRate)) return picks;
-        return picks with
-        {
-            OutAt = from.OutAt, InAt = from.InAt, OutShift = 0, InShift = 0, Recipe = null, Beats = beats,
-            TempoMatch = from.TempoMatch, TempoRate = from.TempoRate,
-        };
-    }
-
     /// <summary>What Save keeps: the way the songs go together now, in the Flow it was made with, and at chosen places its
     /// length. Where that found nothing but the plain fade, or they couldn't be measured, it looks again next time, still as
     /// that Flow.</summary>

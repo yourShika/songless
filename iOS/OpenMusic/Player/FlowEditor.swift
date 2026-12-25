@@ -358,9 +358,9 @@ struct TransitionEditor: View {
     @Environment(\.verticalSizeClass) private var heightClass
     /// The Flow that is shown, and what is picked for each of the two.
     @State private var draft = TransitionDraft(version: .classic, classic: TransitionChoice(), gentle: TransitionChoice())
-    /// What is kept for the two songs, and how the editor opened.
+    /// What is kept for the two songs, and whether the editor has begun with it.
     @State private var saved: TransitionChoice?
-    @State private var opened: TransitionDraft?
+    @State private var isOpen = false
     /// The ways each Flow played last when the editor opened: it shows what would play now.
     @State private var recent: (blends: [FlowBlend]?, ways: [FlowRecipe]?)
     @State private var planned = PlanMemory()
@@ -439,7 +439,7 @@ struct TransitionEditor: View {
         }
         .onAppear {
             // First what plays now, which the pause changes: a running transition ends with it.
-            if opened == nil {
+            if !isOpen {
                 open()
                 model.transitionEditorOpens()
             }
@@ -459,7 +459,7 @@ struct TransitionEditor: View {
             FlowLab.shared.forgetStreams()
         }
         // Something to be heard; not on opening, which sets it too.
-        .onChange(of: Picked(draft: draft, isOpen: opened != nil)) { before, _ in if before.isOpen { changedPreview() } }
+        .onChange(of: Picked(draft: draft, isOpen: isOpen)) { before, _ in if before.isOpen { changedPreview() } }
         .onChange(of: isHeld) { _, held in
             if held { restart?.cancel() } else { letGoOfAll() }
         }
@@ -891,7 +891,7 @@ struct TransitionEditor: View {
     private struct Picked: Equatable { var draft: TransitionDraft, isOpen: Bool }
 
     /// Something was changed since the editor opened: asked before it goes.
-    private var edited: Bool { opened.map { $0 != draft } ?? false }
+    private var edited: Bool { isOpen && draft.isEdited }
     /// There is something to save: what would be kept isn't kept yet. What is kept and was only looked at stays as it is.
     private var changed: Bool { saved == nil || edited && saved != kept }
 
@@ -1048,7 +1048,7 @@ struct TransitionEditor: View {
             if version == .classic { own.blend = nil }
             return own
         }
-        opened = draft
+        isOpen = true
         let repeating = RepeatTransition.isRepeat(a.id, b.id)
         recent = (FlowVariety.shared.blends(for: start, repeating: repeating), FlowVariety.shared.recent(for: start, repeating: repeating))
         // It is playing right now: what it was picked from, not what comes after it.

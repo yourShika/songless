@@ -46,11 +46,8 @@ public sealed partial class TransitionEditor
     private TransitionChoice _choice;
     /// <summary>What it was when the editor opened.</summary>
     private readonly TransitionChoice _opening;
-    private readonly FlowVersion _openingVersion;
-    /// <summary>What was picked with the other Flow, for the way back.</summary>
-    private TransitionChoice? _other;
-    /// <summary>What that one began with when it was first looked at.</summary>
-    private TransitionChoice? _looked;
+    /// <summary>What was picked with each Flow.</summary>
+    private readonly TransitionTurns _turns;
     private Flyout? _question;
     /// <summary>The way kept for these songs when the editor opened.</summary>
     private readonly FlowBlend? _keptBlend;
@@ -82,7 +79,7 @@ public sealed partial class TransitionEditor
             choice = choice with { Version = FlowVersion.Classic };
         _choice = _opening = choice;
         _keptBlend = choice.Blend;
-        _openingVersion = Version;
+        _turns = new TransitionTurns(choice, Version);
         _rest = new MusicRest(S.Player, StopPreview);
         _dialog = new ContentDialog
         {
@@ -117,10 +114,7 @@ public sealed partial class TransitionEditor
     }
 
     /// <summary>Something was changed since the editor opened, also in the Flow that isn't shown: asked before it goes.</summary>
-    private bool IsEdited => Version != _openingVersion || !Same(_choice, _opening) || _other is { } other && !Same(other, _looked!);
-
-    /// <summary>(which Flow it is made with isn't a pick of its own)</summary>
-    private static bool Same(TransitionChoice one, TransitionChoice other) => one with { Version = null } == other with { Version = null };
+    private bool IsEdited => _turns.IsEdited(_choice, Version);
 
     /// <summary>Cancel or Escape with changes not saved: one slip would lose them. The question of the phones, over the buttons (a
     /// second dialog can't open).</summary>
@@ -313,11 +307,12 @@ public sealed partial class TransitionEditor
         AskPlaces();
     }
 
-    private void Change(TransitionChoice choice)
+    /// <param name="turned">To the other Flow: <see cref="Version"/> is still the one it left.</param>
+    private void Change(TransitionChoice choice, bool turned = false)
     {
         if (choice == _choice) return;
         // The Flow it is made with is kept from here on, never guessed.
-        _choice = choice.Version is null ? choice with { Version = Version } : choice;
+        _choice = choice.Version is null && !turned ? choice with { Version = Version } : choice;
         Replan();
         Refresh();
         RestartPreview();

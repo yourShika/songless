@@ -120,7 +120,7 @@ public sealed class GlassMenu : Panel, IOverlay
         base.OnAttachedToVisualTree(e);
         Haptics.Impact();
         _motion.Set(0);
-        Dispatcher.UIThread.Post(() => _motion.Spring(1, 0.32, 0.82), DispatcherPriority.Loaded);
+        _motion.SpringWhenShown(1, 0.32, 0.82);
     }
 
     private void Place(double v)
@@ -228,7 +228,7 @@ public sealed class Sheet : Panel, IOverlay
     {
         base.OnAttachedToVisualTree(e);
         _motion.Set(0);
-        Dispatcher.UIThread.Post(() => _motion.Spring(1, 0.42, 0.95), DispatcherPriority.Loaded);
+        _motion.SpringWhenShown(1, 0.42, 0.95);
         Shell.Current.KeyboardChanged += InvalidateMeasure;
     }
 
@@ -369,15 +369,17 @@ public sealed partial class Ask : Panel, IOverlay
     public static void ForText(string title, string placeholder, string start, string done, Action<string> then)
     {
         var field = new Field(placeholder) { Text = start };
-        Shell.Current.Present(new Ask(title, null, field, [(done, false, () => { if (field.Text?.Trim() is { Length: > 0 } text) then(text); }), (L.T("Cancel"), false, null)]));
-        Dispatcher.UIThread.Post(() => field.Focus(), DispatcherPriority.Background);
+        var ask = new Ask(title, null, field, [(done, false, () => { if (field.Text?.Trim() is { Length: > 0 } text) then(text); }), (L.T("Cancel"), false, null)]);
+        Shell.Current.Present(ask);
+        // (Closed by then: no keyboard for it.)
+        Dispatcher.UIThread.Post(() => { if (!ask._closing) field.Focus(); }, DispatcherPriority.Background);
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
         _motion.Set(0);
-        Dispatcher.UIThread.Post(() => _motion.Spring(1, 0.3, 0.9), DispatcherPriority.Loaded);
+        _motion.SpringWhenShown(1, 0.3, 0.9);
     }
 
     protected override Size ArrangeOverride(Size final)

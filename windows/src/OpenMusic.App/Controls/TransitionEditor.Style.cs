@@ -56,10 +56,7 @@ public sealed partial class TransitionEditor
     {
         if (version == Version) return;
         _editing = null;
-        var choice = _choice.InVersion(_plan, _other ?? (version == FlowVersion.Experimental ? new TransitionChoice() : S.Flow.FlowDefault), version);
-        _looked ??= choice;
-        _other = _choice;
-        Change(choice);
+        Change(_turns.Turn(_choice, _plan, version, version == FlowVersion.Experimental ? new TransitionChoice() : S.Flow.FlowDefault), turned: true);
     }
 
     private void BuildStyle()

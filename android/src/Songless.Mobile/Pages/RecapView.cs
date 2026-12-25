@@ -129,7 +129,7 @@ public sealed partial class RecapView : Panel, IOverlay
         base.OnAttachedToVisualTree(e);
         Platform.Current.SetBars(darkPage: true);
         _appear.Set(0);
-        Dispatcher.UIThread.Post(() => _appear.Spring(1, 0.4, 1), DispatcherPriority.Loaded);
+        _appear.SpringWhenShown(1, 0.4, 1);
         _last = null;
         TopLevel.GetTopLevel(this)?.RequestAnimationFrame(Step);
     }

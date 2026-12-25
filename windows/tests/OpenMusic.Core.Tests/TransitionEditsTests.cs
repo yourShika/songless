@@ -1,3 +1,7 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using OpenMusic.Core.Support;
+
 namespace OpenMusic.Core.Tests;
 
 /// <summary>What the transition editor does to a choice (<see cref="TransitionEdits"/>), without a window: a chosen place
@@ -70,15 +74,54 @@ public class TransitionEditsTests
         // To the other Flow and back, with an exact length.
         var exact = choice.Lengthened(Plan(choice), 14);
         var other = version == FlowVersion.Classic ? FlowVersion.Experimental : FlowVersion.Classic;
-        var there = exact.InVersion(Plan(exact), new TransitionChoice(), other);
+        var turns = new TransitionTurns(choice, version);
+        var there = turns.Turn(exact, Plan(exact), other, new TransitionChoice());
         Stays(there, "the other Flow");
         Assert.Equal((14, other, (FlowRecipe?)null, (FlowBlend?)null), (there.Beats, there.Version, there.Recipe, there.Blend));
-        var back = there.Lengthened(Plan(there), 20).InVersion(Plan(there), exact, version);
+        var longer = there.Lengthened(Plan(there), 20);
+        // Only looked at: it is what it was, and plays so.
+        Assert.Equal(exact, turns.Turn(there, Plan(there), version, new TransitionChoice()));
+        Assert.Equal(there, turns.Turn(exact, Plan(exact), other, new TransitionChoice()));
+        var back = turns.Turn(longer, Plan(longer), version, new TransitionChoice());
         Stays(back, "back");
         Assert.Equal(20, back.Beats);
         Assert.Equal((exact.Recipe, exact.Blend), (back.Recipe, back.Blend));
-        // Only looked at: it is what it was, and plays so.
-        Assert.Equal(exact, there.InVersion(Plan(there), exact, version));
+    }
+
+    /// <summary>The shared cases (Fixtures/transition-turns.json), which the iPhone runs too: only looking at the other Flow is never
+    /// a change, and a length goes along only once it was picked.</summary>
+    [Fact]
+    public void TurningBetweenTheFlows()
+    {
+        var root = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "swift", "transition-turns.json")))!;
+        var shown = new FlowPlan(TransitionStyle.Fade, (double)root["outStart"]!, 180, (double)root["inStart"]!, 1, 0.5, 16);
+        static TransitionChoice Read(JsonNode? json) => json!.Deserialize(FlowJsonContext.Default.TransitionChoice)!;
+        var cases = root["cases"]!.AsArray();
+        Assert.True(cases.Count >= 20);
+        foreach (var c in cases)
+        {
+            var name = (string)c!["name"]!;
+            var version = (string)c["flow"]! == "classic" ? FlowVersion.Classic : FlowVersion.Experimental;
+            var now = Read(c["opened"]);
+            var turns = new TransitionTurns(now, version);
+            var other = Read(c["fresh"]);
+            Assert.False(turns.IsEdited(now, version), name);
+            foreach (var step in c["steps"]!.AsArray())
+            {
+                if (step!["turn"] is not null)
+                {
+                    version = version == FlowVersion.Classic ? FlowVersion.Experimental : FlowVersion.Classic;
+                    (now, other) = (turns.Turn(now, shown, version, Read(c["fresh"])), now);
+                }
+                else if (step["beats"] is { } beats) now = now.Lengthened(shown, (int)beats);
+                else if (step["style"] is { } style) now = now.Styled(shown, TransitionStyles.All.First(s => s.RawValue() == (string)style!), null);
+                else if (step["tempo"] is { } tempo) now = now.Paced(shown, new TempoPick(false, (double)tempo));
+                else now = now.Placed(shown, Edges, version, leaving: true, (int)step["outAt"]!, sure: false);
+            }
+            Assert.True(now with { Version = null } == Read(c["now"]), $"{name}: {now}");
+            Assert.True(other with { Version = null } == Read(c["other"]), $"{name}, the other: {other}");
+            Assert.True(turns.IsEdited(now, version) == (bool)c["edited"]!, name);
+        }
     }
 
     [Fact]
@@ -88,7 +131,7 @@ public class TransitionEditsTests
         var shown = Plan(old);
         foreach (var changed in new[]
         {
-            old.Lengthened(shown, 32), old.Styled(shown, TransitionStyle.Echo, null), old.InVersion(shown, new TransitionChoice(), FlowVersion.Experimental),
+            old.Lengthened(shown, 32), old.Styled(shown, TransitionStyle.Echo, null), new TransitionTurns(old, FlowVersion.Classic).Turn(old, shown, FlowVersion.Experimental, new TransitionChoice()),
         })
         {
             Assert.Equal((TransitionPlaces.Ms(shown.OutStart), TransitionPlaces.Ms(shown.InStart), 0, 0), (changed.OutAt, changed.InAt, changed.OutShift, changed.InShift));

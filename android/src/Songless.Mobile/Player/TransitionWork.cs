@@ -37,20 +37,15 @@ internal sealed class TransitionWork(Track a, Track b)
 
     public bool IsChanged => _saved != Choice;
 
-    /// <summary>What was picked when the editor opened, and what the other Flow began with when it was first looked at.</summary>
-    private (FlowVersion Version, TransitionChoice Choice)? _opened;
-    private TransitionChoice? _looked;
     /// <summary>Something was changed since the editor opened: asked before it goes.</summary>
-    public bool IsEdited => _opened is { } opened && (Version != opened.Version || !Same(Choice, opened.Choice) || _other is { } other && !Same(other, _looked!));
-
-    /// <summary>(which Flow it is made with isn't a pick of its own)</summary>
-    private static bool Same(TransitionChoice one, TransitionChoice other) => one with { Version = null } == other with { Version = null };
+    public bool IsEdited => _turns?.IsEdited(Choice, Version) == true;
 
     // MARK: Which Flow
 
-    /// <summary>The Flow this transition is made with. The two keep what was picked in them apart.</summary>
+    /// <summary>The Flow this transition is made with.</summary>
     public FlowVersion Version { get; private set; }
-    private TransitionChoice? _other;
+    /// <summary>What was picked with each Flow, since the editor opened.</summary>
+    private TransitionTurns? _turns;
     /// <summary>The songs' own tempos, as playback has them.</summary>
     private double _rateA = 1, _rateB = 1;
     public double RateA => _rateA;
@@ -68,13 +63,9 @@ internal sealed class TransitionWork(Track a, Track b)
 
     public void Use(FlowVersion version)
     {
-        if (version == Version || IsLoading) return;
-        // (the two share the places, and a length that was picked)
-        var now = Unshifted(Choice);
-        var next = TransitionPair.Across(_other ?? Fresh(version) with { Version = version, Blend = null }, now);
-        _looked ??= next;
-        (_other, Version, Editing) = (now, version, null);
-        (Choice, _plannedFor) = (next, null);
+        if (version == Version || IsLoading || _turns is null) return;
+        (Choice, _plannedFor) = (_turns.Turn(Choice, Plan, version, Fresh(version) with { Blend = null }), null);
+        (Version, Editing) = (version, null);
         Replan();
         Changed?.Invoke(true);
     }
@@ -144,7 +135,7 @@ internal sealed class TransitionWork(Track a, Track b)
             Choice = Choice with { Version = FlowVersion.Classic };
             if (_saved is not null) _saved = Choice;
         }
-        _opened = (Version, Choice);
+        _turns = new TransitionTurns(Choice, Version);
         var (first, second) = (FlowLab.MeasureAsync(a, detailed: true), FlowLab.MeasureAsync(b, detailed: true));
         await Task.WhenAll(first, second);
         // As in playback: up to the first song's own end, from the next one's own start.

@@ -47,7 +47,7 @@ public sealed class AutoModeView : Panel, IOverlay
         Platform.Current.SetBars(darkPage: true);
         Platform.Current.AllowLandscape(true);
         _appear.Set(0);
-        Dispatcher.UIThread.Post(() => _appear.Spring(1, 0.4, 1), DispatcherPriority.Loaded);
+        _appear.SpringWhenShown(1, 0.4, 1);
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)

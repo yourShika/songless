@@ -61,8 +61,9 @@ extension TransitionChoice {
     }
 }
 
-/// What is picked in the editor for the two songs: for Flow Classic and for Flow Experimental, each its own, but the places are
-/// both's, and so are a length and a tempo someone picked.
+/// What is picked in the editor for the two songs: for Flow Classic and for Flow Experimental, each its own, but the places and the
+/// tempo are both's, and so is a length someone picked. Only looked at, the other one is no change, and back again all is as it was.
+/// (`TransitionTurns` in C#; the cases are shared: transition-turns.json.)
 public struct TransitionDraft: Equatable, Sendable {
     /// The Flow that is shown.
     public private(set) var version: FlowVersion
@@ -70,15 +71,25 @@ public struct TransitionDraft: Equatable, Sendable {
     public private(set) var classic: TransitionChoice
     /// `blend`: Flow Experimental's way, once one is picked (Another Variant, a song moved); nil: the one it would play.
     public private(set) var gentle: TransitionChoice
+    /// How the editor opened.
+    private let openedVersion: FlowVersion, openedChoice: TransitionChoice
+    /// What the shown Flow had when it was turned to: anything else was picked since.
+    private var arrived: TransitionChoice
+    /// What the other Flow began with, once it was turned to.
+    private var looked: TransitionChoice?
 
     public init(version: FlowVersion, classic: TransitionChoice, gentle: TransitionChoice) {
-        self.version = version
-        self.classic = classic
-        self.gentle = gentle
-        self.classic.version = nil
-        self.classic.blend = nil
-        self.gentle.version = nil
-        self.gentle.recipe = nil
+        var (classic, gentle) = (classic, gentle)
+        (classic.version, classic.blend) = (nil, nil)
+        (gentle.version, gentle.recipe) = (nil, nil)
+        (self.version, self.classic, self.gentle) = (version, classic, gentle)
+        let shown = version == .classic ? classic : gentle
+        (openedVersion, openedChoice, arrived) = (version, shown, shown)
+    }
+
+    /// Something was changed since the editor opened, also in the Flow that isn't shown.
+    public var isEdited: Bool {
+        version != openedVersion || current != openedChoice || looked.map { $0 != (version == .classic ? gentle : classic) } ?? false
     }
 
     public private(set) var current: TransitionChoice {
@@ -121,20 +132,23 @@ public struct TransitionDraft: Equatable, Sendable {
         gentle.blend = blend
     }
 
-    /// The other Flow with what was picked there, at the same places and tempo and as long, unless the length was Flow's.
+    /// To the other Flow, at the same places and tempo. Its own way stays, a variant without a place too. Its length gives way to one
+    /// that was picked here, not to the one this Flow began with, nor to Flow's.
     public mutating func turn(to version: FlowVersion, shown: FlowPlan?) {
         guard version != self.version else { return }
-        let here = current.settled(shown)
+        let isAsItWas = looked != nil && current == arrived, here = current.settled(shown)
         self.version = version
-        // (Nothing was moved or given a length or a tempo: each stays as it was.)
-        guard shown != nil, here.hasPlace || current.hasPlace || here.hasTempo || current.hasTempo || !here.isAutomaticLength else { return }
-        var there = current.unpinned()
-        there.recipe = here.hasPlace ? current.recipe : nil
-        there.outAt = here.outAt
-        there.inAt = here.inAt
-        (there.tempoMatch, there.tempoRate) = (here.tempoMatch, here.tempoRate)
-        if !here.isAutomaticLength { there.beats = here.beats }
-        current = there
+        if !isAsItWas {
+            var there = current.unpinned()
+            there.recipe = here.hasPlace ? current.recipe : nil
+            there.outAt = here.outAt
+            there.inAt = here.inAt
+            (there.tempoMatch, there.tempoRate) = (here.tempoMatch, here.tempoRate)
+            if !here.isAutomaticLength, here.beats != arrived.beats { there.beats = here.beats }
+            current = there
+        }
+        if looked == nil { looked = current }
+        arrived = current
     }
 
     /// Back to where Flow puts the songs, and to the tempo it gives the next one; length and style stay, and a way of Flow

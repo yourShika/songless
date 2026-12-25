@@ -23,6 +23,10 @@ public class AndroidTransitionTests
         Around = (place, first) => new((first ? a : b) with { Place = place is null ? null : first ? a.Tail : b.Intro }, null, true),
     };
 
+    /// <summary>Flow Experimental's picks turned to Flow Classic, which begins with <paramref name="fresh"/>.</summary>
+    private static TransitionChoice ToClassic(TransitionChoice fresh, TransitionChoice picked, FlowPlan shown) =>
+        new TransitionTurns(Automatic, FlowVersion.Experimental).Turn(picked, shown, FlowVersion.Classic, fresh);
+
     [Fact]
     public void MovingOneSongLeavesTheOtherWhereItIs()
     {
@@ -68,7 +72,7 @@ public class AndroidTransitionTests
             var others = Enumerable.Range(1, TransitionChoice.MostBeats).Append(TransitionChoice.AutomaticBeats).Select(beats => (chosen with { Beats = beats }, (FlowTaste?)Taste))
                 .Concat(pair.Variants(chosen, Taste).Select(v => (chosen with { Blend = v.Score!.Blend }, (FlowTaste?)Taste)))
                 .Concat(TransitionStyles.All.Select(style => (chosen with { Style = style, Version = FlowVersion.Classic, Blend = null, Recipe = null }, (FlowTaste?)null)))
-                .Append((TransitionPair.Across(Automatic with { Version = FlowVersion.Classic }, chosen), null));
+                .Append((ToClassic(Automatic, chosen, shown), null));
             foreach (var (choice, taste) in others)
             {
                 var plan = pair.Plan(choice, taste)!;
@@ -98,7 +102,7 @@ public class AndroidTransitionTests
                         foreach (var (taste, style) in new[] { (Taste, TransitionStyle.Auto), (null, TransitionStyle.Auto), ((FlowTaste?)null, TransitionStyle.Echo) })
                         {
                             var choice = start.Paced(shown, pick);
-                            if (taste is null) choice = TransitionPair.Across(Automatic with { Version = FlowVersion.Classic, Style = style }, choice);
+                            if (taste is null) choice = ToClassic(Automatic with { Style = style }, choice, shown);
                             Assert.Equal((pick.Match, pick.Rate), (choice.TempoMatch, choice.TempoRate));
                             var plan = pair.Plan(choice, taste)!;
                             if (plan.Style == TransitionStyle.Cut) continue;
@@ -168,19 +172,6 @@ public class AndroidTransitionTests
                 // Not from a plan that was only a stand-in.
                 Assert.Equal(choice, TransitionPair.Kept(choice, plan, version, isKnown: false));
             }
-    }
-
-    [Fact]
-    public void TheTwoFlowsShareThePlacesAndAPickedLength()
-    {
-        var experimental = new TransitionChoice { Version = FlowVersion.Experimental, Blend = FlowBlend.Silk };
-        var classic = new TransitionChoice { Version = FlowVersion.Classic, Style = TransitionStyle.Echo, Beats = 8, OutShift = 2 };
-        var moved = experimental with { OutAt = 90_000, InAt = 12_000, Beats = 14 };
-        Assert.Equal(classic with { OutAt = 90_000, InAt = 12_000, Beats = 14, OutShift = 0 }, TransitionPair.Across(classic, moved));
-        // An automatic length is each one's own; a cut has none; there and back changes nothing.
-        Assert.Equal(8, TransitionPair.Across(classic, moved with { Beats = 0 }).Beats);
-        Assert.Equal(0, TransitionPair.Across(new TransitionChoice { Style = TransitionStyle.Cut }, moved).Beats);
-        Assert.Equal(moved, TransitionPair.Across(moved, TransitionPair.Across(classic, moved)));
     }
 
     [Fact]

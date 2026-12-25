@@ -19,6 +19,7 @@ public sealed class Motion(Visual owner, Action<double> apply)
     public bool Fades { get; init; }
 
     private double _value, _goal, _speed, _response, _damping;
+    private int _asked;
     private double _from, _seconds;
     private bool _spring, _running, _even, _waits;
     private TimeSpan? _last, _start;
@@ -39,6 +40,7 @@ public sealed class Motion(Visual owner, Action<double> apply)
 
     public void Set(double value)
     {
+        _asked++;
         _running = false;
         _done = null;
         (_value, _goal, _speed) = (value, value, 0);
@@ -50,15 +52,25 @@ public sealed class Motion(Visual owner, Action<double> apply)
     /// <param name="speed">The finger's speed when it let go, in units a second.</param>
     public void Spring(double goal, double response = 0.4, double damping = 0.86, double? speed = null, Action? done = null)
     {
+        _asked++;
         _goal = goal;
         if (speed is { } s) _speed = s;
         (_response, _damping, _spring, _done) = (response, damping, true, done);
         Run();
     }
 
+    /// <summary>A spring that begins once its owner is laid out: how what just came on screen opens. Not if something else was asked of
+    /// it by then: closed before it began to open, it would open after all and never be gone.</summary>
+    public void SpringWhenShown(double goal, double response, double damping)
+    {
+        var asked = _asked;
+        Dispatcher.UIThread.Post(() => { if (asked == _asked) Spring(goal, response, damping); }, DispatcherPriority.Loaded);
+    }
+
     /// <summary>Ease in and out.</summary>
     public void Ease(double goal, double seconds, Action? done = null)
     {
+        _asked++;
         _waits = false;
         (_from, _goal, _seconds, _spring, _even, _done, _start) = (_value, goal, seconds, false, false, done, null);
         _speed = 0;

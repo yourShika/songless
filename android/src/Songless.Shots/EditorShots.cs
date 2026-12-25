@@ -158,6 +158,9 @@ internal static class EditorShots
         ("editor-length-heard", () => Guarded(model, shell, pump, () => LengthHeard(model, shell, PlaceChecks.Run))),
         ("editor-fingers", () => Guarded(model, shell, pump, () => Fingers(model, shell, pump))),
         ("editor-leaves", () => Guarded(model, shell, pump, () => Leaves(model, shell, pump))),
+        ("editor-looks", () => Guarded(model, shell, pump, () => Looks(model, shell, pump))),
+        ("editor-back-twice", () => Guarded(model, shell, pump, () => BackTwice(model, shell, pump))),
+        ("overlays-closed-at-once", () => Guarded(model, shell, pump, () => ClosedAtOnce(model, shell, pump))),
         ("editor-tabs", () => Guarded(model, shell, pump, () => Tabs(model, shell, pump))),
     ];
 
@@ -702,6 +705,91 @@ internal static class EditorShots
         pump(0.1);
         if (Question(shell) is not null) return "Back to Automatic asks";
         return Soon(pump, () => shell.IsQuiet) && Saved() is null ? null : "Back to Automatic keeps it";
+    }
+
+    /// <summary>Only looking at the other Flow is no change: a variant and a length stay with the Flow they are of, and closing doesn't
+    /// ask. A length that was picked goes along.</summary>
+    private static string? Looks(AppModel model, Shell shell, Action<double> pump)
+    {
+        var (a, b) = Songs(model);
+        var (from, to, was) = (AppModel.FlowId(a), AppModel.FlowId(b), model.Flow.FlowDefault);
+        try
+        {
+            var own = new TransitionChoice { Version = FlowVersion.Experimental, Blend = FlowBlend.Silk };
+            foreach (var (name, saved, on, beats) in new (string, TransitionChoice?, FlowVersion, int)[]
+            {
+                ("a kept variant", own, FlowVersion.Classic, 0), ("a kept variant, Classic with 16 beats", own, FlowVersion.Experimental, 16),
+                ("automatic, Classic with 16 beats", null, FlowVersion.Experimental, 16), ("Classic with 16 beats", null, FlowVersion.Classic, 16),
+                ("moved by beats once", new TransitionChoice { Style = TransitionStyle.Blend, Beats = 16, OutShift = -8, InShift = 4 }, FlowVersion.Classic, 0),
+            })
+            {
+                (model.Flow.Version, model.Flow.FlowDefault) = (on, was with { Beats = beats });
+                model.Flow.SetTransition(saved, from, to);
+                if (Open(model, shell, pump) is not { } editor) return "no transition";
+                var (work, version) = (editor.Work, editor.Work.Version);
+                (double, double, int, FlowBlend?)? Plays() => work.Plan is { } p ? (p.OutStart, p.InStart, p.Beats, p.Score?.Blend) : null;
+                var (choice, plays) = (work.Choice, Plays());
+                for (var i = 0; i < 2; i++)
+                {
+                    work.Use(version == FlowVersion.Classic ? FlowVersion.Experimental : FlowVersion.Classic);
+                    pump(0.1);
+                    if (work.Version == FlowVersion.Classic && work.Choice.Beats != beats) return $"{name}: Classic has {work.Choice.Beats} beats";
+                    work.Use(version);
+                    pump(0.1);
+                }
+                if (work.Choice != choice || Plays() != plays) return $"{name}: {choice} is {work.Choice} after looking at the other Flow";
+                shell.Back();
+                pump(0.1);
+                if (Question(shell) is not null) return $"{name}: closing asks though nothing was changed";
+                if (!Soon(pump, () => shell.IsQuiet)) return $"{name}: Back doesn't close it";
+            }
+            if (Open(model, shell, pump) is not { } picked) return "no transition";
+            picked.Work.Take(8);
+            picked.Work.Use(FlowVersion.Experimental);
+            return picked.Work.Choice.Beats == 8 ? null : "a picked length doesn't go along";
+        }
+        finally
+        {
+            model.Flow.FlowDefault = was;
+        }
+    }
+
+    /// <summary>Back twice before the next picture: the question opens and is closed again, and the editor goes on.</summary>
+    private static string? BackTwice(AppModel model, Shell shell, Action<double> pump)
+    {
+        if (Open(model, shell, pump) is not { } editor) return "no transition";
+        editor.Work.Take(8);
+        pump(0.3);
+        shell.Back();
+        if (Question(shell) is null) return "Back doesn't ask";
+        shell.Back();
+        if (!Soon(pump, () => !shell.GetVisualDescendants().OfType<Ask>().Any())) return "the question stays";
+        if (shell.IsQuiet || !editor.Work.IsEdited) return "the editor went with it";
+        shell.Back();
+        return Answer(shell, pump, "Discard") ?? (Soon(pump, () => shell.IsQuiet) ? null : "Discard doesn't close it");
+    }
+
+    /// <summary>Whatever lies over the app goes also when it is closed before it began to open.</summary>
+    private static string? ClosedAtOnce(AppModel model, Shell shell, Action<double> pump)
+    {
+        shell.NowPlaying.Show(false);
+        shell.CloseOverlays();
+        if (!Soon(pump, () => shell.IsQuiet)) return "something is open";
+        foreach (var (name, open) in new (string, Action)[]
+        {
+            ("a question", () => Ask.Show("?", null, (L.T("Cancel"), false, null))), ("a question for a name", () => Ask.ForText("?", "", "", L.T("Done"), _ => { })),
+            ("a menu", () => shell.Present(new GlassMenu(shell.Bar, [new MenuLine("1"), new MenuLine("2")]))),
+            ("a sheet", () => shell.Present(new Sheet(new Border()))), ("a short sheet", () => shell.Present(new Sheet(new Border { Height = 200 }, asHighAsContent: true))),
+            ("Auto Mode", () => shell.Present(new AutoModeView(model))),
+            ("the recap", () => shell.Present(new Songless.Mobile.Pages.RecapView(OpenMusic.Core.Library.RecapSpan.Year(DateTime.Now.Year)))),
+        })
+        {
+            open();
+            shell.Back();
+            for (var i = 0; i < 40 && !shell.IsQuiet; i++) pump(0.05);
+            if (!shell.IsQuiet) return $"{name} stays";
+        }
+        return null;
     }
 
     /// <summary>It opens on Style; each tab shows its own page and only that, keeps its place and part, and each Flow has its

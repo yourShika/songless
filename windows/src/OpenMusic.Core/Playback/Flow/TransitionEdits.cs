@@ -49,22 +49,52 @@ public static class TransitionEdits
     public static TransitionChoice Paced(this TransitionChoice choice, FlowPlan? shown, TempoPick pick) =>
         choice.Settled(shown) with { TempoMatch = pick.Match, TempoRate = pick.Rate };
 
-    /// <summary>The other Flow with what was picked there (<paramref name="other"/>), at the same places and tempo and as long, unless
-    /// the length was Flow's. Its way at a place stays the one it had.</summary>
-    public static TransitionChoice InVersion(this TransitionChoice choice, FlowPlan? shown, TransitionChoice other, FlowVersion version)
-    {
-        var here = choice.Settled(shown);
-        return other.WithoutPlaces() with
-        {
-            Version = version, OutShift = 0, InShift = 0, OutAt = here.OutAt, InAt = here.InAt, TempoMatch = here.TempoMatch, TempoRate = here.TempoRate,
-            // Looked at and back again, it goes as it went.
-            Recipe = here.HasPlace && version == FlowVersion.Classic ? other.Recipe : null,
-            Blend = here.HasPlace && version == FlowVersion.Experimental ? other.Blend : null,
-            Beats = here.IsAutomaticLength ? other.Beats : here.Beats,
-        };
-    }
-
     /// <summary>What Save writes for a choice with a place, complete: way and length as they were shown.</summary>
     /// <param name="shown">Null: nothing sure is shown.</param>
     public static TransitionChoice Completed(this TransitionChoice choice, FlowPlan? shown) => shown?.WithWay(choice) ?? choice;
+}
+
+/// <summary>
+/// The two Flows of an open editor: each keeps what was picked with it, but the places and the tempo are both's, and so is a length
+/// someone picked. Only looked at, the other one is no change, and back again all is as it was. (Swift's <c>TransitionDraft</c>; the
+/// cases are shared: transition-turns.json.)
+/// </summary>
+/// <param name="opened">What the editor opened with, and the Flow it is made with.</param>
+public sealed class TransitionTurns(TransitionChoice opened, FlowVersion version)
+{
+    /// <summary>What the shown Flow had when it was turned to: anything else was picked since.</summary>
+    private TransitionChoice _arrived = opened;
+    /// <summary>The Flow that isn't shown, once both were, and what the second one began with.</summary>
+    private TransitionChoice? _other, _looked;
+
+    /// <summary>Turns from <paramref name="now"/> to the other Flow, and says what that one goes on with.</summary>
+    /// <param name="shown">What the editor shows for it.</param>
+    /// <param name="fresh">What the other Flow begins with, turned to for the first time.</param>
+    public TransitionChoice Turn(TransitionChoice now, FlowPlan? shown, FlowVersion to, TransitionChoice fresh)
+    {
+        var next = _other is { } other && Same(now, _arrived) ? other : Across(now, shown, to, _other ?? fresh);
+        _looked ??= next;
+        (_other, _arrived) = (now, next);
+        return next;
+    }
+
+    /// <summary>Something was changed since the editor opened, also in the Flow that isn't shown.</summary>
+    public bool IsEdited(TransitionChoice now, FlowVersion shown) => shown != version || !Same(now, opened) || _other is { } other && !Same(other, _looked!);
+
+    /// <summary>The other Flow's own way stays, a variant without a place too. Its length gives way to one that was picked here, not
+    /// to the one this Flow began with, nor to Flow's.</summary>
+    private TransitionChoice Across(TransitionChoice now, FlowPlan? shown, FlowVersion to, TransitionChoice other)
+    {
+        var here = now.Settled(shown);
+        return other with
+        {
+            Version = to, OutShift = 0, InShift = 0, OutAt = here.OutAt, InAt = here.InAt, TempoMatch = here.TempoMatch, TempoRate = here.TempoRate,
+            Recipe = here.HasPlace && to == FlowVersion.Classic ? other.Recipe : null,
+            Blend = to == FlowVersion.Experimental ? other.Blend : null,
+            Beats = here.IsAutomaticLength || here.Beats == _arrived.Beats ? other.Beats : here.Beats,
+        };
+    }
+
+    /// <summary>(which Flow it is made with isn't a pick of its own)</summary>
+    private static bool Same(TransitionChoice one, TransitionChoice other) => one with { Version = null } == other with { Version = null };
 }

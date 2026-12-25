@@ -140,7 +140,7 @@ struct TransitionEditsTests {
         draft.turn(to: .experimental, shown: shown)
         #expect(draft.current == TransitionChoice() && draft.classic == TransitionChoice())
         draft.turn(to: .classic, shown: Self.plan(draft))
-        #expect(draft == Self.draft())
+        #expect(draft.classic == TransitionChoice() && draft.gentle == TransitionChoice() && draft.version == .classic && !draft.isEdited)
         draft.beats(12, shown: shown)
         #expect(draft.current == TransitionChoice(beats: 12))
         #expect(draft.kept(Self.plan(draft), sure: true) == TransitionChoice(beats: 12, version: .classic))
@@ -149,6 +149,39 @@ struct TransitionEditsTests {
         #expect(draft.current == TransitionChoice(beats: 12))
         draft.style(.fade, shown: Self.plan(draft))
         #expect(draft.classic.style == .fade && draft.gentle.style == .auto)
+    }
+
+    private struct Turns: Decodable {
+        struct Step: Decodable { var turn: Bool?, beats: Int?, style: TransitionStyle?, tempo: Double?, outAt: Int? }
+        struct Case: Decodable {
+            var name: String, flow: FlowVersion, opened: TransitionChoice, fresh: TransitionChoice, steps: [Step]
+            var now: TransitionChoice, other: TransitionChoice, edited: Bool
+        }
+        var outStart: Double, inStart: Double, cases: [Case]
+    }
+
+    /// The shared cases (Fixtures/transition-turns.json), which Windows runs too: only looking at the other Flow is never a change,
+    /// and a length goes along only once it was picked.
+    @Test func turningBetweenTheFlows() throws {
+        let root = try JSONDecoder().decode(Turns.self, from: fixture("transition-turns"))
+        #expect(root.cases.count >= 20)
+        var shown = try #require(Self.plan(Self.draft()))
+        (shown.outStart, shown.inStart) = (root.outStart, root.inStart)
+        for c in root.cases {
+            let isClassic = c.flow == .classic
+            var draft = TransitionDraft(version: c.flow, classic: isClassic ? c.opened : c.fresh, gentle: isClassic ? c.fresh : c.opened)
+            #expect(!draft.isEdited, "\(c.name)")
+            for step in c.steps {
+                if step.turn != nil { draft.turn(to: draft.version == .classic ? .experimental : .classic, shown: shown) }
+                if let beats = step.beats { draft.beats(beats, shown: shown) }
+                if let style = step.style { draft.style(style, shown: shown) }
+                if let tempo = step.tempo { draft.tempo(TempoPick(match: false, rate: tempo), shown: shown) }
+                if let place = step.outAt { draft.place(shown, Self.edges, leaving: true, at: place, sure: false) }
+            }
+            #expect(draft.current == c.now, "\(c.name)")
+            #expect((draft.version == .classic ? draft.gentle : draft.classic) == c.other, "\(c.name), the other")
+            #expect(draft.isEdited == c.edited, "\(c.name)")
+        }
     }
 
     /// What Save keeps, read again and planned again, is what was shown.

@@ -592,7 +592,7 @@ public class TransitionTempoTests
         Assert.Equal((true, (double?)null), (choice.TempoMatch, choice.TempoRate));
         choice = choice.Paced(shown, new(false, 1.2));
         Assert.Equal((false, 1.2), (choice.TempoMatch, choice.TempoRate!.Value));
-        foreach (var moved in new[] { choice.Pinned(shown), choice.Lengthened(shown, 12), choice.InVersion(shown, new(), FlowVersion.Experimental), shown.Kept(choice) }) Assert.Equal(1.2, moved.TempoRate);
+        foreach (var moved in new[] { choice.Pinned(shown), choice.Lengthened(shown, 12), new TransitionTurns(choice, FlowVersion.Classic).Turn(choice, shown, FlowVersion.Experimental, new()), shown.Kept(choice) }) Assert.Equal(1.2, moved.TempoRate);
         Assert.False(choice.Pinned(shown).Unpinned().HasTempo);
         Assert.False(choice.Paced(shown, TempoPick.Automatic).HasTempo);
     }
