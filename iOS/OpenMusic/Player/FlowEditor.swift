@@ -400,13 +400,13 @@ struct TransitionEditor: View {
     private var choice: TransitionChoice { draft.classic }
 
     var body: some View {
-        let plan = moving?.shown ?? currentPlan
+        let plan = moving?.shown ?? currentPlan, tempo = tempo(plan)
         VStack(spacing: 0) {
             topBar
             StageLayout(grown: isDrawing ? 1 : 0, isWide: heightClass == .compact) {
-                SongLine(track: a, bpm: FlowLab.shared.bpm(a), unmatched: tempoUnmatched)
+                SongLine(track: a, bpm: (grid(true).flatMap { $0.isTrusted ? $0.bpm : nil } ?? FlowLab.shared.bpm(a)).map { $0 * rates.a })
                 stage(plan)
-                SongLine(track: b, bpm: FlowLab.shared.bpm(b), unmatched: tempoUnmatched)
+                SongLine(track: b, bpm: tempo?.own == nil ? FlowLab.shared.bpm(b).map { $0 * rates.b } : tempo?.value, from: tempo?.from)
                 notice
                 VStack(spacing: 0) {
                     tabs
@@ -808,7 +808,7 @@ struct TransitionEditor: View {
             }
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             ScrollView {
-                Text("Drag the points in the box: the upper line is this song, the lower one the next. Tap the box to add a point, tap a point to remove it.")
+                Text("Drag points. Tap to add or remove.")
                     .font(.footnote).foregroundStyle(.secondaryText)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -899,12 +899,6 @@ struct TransitionEditor: View {
 
     /// The tempos the two songs play at here.
     private var rates: (a: Double, b: Double) { (model.player.tempo(of: a).rate, model.player.tempo(of: b).rate) }
-
-    private var tempoUnmatched: Bool {
-        guard let x = FlowLab.shared.bpm(a), let y = FlowLab.shared.bpm(b) else { return false }
-        let ratios = [0.5, 1, 2].map { x * rates.a / (y * rates.b * $0) }
-        return ratios.allSatisfy { abs($0 - 1) > FlowPlanner.maxBend }
-    }
 
     /// The plans for what is picked, kept while nothing they are made from changes: the page asks for them several times each
     /// time it is drawn.
@@ -1439,8 +1433,8 @@ struct TransitionEditor: View {
 
     // MARK: Position
 
-    /// Both whole songs, and one table: how long they play together, and where each one is. For both Flows. Without a plan the stage
-    /// says why there is nothing to place.
+    /// Both whole songs, and one table: how long they play together, where each one is, and how fast the next one plays there. For
+    /// both Flows. Without a plan the stage says why there is nothing to place.
     @ViewBuilder
     private func position(_ plan: FlowPlan?) -> some View {
         if let plan {
@@ -1457,31 +1451,66 @@ struct TransitionEditor: View {
                     lengthRow(plan)
                     placeRow(plan, leaving: true)
                     placeRow(plan, leaving: false)
-                    tempoLine(plan)
+                    tempoRow(plan)
                 }
             }
         }
     }
 
-    /// Whether the next song's tempo is bent to this one's.
-    private func tempoLine(_ plan: FlowPlan) -> some View {
-        let title = Text("Tempo").font(.subheadline)
-        let value = Group {
-            if abs(plan.rate / rates.b - 1) > 0.0005 {
-                Text("Matched, next song \(String(format: "%+.1f %%", (plan.rate / rates.b - 1) * 100))")
-            } else if tempoUnmatched {
-                Text("Too far apart to match")
-            } else {
-                Text("Same tempo")
+    /// The next song's tempo in the transition, as the row shows it and steps through it.
+    private func tempo(_ plan: FlowPlan?) -> TempoRow? {
+        asked.map { TempoRow($0.choice, shown: plan, a: $0.a, b: $0.b, rateA: $0.rateA, rateB: $0.rateB) }
+    }
+
+    private func setTempo(_ pick: TempoPick) { change { draft.tempo(pick, shown: currentPlan) } }
+
+    private func stepTempo(up: Bool) {
+        if let tempo = tempo(currentPlan) { setTempo(tempo.step(up: up)) }
+    }
+
+    /// How fast the next song plays in the transition: its beat, or by how much it is bent where none is known.
+    @ViewBuilder
+    private func tempoRow(_ plan: FlowPlan) -> some View {
+        if let tempo = tempo(plan) {
+            let fast = tempo.isPercent
+                ? Text(verbatim: tempo.value.formatted(.number.precision(.fractionLength(0...1)).sign(strategy: .always(includingZero: false)).locale(AppLanguage.locale)) + " %")
+                : Text("\(SmartText.number(tempo.value)) BPM")
+            let how: Text? = switch tempo.mode {
+            case .automatic: Text("Automatic")
+            case .match: Text("Match the Beat")
+            case .own: Text("Own Tempo")
+            case .set: nil
+            }
+            let said = how.map { Text("\($0) · \(fast)") } ?? fast
+            // Held down, minus and plus stop where the beats meet and at the song's own tempo: from there on with a new press.
+            let stops = {
+                let mode = self.tempo(currentPlan)?.mode
+                return mode == .match || mode == .own
+            }
+            row(Text("Tempo"), Menu {
+                option(Text("Automatic"), isOn: tempo.mode == .automatic) { setTempo(.automatic) }
+                option(Text("Match the Beat"), isOn: tempo.mode == .match) { setTempo(.onBeat) }.disabled(tempo.match == nil)
+                option(Text("Own Tempo"), isOn: tempo.mode == .own) { setTempo(.own) }
+            } label: {
+                value(tempo.mode == .automatic ? said : fast, opens: true).touchable()
+            }
+            .buttonStyle(.plain)
+            .disabled(!tempo.canChange)
+            .accessibilityLabel(Text("Tempo"))
+            .accessibilityValue(said)
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: stepTempo(up: true)
+                case .decrement: stepTempo(up: false)
+                @unknown default: break
+                }
+            }) {
+                NudgeButton(symbol: "minus", name: "\(String(localized: "Tempo", bundle: .app)): \(String(localized: "Slower", bundle: .app))") { stepTempo(up: false) } stops: { stops() }
+                    .disabled(!tempo.canLower)
+                NudgeButton(symbol: "plus", name: "\(String(localized: "Tempo", bundle: .app)): \(String(localized: "Faster", bundle: .app))") { stepTempo(up: true) } stops: { stops() }
+                    .disabled(!tempo.canRaise)
             }
         }
-        .font(.subheadline).foregroundStyle(.secondaryText)
-        return ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) { title; Spacer(minLength: 0); value }
-            VStack(alignment: .leading, spacing: 2) { title; value }.frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .frame(minHeight: EditorGrid.control)
-        .accessibilityElement(children: .combine)
     }
 
     /// A row of the table: what it is, its value, and minus and plus at the right edge.
@@ -1545,10 +1574,14 @@ struct TransitionEditor: View {
         let isAutomatic = beats == TransitionChoice.automaticBeats, automatic = plans?.automatic
         let on = isAutomatic ? draft.current.isAutomaticLength : draft.current.beats == beats
         let seconds = String(format: "%.1f", Double(beats) * plan.beat / rates.a)
-        return Button { setLength(beats) } label: {
-            let title = isAutomatic ? Self.lengthLine(TransitionChoice(), plan: automatic?.style == .cut ? nil : automatic, noBeat: noBeat, rateA: rates.a)
-                : noBeat ? Text("\(seconds) s") : Text("\(beats) beats · \(seconds) s")
-            if on { Label { title } icon: { Image(systemName: "checkmark") } } else { title }
+        return option(isAutomatic ? Self.lengthLine(TransitionChoice(), plan: automatic?.style == .cut ? nil : automatic, noBeat: noBeat, rateA: rates.a)
+            : noBeat ? Text("\(seconds) s") : Text("\(beats) beats · \(seconds) s"), isOn: on) { setLength(beats) }
+    }
+
+    /// A line of a value's menu, the one in use checked.
+    private func option(_ title: Text, isOn: Bool, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) {
+            if isOn { Label { title } icon: { Image(systemName: "checkmark") } } else { title }
         }
     }
 
@@ -1590,7 +1623,7 @@ struct TransitionEditor: View {
 
 /// The editor's one grid: where everything in the panel begins and ends, how far rows and groups are apart, and how high its small
 /// controls are drawn (a finger has 44: `touchable`).
-private enum EditorGrid {
+nonisolated private enum EditorGrid {
     static let edge: CGFloat = 18, row: CGFloat = 12, group: CGFloat = 20
     static let control: CGFloat = 36, chip: CGFloat = 44, corner: CGFloat = 10
     static let fill = Color.white.opacity(0.1)
@@ -1716,13 +1749,19 @@ private struct NudgeButton: View {
     let symbol: String
     let name: String
     let act: () -> Void
+    /// Asked after each step: held down, it goes no further until it is pressed anew.
+    var stops: () -> Bool = { false }
     @State private var steps = 0
+    @State private var isPressed = false
+    @State private var isStopped = false
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         Button {
+            guard !isStopped else { return }
             steps += 1
             act()
+            if isPressed, stops() { isStopped = true }
         } label: {
             Image(systemName: symbol).font(.system(size: 15, weight: .bold))
                 .frame(width: 44, height: EditorGrid.control)
@@ -1730,10 +1769,29 @@ private struct NudgeButton: View {
                 .opacity(isEnabled ? 1 : 0.35)
                 .touchable()
         }
-        .buttonStyle(.plain)
+        .buttonStyle(Pressed { pressed in
+            isPressed = pressed
+            guard !pressed, isStopped else { return }
+            Task {
+                // (A step that comes with the finger's lifting is still this press.)
+                try? await Task.sleep(for: .milliseconds(100))
+                isStopped = false
+            }
+        })
         .buttonRepeatBehavior(.enabled)
         .sensoryFeedback(.selection, trigger: steps)
         .accessibilityLabel(Text(verbatim: name))
+    }
+
+    /// As it is, and tells when a finger is on it.
+    private struct Pressed: ButtonStyle {
+        let changed: (Bool) -> Void
+
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label
+                .opacity(configuration.isPressed ? 0.6 : 1)
+                .onChange(of: configuration.isPressed) { _, pressed in changed(pressed) }
+        }
     }
 }
 
@@ -1911,11 +1969,11 @@ private struct WayLines: View {
     }
 }
 
-/// One of the two songs on the stage, in one line; its tempo stands out where it can't be matched.
+/// One of the two songs on the stage, in one line, with its tempo as it is heard: "90 → 126 BPM" where it is bent.
 private struct SongLine: View {
     let track: Track
     let bpm: Double?
-    let unmatched: Bool
+    var from: Double?
 
     var body: some View {
         HStack(spacing: 10) {
@@ -1925,13 +1983,9 @@ private struct SongLine: View {
             Text(track.displayTitle).font(.subheadline.weight(.medium)).lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let bpm {
-                HStack(spacing: 4) {
-                    if unmatched { Image(systemName: "exclamationmark.circle.fill") }
-                    Text("\(Int(bpm.rounded())) BPM").monospacedDigit()
-                }
-                .font(.footnote.weight(.medium))
-                .foregroundStyle(unmatched ? Color.orange : .secondaryText)
-                .fixedSize()
+                let fast = SmartText.number((bpm * 10).rounded() / 10)
+                Text("\(from.map { "\(SmartText.number($0)) → \(fast)" } ?? fast) BPM")
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(.secondaryText).fixedSize()
             }
         }
         // (The stage's room is the deck's.)
