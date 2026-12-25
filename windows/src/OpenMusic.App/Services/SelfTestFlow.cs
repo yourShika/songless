@@ -188,13 +188,17 @@ internal static class SelfTestFlow
                 return true;
             }
             case "flow-rows":
-                foreach (var panel in SelfTest.FindAll<Controls.FirstFitPanel>(ShellPage.Current).Where(p => Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(p) == "FlowPair" && p.ActualWidth > 0))
+                foreach (var column in SelfTest.FindAll<Controls.FlowRowLine>(ShellPage.Current).Where(p => p.ActualWidth > 0))
                 {
-                    var column = (Microsoft.UI.Xaml.FrameworkElement)panel.Parent;
                     double X(Microsoft.UI.Xaml.UIElement e) => e.TransformToVisual(column).TransformPoint(default).X;
+                    var button = SelfTest.FindAll<Microsoft.UI.Xaml.Controls.HyperlinkButton>(column).First();
+                    var row = (Microsoft.UI.Xaml.FrameworkElement)((Microsoft.UI.Xaml.FrameworkElement)column.Parent).Parent;
+                    var tempo = (Microsoft.UI.Xaml.Controls.TextBlock)column.Children[0];
+                    Log.Info(FormattableString.Invariant($"selftest: flow-line \"{tempo.Text}\" to {tempo.ActualWidth:F0}, the button {X(button):F0} to {X(button) + button.ActualWidth:F0} of {column.ActualWidth:F0}, tip \"{Microsoft.UI.Xaml.Controls.ToolTipService.GetToolTip(button)}\", row {row.ActualHeight:F0} high"));
+                    var panel = (Controls.FirstFitPanel)column.Children[2];
+                    if (panel.Visibility != Microsoft.UI.Xaml.Visibility.Visible) continue;
                     var line = panel.Children.OfType<Microsoft.UI.Xaml.Controls.TextBlock>().First(t => X(t) >= 0);
                     var said = Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.CreatePeerForElement(panel);
-                    var button = SelfTest.FindAll<Microsoft.UI.Xaml.Controls.HyperlinkButton>(column).First(b => Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(b) == "FlowEditTransition");
                     var edits = Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.CreatePeerForElement(button);
                     Log.Info(FormattableString.Invariant($"selftest: flow-row \"{line.Text}\"{(line.IsTextTrimmed ? " trimmed" : "")}, {X(panel):F0} to {X(panel) + panel.ActualWidth:F0} of {column.ActualWidth:F0}, read as {said.GetAutomationControlType()} \"{said.GetName()}\" ({said.GetChildren()?.Count ?? 0} inside), the button \"{edits.GetName()}\", \"{edits.GetHelpText()}\""));
                 }

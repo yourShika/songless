@@ -172,6 +172,10 @@ public sealed partial class TrackList
         _ => Strings.T("No steady beat"),
     };
 
+    /// <summary>What a row may say once its song is measured, one below the other; nothing once it is.</summary>
+    public static string WidestTempo(string flowLine) => flowLine.Length > 0 && flowLine != Strings.T("Measuring…") ? ""
+        : $"{Strings.T("Measuring…")}\n{Strings.T("No steady beat")}\n{Strings.F("{0} → {1} BPM", 188, 188)}";
+
     private void EditTransition_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement { DataContext: TrackRow row }) return;

@@ -154,22 +154,24 @@
                         <controls:RowLink Grid.Column="3" Text="{x:Bind Artist}" Click="Artist_Click" />
                     </Grid>
                     <controls:RowLink Grid.Column="1" Grid.RowSpan="3" Text="{x:Bind Album}" IsLink="{x:Bind HasAlbumLink}" VerticalAlignment="Center" Click="Album_Click" />
-                    <Grid Grid.Row="2" Grid.ColumnSpan="2" ColumnSpacing="10" Margin="0,2,0,0">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <!-- Overhang: to just before More, under the song's length, which stands higher. -->
+                    <controls:FlowRowLine Grid.Row="2" Grid.ColumnSpan="2" Margin="0,2,0,0" Overhang="74" PairLine="{x:Bind PairLine, Mode=OneWay}">
                         <TextBlock Text="{x:Bind FlowLine, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
                                    VerticalAlignment="Center" AutomationProperties.AutomationId="FlowBpm" />
-                        <HyperlinkButton Grid.Column="1" Padding="0" FontSize="12" Click="EditTransition_Click" Visibility="{x:Bind HasNext, Mode=OneWay}"
+                        <HyperlinkButton Padding="0" FontSize="12" HorizontalAlignment="Stretch" Click="EditTransition_Click" Visibility="{x:Bind HasNext, Mode=OneWay}"
                                          AutomationProperties.AutomationId="FlowEditTransition" AutomationProperties.Name="{x:Bind controls:TrackList.EditTransitionName}"
-                                         AutomationProperties.HelpText="{x:Bind PairLine, Mode=OneWay}"
-                                         ToolTipService.ToolTip="{x:Bind PairLine, Mode=OneWay}">
-                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                         AutomationProperties.HelpText="{x:Bind PairLine, Mode=OneWay}">
+                            <controls:FirstFitPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                    <FontIcon Glyph="&#xE8AB;" FontSize="11" />
+                                    <TextBlock Text="{x:Bind controls:TrackList.EditTransitionName}" AutomationProperties.AccessibilityView="Raw" />
+                                </StackPanel>
                                 <FontIcon Glyph="&#xE8AB;" FontSize="11" />
-                                <TextBlock Text="{x:Bind controls:TrackList.EditTransitionName}" />
-                            </StackPanel>
+                            </controls:FirstFitPanel>
                         </HyperlinkButton>
                         <!-- Narrow, the beats go first, then the way: that it is the listener's own stays. All of it is read out and in
                              the tooltip. -->
-                        <controls:FirstFitPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Left" Background="Transparent"
+                        <controls:FirstFitPanel VerticalAlignment="Center" HorizontalAlignment="Left" Background="Transparent"
                                                 Visibility="{x:Bind controls:TrackList.VisibleIfText(PairLine), Mode=OneWay}" AutomationProperties.AutomationId="FlowPair"
                                                 AutomationProperties.Name="{x:Bind PairLine, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind PairLine, Mode=OneWay}">
                             <TextBlock Text="{x:Bind PairLine, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="NoWrap"
@@ -179,7 +181,8 @@
                             <TextBlock Text="{x:Bind PairLeast, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.AccessibilityView="Raw" />
                         </controls:FirstFitPanel>
-                    </Grid>
+                        <TextBlock Text="{x:Bind controls:TrackList.WidestTempo(FlowLine), Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" AutomationProperties.AccessibilityView="Raw" />
+                    </controls:FlowRowLine>
                 </Grid>
                 <TextBlock Grid.Column="3" Text="{x:Bind DurationText, Mode=OneWay}" Style="{StaticResource TimeTextStyle}" HorizontalAlignment="Right" />
                 <Button Grid.Column="4" Style="{StaticResource BarIconButtonStyle}" Content="&#xE712;" FontSize="14" Opacity="0" IsTabStop="False"
