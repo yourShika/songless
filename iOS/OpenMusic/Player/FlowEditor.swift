@@ -304,12 +304,14 @@ struct FlowSongLine: View {
             .foregroundStyle(.secondaryText)
             if let next {
                 Spacer(minLength: 0)
+                // As the editor keeps it and playback asks for it: a stand-in counts as the song it stands for.
+                let song = DownloadCenter.songID(track)
+                let own = settings.transition(from: song, to: DownloadCenter.songID(next))
+                let choice = own ?? settings.transition(after: song) ?? settings.defaultTransition
                 Button { editing = true } label: {
-                    let edited = settings.transition(from: track.id, to: next.id) != nil
-                    let choice = settings.transition(from: track.id, to: next.id) ?? settings.transition(after: track.id) ?? settings.defaultTransition
                     HStack(spacing: 4) {
-                        Image(systemName: edited ? "slider.horizontal.3" : choice.style.symbol)
-                        transitionLine(choice)
+                        Image(systemName: own != nil ? "slider.horizontal.3" : choice.style.symbol)
+                        transitionLine(choice, isOwn: own != nil)
                         Image(systemName: "chevron.right").font(.caption2.weight(.bold))
                     }
                 }

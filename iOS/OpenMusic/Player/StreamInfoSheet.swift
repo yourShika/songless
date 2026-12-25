@@ -59,7 +59,7 @@ extension AppModel {
             add("equalizer", "Equalizer", engine != nil && eq.isOn ? text("Custom") : text("Off"))
         }
         if let choice = transition(after: track) {
-            add("transitions", "Transitions", transitionName(choice))
+            add("transitions", "Transitions", transitionName(choice, isOwn: hasOwnTransition(after: track)))
         } else {
             let seconds = Int(playback.settings.crossfadeSeconds.rounded())
             add("transitions", "Transitions", seconds > 0 ? text("Crossfade · \(seconds) s") : text("Off"))
@@ -88,6 +88,10 @@ extension AppModel {
                                              in: player.currentContext)
     }
 
+    private func hasOwnTransition(after track: Track) -> Bool {
+        player.nextEntry.map { playback.settings.transition(from: DownloadCenter.songID(track), to: DownloadCenter.songID($0.track)) != nil } ?? false
+    }
+
     private func clock(_ seconds: TimeInterval) -> String { Duration.seconds(seconds).formatted(.time(pattern: .minuteSecond)) }
 
     /// The song's own start and end: "0:12 – 3:40".
@@ -112,12 +116,12 @@ extension AppModel {
 }
 
 /// `transitionLine` as a string, to be copied too.
-private func transitionName(_ choice: TransitionChoice) -> String {
-    if choice.version == .experimental, let blend = choice.blend { return blend.name }
-    let name = choice.style.name
-    if choice.style == .cut { return name }
-    if choice.isAutomaticLength { return choice.style == .auto ? name : String(localized: "\(name) · Automatic Length", bundle: .app) }
-    return String(localized: "\(name) · \(choice.beats) beats", bundle: .app)
+private func transitionName(_ choice: TransitionChoice, isOwn: Bool) -> String {
+    let words = choice.wording(isOwn: isOwn)
+    let way = words.isCustom ? String(localized: "Custom", bundle: .app) : words.blend?.name ?? words.style?.name
+    let name = [words.isOwn ? String(localized: "Your Transition", bundle: .app) : nil, way].compactMap(\.self).joined(separator: " · ")
+    if let beats = words.beats { return String(localized: "\(name) · \(beats) beats", bundle: .app) }
+    return words.saysAutomaticLength ? String(localized: "\(name) · Automatic Length", bundle: .app) : name
 }
 
 private extension TransitionStyle {
