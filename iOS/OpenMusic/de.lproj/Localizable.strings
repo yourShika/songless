@@ -2289,3 +2289,5 @@
 "Will be skipped: %@" = "Wird übersprungen: %@";
 "This download holds another version of the song." = "Dieser Download enthält eine andere Fassung des Songs.";
 "SoundCloud works without an account: search, playlists, artists and playback. Sign in to see your likes, playlists and the songs and artists you follow, and to like songs." = "SoundCloud funktioniert ohne Konto: Suche, Playlists, Künstler und Wiedergabe. Melde dich an, um deine Likes, Playlists und die Künstler, denen du folgst, zu sehen und Songs zu liken.";
+"Your Transition" = "Eigener Übergang";
+"Your Transition at %@" = "Eigener Übergang bei %@";

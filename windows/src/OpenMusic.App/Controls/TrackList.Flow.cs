@@ -65,7 +65,10 @@ public sealed partial class TrackList
         {
             var row = _shown[i];
             row.HasNext = i + 1 < _shown.Count;
-            row.PairLine = row.HasNext && flow.TransitionBetween(row.Track.Id, _shown[i + 1].Track.Id) is { } pair ? FlowText.Line(pair) : "";
+            // As the editor keeps it and playback asks for it: a stand-in counts as the song it stands for.
+            var lines = row.HasNext && flow.TransitionBetween(MediaPlaybackEngine.FlowId(row.Track), MediaPlaybackEngine.FlowId(_shown[i + 1].Track)) is { } pair
+                ? FlowText.Lines(pair, isOwn: true) : [""];
+            (row.PairLine, row.PairBrief, row.PairLeast) = (lines[0], lines[Math.Min(1, lines.Length - 1)], lines[^1]);
             if (row.FlowLine.Length == 0 && analyzer.Shown(row.Track) is { } info) row.FlowLine = Describe(info);
         }
     }

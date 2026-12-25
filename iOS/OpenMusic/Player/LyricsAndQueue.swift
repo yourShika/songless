@@ -572,7 +572,7 @@ struct QueuePane: View {
                 Spacer(minLength: 8)
                 if let current = player.current, !upNext.isEmpty {
                     // How this song goes into the next one (Flow).
-                    TransitionMenu(track: current, area: 44)
+                    TransitionMenu(track: current, next: player.nextEntry?.track, area: 44)
                         .labelStyle(.iconOnly)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.white.opacity(0.8))
@@ -767,7 +767,7 @@ private struct ReorderableQueue: View {
                             }
                         }
                         if whySkipped != nil { versionButton(entry) }
-                        TransitionMenu(track: entry.track)
+                        TransitionMenu(track: entry.track, next: entries[(offset + 1)...].first { model.whySkipped($0) == nil }?.track)
                         if uid == next { FlowEditorButton() }
                         Divider()
                         Button("Remove from Queue", systemImage: "minus.circle", role: .destructive) { remove(uid) }

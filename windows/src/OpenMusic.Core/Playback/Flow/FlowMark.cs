@@ -40,16 +40,19 @@ public sealed record FlowMark
     public FlowBlend? Blend { get; init; }
     /// <summary>Both songs play: the next one is the current song now.</summary>
     public bool Begun { get; init; }
+    /// <summary>The listener made it for these two songs: "Your Transition" in place of the way's name.</summary>
+    public bool IsOwn { get; init; }
 
     /// <param name="rateA">The tempo the song it leaves plays at.</param>
-    public static FlowMark Of(FlowPlan plan, string trackId, string nextId, double rateA = 1)
+    /// <param name="isOwn">What is planned was made for the two songs.</param>
+    public static FlowMark Of(FlowPlan plan, string trackId, string nextId, double rateA = 1, bool isOwn = false)
     {
         var length = Math.Max(0, plan.OutEnd - plan.OutStart) / Math.Max(0.01, rateA);
         return new FlowMark
         {
             TrackId = trackId, NextId = nextId, Start = plan.OutStart, End = plan.OutEnd,
             NextStart = plan.InStart, NextEnd = plan.InStart + length * plan.Rate, Length = length,
-            Style = plan.Style, Recipe = plan.Recipe, Blend = plan.Score?.Blend,
+            Style = plan.Style, Recipe = plan.Recipe, Blend = plan.Score?.Blend, IsOwn = isOwn,
         };
     }
 
@@ -62,7 +65,7 @@ public sealed record FlowMark
 
     /// <summary>The same to look at: the engine plans again several times a second, and its places tremble.</summary>
     public bool LooksLike(FlowMark? other) =>
-        other is not null && TrackId == other.TrackId && NextId == other.NextId && Begun == other.Begun
+        other is not null && TrackId == other.TrackId && NextId == other.NextId && Begun == other.Begun && IsOwn == other.IsOwn
         && Style == other.Style && Recipe == other.Recipe && Blend == other.Blend
         && Math.Abs(Start - other.Start) < 0.01 && Math.Abs(End - other.End) < 0.01 && Math.Abs(NextStart - other.NextStart) < 0.01
         // At another tempo the places stay and the time changes.

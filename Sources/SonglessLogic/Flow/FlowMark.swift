@@ -36,9 +36,12 @@ public struct FlowMark: Sendable, Equatable {
     public var blend: FlowBlend?
     /// Both songs play: the next one is the current song now.
     public var begun: Bool
+    /// The listener made it for these two songs: "Your Transition" in place of the way's name.
+    public var isOwn: Bool
 
     public init(trackID: String, nextID: String, start: TimeInterval, end: TimeInterval, nextStart: TimeInterval, nextEnd: TimeInterval,
-                length: TimeInterval, style: TransitionStyle, recipe: FlowRecipe? = nil, blend: FlowBlend? = nil, begun: Bool = false) {
+                length: TimeInterval, style: TransitionStyle, recipe: FlowRecipe? = nil, blend: FlowBlend? = nil, begun: Bool = false,
+                isOwn: Bool = false) {
         self.trackID = trackID
         self.nextID = nextID
         self.start = start
@@ -50,22 +53,24 @@ public struct FlowMark: Sendable, Equatable {
         self.recipe = recipe
         self.blend = blend
         self.begun = begun
+        self.isOwn = isOwn
     }
 
     /// The length as it is said, in whole seconds; nil for a cut, which has none.
     public var shownSeconds: Int? { length >= 0.5 ? Int(length.rounded()) : nil }
 
-    /// `rateA`: the tempo the song it leaves plays at.
-    public static func of(_ plan: FlowPlan, trackID: String, nextID: String, rateA: Double = 1) -> FlowMark {
+    /// `rateA`: the tempo the song it leaves plays at. `isOwn`: what is planned was made for the two songs.
+    public static func of(_ plan: FlowPlan, trackID: String, nextID: String, rateA: Double = 1, isOwn: Bool = false) -> FlowMark {
         let length = max(0, plan.outEnd - plan.outStart) / max(0.01, rateA)
         return FlowMark(trackID: trackID, nextID: nextID, start: plan.outStart, end: plan.outEnd, nextStart: plan.inStart,
-                        nextEnd: plan.inStart + length * plan.rate, length: length, style: plan.style, recipe: plan.recipe, blend: plan.score?.blend)
+                        nextEnd: plan.inStart + length * plan.rate, length: length, style: plan.style, recipe: plan.recipe, blend: plan.score?.blend,
+                        isOwn: isOwn)
     }
 
     /// The same to look at: the engine plans again several times a second, and its places tremble.
     public func looksLike(_ other: FlowMark?) -> Bool {
         guard let other else { return false }
-        return trackID == other.trackID && nextID == other.nextID && begun == other.begun
+        return trackID == other.trackID && nextID == other.nextID && begun == other.begun && isOwn == other.isOwn
             && style == other.style && recipe == other.recipe && blend == other.blend
             && abs(start - other.start) < 0.01 && abs(end - other.end) < 0.01 && abs(nextStart - other.nextStart) < 0.01
             // At another tempo the places stay and the time changes.

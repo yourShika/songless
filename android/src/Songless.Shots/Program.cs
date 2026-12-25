@@ -272,6 +272,7 @@ Take("settings-news", 1.6, () =>
 shell.CloseOverlays(); Wait(0.5);
 Take("player", 1.6, () => shell.NowPlaying.ShowAtOnce(PlayerMode.Artwork));
 AdjustShots.Run(Take, Wait, model, shell, window);
+if (only.Count == 0 || only.Any(o => o.StartsWith("flow-own"))) OwnTransitionChecks.Pictures(Take, Wait, await_, model, shell);
 FlowShots.Run(Take, Wait, model, shell, window, only);
 if (only.Contains("motion")) FlowMotion.Pictures(folder, Wait, model, shell, songs.Tracks, window);
 if (Wanted("fx-") || only.Any(o => o.StartsWith("fx"))) FlowLookShots.Run(Take, Wait, model, shell, songs.Tracks, window);

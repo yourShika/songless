@@ -302,20 +302,29 @@ struct FlowSongLine: View {
                 }
             }
             .foregroundStyle(.secondaryText)
+            // The tempo is whole, the transition takes what is left.
+            .layoutPriority(1)
             if let next {
-                Spacer(minLength: 0)
+                // As the editor keeps it and playback asks for it: a stand-in counts as the song it stands for.
+                let song = DownloadCenter.songID(track)
+                let own = settings.transition(from: song, to: DownloadCenter.songID(next))
+                let choice = own ?? settings.transition(after: song) ?? settings.defaultTransition
+                let words = choice.wording(isOwn: own != nil)
                 Button { editing = true } label: {
-                    let edited = settings.transition(from: track.id, to: next.id) != nil
-                    let choice = settings.transition(from: track.id, to: next.id) ?? settings.transition(after: track.id) ?? settings.defaultTransition
                     HStack(spacing: 4) {
-                        Image(systemName: edited ? "slider.horizontal.3" : choice.style.symbol)
-                        transitionLine(choice)
+                        Image(systemName: own != nil ? "slider.horizontal.3" : choice.style.symbol)
+                        // Narrow, the beats go first, then the way: that it is the listener's own stays.
+                        ViewThatFits(in: .horizontal) {
+                            ForEach(words.forms, id: \.self) { transitionLine($0) }
+                        }
                         Image(systemName: "chevron.right").font(.caption2.weight(.bold))
                     }
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(Color.songless)
                 .accessibilityLabel(Text("Edit Transition"))
+                .accessibilityValue(transitionLine(words))
+                .frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
         .font(.caption.weight(.medium))

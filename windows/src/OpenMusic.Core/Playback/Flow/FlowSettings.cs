@@ -60,6 +60,10 @@ public sealed class FlowSettings
     /// <summary>The transition made in the editor from <paramref name="a"/> into <paramref name="b"/>.</summary>
     public TransitionChoice? TransitionBetween(string a, string b) => PairTransitions.GetValueOrDefault(PairKey(a, b));
 
+    /// <summary>Whether what plays from <paramref name="a"/> into <paramref name="b"/> was made for exactly these two: it is
+    /// shown as the listener's own (<see cref="FlowMark.IsOwn"/>).</summary>
+    public bool IsPairTransition(string a, string? b) => b is not null && TransitionBetween(a, b) is not null;
+
     public void SetTransition(TransitionChoice? choice, string from, string to)
     {
         var key = PairKey(from, to);
