@@ -1,0 +1,29 @@
+{
+  "about": "What a transition is called (TransitionChoice.wording). `pair`: made for the two songs. `text` is what an app shows in English; blend and style are the raw words.",
+  "cases": [
+    { "text": "Your Transition", "pair": true, "choice": { "style": "auto", "beats": 0 } },
+    { "text": "Your Transition", "pair": true, "choice": { "style": "auto", "beats": 0, "flow": "classic", "outAt": 90000, "inAt": 4000 } },
+    { "text": "Your Transition", "pair": true, "choice": { "style": "auto", "beats": 0, "outShift": -8 } },
+    { "text": "Your Transition", "pair": true, "choice": { "style": "auto", "beats": 0, "mix": { "volume": "linear", "eq": "none", "filter": "none", "effect": "none" } } },
+    { "text": "Your Transition", "pair": true, "choice": { "style": "blend", "beats": 0, "mix": { "volume": "seamless", "eq": "none", "filter": "none", "effect": "none", "customVolume": { "a": { "points": [{ "x": 0, "y": 1 }, { "x": 1, "y": 0 }] }, "b": { "points": [{ "x": 0, "y": 0 }, { "x": 1, "y": 1 }] } } } } },
+    { "text": "Your Transition", "pair": true, "choice": { "style": "cut", "beats": 16, "mix": { "volume": "linear", "eq": "none", "filter": "none", "effect": "none" } } },
+    { "text": "Your Transition · 24 beats", "pair": true, "beats": 24, "choice": { "style": "auto", "beats": 16, "exactBeats": 24, "flow": "classic", "fixedLength": true } },
+    { "text": "Your Transition · 16 beats", "pair": true, "beats": 16, "choice": { "style": "auto", "beats": 16, "flow": "classic", "recipe": "handover", "outAt": 90000, "inAt": 4000, "fixedLength": true } },
+    { "text": "Your Transition · 16 beats", "pair": true, "beats": 16, "choice": { "style": "blend", "beats": 16, "mix": { "volume": "linear", "eq": "none", "filter": "none", "effect": "none" } } },
+    { "text": "Your Transition · Blend", "pair": true, "style": "blend", "choice": { "style": "blend", "beats": 0 } },
+    { "text": "Your Transition · Blend · 16 beats", "pair": true, "style": "blend", "beats": 16, "choice": { "style": "blend", "beats": 16 } },
+    { "text": "Your Transition · Cut on the Beat", "pair": true, "style": "cut", "choice": { "style": "cut", "beats": 16 } },
+    { "text": "Your Transition · Harmonic Blend", "pair": true, "blend": "harmonic", "choice": { "style": "auto", "beats": 0, "flow": "experimental", "blend": "harmonic" } },
+    { "text": "Your Transition · Harmonic Blend · 32 beats", "pair": true, "blend": "harmonic", "beats": 32, "choice": { "style": "auto", "beats": 32, "flow": "experimental", "blend": "harmonic", "outAt": 90000, "inAt": 4000 } },
+    { "text": "Your Transition", "pair": true, "choice": { "style": "auto", "beats": 0, "flow": "classic", "blend": "harmonic" } },
+
+    { "text": "Flow (Automatic)", "pair": false, "style": "auto", "choice": { "style": "auto", "beats": 0 } },
+    { "text": "Flow (Automatic) · 16 beats", "pair": false, "style": "auto", "beats": 16, "choice": { "style": "auto", "beats": 16, "fixedLength": true } },
+    { "text": "Blend · Automatic Length", "pair": false, "style": "blend", "automaticLength": true, "choice": { "style": "blend", "beats": 0 } },
+    { "text": "Crossfade · 8 beats", "pair": false, "style": "fade", "beats": 8, "choice": { "style": "fade", "beats": 8 } },
+    { "text": "Cut on the Beat", "pair": false, "style": "cut", "choice": { "style": "cut", "beats": 16 } },
+    { "text": "Harmonic Blend", "pair": false, "blend": "harmonic", "choice": { "style": "auto", "beats": 16, "flow": "experimental", "blend": "harmonic" } },
+    { "text": "Custom", "pair": false, "custom": true, "choice": { "style": "auto", "beats": 0, "mix": { "volume": "linear", "eq": "none", "filter": "none", "effect": "none" } } },
+    { "text": "Custom · 16 beats", "pair": false, "custom": true, "beats": 16, "choice": { "style": "blend", "beats": 16, "mix": { "volume": "linear", "eq": "none", "filter": "none", "effect": "none" } } }
+  ]
+}

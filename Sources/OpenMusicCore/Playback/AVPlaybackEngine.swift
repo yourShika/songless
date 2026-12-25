@@ -152,6 +152,8 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     }
     /// Whether the song has a transition of its own (one picked for it plays even within an album).
     public static var hasOwnTransition: (String, String?) -> Bool = { _, _ in false }
+    /// Whether the transition was made for exactly these two songs: it is shown as the listener's own (`FlowMark.isOwn`).
+    public static var isPairTransition: (String, String) -> Bool = { _, _ in false }
     /// A pair moved by beats came to these places (`TransitionChoice.withPlaces`): from, into, what it was, with them. Nil: they
     /// aren't written down here.
     public static var settlesTransition: ((String, String, TransitionChoice, TransitionChoice) -> Void)?
@@ -173,6 +175,8 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     private var flowLeads: TimeInterval?
     private var flowPlanFor: String?
     private var flowPlanFinal = false
+    /// It was planned with what is kept for the two songs.
+    private var flowPlanOwn = false
     /// A planned start that was missed (a seek past it, getting the next song ready took too long, the playing song
     /// stalled): the transition starts no sooner than this, on a later bar or as a short fade.
     private var flowEarliest: TimeInterval?
@@ -1960,7 +1964,8 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         flowPlaced = placed
         flowPlan = plan
         flowPlanFinal = ready
-        FlowMarker.shared.set(.of(plan, trackID: a.id, nextID: next.id, rateA: active.pace))
+        flowPlanOwn = Self.isPairTransition(Self.flowID(a), Self.flowID(next))
+        FlowMarker.shared.set(.of(plan, trackID: a.id, nextID: next.id, rateA: active.pace, isOwn: flowPlanOwn))
     }
 
     /// Something a plan rests on was changed (Flow, its version or settings, a transition kept for these songs; the next song,
@@ -2228,7 +2233,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         handOff(to: next, after: a.track)
         // Marked where it came in now, until it is over; also into its own start (Repeat One).
         if let old = a.track {
-            var mark = FlowMark.of(plan, trackID: old.id, nextID: next.id, rateA: a.pace)
+            var mark = FlowMark.of(plan, trackID: old.id, nextID: next.id, rateA: a.pace, isOwn: flowPlanOwn)
             mark.begun = true
             FlowMarker.shared.set(mark)
             // What Automatic played, for it to vary the next ones (UX-03); a song that repeats doesn't count.

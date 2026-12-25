@@ -60,6 +60,14 @@ struct FlowMarkTests {
         #expect(seconds(0.5) == 1 && seconds(10.6) == 11)
     }
 
+    /// Made for the two songs or taken back, it looks different even where the same is played.
+    @Test func thePairsOwnIsToldApart() {
+        let plan = FlowPlan(style: .blend, outStart: 180, outEnd: 190, inStart: 4, rate: 1, beat: 0.5, beats: 20)
+        let own = FlowMark.of(plan, trackID: "a", nextID: "b", isOwn: true), flows = FlowMark.of(plan, trackID: "a", nextID: "b")
+        #expect(own.isOwn && !flows.isOwn && own != flows)
+        #expect(!own.looksLike(flows) && !flows.looksLike(own) && own.looksLike(own))
+    }
+
     @Test func tremblingPlacesLookTheSame() {
         func changed(_ change: (inout FlowMark) -> Void) -> FlowMark {
             var mark = mark()

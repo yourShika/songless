@@ -84,6 +84,7 @@ public final class PlaybackSystem {
         AVPlaybackEngine.hasOwnTransition = { a, b in
             settings.transition(after: a) != nil || b.map { settings.transition(from: a, to: $0) != nil } ?? false
         }
+        AVPlaybackEngine.isPairTransition = { a, b in settings.transition(from: a, to: b) != nil }
         player.entersAtPlace = { a, b in
             AVPlaybackEngine.flowWanted && AVPlaybackEngine.transition(AVPlaybackEngine.flowID(a), AVPlaybackEngine.flowID(b))?.inAt != nil
         }

@@ -461,7 +461,8 @@ private extension Animation {
 
 // MARK: Playing Next
 
-/// Under the next song's artist, as soon as it is known: "Transition at 3:58 · Harmonic Blend · 11 s". A tap opens the editor.
+/// Under the next song's artist, as soon as it is known: "Transition at 3:58 · Harmonic Blend · 11 s", or
+/// "Your Transition at 3:58 · 11 s". A tap opens the editor.
 struct FlowQueueLine: View {
     /// The next song; nil in the rows of the others.
     let next: Track?
@@ -490,7 +491,8 @@ struct FlowQueueLine: View {
 
     /// (A cut has no length.)
     private func line(_ mark: FlowMark) -> Text {
-        let way = Text("\(Text("Transition at \(Scrubber.format(mark.start))")) · \(Text(mark.title))")
+        let start = Scrubber.format(mark.start)
+        let way = mark.isOwn ? Text("Your Transition at \(start)") : Text("\(Text("Transition at \(start)")) · \(Text(mark.title))")
         return mark.shownSeconds.map { Text("\(way) · \(Text("\($0) s"))") } ?? way
     }
 }
