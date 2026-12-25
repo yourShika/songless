@@ -98,8 +98,7 @@ public sealed partial class DownloadCenter
 
     // MARK: Questions
 
-    /// <remarks>A match that plays for a file of the listener's is kept as itself: own files are never downloaded.</remarks>
-    public static string SongId(Track track) => !track.IsOwn && OwnShare.IsOwnOrFor(track) ? track.Extra.GetValueOrDefault(OwnShare.LinkKey) ?? track.Id : DownloadStore.SongId(track);
+    public static string SongId(Track track) => DownloadStore.SongId(track);
 
     /// <summary>The saved songs, newest first.</summary>
     public IReadOnlyList<DownloadedSong> SavedSongs => _songs;

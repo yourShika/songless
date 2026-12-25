@@ -10,6 +10,14 @@ public enum OwnShare {
     /// without a match: nothing is looked for then.
     public static func standIn(_ song: Track, _ match: OwnMatch?) -> Track? { shared(match).map { StandInMatch.standIn($0, for: song) } }
 
+    /// `copy`, the match or what plays in its place, standing in for one of the listener's files (or for what stands in for one
+    /// already). It keeps the match's id (`linkKey`): a download of the match is found under that.
+    public static func standIn(_ song: Track, copy: Track, of matchID: String) -> Track {
+        var stand = StandInMatch.standIn(copy, for: song)
+        stand.extra[linkKey] = matchID
+        return stand
+    }
+
     /// What links, `.songless` files, Discord and Overtone say: the service's song itself. Nil without a match: there is
     /// nothing to share.
     public static func shared(_ match: OwnMatch?) -> Track? { match?.song.flatMap { $0.provider == .local ? nil : $0 } }

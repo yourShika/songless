@@ -84,14 +84,22 @@ public struct DownloadedSong: Codable, Sendable, Hashable, Identifiable {
         guard source != nil, !online || asked.extra["substituteFor"] != nil else { return asked }
         // (The choice is only read when another copy than the saved one is asked for.)
         if online, asked.id != source?.id, let chosen = chosen(id), chosen.id == asked.id, makesWay(for: chosen, online: online) { return asked }
-        return playableTrack
+        // For one of the listener's files it goes on standing in for that.
+        return OwnShare.isOwnOrFor(asked) ? OwnShare.standIn(asked, copy: playableTrack, of: id) : playableTrack
+    }
+
+    /// The id a song's download is kept under: a stand-in's original song, else the song itself. What plays for a file of the
+    /// listener's is kept as the file's match: own files are never downloaded (C#: `DownloadStore.SongId`).
+    public static func keptID(of track: Track) -> String {
+        if track.provider != .local, OwnShare.isOwnOrFor(track) { return track.extra[OwnShare.linkKey] ?? track.id }
+        return track.extra["substituteFor"] ?? track.id
     }
 
     /// The download a playing track belongs to, from `songs` (by the id of the song as chosen): the track's own, or the
     /// song it stands in for when the track is the saved copy (another match for the same song may differ).
     public static func lookup(playing track: Track, in songs: [String: DownloadedSong]) -> DownloadedSong? {
         if let own = songs[track.id] { return own }
-        if let original = track.extra["substituteFor"], let song = songs[original] {
+        if track.extra["substituteFor"] != nil, let song = songs[keptID(of: track)] {
             if song.source == nil || song.source?.providerID == track.providerID || track.extra["downloaded"] == "1" { return song }
         }
         return nil

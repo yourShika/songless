@@ -120,14 +120,16 @@ public sealed partial class DownloadCenter
         later.Start();
         // A song whose own service can't play it now (Spotify offline or without Connect) plays its saved copy. Not a song
         // saved from its own service: that file is what just failed.
-        // Nor when the listener picked another version since, which can be reached.
         var inner = services.Player.Substitute;
-        services.Player.Substitute = async (track, error) =>
-            center.Store.Get(DownloadStore.SongId(track)) is { Source: not null } song && center.LocalStream(track) is not null
-                && !song.MakesWayFor(services.StandInChoices.Choice(song.Id, services.Player.RefusedCopies), center.IsOnline)
-                ? song.PlayableTrack
-                : inner is null ? null : await inner(track, error);
+        services.Player.Substitute = async (track, error) => (OwnShare.IsOwnOrFor(track) ? null : center.SavedCopy(track)) ?? (inner is null ? null : await inner(track, error));
     }
+
+    /// <summary>The copy from another service that was saved for a song; not when the listener picked another version since, which
+    /// can be reached.</summary>
+    internal Track? SavedCopy(Track track) =>
+        Store.Get(DownloadStore.SongId(track)) is { Source: not null } song && LocalStream(track) is not null
+            && !song.MakesWayFor(_services.StandInChoices.Choice(song.Id, _services.Player.RefusedCopies), IsOnline)
+            ? song.PlayableTrack : null;
 
     /// <summary>The download that plays for a song, unless its file is damaged or holds another version of it, or
     /// <paramref name="track"/> is another one the listener picked since it was saved. Any thread.</summary>

@@ -376,14 +376,17 @@ final class DownloadCenter {
 
     // MARK: Questions
 
-    /// The id a download is kept under: the song as chosen, also for its stand-in.
+    /// The song as chosen, also for its stand-in.
     static func songID(_ track: Track) -> String { track.extra["substituteFor"] ?? track.id }
 
-    func isDownloaded(_ track: Track) -> Bool { downloadedIDs.contains(Self.songID(track)) }
+    /// The id a download is kept under: the song as chosen, and for one of the listener's files its match.
+    static func keptID(_ track: Track) -> String { DownloadedSong.keptID(of: track) }
+
+    func isDownloaded(_ track: Track) -> Bool { downloadedIDs.contains(Self.keptID(track)) }
 
     func phase(_ track: Track) -> Phase? {
         _ = lineShown
-        return phases[Self.songID(track)]
+        return phases[Self.keptID(track)]
     }
 
     /// Its file is here but holds another version of the song: it isn't played, and downloading the song again replaces it.
@@ -392,7 +395,7 @@ final class DownloadCenter {
         return !playableIDs.contains(song.id)
     }
 
-    func song(_ track: Track) -> DownloadedSong? { isDownloaded(track) ? store.song(Self.songID(track)) : nil }
+    func song(_ track: Track) -> DownloadedSong? { isDownloaded(track) ? store.song(Self.keptID(track)) : nil }
 
     /// Only downloaded songs play: no network at all.
     var isOffline: Bool { !isOnline }

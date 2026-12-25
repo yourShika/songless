@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -461,6 +462,21 @@ internal static class OwnChecks
         try
         {
             if (!t.Model.PlaysOffline(t.Song("Testton Zwei").Track) || t.Model.PlaysOffline(song.Track)) return "offline: what plays is wrong";
+            // Its match is downloaded: it plays from there, known by the match and still the listener's song.
+            var match = t.Own.MatchOf(song.Track)!;
+            File.WriteAllBytes(Path.Combine(Directory.CreateDirectory(t.Model.Downloads.Store.Folder).FullName, "own-match.m4a"), [1]);
+            // (As if it had been saved before the start: nothing downloads here.)
+            var saved = typeof(DownloadCenter).GetField("_saved", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(t.Model.Downloads)!;
+            ((IDictionary<string, DownloadedSong>)saved)[match.Id] = new DownloadedSong { Track = match, File = "own-match.m4a", Bytes = 1, Date = DateTimeOffset.UtcNow };
+            if (!t.Until(() => t.Model.PlaysOffline(song.Track))) return "offline: a downloaded match doesn't play for its file";
+            t.Model.Play([t.Song("Testton Zwei").Track], null, 0);
+            t.Until(() => t.Model.Player.Current?.IsOwn == true);
+            t.Model.Play([song.Track], null, 0);
+            if (!t.Until(() => t.Model.Player.Current?.Extra.GetValueOrDefault("substituteFor") == song.Id)) return "offline: played " + t.Model.Player.Current?.Id;
+            var now = t.Model.Player.Current!;
+            if (!t.Model.Downloads.IsDownloaded(now) || DownloadStore.SongId(now) != match.Id || now.Title != song.Title) return "offline: the saved match isn't what plays";
+            if (t.Asked != 0) return "offline: the match was searched for";
+            t.Model.Downloads.Remove(match);
         }
         finally { t.Model.Downloads.ForceOffline(null); }
         return null;

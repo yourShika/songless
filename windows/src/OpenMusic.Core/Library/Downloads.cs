@@ -170,8 +170,10 @@ public sealed class DownloadStore
         }
     }
 
-    /// <summary>The id a download is kept under: a stand-in's original song, else the song itself.</summary>
-    public static string SongId(Track track) => track.Extra.GetValueOrDefault("substituteFor") ?? track.Id;
+    /// <summary>The id a download is kept under: a stand-in's original song, else the song itself. What plays for a file of the
+    /// listener's is kept as the file's match: own files are never downloaded.</summary>
+    public static string SongId(Track track) => !track.IsOwn && OwnShare.IsOwnOrFor(track) ? track.Extra.GetValueOrDefault(OwnShare.LinkKey) ?? track.Id
+        : track.Extra.GetValueOrDefault("substituteFor") ?? track.Id;
 
     /// <summary>Newest first.</summary>
     public IReadOnlyList<DownloadedSong> All

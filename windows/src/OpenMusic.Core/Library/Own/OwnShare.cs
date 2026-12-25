@@ -13,6 +13,14 @@ public static class OwnShare
     /// is. Null without a match: nothing is looked for then.</summary>
     public static Track? StandIn(Track song, OwnMatch? match) => match?.Song is { IsOwn: false } copy ? StandIns.StandIn(copy, song) : null;
 
+    /// <summary><paramref name="copy"/>, the match or what plays in its place, standing in for one of the listener's files. It
+    /// keeps the match's id (<see cref="LinkKey"/>): a download of the match is found under that.</summary>
+    public static Track StandIn(Track song, Track copy, Track match)
+    {
+        var stand = StandIns.StandIn(copy, song);
+        return stand with { Extra = new Dictionary<string, string>(stand.Extra) { [LinkKey] = match.Id } };
+    }
+
     /// <summary>A song of <see cref="ProviderId.Local"/> plays from its match at once when its file isn't here, and only then. The
     /// main service has no say in it.</summary>
     public static bool PlaysElsewhere(bool isHere, OwnMatch? match) => !isHere && Shared(match) is not null;

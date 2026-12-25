@@ -93,6 +93,32 @@ public sealed class DownloadedStandInTests : IDisposable
         Assert.False(File.Exists(Path.Combine(_folder, "spotify_sp1.m4a")));
     }
 
+    /// <summary>(Swift: LibraryTests.swift, the same cases.)</summary>
+    [Fact]
+    public void WhatPlaysForAnOwnFileIsFoundUnderItsMatch()
+    {
+        var store = new DownloadStore(_folder);
+        store.Save(Made(StandIn, "spotify_sp1.m4a"));
+        var saved = store.Get("spotify:sp1")!;
+        var file = new Track
+        {
+            ProviderID = "3f0a", Provider = ProviderId.Local, Title = "My Title", Artists = [new ArtistRef(null, "Me")],
+            Extra = new Dictionary<string, string> { [OwnShare.LinkKey] = "spotify:sp1" },
+        };
+        Assert.Equal("local:3f0a", DownloadStore.SongId(file));
+        Assert.False(store.IsDownloaded(file));
+        // The saved YouTube copy of its match plays for it, and keeps standing in for the file.
+        var stand = OwnShare.StandIn(file, saved.PlayableTrack, saved.Track);
+        Assert.Equal(("youtubeMusic:yt1", "My Title", "local:3f0a"), (stand.Id, stand.Title, stand.Extra["substituteFor"]));
+        Assert.True(OwnShare.IsOwnOrFor(stand));
+        Assert.Equal("spotify:sp1", DownloadStore.SongId(stand));
+        Assert.True(store.IsDownloaded(stand));
+        // The match itself stands in.
+        Assert.Equal("spotify:sp1", DownloadStore.SongId(OwnShare.StandIn(file, saved.Track, saved.Track)));
+        // One from before the match's id was kept: found under its own.
+        Assert.Equal("youtubeMusic:yt2", DownloadStore.SongId(OwnShare.StandIn(file, new OwnMatch(StandIn with { ProviderID = "yt2", Extra = new Dictionary<string, string>() }, false, 0))!));
+    }
+
     /// <summary>Saved under the copy's id before: found again after the next start, and written back. The files stay.</summary>
     [Fact]
     public void OldEntriesAreRepaired()

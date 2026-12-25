@@ -196,9 +196,8 @@ extension AppModel {
     /// known match, never a search for the song.
     func matchCopy(for song: Track, _ match: OwnMatch?) async throws -> Track? {
         guard let from = OwnShare.shared(match) else { return nil }
-        if let saved = savedMatch(from) { return StandInMatch.standIn(saved, for: song) }
-        if let copy = try await copyOfMatch(from) { return StandInMatch.standIn(copy, for: song) }
-        return OwnShare.standIn(song, match)
+        if let saved = savedMatch(from) { return OwnShare.standIn(song, copy: saved, of: from.id) }
+        return OwnShare.standIn(song, copy: try await copyOfMatch(from) ?? from, of: from.id)
     }
 
     /// The player asks for something else to play than an own song: its file is gone or damaged, or was never here.
@@ -251,7 +250,7 @@ extension AppModel {
     func loadsOwn(_ track: Track) -> PlayerController.LoadDecision {
         if own.isHere(track) { return .play(track) }
         guard let from = sharedMatch(of: track) else { return .play(track) }
-        if let saved = savedMatch(from) { return .play(StandInMatch.standIn(saved, for: track)) }
+        if let saved = savedMatch(from) { return .play(OwnShare.standIn(track, copy: saved, of: from.id)) }
         guard !downloads.isOnline else { return .play(track) }
         return .unavailable(downloads.savedOnly ? String(localized: "Saved Only is on, and this song isn't downloaded.", bundle: .app)
                                                 : String(localized: "You're offline, and this song isn't downloaded.", bundle: .app))

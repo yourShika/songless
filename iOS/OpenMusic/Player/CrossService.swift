@@ -395,21 +395,23 @@ extension AppModel {
     func canvas(for track: Track) async -> CanvasClip? {
         guard canvasEnabled, !ProcessInfo.processInfo.isLowPowerModeEnabled else { return nil }
         // Turned off for this song by the listener.
-        if CanvasChoices.choice(for: YouTubeMusicProvider.canvasKey(track)) == .off { return nil }
-        // Saved with a download: kept with it, offline too.
-        if let file = downloads.song(track)?.canvasFile {
+        let choice = CanvasChoices.choice(for: YouTubeMusicProvider.canvasKey(track))
+        if choice == .off { return nil }
+        // Saved with a download: kept with it, offline too. A file's match has its own there, and a Canvas chosen for the file is
+        // another one.
+        let saved = choice != nil && OwnShare.isOwnOrFor(track) ? nil : downloads.song(track)
+        if let file = saved?.canvasFile {
             let url = DownloadStore.shared.fileURL(file)
             if FileManager.default.fileExists(atPath: url.path) {
                 // One chosen by the listener stays; an automatic one that turns out a lyric video goes.
-                let chosen = CanvasChoices.choice(for: YouTubeMusicProvider.canvasKey(track)) != nil
-                if chosen { return .file(url) }
+                if choice != nil { return .file(url) }
                 let lyrics = await YouTubeMusicProvider.savedClipIsLyricVideo(url)
                 if !lyrics { return .file(url) }
                 downloads.setCanvas(nil, for: track)
             }
         }
         // Without an artist the wrong video is found easily; and nothing is looked for when Look Up Online is off.
-        if track.chosen.provider == .local, CanvasChoices.choice(for: YouTubeMusicProvider.canvasKey(track)) == nil,
+        if track.chosen.provider == .local, choice == nil,
            track.artists.isEmpty || !looksUp(track.chosen) { return nil }
         guard let youtube else { return nil }
         let key = track.extra["substituteFor"] ?? track.id
@@ -429,7 +431,7 @@ extension AppModel {
         if clip == nil, Task.isCancelled { return nil }
         if clip == nil, !YouTubeBotCheck.isPaused { canvasMisses[key] = Date() }
         // A downloaded song without a Canvas (none found then, or back to automatic) keeps this one for offline.
-        if case .file(let url)? = clip, let song = downloads.song(track), song.canvasFile == nil { downloads.setCanvas(url, for: track) }
+        if case .file(let url)? = clip, let saved, saved.canvasFile == nil { downloads.setCanvas(url, for: track) }
         // Only a clip saved on the phone is remembered: a streamed one (its link expires) or none at all (no network,
         // a cut that timed out) is looked up again the next time Now Playing opens.
         if case .file? = clip { canvasCache[key] = .some(clip) }

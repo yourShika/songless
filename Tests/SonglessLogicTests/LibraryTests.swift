@@ -237,6 +237,34 @@ import Testing
         #expect(saved.played(for: saved.track, online: false) { _ in picked } == saved.playableTrack)
     }
 
+    /// (C#: DownloadedStandInTests.cs, the same cases.)
+    @Test func whatPlaysForAnOwnFileIsFoundUnderItsMatch() throws {
+        let songs = try index()
+        let file = song("My Title", "Me", provider: .local, id: "3f0a", extra: [OwnShare.linkKey: "spotify:sp1"])
+        #expect(DownloadedSong.keptID(of: file) == "local:3f0a")
+        #expect(DownloadedSong.lookup(playing: file, in: songs) == nil)
+        // The saved YouTube copy of its match plays for it, and keeps standing in for the file.
+        let saved = try #require(songs["spotify:sp1"])
+        let stand = OwnShare.standIn(file, copy: saved.playableTrack, of: saved.id)
+        #expect(stand.id == "youtubeMusic:yt1" && stand.title == "My Title" && stand.extra["substituteFor"] == "local:3f0a")
+        #expect(DownloadedSong.keptID(of: stand) == "spotify:sp1")
+        #expect(DownloadedSong.lookup(playing: stand, in: songs)?.file == "spotify-sp1.m4a")
+        for online in [true, false] { #expect(saved.played(for: stand, online: online) { _ in nil } == stand) }
+        // The match itself stood in; without a connection its saved copy takes over, for the same file.
+        let match = OwnShare.standIn(file, copy: saved.track, of: saved.id)
+        #expect(match.id == "spotify:sp1" && saved.played(for: match, online: false) { _ in nil } == stand)
+        // Another copy of the match isn't the saved file; it makes way only when it wasn't picked.
+        var other = OwnShare.standIn(file, copy: song("Upload", "X", provider: .youtubeMusic, id: "yt-other"), of: saved.id)
+        #expect(DownloadedSong.lookup(playing: other, in: songs) == nil)
+        #expect(saved.played(for: other, online: true) { _ in other } == other)
+        #expect(saved.played(for: other, online: true) { _ in nil } == stand)
+        // One from before the match's id was kept: found under its own.
+        other = OwnShare.standIn(file, copy: try #require(songs["youtubeMusic:yt2"]).track, of: "youtubeMusic:yt2")
+        other.extra[OwnShare.linkKey] = nil
+        #expect(DownloadedSong.keptID(of: other) == "youtubeMusic:yt2")
+        #expect(DownloadedSong.lookup(playing: other, in: songs) != nil)
+    }
+
     @Test func aStandInPlaysTheFileOnlyWhenItIsTheSavedCopy() throws {
         let songs = try index()
         let spotify = song("Saved From Spotify", "Artist", provider: .spotify, id: "sp1")

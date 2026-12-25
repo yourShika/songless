@@ -138,7 +138,7 @@ final class SmartDownloader {
 
     // MARK: What is there
 
-    func isSmart(_ track: Track) -> Bool { record.songs.contains(DownloadCenter.songID(track)) }
+    func isSmart(_ track: Track) -> Bool { record.songs.contains(DownloadCenter.keptID(track)) }
 
     /// The songs saved this way, oldest first.
     var songs: [DownloadedSong] { record.songs.compactMap { DownloadStore.shared.song($0) } }
@@ -336,7 +336,7 @@ final class SmartDownloader {
 
     /// The songs that play now or next: their files stay.
     private func held(_ model: AppModel) -> Set<String> {
-        Set(([model.player.current, model.player.nextEntry?.track].compactMap(\.self) + model.player.upNext.prefix(2).map(\.track)).map(DownloadCenter.songID))
+        Set(([model.player.current, model.player.nextEntry?.track].compactMap(\.self) + model.player.upNext.prefix(2).map(\.track)).map(DownloadCenter.keptID))
     }
 
     /// Off the main thread: iOS may take a moment to say it.

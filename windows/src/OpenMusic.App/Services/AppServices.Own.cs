@@ -50,10 +50,19 @@ public sealed partial class AppServices
     /// on YouTube Music, as for any Spotify song.</summary>
     private async Task<Track?> OwnStandInAsync(Track track)
     {
-        if (OwnShare.StandIn(track, Own.Links.Of(track)) is not { } match || !Has(match.Provider)) return null;
+        if (Own.MatchOf(track) is not { } match) return null;
+        // What is on this PC first, as for the match itself.
+        var center = DownloadCenter.Shared;
+        if (center.SavedCopy(match) is { } saved)
+        {
+            Log.Info($"own files: {track.Id} plays from the download of its match");
+            return OwnShare.StandIn(track, saved, match);
+        }
+        if (!Has(match.Provider)) return null;
         Log.Info($"own files: {track.Id} plays from {match.Provider.RawValue()}");
-        var from = MainService.PlaysFrom(match.Provider, ShownOnly(match)) ?? (match.Provider == ProviderId.Spotify && SpotifyRefuses ? ProviderId.YouTubeMusic : null);
-        if (from is not { } service || !Has(service) || await CopyOrNoneAsync(match, service) is not { } copy) return match;
-        return OpenMusic.Core.Library.StandIns.StandIn(copy, track);
+        var from = center.IsDownloaded(match) ? null
+            : MainService.PlaysFrom(match.Provider, ShownOnly(match)) ?? (match.Provider == ProviderId.Spotify && SpotifyRefuses ? ProviderId.YouTubeMusic : null);
+        var copy = from is { } service && Has(service) ? await CopyOrNoneAsync(match, service) : null;
+        return OwnShare.StandIn(track, copy ?? match, match);
     }
 }

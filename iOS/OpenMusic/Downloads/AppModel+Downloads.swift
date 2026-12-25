@@ -13,7 +13,7 @@ extension AppModel {
             guard let self else { return .play(track) }
             if track.provider == .local { return self.loadsOwn(track) }
             let downloads = self.downloads
-            if let song = DownloadStore.shared.playableSong(DownloadCenter.songID(track)) {
+            if let song = DownloadStore.shared.playableSong(DownloadCenter.keptID(track)) {
                 return .play(song.played(for: track, online: downloads.isOnline, chosen: StandInChoices.choice))
             }
             if !downloads.isOnline {

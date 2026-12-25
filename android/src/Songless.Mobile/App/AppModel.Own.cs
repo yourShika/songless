@@ -92,9 +92,7 @@ public sealed partial class AppModel
         }
         // Another copy's title is the match's here, not a version of its own.
         plays = plays is null ? match : plays with { Extra = plays.Extra.Where(p => !p.Key.StartsWith("substitute", StringComparison.Ordinal)).ToDictionary() };
-        var stand = OwnShare.StandIn(Own.Now(song), new OwnMatch(plays, false, 0))!;
-        // A download of the match is found under the match.
-        return stand with { Extra = new Dictionary<string, string>(stand.Extra) { [OwnShare.LinkKey] = match.Id } };
+        return OwnShare.StandIn(Own.Now(song), plays, match);
     }
 
     /// <summary>Play from … in a song's menu: its match, this once.</summary>
