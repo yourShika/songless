@@ -316,10 +316,6 @@
     <value>Zakończ połączenie</value>
     <comment>End the Link</comment>
   </data>
-  <data name="T_07CE5359" xml:space="preserve">
-    <value>Brak stałego rytmu: utwory płynnie się przenikają.</value>
-    <comment>No steady beat: the songs crossfade.</comment>
-  </data>
   <data name="T_08115D66" xml:space="preserve">
     <value>Zmierz pobrane utwory</value>
     <comment>Measure Downloaded Songs</comment>
@@ -608,10 +604,6 @@
     <value>Nic nie jest następne w kolejce.</value>
     <comment>Nothing playing next.</comment>
   </data>
-  <data name="T_0E34D757" xml:space="preserve">
-    <value>Czas</value>
-    <comment>Timing</comment>
-  </data>
   <data name="T_0E7E907D" xml:space="preserve">
     <value>Odtwarzane są tylko pobrane utwory, jak bez połączenia, i nic się nie pobiera. Na lot, za granicą lub gdy kończą się dane.</value>
     <comment>Only downloaded songs play, as when you're offline, and nothing downloads. For a flight, abroad or when data runs short.</comment>
@@ -855,10 +847,6 @@
   <data name="T_12BBA0DD" xml:space="preserve">
     <value>Covery i remiksy</value>
     <comment>Covers and remixes</comment>
-  </data>
-  <data name="T_1304F475" xml:space="preserve">
-    <value>Przesunięte o {0} s i {1} s.</value>
-    <comment>Moved by {0} s and {1} s.</comment>
   </data>
   <data name="T_1305E941" xml:space="preserve">
     <value>Dodawanie utworów w wybranym miejscu playlisty</value>
@@ -1635,10 +1623,6 @@
   <data name="T_23CC1903" xml:space="preserve">
     <value>EQ</value>
     <comment>EQ</comment>
-  </data>
-  <data name="T_23ECEF42" xml:space="preserve">
-    <value>Przesunięte o {0, plural, one {{0} bit} few {{0} bity} many {{0} bitów} other {{0} bitów}} i {1, plural, one {{1} bit} few {{1} bity} many {{1} bitów} other {{1} bitów}}.</value>
-    <comment>Moved by {0} and {1} beats.</comment>
   </data>
   <data name="T_23F737F6" xml:space="preserve">
     <value>Odtwarza utwór od tego wersu</value>
@@ -2460,6 +2444,10 @@
     <value>Ta wersja Songless nie zawiera Discorda.</value>
     <comment>Discord isn't part of this build of Songless.</comment>
   </data>
+  <data name="T_34E9A245" xml:space="preserve">
+    <value>Przeciągaj punkty. Kliknij, aby dodać lub usunąć.</value>
+    <comment>Drag points. Click to add or remove.</comment>
+  </data>
   <data name="T_34ECA435" xml:space="preserve">
     <value>Dzięki Songless Hub ten iPhone i Twój komputer widzą, co gra na drugim urządzeniu, sterują nim i przenoszą odtwarzanie między sobą.</value>
     <comment>With a Songless Hub, this iPhone and your computer see what the other plays, control it, and move playback between them.</comment>
@@ -2767,6 +2755,10 @@
   <data name="T_3C2DFE59" xml:space="preserve">
     <value>Ukryte</value>
     <comment>Hidden</comment>
+  </data>
+  <data name="T_3C5C666C" xml:space="preserve">
+    <value>Filtruj</value>
+    <comment>Filter the List</comment>
   </data>
   <data name="T_3C7AAC4D" xml:space="preserve">
     <value>Powtarzaj wszystko</value>
@@ -4684,10 +4676,6 @@
     <value>Serwis poprosił o przerwę. Songless wznowi o {0}.</value>
     <comment>A service asked for a break. Songless goes on at {0}.</comment>
   </data>
-  <data name="T_688099C6" xml:space="preserve">
-    <value>Przywróć automatyczne</value>
-    <comment>Reset to Automatic</comment>
-  </data>
   <data name="T_68ACD185" xml:space="preserve">
     <value>Nowa kolejność</value>
     <comment>New Order</comment>
@@ -5312,10 +5300,6 @@
     <value>Usunąć te pobrane?</value>
     <comment>Remove these downloads?</comment>
   </data>
-  <data name="T_77061A21" xml:space="preserve">
-    <value>Zaczyna się w {0} utworu {1}; {2} wchodzi od {3}. Trwa {4} s.</value>
-    <comment>Starts at {0} in {1}; {2} comes in from {3}. Lasts {4} s.</comment>
-  </data>
   <data name="T_77171A3A" xml:space="preserve">
     <value>Przeciągnij utwór za uchwyt. Każda zmiana od razu zapisuje się w {0}.</value>
     <comment>Drag a song by its handle. Each move is saved on {0} right away.</comment>
@@ -5639,10 +5623,6 @@
   <data name="T_7DB14153" xml:space="preserve">
     <value>Dla Songless u kogoś innego: z okładką, opisem i przejściami.</value>
     <comment>For somebody else's Songless: with cover, description and transitions.</comment>
-  </data>
-  <data name="T_7DBB5A99" xml:space="preserve">
-    <value>Własna mieszanka głośności, EQ, filtra i efektu.</value>
-    <comment>Your own mix of volume, EQ, filter and effect.</comment>
   </data>
   <data name="T_7DC917F8" xml:space="preserve">
     <value>Zasady dla gości</value>
@@ -6796,10 +6776,6 @@
     <value>Sortuj i filtruj</value>
     <comment>Sort and Filter</comment>
   </data>
-  <data name="T_9B5F69AA" xml:space="preserve">
-    <value>Przeciągaj punkty w ramce: górna linia to ten utwór, dolna następny. Stuknij ramkę, aby dodać punkt, a punkt, aby go usunąć.</value>
-    <comment>Drag the points in the box: the upper line is this song, the lower one the next. Tap the box to add a point, tap a point to remove it.</comment>
-  </data>
   <data name="T_9B69CAEC" xml:space="preserve">
     <value>Usunięto 1 utwór</value>
     <comment>1 song was removed</comment>
@@ -7000,10 +6976,6 @@
     <value>Autoodtwarzanie: podobna muzyka</value>
     <comment>Autoplay: similar music</comment>
   </data>
-  <data name="T_9F9BDDF6" xml:space="preserve">
-    <value>Zbyt różne, by je dopasować</value>
-    <comment>Too far apart to match</comment>
-  </data>
   <data name="T_9F9C282E" xml:space="preserve">
     <value>Pobieranie „{0}”</value>
     <comment>Downloading “{0}”</comment>
@@ -7031,10 +7003,6 @@
   <data name="T_A038973A" xml:space="preserve">
     <value>Skąd pochodzą utwory</value>
     <comment>Where Songs Come From</comment>
-  </data>
-  <data name="T_A055F47C" xml:space="preserve">
-    <value>To samo tempo</value>
-    <comment>Same tempo</comment>
   </data>
   <data name="T_A06B4BDC" xml:space="preserve">
     <value>Twoje konto Google ma więcej niż jeden kanał YouTube. Wybierz ten, którego ma używać {0}.</value>
@@ -7067,10 +7035,6 @@
   <data name="T_A133D3E6" xml:space="preserve">
     <value>Boczne przyciski myszy</value>
     <comment>Mouse Side Buttons</comment>
-  </data>
-  <data name="T_A13C3941" xml:space="preserve">
-    <value>Dopasowane, następny utwór {0}</value>
-    <comment>Matched, next song {0}</comment>
   </data>
   <data name="T_A17577C3" xml:space="preserve">
     <value>Gdy Songless gra, Twój profil na Discordzie pokazuje utwór, wykonawcę, okładkę i pozostały czas. Logujesz się przez aplikację Discord; Songless może tam tylko ustawiać Twój status. Gdy Songless jest wstrzymany, Discord nic nie dostaje.</value>
@@ -7568,10 +7532,6 @@
     <value>Pobrany plik jest pusty.</value>
     <comment>The download came back empty.</comment>
   </data>
-  <data name="T_AACD6F46" xml:space="preserve">
-    <value>Bez zmiany tempa: następny utwór gra we własnym tempie.</value>
-    <comment>No tempo bend: the next song plays at its own tempo.</comment>
-  </data>
   <data name="T_AADA62F3" xml:space="preserve">
     <value>Skopiowano link</value>
     <comment>Link Copied</comment>
@@ -7815,10 +7775,6 @@
   <data name="T_B01927CC" xml:space="preserve">
     <value>Nie udało się wczytać reszty.</value>
     <comment>The rest couldn't be loaded.</comment>
-  </data>
-  <data name="T_B044344B" xml:space="preserve">
-    <value>Odtwórz ponownie</value>
-    <comment>Play Again</comment>
   </data>
   <data name="T_B04D8FA4" xml:space="preserve">
     <value>W przeglądarce zalogowanej do music.youtube.com otwórz narzędzia deweloperskie, skopiuj nagłówek Cookie dowolnego żądania do music.youtube.com i wklej go tutaj. Jest przechowywany tylko w Twoim pęku kluczy.</value>
@@ -8839,10 +8795,6 @@
   <data name="T_C562993A" xml:space="preserve">
     <value>tego utworu nie można tam odtworzyć</value>
     <comment>the song can't be played there</comment>
-  </data>
-  <data name="T_C5722234" xml:space="preserve">
-    <value>Zmiana tempa: następny utwór gra z prędkością {0}% ({1}%), żeby pasować, a potem wraca do własnego tempa.</value>
-    <comment>Tempo bend: the next song plays at {0} % ({1} %) to match, then goes back to its own tempo.</comment>
   </data>
   <data name="T_C57AA590" xml:space="preserve">
     <value>Wyszukaj i odtwórz najlepsze trafienie</value>
@@ -10096,10 +10048,6 @@
     <value>W tekstach Twoich utworów</value>
     <comment>In Your Songs' Lyrics</comment>
   </data>
-  <data name="T_E252C320" xml:space="preserve">
-    <value>Przeciągaj punkty w ramce: górna linia to ten utwór, dolna następny. Kliknij ramkę, aby dodać punkt, a punkt (lub kliknij go prawym przyciskiem), aby go usunąć.</value>
-    <comment>Drag the points in the box: the upper line is this song, the lower one the next. Click the box to add a point, click a point (or right-click it) to remove it.</comment>
-  </data>
   <data name="T_E27F342A" xml:space="preserve">
     <value>Pozycja</value>
     <comment>Position</comment>
@@ -10552,10 +10500,6 @@
     <value>Otwórz stronę prywatności Spotify</value>
     <comment>Open Spotify's Privacy Page</comment>
   </data>
-  <data name="T_EC6C5AAD" xml:space="preserve">
-    <value>Tutaj: {0}</value>
-    <comment>Here: {0}</comment>
-  </data>
   <data name="T_EC7340B0" xml:space="preserve">
     <value>Charakter</value>
     <comment>Character</comment>
@@ -10893,7 +10837,7 @@
     <comment>Unfollow</comment>
   </data>
   <data name="T_F4A9C097" xml:space="preserve">
-    <value>Filtruj</value>
+    <value>Filtr</value>
     <comment>Filter</comment>
   </data>
   <data name="T_F4BE3234" xml:space="preserve">

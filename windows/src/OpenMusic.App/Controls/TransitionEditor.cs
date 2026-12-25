@@ -46,8 +46,12 @@ public sealed partial class TransitionEditor
     private TransitionChoice _choice;
     /// <summary>What it was when the editor opened.</summary>
     private readonly TransitionChoice _opening;
+    private readonly FlowVersion _openingVersion;
     /// <summary>What was picked with the other Flow, for the way back.</summary>
     private TransitionChoice? _other;
+    /// <summary>What that one began with when it was first looked at.</summary>
+    private TransitionChoice? _looked;
+    private Flyout? _question;
     /// <summary>The way kept for these songs when the editor opened.</summary>
     private readonly FlowBlend? _keptBlend;
     private FlowPlan? _plan;
@@ -78,6 +82,7 @@ public sealed partial class TransitionEditor
             choice = choice with { Version = FlowVersion.Classic };
         _choice = _opening = choice;
         _keptBlend = choice.Blend;
+        _openingVersion = Version;
         _rest = new MusicRest(S.Player, StopPreview);
         _dialog = new ContentDialog
         {
@@ -89,6 +94,13 @@ public sealed partial class TransitionEditor
         };
         _dialog.Resources["ContentDialogMaxWidth"] = 900.0;
         _dialog.Resources["ContentDialogMaxHeight"] = 1000.0;
+        _dialog.Closing += (_, e) =>
+        {
+            // (Save and Back to Automatic know what they do)
+            if (e.Result != ContentDialogResult.None || _forced is not null || !IsEdited) return;
+            e.Cancel = true;
+            AskDiscard();
+        };
         AutomationProperties.SetAutomationId(_dialog, "TransitionEditor");
         AutomationProperties.SetName(_dialog, T("Edit Transition"));
         // Enter counts once: held down, it would go on past the button it pressed to Save.
@@ -102,6 +114,31 @@ public sealed partial class TransitionEditor
             _rest.Begin();
             Log.Info($"flow: transition editor open, the music {(!plays ? "didn't play" : S.Player.IsPlaying ? "plays on (in sync)" : "rests")}");
         };
+    }
+
+    /// <summary>Something was changed since the editor opened, also in the Flow that isn't shown: asked before it goes.</summary>
+    private bool IsEdited => Version != _openingVersion || !Same(_choice, _opening) || _other is { } other && !Same(other, _looked!);
+
+    /// <summary>(which Flow it is made with isn't a pick of its own)</summary>
+    private static bool Same(TransitionChoice one, TransitionChoice other) => one with { Version = null } == other with { Version = null };
+
+    /// <summary>Cancel or Escape with changes not saved: one slip would lose them. The question of the phones, over the buttons (a
+    /// second dialog can't open).</summary>
+    private void AskDiscard()
+    {
+        var discard = new Button { Content = T("Discard"), HorizontalAlignment = HorizontalAlignment.Stretch };
+        var keep = new Button { Content = T("Cancel"), HorizontalAlignment = HorizontalAlignment.Stretch };
+        AutomationProperties.SetAutomationId(discard, "TransitionDiscard");
+        AutomationProperties.SetAutomationId(keep, "TransitionKeep");
+        var answers = new Grid { ColumnSpacing = 8, ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition() }, Children = { discard, keep } };
+        Grid.SetColumn(keep, 1);
+        var words = new TextBlock { Text = T("Discard your changes to this transition?"), TextWrapping = TextWrapping.Wrap };
+        _question = new Flyout { Content = new StackPanel { Spacing = 12, MaxWidth = 300, Children = { words, answers } }, Placement = FlyoutPlacementMode.Top };
+        discard.Click += (_, _) => Close(ContentDialogResult.None);
+        keep.Click += (_, _) => _question?.Hide();
+        // (Enter after a slip keeps them too)
+        _question.Opened += (_, _) => keep.Focus(FocusState.Programmatic);
+        _question.ShowAt(Descendant(_dialog, "CloseButton") ?? _root);
     }
 
     /// <summary>Opens the editor for <paramref name="from"/> into <paramref name="to"/>; <paramref name="changed"/> runs
@@ -528,7 +565,7 @@ public sealed partial class TransitionEditor
         var grip = new Rectangle { Width = 5, Height = 44, RadiusX = 2.5, RadiusY = 2.5, Fill = Solid(Colors.White, _drag?.Kind == DragKind.Length ? 0.9 : 0.35) };
         Canvas.SetLeft(grip, box.Right - 2.5);
         Canvas.SetTop(grip, _deckHeight / 2 - 22);
-        if (plan.Style != TransitionStyle.Cut) _over.Children.Add(grip);
+        if (HasLength) _over.Children.Add(grip);
         Canvas.SetLeft(_edge, Math.Min(box.Right, _deckWidth - 4) - _edge.Width / 2);
         Canvas.SetTop(_edge, _deckHeight / 2 - _edge.Height / 2);
 
@@ -651,7 +688,7 @@ public sealed partial class TransitionEditor
         }
         else
         {
-            var kind = plan.Style != TransitionStyle.Cut && Math.Abs(p.X - box.Right) < 16 ? DragKind.Length : p.Y < _deckHeight / 2 ? DragKind.A : DragKind.B;
+            var kind = HasLength && Math.Abs(p.X - box.Right) < 16 ? DragKind.Length : p.Y < _deckHeight / 2 ? DragKind.A : DragKind.B;
             _drag = new DragState(kind, p.X, _choice, Scale, plan.Length);
             _snapped = default;
         }
@@ -1242,7 +1279,7 @@ public sealed partial class TransitionEditor
 
     /// <summary>"&lt;style&gt;", "beats &lt;n&gt;|auto", "length &lt;more or less&gt;", "tempo auto|match|own|up|down [&lt;n&gt; [fine]]|hold|click up|down &lt;n&gt;|type|typing &lt;number&gt;|leave", "tab &lt;name&gt;", "menu [tempo|more|close]", "place a|b &lt;s&gt;", "step a|b &lt;step&gt; &lt;n&gt;", "settled", "drag length &lt;px&gt;", "move a|b &lt;steps&gt;", "drag a|b &lt;px&gt;", "page &lt;name&gt;",
     /// "mix &lt;page&gt; &lt;option&gt;", "customize [reset|focus]", "press &lt;key&gt; [&lt;repeats&gt;]", "point &lt;song&gt; &lt;index&gt; &lt;level&gt;", "done", "preview",
-    /// "stop", "next &lt;n&gt;", "focused", "size", "save", "reset", "cancel", "snap &lt;file&gt;".</summary>
+    /// "stop", "next &lt;n&gt;", "focused", "size", "save", "reset", "cancel", "discard", "keep", "ask", "snap &lt;file&gt;".</summary>
     internal async Task SelfTestAsync(string[] words)
     {
         for (var i = 0; i < 100 && (InfoB is null || !_wavesTried && i < 60); i++) await Task.Delay(100);
@@ -1342,7 +1379,7 @@ public sealed partial class TransitionEditor
             case ["settled"]:
                 for (var i = 0; i < 300 && (Measuring || _filling); i++) await Task.Delay(100);
                 break;
-            case ["drag", "length", var px] when _plan is { } plan && _choice.Style != TransitionStyle.Cut:
+            case ["drag", "length", var px] when _plan is { } plan && HasLength:
             {
                 // As a drag of the box's right edge by that many pixels.
                 SetLength(Dragged(new DragState(DragKind.Length, 0, _choice, ScaleFor(plan), plan.Length), plan, double.Parse(px, CultureInfo.InvariantCulture), beats: false));
@@ -1417,7 +1454,14 @@ public sealed partial class TransitionEditor
             case ["stop"]: StopPreview(); break;
             case ["save"]: Close(ContentDialogResult.Primary); break;
             case ["reset"]: Close(ContentDialogResult.Secondary); break;
+            // As Cancel and Escape: with changes it asks. "discard", "keep": the answers. "ask": whether it does, in the log.
             case ["cancel"]: _dialog.Hide(); break;
+            case ["discard" or "keep"]:
+                ((IInvokeProvider)FrameworkElementAutomationPeer.CreatePeerForElement((Button)((Grid)((StackPanel)_question!.Content).Children[1]).Children[words[0] == "keep" ? 1 : 0]).GetPattern(PatternInterface.Invoke)).Invoke();
+                break;
+            case ["ask"]:
+                Log.Info($"selftest: edited {IsEdited}, the question is {(_question?.IsOpen == true ? "open" : "closed")}, length {(_shorter.IsEnabled ? "-" : "")}{(_longer.IsEnabled ? "+" : "")}{(_length.IsEnabled ? " menu" : "")}{(_edge.Visibility == Visibility.Visible ? " edge" : "")}");
+                break;
             case ["snap", var file]:
                 await Task.Delay(500); // visual states settle (a chip just checked)
                 await Snapshotter.Save(_root, System.IO.Path.GetFullPath(file), (int)Math.Ceiling(_root.ActualWidth), (int)Math.Ceiling(_root.ActualHeight), _root.ActualTheme);

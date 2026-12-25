@@ -244,7 +244,7 @@ public sealed partial class TransitionEditor
     {
         var known = _plan is not null && _songs is not null;
         _overviewA.IsEnabled = _overviewB.IsEnabled = known;
-        _edge.Visibility = known && _plan!.Style != TransitionStyle.Cut ? Visibility.Visible : Visibility.Collapsed;
+        _edge.Visibility = known && HasLength ? Visibility.Visible : Visibility.Collapsed;
         _steps.Show(_step);
         foreach (var button in new[] { _earlierA, _laterA, _earlierB, _laterB }) button.IsEnabled = known;
         ShowTempo();
@@ -285,15 +285,20 @@ public sealed partial class TransitionEditor
         return _choice.IsAutomaticLength ? $"{T("Automatic")} · {text}" : text;
     }
 
+    /// <summary>Another length would be heard (<see cref="TransitionEdits.TakesLength"/>).</summary>
+    private bool TakesLength => (_held ?? _choice).TakesLength(InfoA?.Tail, FlowHost.EffectsAvailable);
+    /// <summary>And there is one to go on from.</summary>
+    private bool HasLength => _plan is { Style: not TransitionStyle.Cut } && TakesLength;
+
     private void ShowLength()
     {
         var cut = _choice.Style == TransitionStyle.Cut || _choice.Recipe == FlowRecipe.Cut;
         var length = _plan?.Beats ?? 0;
         _lengthText.Text = Narrow && _plan is { } narrow && !cut ? _choice.IsAutomaticLength ? $"{T("Automatic")} · {LengthText(narrow)}" : LengthText(narrow) : LengthValue();
         AutomationProperties.SetName(_length, $"{T("Length")}: {LengthValue()}");
-        _length.IsEnabled = _plan is not null && !cut;
-        _shorter.IsEnabled = _plan is not null && !cut && _plan.Style != TransitionStyle.Cut && length > 1;
-        _longer.IsEnabled = _plan is not null && !cut && _plan.Style != TransitionStyle.Cut && length < _most;
+        _length.IsEnabled = _plan is not null && TakesLength;
+        _shorter.IsEnabled = HasLength && length > 1;
+        _longer.IsEnabled = HasLength && length < _most;
         _edge.Moved();
     }
 
@@ -329,7 +334,7 @@ public sealed partial class TransitionEditor
     /// <summary>Counted from what plays: when less fits than was picked, minus is heard at once.</summary>
     private void LengthBy(int beats)
     {
-        if (_plan is { } plan && plan.Style != TransitionStyle.Cut && _choice.Style != TransitionStyle.Cut) SetLength(plan.Beats + beats);
+        if (HasLength) SetLength(_plan!.Beats + beats);
         Says(_length, LengthValue());
     }
 

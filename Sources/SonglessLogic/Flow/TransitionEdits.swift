@@ -42,6 +42,17 @@ extension TransitionChoice {
         return choice
     }
 
+    /// Whether another length would be heard, for a choice with the places that hold now (`fitted`). A cut has none, and an echo with
+    /// no beat to repeat by gives way to the plain fade over the ending song's last seconds, which is always as long. (Left at a
+    /// chosen place it fades for the length picked.)
+    /// - Parameters:
+    ///   - tail: the beat at the ending song's end.
+    ///   - effects: the songs can have an echo at all.
+    public func takesLength(_ tail: BeatGrid?, effects: Bool) -> Bool {
+        style != .cut && !(style == .auto && mix == nil && recipe == .cut)
+            && (style != .echo || !effects || outAt != nil || tail?.isTrusted == true)
+    }
+
     /// The next song's tempo in the transition.
     public func paced(_ shown: FlowPlan?, _ pick: TempoPick) -> TransitionChoice {
         var choice = settled(shown)

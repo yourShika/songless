@@ -154,8 +154,7 @@ internal sealed class EditorRow : Panel
     /// <summary>For the rows whose value opens a menu.</summary>
     public Press? Opens { get; }
 
-    /// <param name="range">Where TalkBack moves the value itself.</param>
-    public EditorRow(string name, Press minus, Press plus, Action<Press>? opens = null, IStepRange? range = null)
+    public EditorRow(string name, Press minus, Press plus, Action<Press>? opens = null)
     {
         (_minus, _plus) = (minus, plus);
         _name = Ui.Text(name, Style.Subheadline, Brushes.White);
@@ -165,7 +164,8 @@ internal sealed class EditorRow : Panel
         if (opens is null) Children.Add(_words);
         else
         {
-            var press = Opens = new ValuePress(range) { Shrink = 1, Dim = 0.6, DisabledOpacity = 0.5, Child = _words };
+            // (as high to the finger as minus and plus)
+            var press = Opens = new Press { Shrink = 1, Dim = 0.6, DisabledOpacity = 0.5, Child = _words }.Reach(0, 6);
             press.OnTap = () => opens(press);
             Children.Add(press);
         }
@@ -222,11 +222,6 @@ internal sealed class EditorRow : Panel
         _minus.Arrange(new Rect(final.Width - Buttons, y, 44, EditorGrid.Control));
         _plus.Arrange(new Rect(final.Width - 44, y, 44, EditorGrid.Control));
         return final;
-    }
-
-    private sealed class ValuePress(IStepRange? range) : Press
-    {
-        protected override Avalonia.Automation.Peers.AutomationPeer OnCreateAutomationPeer() => range is null ? base.OnCreateAutomationPeer() : new StepperPeer(this, range);
     }
 
     private sealed class Words : Panel

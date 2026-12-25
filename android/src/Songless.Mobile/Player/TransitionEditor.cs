@@ -15,7 +15,7 @@ internal enum EditorTab { Style, Position, Sound }
 /// always stay in sight; under them one panel, with the transition's style, the songs' places or the sound's parts. While a
 /// part's curves are drawn the songs take the panel's room, so their points are never off the screen. Dark like Now
 /// Playing.</summary>
-internal sealed class TransitionEditor : Panel, IDarkSheet, IPages
+internal sealed class TransitionEditor : Panel, IDarkSheet, IPages, IStays
 {
     private static readonly IBrush Dim = EditorGrid.Dim;
 
@@ -59,7 +59,7 @@ internal sealed class TransitionEditor : Panel, IDarkSheet, IPages
 
         var more = Round("ellipsis", 20, L.T("More"), from => Menus.Show(from, Lines(), dark: true));
         // (large text on a small phone: Save still fits)
-        _top = Ui.Row(Ui.TextScale > 1.15 ? 6 : 12, Round("xmark", 18, L.T("Cancel"), _ => Sheet.CloseFrom(this)), Ui.Spacer(), _play, more, _save).Pad(EditorGrid.Edge, 20, EditorGrid.Edge, 4);
+        _top = Ui.Row(Ui.TextScale > 1.15 ? 6 : 12, Round("xmark", 18, L.T("Cancel"), _ => Leave()), Ui.Spacer(), _play, more, _save).Pad(EditorGrid.Edge, 20, EditorGrid.Edge, 4);
 
         _whyMore = Ui.Column(EditorGrid.Row, _reasons, _curves);
         _what = Ui.Column(3, Ui.Row(12, new Fit { Child = _way }.Grow(), _seconds), _detail);
@@ -101,7 +101,7 @@ internal sealed class TransitionEditor : Panel, IDarkSheet, IPages
 
     internal TransitionWork Work => _work;
 
-    private IReadOnlyList<MenuLine> Lines()
+    internal IReadOnlyList<MenuLine> Lines()
     {
         var lines = new List<MenuLine> { new(L.T("Reset Positions"), "arrow.uturn.backward", _work.Reset, IsOff: !_work.CanReset) };
         if (_work.HasOwn) lines.Add(new(L.T("Back to Automatic"), "wand.and.stars", () => { _work.Forget(); Sheet.CloseFrom(this); }, Destructive: true));
@@ -111,9 +111,29 @@ internal sealed class TransitionEditor : Panel, IDarkSheet, IPages
     /// <summary>Android's back: out of drawing first.</summary>
     public bool GoBack()
     {
-        if (_work.Editing is null) return false;
-        _work.StopDrawing();
+        if (_work.Editing is not null) _work.StopDrawing();
+        else Leave();
         return true;
+    }
+
+    /// <summary>Swiping it away would lose the changes too.</summary>
+    public bool Stays => _work.IsEdited || _work.Editing is not null;
+    public void Held() { if (_work.IsEdited) Leave(); }
+
+    private bool _asks;
+
+    /// <summary>Without saving: changes are asked for before they go.</summary>
+    private async void Leave()
+    {
+        if (_asks) return;
+        if (_work.IsEdited)
+        {
+            _asks = true;
+            var goes = await Ask.YesNoAsync(L.T("Discard your changes to this transition?"), null, L.T("Discard"), destructive: true);
+            _asks = false;
+            if (!goes) return;
+        }
+        Sheet.CloseFrom(this);
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)

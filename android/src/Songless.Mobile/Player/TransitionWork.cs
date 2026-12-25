@@ -37,6 +37,15 @@ internal sealed class TransitionWork(Track a, Track b)
 
     public bool IsChanged => _saved != Choice;
 
+    /// <summary>What was picked when the editor opened, and what the other Flow began with when it was first looked at.</summary>
+    private (FlowVersion Version, TransitionChoice Choice)? _opened;
+    private TransitionChoice? _looked;
+    /// <summary>Something was changed since the editor opened: asked before it goes.</summary>
+    public bool IsEdited => _opened is { } opened && (Version != opened.Version || !Same(Choice, opened.Choice) || _other is { } other && !Same(other, _looked!));
+
+    /// <summary>(which Flow it is made with isn't a pick of its own)</summary>
+    private static bool Same(TransitionChoice one, TransitionChoice other) => one with { Version = null } == other with { Version = null };
+
     // MARK: Which Flow
 
     /// <summary>The Flow this transition is made with. The two keep what was picked in them apart.</summary>
@@ -63,6 +72,7 @@ internal sealed class TransitionWork(Track a, Track b)
         // (the two share the places, and a length that was picked)
         var now = Unshifted(Choice);
         var next = TransitionPair.Across(_other ?? Fresh(version) with { Version = version, Blend = null }, now);
+        _looked ??= next;
         (_other, Version, Editing) = (now, version, null);
         (Choice, _plannedFor) = (next, null);
         Replan();
@@ -134,6 +144,7 @@ internal sealed class TransitionWork(Track a, Track b)
             Choice = Choice with { Version = FlowVersion.Classic };
             if (_saved is not null) _saved = Choice;
         }
+        _opened = (Version, Choice);
         var (first, second) = (FlowLab.MeasureAsync(a, detailed: true), FlowLab.MeasureAsync(b, detailed: true));
         await Task.WhenAll(first, second);
         // As in playback: up to the first song's own end, from the next one's own start.
@@ -296,6 +307,9 @@ internal sealed class TransitionWork(Track a, Track b)
     }
     private ((TransitionChoice, FlowVersion, bool) Of, int Beats)? _longest;
 
+    /// <summary>Another length would be heard. (Without a plan one can still be picked.)</summary>
+    public bool TakesLength => Plan is null ? Choice.Style != TransitionStyle.Cut : _pair!.TakesLength(Choice);
+
     /// <summary>For as many beats, or for as many as fit; <see cref="TransitionChoice.AutomaticBeats"/>: as Flow picks.</summary>
     public void Take(int beats) => Set(Choice with { Beats = beats <= 0 ? TransitionChoice.AutomaticBeats : Math.Clamp(beats, 1, TransitionChoice.MostBeats) });
 
@@ -391,22 +405,17 @@ internal sealed class TransitionWork(Track a, Track b)
     /// <summary>Beside the next song's title, "90 → 126 BPM". Null: it isn't bent, or has no beat.</summary>
     public string? TempoChange => Tempo is { From: { } own } row ? L.F("%@ BPM", $"{Number(own)} → {Number(row.Value)}") : null;
 
-    /// <summary>Beside a song's title: its beat as it is heard in the transition, "90 → 126 BPM" where that is another than its own.
-    /// Null: none is known.</summary>
+    /// <summary>Beside a song's title: its beat as it is heard in the transition, "90 → 126 BPM" where that is another than its own. The
+    /// ending song's is the one where it is left. Null: none is known.</summary>
     public string? BpmOf(bool first)
     {
         if (!first && !Tempo.IsPercent) return TempoChange ?? TempoText;
-        if (FlowLab.Bpm(first ? a : b) is not { } own) return null;
+        // (none there: by the one known of the song)
+        if ((first && Grid(true) is { IsTrusted: true } there ? there.Bpm : FlowLab.Bpm(first ? a : b)) is not { } own) return null;
         own *= first ? _rateA : _rateB;
-        // (none where it comes in: by the one known of the song)
         var (was, now) = (Number(own), Number(first ? own : own * Tempo.Rate));
         return L.F("%@ BPM", was == now ? now : $"{was} → {now}");
     }
-
-    /// <summary>For TalkBack: where the row's number can go, and going there.</summary>
-    public (double Least, double Most) TempoEnds => Tempo.Own is { } own ? (own * TransitionChoice.LeastRate, own * TransitionChoice.MostRate)
-        : ((TransitionChoice.LeastRate - 1) * 100, (TransitionChoice.MostRate - 1) * 100);
-    public void SetTempo(double value) { if (Tempo.Typed(value) is { } pick) Take(pick); }
 
     /// <summary>For TalkBack: the value, and which line of the menu it is.</summary>
     public string TempoSpoken => TempoChoices.FirstOrDefault(c => c.IsChecked).Title is { } title ? $"{TempoText}, {title}" : TempoText;

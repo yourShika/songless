@@ -15,6 +15,8 @@ namespace Songless.Mobile.Views;
 public interface IStays
 {
     bool Stays { get; }
+    /// <summary>One of them was tried all the same.</summary>
+    void Held() { }
 }
 
 /// <summary>A sheet with a form in it, as iOS shows one: the title in the middle, Cancel on the left, the button that takes

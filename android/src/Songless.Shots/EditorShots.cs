@@ -10,6 +10,7 @@ using Songless.Mobile.App;
 using Songless.Mobile.Audio;
 using Songless.Mobile.Design;
 using Songless.Mobile.PlayerViews;
+using Songless.Mobile.Views;
 
 /// <summary>The transition editor, every tab of it: as pictures (songless-shots folder editor-*), and whether what is drawn by
 /// hand can be reached on every screen.</summary>
@@ -112,7 +113,7 @@ internal static class EditorShots
         // Tempos too far apart to be brought together unasked: as Flow leaves them, on the beat, a tempo of one's own, and the menus.
         take("editor-far", 0.6, () => { editor = Open(FlowVersion.Classic); editor.Show(EditorTab.Position); });
         take("editor-far-matched", 0.6, () => { editor ??= Open(FlowVersion.Classic); editor.Work.Take(TempoPick.OnBeat); editor.Show(EditorTab.Position); });
-        take("editor-far-set", 0.6, () => { editor ??= Open(FlowVersion.Classic); editor.Work.SetTempo(107); editor.Show(EditorTab.Position); PlaceChecks.Run(0.1); editor.ScrollTo(5000); });
+        take("editor-far-set", 0.6, () => { editor ??= Open(FlowVersion.Classic); editor.Work.Take(editor.Work.Tempo.Typed(107)!.Value); editor.Show(EditorTab.Position); PlaceChecks.Run(0.1); editor.ScrollTo(5000); });
         foreach (var name in new[] { "Tempo", "Length" })
             take($"editor-menu-{name.ToLowerInvariant()}", 0.8, () =>
             {
@@ -128,6 +129,15 @@ internal static class EditorShots
         FlowLab.Sample(b, Chord());
         take("editor-percent", 0.6, () => { editor = Open(FlowVersion.Classic); editor.Work.StepTempo(true); editor.Work.StepTempo(true); editor.Work.StepTempo(true); editor.Show(EditorTab.Position); });
         FlowLab.Sample(b, FlowShots.Song(122, 330, 187));
+        // The ending song is left in its quicker part; it has no beat, and an echo fades out for as long as it always does; and the
+        // question before changes go.
+        FlowLab.Sample(a, TwoTempos());
+        take("editor-two-tempos", 0.6, () => { editor = Open(FlowVersion.Classic); editor.Show(EditorTab.Position); });
+        take("editor-two-tempos-placed", 0.6, () => { editor ??= Open(FlowVersion.Classic); editor.Work.Slide(true, 70); editor.Work.Drop(true); editor.Show(EditorTab.Position); PlaceChecks.Until(PlaceChecks.Run, () => !editor.Work.IsMeasuring); });
+        FlowLab.Sample(a, Chord());
+        take("editor-echo-fixed", 0.6, () => { editor = Open(FlowVersion.Classic); editor.Work.Pick(TransitionStyle.Echo); editor.Show(EditorTab.Position); });
+        FlowLab.Sample(a, FlowShots.Song(124, 220, 214));
+        take("editor-discard", 0.8, () => { editor = Open(FlowVersion.Classic); editor.Work.Take(8); editor.Show(EditorTab.Position); PlaceChecks.Run(0.6); shell.Back(); });
         take("editor-failed", 0.6, () => { FlowLab.Pretended = () => throw new IOException("made up"); editor = Open(FlowVersion.Classic); editor.Preview(); PlaceChecks.Run(0.5); });
         FlowLab.Pretended = null;
         shell.CloseOverlays(); wait(0.5);
@@ -144,6 +154,10 @@ internal static class EditorShots
         ("editor-words", () => Guarded(model, shell, pump, () => Words(model, shell, pump))),
         ("editor-tempo", () => Guarded(model, shell, pump, () => Tempo(model, shell, PlaceChecks.Run))),
         ("editor-one-accent", () => Guarded(model, shell, pump, () => OneAccent(model, shell, pump))),
+        ("editor-ending-beat", () => Guarded(model, shell, pump, () => EndingBeat(model, shell, PlaceChecks.Run))),
+        ("editor-length-heard", () => Guarded(model, shell, pump, () => LengthHeard(model, shell, PlaceChecks.Run))),
+        ("editor-fingers", () => Guarded(model, shell, pump, () => Fingers(model, shell, pump))),
+        ("editor-leaves", () => Guarded(model, shell, pump, () => Leaves(model, shell, pump))),
         ("editor-tabs", () => Guarded(model, shell, pump, () => Tabs(model, shell, pump))),
     ];
 
@@ -154,6 +168,9 @@ internal static class EditorShots
         for (var i = 0; i < sound.Length; i++) sound[i] = (float)(Math.Sin(2 * Math.PI * 330 * i / FlowAnalyzer.Rate) * 0.2);
         return sound;
     }
+
+    /// <summary>A song that goes on slower: 124 BPM, from 1:30 on 100.</summary>
+    private static float[] TwoTempos() => [.. FlowShots.Song(124, 220, 90), .. FlowShots.Song(100, 220, 100)];
 
     private static (Track A, Track B) Songs(AppModel model)
     {
@@ -374,7 +391,7 @@ internal static class EditorShots
         return null;
     }
 
-    /// <summary>Back closes drawing, then the editor. Another style or Flow ends drawing too, and the screen's edge belongs to the
+    /// <summary>Back closes drawing, then the editor (<see cref="Leaves"/>). Another style or Flow ends drawing too, and the screen's edge belongs to the
     /// songs only as long as the editor is there.</summary>
     private static string? Back(AppModel model, Shell shell, Action<double> pump)
     {
@@ -400,13 +417,14 @@ internal static class EditorShots
             if (shell.IsQuiet) return $"{name} closes the editor";
         }
         if (!shell.Back()) return "Back leaves the app";
-        pump(0.6);
+        if (Answer(shell, pump, "Discard") is { } silent) return silent;
         if (!Soon(pump, () => shell.IsQuiet)) return "Back doesn't close the editor";
         return Soon(pump, () => ShotPlatform.Kept == edge) ? null : $"closed, it still holds the edge at {ShotPlatform.Kept}";
     }
 
     /// <summary>The Tempo row under a finger, in both Flows: what it and the song's title say, plus held stops where the beats meet and
-    /// goes on with a new press, each change is heard by itself, the menu, TalkBack's way, and Reset Positions.</summary>
+    /// goes on with a new press, each change is heard by itself, the menu, and Reset Positions. To TalkBack the value is a button as Length's is: Avalonia's
+    /// Android side doesn't move a range.</summary>
     private static string? Tempo(AppModel model, Shell shell, Action<double> pump)
     {
         var window = (Window)shell.Parent!;
@@ -453,9 +471,8 @@ internal static class EditorShots
                 if (string.Join(", ", lines.Select(l => $"{l.Text}{(l.Checked ? "*" : "")}{(l.IsOff ? "-" : "")}")) != "Automatisch, An Beat angleichen*, Eigenes Tempo") return $"{version}: the menu has {string.Join(", ", lines)}";
                 lines[2].Act!();
                 if (!Says("112 BPM", "112 BPM, Eigenes Tempo", "112 BPM")) return $"{version}: Own Tempo says {Shown()}";
-                if (Avalonia.Automation.Peers.ControlAutomationPeer.CreatePeerForElement(row.Opens!) is not Avalonia.Automation.Provider.IRangeValueProvider { IsReadOnly: false } range) return $"{version}: TalkBack can't move it";
-                range.SetValue(range.Value - range.SmallChange);
-                if (work.TempoText != "111 BPM" || Math.Abs(range.Value - 111) > 1e-6 || range.Minimum >= 111 || range.Maximum <= 126) return $"{version}: moved by TalkBack it says {Shown()}";
+                if (Avalonia.Automation.Peers.ControlAutomationPeer.CreatePeerForElement(row.Opens!) is not PressPeer peer || peer is Avalonia.Automation.Provider.IRangeValueProvider
+                    || peer.GetAutomationControlType() != Avalonia.Automation.Peers.AutomationControlType.Button || peer.GetProvider<Avalonia.Automation.Provider.IInvokeProvider>() is null) return $"{version}: to TalkBack its value is no button";
                 work.Reset();
                 if (!Says("Automatisch · 112 BPM", "112 BPM, Automatisch", "112 BPM")) return $"{version}: reset it says {Shown()}";
                 if (version == FlowVersion.Experimental) continue;
@@ -491,6 +508,200 @@ internal static class EditorShots
         editor.Work.Use(FlowVersion.Experimental);
         pump(0.6);
         return Wrong() is { } other ? $"Flow Experimental, {other}" : null;
+    }
+
+    /// <summary>Beside the ending song stands the beat of the place where it is left, not the one of its end.</summary>
+    private static string? EndingBeat(AppModel model, Shell shell, Action<double> pump)
+    {
+        FlowLab.Sample(Songs(model).A, TwoTempos());
+        foreach (var version in Enum.GetValues<FlowVersion>())
+        {
+            model.Flow.Version = version;
+            if (Open(model, shell, pump) is not { } editor) return $"{version}: no transition";
+            bool Says(string bpm) => editor.Work.BpmOf(first: true) == bpm && editor.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == bpm && t.IsEffectivelyVisible);
+            if (!Says("100 BPM")) return $"{version}: at its end it says {editor.Work.BpmOf(first: true)}";
+            editor.Work.Slide(true, 70);
+            editor.Work.Drop(true);
+            if (!Soon(pump, () => !editor.Work.IsMeasuring && Says("124 BPM"))) return $"{version}: at 1:10 it says {editor.Work.BpmOf(first: true)}";
+            editor.Work.Reset();
+            pump(0.2);
+            if (!Says("100 BPM")) return $"{version}: put back it says {editor.Work.BpmOf(first: true)}";
+        }
+        return null;
+    }
+
+    /// <summary>Minus, plus, the menu and the box's edge are there only where another length is heard: not for a cut, nor for an echo
+    /// that has no beat and is the plain fade over the last seconds.</summary>
+    private static string? LengthHeard(AppModel model, Shell shell, Action<double> pump)
+    {
+        var window = (Window)shell.Parent!;
+        FlowLab.Sample(Songs(model).A, Chord());
+        if (Open(model, shell, pump) is not { } editor) return "no transition";
+        var work = editor.Work;
+        editor.Show(EditorTab.Position);
+        pump(0.5);
+        var row = editor.GetVisualDescendants().OfType<EditorRow>().First();
+        var deck = editor.GetVisualDescendants().OfType<TransitionDeck>().Single();
+        string? Wrong(string what, bool takes)
+        {
+            Settle(editor, pump);
+            var on = (Named(editor, L.T("Shorter"))!.IsEnabled, Named(editor, L.T("Longer"))!.IsEnabled, row.Opens!.IsEnabled);
+            if (on != (takes, takes, takes)) return $"{what}: shorter, longer and the menu are {on}";
+            // The box's right edge, pulled out by a finger.
+            var (from, plan) = (deck.TranslatePoint(new Point(deck.EdgeAt, deck.Bounds.Height / 2), window)!.Value, work.Plan!);
+            window.MouseDown(from, MouseButton.Left);
+            for (var step = 1; step <= 6; step++) window.MouseMove(from + new Point(-8 * step, 0), RawInputModifiers.LeftMouseButton);
+            var changed = work.Plan!.Beats != plan.Beats;
+            window.MouseUp(from + new Point(-48, 0), MouseButton.Left);
+            pump(0.1);
+            return changed == takes ? null : $"{what}: its edge {(changed ? "changes" : "doesn't change")} the length";
+        }
+        work.Pick(TransitionStyle.Fade);
+        work.Take(16);
+        if (Wrong("a fade", true) is { } fade) return fade;
+        work.Reset();
+        work.Take(16);
+        var before = work.Heard;
+        if (Tap(window, editor, L.T("Shorter")) is { } missing) return missing;
+        if (Math.Abs(before - work.Heard - 0.5) > 0.01) return $"a fade one shorter goes from {before} to {work.Heard} s";
+        work.Pick(TransitionStyle.Echo);
+        if (work.Plan is not { Style: TransitionStyle.Fade, Length: 6 }) return $"without a beat an echo is {work.Plan?.Style}, {work.Plan?.Length} s";
+        if (Wrong("an echo without a beat", false) is { } echo) return echo;
+        work.Reset();
+        work.Pick(TransitionStyle.Cut);
+        if (Wrong("a cut", false) is { } cut) return cut;
+        // At a chosen place it fades for as long as is picked.
+        work.Pick(TransitionStyle.Echo);
+        work.Take(16);
+        work.Slide(true, 90);
+        work.Drop(true);
+        if (!Soon(pump, () => !work.IsMeasuring)) return "the place isn't measured";
+        return Wrong("an echo without a beat, at a place", true);
+    }
+
+    /// <summary>Every row's value takes a finger as high as its minus and plus: 48 at least, and nothing else lies there.</summary>
+    private static string? Fingers(AppModel model, Shell shell, Action<double> pump)
+    {
+        var window = (Window)shell.Parent!;
+        foreach (var (wide, text) in new[] { (412, 1.0), (412, 1.3), (320, 1.3) })
+        {
+            (window.Width, window.Height, Ui.TextScale) = (wide, 915, text);
+            pump(0.2);
+            if (Open(model, shell, pump) is not { } editor) return "no transition";
+            editor.Show(EditorTab.Position);
+            Settle(editor, pump);
+            var rows = editor.GetVisualDescendants().OfType<EditorRow>().Where(r => r.Opens is not null).ToList();
+            if (rows.Count != 2) return $"{rows.Count} rows open a menu";
+            foreach (var row in rows)
+            {
+                var (value, here) = (row.Opens!, $"{wide} wide, text {text}, \"{row.Value}\"");
+                value.BringIntoView();
+                pump(0.1);
+                if (value.Bounds.Height < 48) return $"{here}: {value.Bounds.Height:F0} high";
+                foreach (var y in new[] { 1, value.Bounds.Height - 1 })
+                    if ((window.InputHitTest(value.TranslatePoint(new Point(value.Bounds.Width / 2, y), window)!.Value) as Visual)?.GetSelfAndVisualAncestors().Contains(value) != true) return $"{here}: at {y:F0} it isn't touched";
+                if (row.Bounds.Height < 36) return $"{here}: the row is {row.Bounds.Height:F0} high";
+            }
+        }
+        return null;
+    }
+
+    private static Ask? Question(Shell shell) => shell.GetVisualDescendants().OfType<Ask>().FirstOrDefault(q => q.IsHitTestVisible);
+
+    /// <summary>Taps an answer of the question that is there.</summary>
+    private static string? Answer(Shell shell, Action<double> pump, string text)
+    {
+        if (!Soon(pump, () => Question(shell) is not null)) return "it doesn't ask";
+        pump(0.4);
+        var words = Question(shell)!.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
+        if (!words.SequenceEqual([L.T("Discard your changes to this transition?"), L.T("Discard"), L.T("Cancel")])) return $"it asks \"{string.Join(", ", words)}\"";
+        var window = (Window)shell.Parent!;
+        var press = Question(shell)!.GetVisualDescendants().OfType<Press>().First(p => p.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == L.T(text)));
+        var at = press.TranslatePoint(new Point(press.Bounds.Width / 2, press.Bounds.Height / 2), window)!.Value;
+        window.MouseDown(at, MouseButton.Left);
+        window.MouseUp(at, MouseButton.Left);
+        pump(0.4);
+        return Soon(pump, () => !shell.GetVisualDescendants().OfType<Ask>().Any()) ? null : "the question stays";
+    }
+
+    /// <summary>Unchanged the editor closes at once, by the X, Back, a swipe down or a tap beside it. With changes each of them asks,
+    /// once: Cancel leaves all as it was, Discard closes without saving. Save and Back to Automatic don't ask.</summary>
+    private static string? Leaves(AppModel model, Shell shell, Action<double> pump)
+    {
+        var window = (Window)shell.Parent!;
+        shell.NowPlaying.Show(false);
+        pump(0.6);
+        var (a, b) = Songs(model);
+        TransitionChoice? Saved() => model.Flow.TransitionBetween(AppModel.FlowId(a), AppModel.FlowId(b));
+        string? Swipe()
+        {
+            var from = new Point(window.ClientSize.Width / 2, Shell.Current.Safe.Top + 8 + 10);
+            window.MouseDown(from, MouseButton.Left);
+            for (var i = 1; i <= 10; i++) { window.MouseMove(from + new Point(0, i * window.ClientSize.Height * 0.06), RawInputModifiers.LeftMouseButton); pump(0.02); }
+            window.MouseUp(from + new Point(0, window.ClientSize.Height * 0.6), MouseButton.Left);
+            return null;
+        }
+        string? Beside()
+        {
+            var at = new Point(window.ClientSize.Width / 2, 3);
+            window.MouseDown(at, MouseButton.Left);
+            window.MouseUp(at, MouseButton.Left);
+            return null;
+        }
+        foreach (var (name, leave) in new (string, Func<TransitionEditor, string?>)[]
+            { ("the X", e => Tap(window, e, L.T("Cancel"))), ("Back", _ => shell.Back() ? null : "leaves the app"), ("a swipe down", _ => Swipe()), ("a tap beside it", _ => Beside()) })
+        {
+            if (Open(model, shell, pump) is not { } editor) return "no transition";
+            var work = editor.Work;
+            // Looked at the other Flow and back again: nothing was changed.
+            work.Use(FlowVersion.Experimental);
+            work.Use(FlowVersion.Classic);
+            pump(0.2);
+            if (leave(editor) is { } none) return $"{name}: {none}";
+            pump(0.1);
+            if (Question(shell) is not null) return $"{name} asks though nothing was changed";
+            if (!Soon(pump, () => shell.IsQuiet)) return $"{name} doesn't close it";
+
+            if (Open(model, shell, pump) is not { } changed) return "no transition";
+            changed.Work.Pick(TransitionStyle.Echo);
+            changed.Work.Take(8);
+            pump(0.3);
+            var choice = changed.Work.Choice;
+            if (leave(changed) is { } missing) return $"{name}: {missing}";
+            if (Answer(shell, pump, "Cancel") is { } first) return $"{name}: {first}";
+            Settle(changed, pump);
+            if (shell.IsQuiet || changed.Work.Choice != choice) return $"{name}: after Cancel the changes are gone";
+            if (leave(changed) is { } gone) return $"{name}, again: {gone}";
+            if (Answer(shell, pump, "Discard") is { } second) return $"{name}, again: {second}";
+            if (!Soon(pump, () => shell.IsQuiet)) return $"{name}: Discard doesn't close it";
+            if (Saved() is not null) return $"{name}: Discard saves";
+        }
+        // Changed in the other Flow only, or being drawn.
+        if (Open(model, shell, pump) is not { } looked) return "no transition";
+        looked.Work.Use(FlowVersion.Experimental);
+        looked.Work.Take(8);
+        looked.Work.Use(FlowVersion.Classic);
+        if (!looked.Work.IsEdited) return "what was picked in the other Flow is no change";
+        if (Open(model, shell, pump) is not { } drawn) return "no transition";
+        drawn.Work.Customize(TransitionPart.Volume);
+        pump(0.6);
+        shell.Back();
+        pump(0.4);
+        if (Question(shell) is not null || drawn.Work.Editing is not null) return "Back asks before it leaves drawing";
+        // Saved, and put back to Automatic.
+        drawn.Work.StopDrawing();
+        Settle(drawn, pump);
+        if (Tap(window, drawn, L.T("Save")) is { } unsaved) return unsaved;
+        pump(0.1);
+        if (Question(shell) is not null) return "Save asks";
+        if (!Soon(pump, () => shell.IsQuiet) || Saved() is null) return "Save doesn't save";
+        if (Open(model, shell, pump) is not { } kept) return "no transition";
+        if (kept.Work.IsEdited) return "what was saved counts as a change";
+        kept.Work.Take(12);
+        kept.Lines().First(l => l.Text == L.T("Back to Automatic")).Act!();
+        pump(0.1);
+        if (Question(shell) is not null) return "Back to Automatic asks";
+        return Soon(pump, () => shell.IsQuiet) && Saved() is null ? null : "Back to Automatic keeps it";
     }
 
     /// <summary>It opens on Style; each tab shows its own page and only that, keeps its place and part, and each Flow has its

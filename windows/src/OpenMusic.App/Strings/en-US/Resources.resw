@@ -500,10 +500,6 @@
     <value>Nothing playing next.</value>
     <comment>Nothing playing next.</comment>
   </data>
-  <data name="T_0E34D757" xml:space="preserve">
-    <value>Timing</value>
-    <comment>Timing</comment>
-  </data>
   <data name="T_0E7E907D" xml:space="preserve">
     <value>Only downloaded songs play, as when you're offline, and nothing downloads. For a flight, abroad or when data runs short.</value>
     <comment>Only downloaded songs play, as when you're offline, and nothing downloads. For a flight, abroad or when data runs short.</comment>
@@ -1267,10 +1263,6 @@
   <data name="T_23CC1903" xml:space="preserve">
     <value>EQ</value>
     <comment>EQ</comment>
-  </data>
-  <data name="T_23ECEF42" xml:space="preserve">
-    <value>Moved by {0} and {1, plural, one {{1} beats} other {{1} beats}}.</value>
-    <comment>Moved by {0} and {1} beats.</comment>
   </data>
   <data name="T_23F737F6" xml:space="preserve">
     <value>Plays the song from this line</value>
@@ -2095,6 +2087,10 @@
   <data name="T_3C2DFE59" xml:space="preserve">
     <value>Hidden</value>
     <comment>Hidden</comment>
+  </data>
+  <data name="T_3C5C666C" xml:space="preserve">
+    <value>Filter</value>
+    <comment>Filter the List</comment>
   </data>
   <data name="T_3C7AAC4D" xml:space="preserve">
     <value>Repeat All</value>
@@ -4200,10 +4196,6 @@
     <value>For somebody else's Songless: with cover, description and transitions.</value>
     <comment>For somebody else's Songless: with cover, description and transitions.</comment>
   </data>
-  <data name="T_7DBB5A99" xml:space="preserve">
-    <value>Your own mix of volume, EQ, filter and effect.</value>
-    <comment>Your own mix of volume, EQ, filter and effect.</comment>
-  </data>
   <data name="T_7DC917F8" xml:space="preserve">
     <value>Rules for Guests</value>
     <comment>Rules for Guests</comment>
@@ -5052,10 +5044,6 @@
     <value>Sort and Filter</value>
     <comment>Sort and Filter</comment>
   </data>
-  <data name="T_9B5F69AA" xml:space="preserve">
-    <value>Drag the points in the box: the upper line is this song, the lower one the next. Tap the box to add a point, tap a point to remove it.</value>
-    <comment>Drag the points in the box: the upper line is this song, the lower one the next. Tap the box to add a point, tap a point to remove it.</comment>
-  </data>
   <data name="T_9BC46312" xml:space="preserve">
     <value>YouTube Music, Then SoundCloud</value>
     <comment>YouTube Music, Then SoundCloud</comment>
@@ -5188,10 +5176,6 @@
     <value>Autoplay: similar music</value>
     <comment>Autoplay: similar music</comment>
   </data>
-  <data name="T_9F9BDDF6" xml:space="preserve">
-    <value>Too far apart to match</value>
-    <comment>Too far apart to match</comment>
-  </data>
   <data name="T_9F9D7CFE" xml:space="preserve">
     <value>This song fades out with a short reverb.</value>
     <comment>This song leaves into a short room.</comment>
@@ -5216,10 +5200,6 @@
     <value>Where Songs Come From</value>
     <comment>Where Songs Come From</comment>
   </data>
-  <data name="T_A055F47C" xml:space="preserve">
-    <value>Same tempo</value>
-    <comment>Same tempo</comment>
-  </data>
   <data name="T_A0B4D138" xml:space="preserve">
     <value>{0} minutes less than the month before</value>
     <comment>{0} minutes less than the month before</comment>
@@ -5239,10 +5219,6 @@
   <data name="T_A10EEC96" xml:space="preserve">
     <value>Low-Pass In, High-Pass Out</value>
     <comment>Low-Pass In, High-Pass Out</comment>
-  </data>
-  <data name="T_A13C3941" xml:space="preserve">
-    <value>Matched, next song {0}</value>
-    <comment>Matched, next song {0}</comment>
   </data>
   <data name="T_A17577C3" xml:space="preserve">
     <value>While Songless plays, your Discord profile shows the song, its artist and cover, and the time left. You sign in through the Discord app; Songless may only set your status there. Songless sends Discord nothing while it's paused.</value>
@@ -5779,10 +5755,6 @@
   <data name="T_B01927CC" xml:space="preserve">
     <value>The rest couldn't be loaded.</value>
     <comment>The rest couldn't be loaded.</comment>
-  </data>
-  <data name="T_B044344B" xml:space="preserve">
-    <value>Play Again</value>
-    <comment>Play Again</comment>
   </data>
   <data name="T_B04D8FA4" xml:space="preserve">
     <value>In a browser signed in to music.youtube.com, open the developer tools, copy the Cookie request header from any request to music.youtube.com, and paste it here. It's stored only in your Keychain.</value>
@@ -7855,10 +7827,6 @@
   <data name="T_EC66E998" xml:space="preserve">
     <value>Open Spotify's Privacy Page</value>
     <comment>Open Spotify's Privacy Page</comment>
-  </data>
-  <data name="T_EC6C5AAD" xml:space="preserve">
-    <value>Here: {0}</value>
-    <comment>Here: {0}</comment>
   </data>
   <data name="T_EC7340B0" xml:space="preserve">
     <value>Character</value>

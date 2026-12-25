@@ -125,6 +125,8 @@ internal sealed class TransitionDeck : Panel
     /// <summary>The place of a time of the ending song.</summary>
     private double X(double t) => Wide / 2 + (t - _work.Plan!.OutStart - _work.Plan.Length / 2) * Scale;
 
+    /// <summary>For the checks: where the box's edge is dragged.</summary>
+    internal double EdgeAt => Box.Right;
     private Rect Box => new(X(_work.Plan!.OutStart), 0, Math.Max(6, _work.Plan.Length * Scale), Tall);
 
     /// <summary>Under the length, which goes while curves are drawn.</summary>
@@ -142,6 +144,8 @@ internal sealed class TransitionDeck : Panel
     // MARK: A finger
 
     private enum Grip { A, B, Length, Point }
+    /// <summary>The box's edge can be dragged.</summary>
+    private bool HasLength => _work.Plan is { Style: not TransitionStyle.Cut } && _work.TakesLength;
     private sealed record Drag(Grip Kind, Point From, double Scale, double Length, int Song = 0, int Index = -1);
     private Drag? _drag;
     private Point? _down;
@@ -179,7 +183,7 @@ internal sealed class TransitionDeck : Panel
             e.PreventGestureRecognition();
             e.Pointer.Capture(this);
             _work.IsHeld = true;
-            _drag = new Drag(plan.Style != TransitionStyle.Cut && Math.Abs(down.X - Box.Right) < 26 ? Grip.Length : down.Y < Tall / 2 ? Grip.A : Grip.B, p, Scale, plan.Length);
+            _drag = new Drag(HasLength && Math.Abs(down.X - Box.Right) < 26 ? Grip.Length : down.Y < Tall / 2 ? Grip.A : Grip.B, p, Scale, plan.Length);
             _over.InvalidateVisual();
         }
         e.Handled = true;
@@ -427,7 +431,7 @@ internal sealed class TransitionDeck : Panel
                         var r = _deck._drag is { Kind: Grip.Point } drag && drag.Song == song && drag.Index == i ? 10 : 7.5;
                         context.DrawEllipse(Brushes.White, new Pen(Look.Solid(color), 3), _deck.At(points[i].X, points[i].Y, song, box), r, r);
                     }
-            if (plan.Style != TransitionStyle.Cut && work.Editing is null)
+            if (_deck.HasLength && work.Editing is null)
                 context.DrawRectangle(Look.White(_deck._drag?.Kind == Grip.Length ? 0.9 : 0.35), null, new RoundedRect(new Rect(box.Right - 2.5, _deck.Tall / 2 - 22, 5, 44), 2.5));
 
             // The first song's from the top down, the next one's from the bottom up; the echo is the first song's too.

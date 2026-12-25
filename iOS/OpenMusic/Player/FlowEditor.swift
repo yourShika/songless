@@ -1391,9 +1391,12 @@ struct TransitionEditor: View {
 
     /// How long they play together, counted from what plays: where less fits than was picked, minus is heard at once.
     private func lengthen(by beats: Int) {
-        guard let plans, let plan = plans.plan, plan.style != .cut else { return }
+        guard let plans, let plan = plans.plan, plan.style != .cut, takesLength else { return }
         setLength(plan.beats + beats)
     }
+
+    /// Another length would be heard. (Flow Classic's parts are shown as they are picked, its echo too.)
+    private var takesLength: Bool { edges.map { draft.current.fitted($0).takesLength(infos?.a.tail, effects: true) } ?? true }
 
     private func setLength(_ beats: Int) {
         guard let plans, let plan = plans.plan else { return }
@@ -1430,7 +1433,7 @@ struct TransitionEditor: View {
                               gridA: grid(true), gridB: grid(false), lengthA: infos?.a.length ?? a.duration, lengthB: infos?.b.length ?? b.duration,
                               choice: draft.current, layer: tab == .sound ? part : .volume, points: drawn, opened: isDrawing ? 1 : 0, isMeasuring: isMeasuring, preview: lab.preview,
                               rates: rates, most: plans?.most ?? 1, glide: glide, isHeld: $holdsDeck, range: range,
-                              move: { move($0, by: .beat, $1) }, lengthen: setLength, draw: { draft.mix($0, shown: currentPlan) })
+                              move: { move($0, by: .beat, $1) }, hasLength: takesLength && plan.style != .cut, lengthen: setLength, draw: { draft.mix($0, shown: currentPlan) })
     }
 
     private func title(_ leaving: Bool) -> String {
@@ -1593,7 +1596,7 @@ struct TransitionEditor: View {
     }
 
     private func lengthRow(_ plan: FlowPlan, _ shape: RowShape) -> some View {
-        let isCut = plan.style == .cut, isAutomatic = draft.current.isAutomaticLength, noBeat = hasNoBeat
+        let isCut = plan.style == .cut, isFixed = isCut || !takesLength, isAutomatic = draft.current.isAutomaticLength, noBeat = hasNoBeat
         // What plays, also where less fits than was picked. (How many seconds the beats take stands over the box.)
         let long = noBeat ? Text("\(String(format: "%.1f", plan.length / rates.a)) s") : Text("\(plan.beats) beats")
         let shown = isCut ? Text("Automatic") : isAutomatic ? Text("\(Text("Automatic")) · \(long)") : long
@@ -1605,11 +1608,11 @@ struct TransitionEditor: View {
             value(shown, longest: longest, opens: true).touchable()
         }
         .buttonStyle(.plain)
-        .disabled(choice.style == .cut && version == .classic || draft.current.recipe == .cut)
+        .disabled(!takesLength)
         .accessibilityLabel(Text("Length"))
         .accessibilityValue(Self.lengthLine(draft.current, plan: plan, noBeat: noBeat, rateA: rates.a))) {
-            NudgeButton(symbol: "minus", name: String(localized: "Shorter", bundle: .app)) { lengthen(by: -1) }.disabled(isCut || plan.beats <= 1)
-            NudgeButton(symbol: "plus", name: String(localized: "Longer", bundle: .app)) { lengthen(by: 1) }.disabled(isCut || plan.beats >= most)
+            NudgeButton(symbol: "minus", name: String(localized: "Shorter", bundle: .app)) { lengthen(by: -1) }.disabled(isFixed || plan.beats <= 1)
+            NudgeButton(symbol: "plus", name: String(localized: "Longer", bundle: .app)) { lengthen(by: 1) }.disabled(isFixed || plan.beats >= most)
         }
     }
 
@@ -2119,6 +2122,8 @@ struct TransitionDeck: View, Animatable {
     let range: (Bool) -> ClosedRange<Int>?
     /// A song so many beats later (negative: earlier).
     let move: (Bool, Int) -> Void
+    /// The box's edge can be dragged.
+    let hasLength: Bool
     let lengthen: (Int) -> Void
     /// The parts, with the curves as they are drawn by hand.
     let draw: (TransitionMix) -> Void
@@ -2215,7 +2220,7 @@ struct TransitionDeck: View, Animatable {
                     .allowsHitTesting(false)
                 // Over the box: how long it is, the length Flow picked when it picks (the wand). On its right edge the handle for
                 // it, which is a slider for VoiceOver.
-                if plan.style != .cut {
+                if hasLength {
                     Capsule().fill(Color.white.opacity(drag?.kind == .length ? 0.9 : 0.35))
                         .frame(width: 5, height: 44)
                         .frame(width: 44, height: 60)
@@ -2260,7 +2265,7 @@ struct TransitionDeck: View, Animatable {
             })
             .gesture(SidewaysPan(isEnabled: points == nil) { start, dx in
                 if drag == nil {
-                    let isEdge = plan.style != .cut && abs(start.x - box.maxX) < 26
+                    let isEdge = hasLength && abs(start.x - box.maxX) < 26
                     drag = Drag(kind: isEdge ? .length : start.y < h / 2 ? .a : .b, scale: scale, length: plan.length)
                     isHeld = true
                 }

@@ -32,6 +32,7 @@ struct TransitionPlacesTests {
         struct Step: Decodable { var grid: String?, step: String, from: Int, count: Int, rate: Double, to: Int }
         struct Bar: Decodable { var grid: String?, from: Int, to: Int }
         struct Range: Decodable { var choice: TransitionChoice, edges: Edges, leaving: Bool, first: Int?, last: Int? }
+        struct Length: Decodable { var name: String, choice: TransitionChoice, tail: String?, place: String?, intro: String?, edges: Edges, effects: Bool, takes: Bool }
         struct Side: Decodable { var intro: String?, tail: String?, place: String?, lead: Double, length: Double?, sung: [[Double]]? }
         struct Expected: Decodable {
             var style: TransitionStyle, recipe: FlowRecipe?, blend: FlowBlend?, beats: Int, lead: Int
@@ -41,7 +42,7 @@ struct TransitionPlacesTests {
             var name: String, a: Side, b: Side, edges: Edges, choice: TransitionChoice, effects: Bool
             var rateA: Double, rateB: Double, taste: FlowTaste?, expect: Expected
         }
-        var fitted: [Fitted], stretch: [Stretch], steps: [Step], bars: [Bar], range: [Range]
+        var fitted: [Fitted], stretch: [Stretch], steps: [Step], bars: [Bar], range: [Range], length: [Length]
         var grids: [String: BeatGrid], plan: [Plan]
     }
 
@@ -101,6 +102,28 @@ struct TransitionPlacesTests {
         for c in root.range {
             let range = c.choice.range(c.edges.value, leaving: c.leaving)
             #expect(range?.lowerBound == c.first && range?.upperBound == c.last, "\(c)")
+        }
+    }
+
+    /// The editor offers a length only where one is heard (`takesLength`).
+    @Test func whereALengthIsHeard() throws {
+        let root = try Self.shared.get()
+        #expect(root.length.count >= 24)
+        for c in root.length {
+            func grid(_ name: String?) -> BeatGrid? { name.flatMap { root.grids[$0] } }
+            let held = c.choice.fitted(c.edges.value)
+            #expect(held.takesLength(grid(c.tail), effects: c.effects) == c.takes, "\(c.name)")
+            // And that is so: as the editor plans it, at two lengths.
+            var a = FlowInfo(intro: nil, tail: grid(c.tail), lead: 0, length: 180), b = FlowInfo(intro: grid(c.intro), tail: nil, lead: 0.2, length: 200)
+            (a.place, b.place) = (grid(c.place), grid(c.intro))
+            func heard(_ beats: Int) throws -> TimeInterval {
+                var choice = held
+                choice.beats = beats
+                return try #require(FlowPlanner.plan(a: a, b: b, aEnd: c.edges.endA, choice: choice, effects: c.effects, rateA: 1, rateB: 1, edges: c.edges.value)
+                    ?? FlowPlanner.fallbackFade(aEnd: c.edges.endA, earliest: 0, inStart: 0.2)).length
+            }
+            let (short, long) = (try heard(4), try heard(8))
+            #expect((abs(long - short) > 1) == c.takes, "\(c.name): \(short) s and \(long) s")
         }
     }
 

@@ -82,27 +82,6 @@ public class PressPeer(Press owner) : ControlAutomationPeer(owner), IInvokeProvi
     public void Toggle() => Invoke();
 }
 
-/// <summary>A number that a button shows and TalkBack can move.</summary>
-public interface IStepRange
-{
-    bool CanChange { get; }
-    (double Least, double Most) Ends { get; }
-    double Value { get; set; }
-}
-
-/// <summary>A value with minus and plus beside it that opens a menu: a slider by one each time, and a button.</summary>
-public sealed class StepperPeer(Press owner, IStepRange range) : PressPeer(owner), IRangeValueProvider
-{
-    protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Slider;
-    public bool IsReadOnly => !range.CanChange;
-    public double Minimum => range.Ends.Least;
-    public double Maximum => range.Ends.Most;
-    public double Value => range.Value;
-    public double SmallChange => 1;
-    public double LargeChange => 5;
-    public void SetValue(double value) { if (!IsReadOnly) range.Value = Math.Clamp(value, Minimum, Maximum); }
-}
-
 /// <summary>A slider for TalkBack: its name and value. (Avalonia's Android side reads a range but doesn't move it.)</summary>
 public sealed class SliderPeer(Views.Slider owner) : ControlAutomationPeer(owner), IRangeValueProvider
 {

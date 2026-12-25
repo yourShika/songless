@@ -143,6 +143,27 @@ public class TransitionPlacesTests
         }
     }
 
+    /// <summary>The editors offer a length only where one is heard (<see cref="TransitionEdits.TakesLength"/>).</summary>
+    [Fact]
+    public void WhereALengthIsHeard()
+    {
+        var root = Shared;
+        var cases = root["length"]!.AsArray();
+        Assert.True(cases.Count >= 24);
+        foreach (var c in cases)
+        {
+            var name = (string)c!["name"]!;
+            BeatGrid? Grid(string side) => (string?)c[side] is { } grid ? root["grids"]![grid].Deserialize(FlowJsonContext.Default.BeatGrid) : null;
+            var (choice, edges, effects, takes) = (Choice(c["choice"]), Edges(c["edges"]), (bool)c["effects"]!, (bool)c["takes"]!);
+            var held = choice.Fitted(edges);
+            Assert.True(takes == held.TakesLength(Grid("tail"), effects), name);
+            // And that is so: as the editors plan it, at two lengths.
+            FlowInfo a = new() { Tail = Grid("tail"), Place = Grid("place"), Length = 180 }, b = new() { Intro = Grid("intro"), Place = Grid("intro"), Lead = 0.2, Length = 200 };
+            double Heard(int beats) => (FlowTempo.Plan(a, b, edges.EndA, held with { Beats = beats }, effects, null, 1, 1, edges: edges) ?? FlowTempo.FallbackFade(edges.EndA, 0, 0.2, 1, 1)!).Length;
+            Assert.True(takes == Math.Abs(Heard(4) - Heard(8)) > 1, $"{name}: {Heard(4)} s and {Heard(8)} s");
+        }
+    }
+
     [Fact]
     public void WhichPieceIsMeasured()
     {
@@ -200,7 +221,7 @@ public class TransitionPlacesTests
         var root = new JsonObject
         {
             ["about"] = "Places chosen in two songs, and exact lengths (TransitionPlaces.cs, TransitionPlaces.swift, and what both planners make of them). Made-up measurements; written by TransitionPlacesTests.cs (SONGLESS_WRITE_FIXTURES).",
-            ["json"] = JsonCases(), ["fitted"] = FittedCases(), ["stretch"] = StretchCases(), ["steps"] = StepCases(), ["bars"] = BarCases(), ["range"] = RangeCases(), ["grids"] = grids, ["plan"] = PlanCases(grids),
+            ["json"] = JsonCases(), ["fitted"] = FittedCases(), ["stretch"] = StretchCases(), ["steps"] = StepCases(), ["bars"] = BarCases(), ["range"] = RangeCases(), ["length"] = LengthCases(), ["grids"] = grids, ["plan"] = PlanCases(grids),
         };
         File.WriteAllText(path, root.ToJsonString() + "\n");
     }
@@ -387,6 +408,35 @@ public class TransitionPlacesTests
         Add(90000, null, Whole with { EndB = null }, false, 0, 86395000);
         Add(null, null, new FlowEdges(0, 5.5, 0, 4, false), true, null, null);
         Add(null, null, new FlowEdges(0, 5.5, 0, 4, false), false, null, null);
+        return cases;
+    }
+
+    /// <summary>What must come out is written here, not computed.</summary>
+    private static JsonArray LengthCases()
+    {
+        var cases = new JsonArray();
+        void Add(string name, TransitionChoice choice, bool takes, string? tail = "tail", string? place = null, bool effects = true, FlowEdges? edges = null) => cases.Add((JsonNode)new JsonObject
+        {
+            ["name"] = name, ["choice"] = Node(choice), ["tail"] = tail, ["place"] = place, ["intro"] = "intro", ["edges"] = Edges(edges ?? Whole), ["effects"] = effects, ["takes"] = takes,
+        });
+        foreach (var style in TransitionStyles.All)
+        {
+            var choice = new TransitionChoice { Style = style };
+            var way = style.RawValue();
+            Add(way, choice, style != TransitionStyle.Cut);
+            Add($"{way}, no beat at the end", choice, style is not (TransitionStyle.Cut or TransitionStyle.Echo), tail: "aLoose");
+            Add($"{way}, no beat at the place", choice with { OutAt = 90100 }, style != TransitionStyle.Cut, place: "aLoose");
+        }
+        var echo = new TransitionChoice { Style = TransitionStyle.Echo };
+        Add("echo, nothing known", echo, false, tail: null);
+        Add("echo, a place in the next song only", echo with { InAt = 60397 }, false, tail: "aLoose");
+        Add("echo, a place that no longer holds", echo with { OutAt = 175000 }, false, tail: "aLoose", edges: new(0, 170, 0, 200, false));
+        Add("echo, part by part", echo with { Mix = TransitionMix.Of(TransitionStyle.Fade) }, false, tail: "aLoose");
+        Add("echo without effects", echo, true, tail: "aLoose", effects: false);
+        Add("the effect alone is an echo", new TransitionChoice { Style = TransitionStyle.Fade, Mix = TransitionMix.Of(TransitionStyle.Echo) }, true, tail: "aLoose");
+        Add("cut, part by part", new TransitionChoice { Style = TransitionStyle.Cut, Mix = TransitionMix.Of(TransitionStyle.Fade) }, false);
+        Add("a cut kept for its place", new TransitionChoice { OutAt = 90100, InAt = 60397, Recipe = FlowRecipe.Cut }, false, place: "a120");
+        Add("another way kept for its place", new TransitionChoice { OutAt = 90100, InAt = 60397, Recipe = FlowRecipe.Wash }, true, place: "a120");
         return cases;
     }
 

@@ -974,9 +974,6 @@
 "EQ" = "EQ";
 "Tempo" = "Tempo";
 "Sound" = "Klang";
-"Matched, next song %@" = "Angeglichen, nächster Song %@";
-"Too far apart to match" = "Zu weit auseinander zum Angleichen";
-"Same tempo" = "Gleiches Tempo";
 "None" = "Keiner";
 
 /* Transition editor (any place) */
@@ -1020,8 +1017,6 @@
 
 /* Transition editor (customize) */
 "Customize" = "Anpassen";
-"Your own mix of volume, EQ, filter and effect." = "Deine eigene Mischung aus Lautstärke, EQ, Filter und Effekt.";
-"Drag the points in the box: the upper line is this song, the lower one the next. Tap the box to add a point, tap a point to remove it." = "Zieh die Punkte im Kasten: Die obere Linie ist dieser Song, die untere der nächste. Tipp in den Kasten, um einen Punkt hinzuzufügen, und auf einen Punkt, um ihn zu entfernen.";
 
 /* Flow */
 "Show Transitions on the Progress Bar" = "Übergänge auf dem Fortschrittsbalken zeigen";

@@ -421,8 +421,10 @@ public sealed partial class TransitionEditor
     private void ShowSongs()
     {
         (_titleA.Text, _titleB.Text) = (_a.DisplayTitle, _b.DisplayTitle);
-        // (while the beat at a new place is measured the one known of the song, as the row Tempo has it)
-        _bpmA.Text = (GridA ?? (_around is { A.IsSettled: false } ? InfoA?.Tail : null)) is { IsTrusted: true } beat ? Bpm(beat.Bpm * RateA) : InfoA is null ? "" : T("No steady beat");
+        // The beat where it is left; none there, or not measured yet: the one known of the song (as the phones have it).
+        var known = GridA is { IsTrusted: true } there ? there.Bpm : _songs?.A.Raw is not { } raw ? null
+            : raw.Tail is { IsTrusted: true } tail ? tail.Bpm : raw.Intro is { IsTrusted: true } intro ? intro.Bpm : (double?)null;
+        _bpmA.Text = known is { } beat ? Bpm(beat * RateA) : InfoA is null ? "" : T("No steady beat");
         _bpmB.Text = _tempo is not { } tempo || InfoB is null && !tempo.IsPercent ? ""
             : tempo.IsPercent ? (tempo.Value != 0 ? TempoNumber(tempo) : InfoB is null ? "" : T("No steady beat"))
             : tempo.From is { } own ? $"{Number(own)} \u2192 {TempoNumber(tempo)}" : TempoNumber(tempo);

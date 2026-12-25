@@ -35,6 +35,16 @@ public static class TransitionEdits
     public static TransitionChoice Lengthened(this TransitionChoice choice, FlowPlan? shown, int beats) =>
         choice.Settled(shown) with { Beats = beats };
 
+    /// <summary>Whether another length would be heard. A cut has none, and an echo with no beat to repeat by gives way to the plain
+    /// fade over the ending song's last seconds, which is always as long. (Left at a chosen place it fades for the length
+    /// picked.)</summary>
+    /// <param name="held">With the places that hold now (<see cref="TransitionPlaces.Fitted"/>).</param>
+    /// <param name="tail">The beat at the ending song's end.</param>
+    /// <param name="effects">The songs can have an echo at all.</param>
+    public static bool TakesLength(this TransitionChoice held, BeatGrid? tail, bool effects) =>
+        held.Style != TransitionStyle.Cut && held is not { Style: TransitionStyle.Auto, Mix: null, Recipe: FlowRecipe.Cut }
+        && (held.Style != TransitionStyle.Echo || !effects || held.OutAt is not null || tail is { IsTrusted: true });
+
     /// <summary>The next song's tempo in the transition.</summary>
     public static TransitionChoice Paced(this TransitionChoice choice, FlowPlan? shown, TempoPick pick) =>
         choice.Settled(shown) with { TempoMatch = pick.Match, TempoRate = pick.Rate };

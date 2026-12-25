@@ -53,6 +53,9 @@ internal sealed class TransitionPair(FlowInfo a, FlowInfo b, double end, double 
     public int Longest(TransitionChoice choice, FlowTaste? taste) =>
         Plan(choice with { Beats = TransitionChoice.MostBeats }, taste, varied: false)?.Beats ?? TransitionChoice.MostBeats;
 
+    /// <summary>Another length would be heard (<see cref="TransitionEdits.TakesLength"/>).</summary>
+    public bool TakesLength(TransitionChoice choice) => choice.Fitted(Edges).TakesLength(a.Tail, effects: true);
+
     // MARK: Moving a song
 
     /// <summary>The beat a song is drawn and moved by: the one at its place, else the one Flow goes by at its end or

@@ -196,7 +196,7 @@ public sealed class Sheet : Panel, IOverlay
         _motion = new Motion(this, Place);
         Children.Add(_shade);
         Children.Add(_panel);
-        _shade.PointerPressed += (_, e) => { e.Handled = true; if (content is not IStays { Stays: true }) Dismiss(); };
+        _shade.PointerPressed += (_, e) => { e.Handled = true; if (MayGo()) Dismiss(); };
         handle.PointerPressed += (_, e) => { _dragging = true; _from = e.GetPosition(this).Y; _speed.Start(_from); e.Pointer.Capture(handle); e.Handled = true; };
         handle.PointerMoved += (_, e) =>
         {
@@ -213,8 +213,15 @@ public sealed class Sheet : Panel, IOverlay
     {
         if (!_dragging) return;
         _dragging = false;
-        if ((_speed.Value > 700 || _motion.Value < 0.6) && _content is not IStays { Stays: true }) Dismiss();
+        if ((_speed.Value > 700 || _motion.Value < 0.6) && MayGo()) Dismiss();
         else _motion.Spring(1, 0.35, 0.86);
+    }
+
+    private bool MayGo()
+    {
+        if (_content is not IStays { Stays: true } stays) return true;
+        stays.Held();
+        return false;
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
