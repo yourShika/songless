@@ -23,7 +23,7 @@ struct ListeningHistoryTests {
         let (player, _) = make()
         player.play(makeTracks(6), startAt: 4)
         await player.settle()
-        #expect(player.previousEntries.count == 4)
+        #expect(player.previousEntries.isEmpty)
         #expect(player.listeningHistory.isEmpty)
     }
 
@@ -48,10 +48,12 @@ struct ListeningHistoryTests {
         player.play(tracks, startAt: 1)
         await player.settle()
         provider.engine.play(until: 60)
-        player.jump(to: player.queue[4].uid)
+        player.jump(to: player.upNext.first { $0.track.id == tracks[4].id }!.uid)
         await player.settle()
         #expect(player.current?.id == tracks[4].id)
         #expect(player.listeningHistory.map(\.track.id) == [tracks[1].id])
+        // Nor do they lie before it in the queue: they follow.
+        #expect(player.queue.map(\.track.id) == [1, 4, 0, 2, 3].map { tracks[$0].id })
     }
 
     @Test func currentSongIsNotListedWhileItPlays() async {
@@ -236,7 +238,7 @@ struct DurationReconciliationTests {
         listed.duration = 180
         provider.radioResult = [listed] + makeTracks(3, prefix: "r", duration: 210)
         player.autoplay = true
-        player.play(top, startAt: 1)
+        player.play(top, goingTo: 1)
         await player.settle()
         #expect(player.queue[0].track.duration == 180)
         #expect(player.upNext.allSatisfy { $0.track.duration == 210 })

@@ -875,13 +875,14 @@ final class AppModel {
 
     /// Plays `tracks`, on the device that plays now: from the song tapped (`index`), shuffled, or (a Play button) in order
     /// from the top. A tapped song keeps Shuffle and Shuffle & Discover on: it plays first, the rest is shuffled
-    /// (`PlayStart`).
-    func play(_ tracks: [Track], startAt index: Int? = nil, shuffled: Bool? = nil, from context: PlaybackContext?) {
+    /// (`PlayStart`). `pagesFollow`: more of the list loads after this (`appendPlaylistPages`, `appendLibraryPages`).
+    func play(_ tracks: [Track], startAt index: Int? = nil, shuffled: Bool? = nil, from context: PlaybackContext?, pagesFollow: Bool = false) {
         guard !tracks.isEmpty else { return }
         playGeneration += 1
         hideLoadingHint()
         donate(context)
-        player.play(tracks, startAt: index, shuffled: PlayStart.shuffle(asked: shuffled, index: index, count: tracks.count), from: context)
+        player.play(tracks, startAt: index, shuffled: PlayStart.shuffle(asked: shuffled, index: index, count: tracks.count), from: context,
+                    pagesFollow: pagesFollow)
     }
 
     /// Whether the music plays from this page: its Play button pauses then, and its rows mark the song.
@@ -984,7 +985,7 @@ final class AppModel {
             if !rest.isComplete { show(Toast(text: TrackList.note(loaded: loaded.count + rest.items.count, total: playlist.trackCount), symbol: "exclamationmark.triangle.fill"), seconds: 4) }
             return
         }
-        play(loaded, startAt: index, shuffled: shuffled, from: context)
+        play(loaded, startAt: index, shuffled: shuffled, from: context, pagesFollow: true)
         await appendPlaylistPages(after: loaded, continuation: continuation, playlist: playlist)
     }
 
@@ -993,6 +994,8 @@ final class AppModel {
         guard let provider = provider(playlist.provider) else { return }
         let context = PlaybackContext.playlist(playlist)
         let generation = playGeneration, started = player.startedList
+        // However it ends: on another device the songs from before the picked one come now (`pagesFollow`).
+        defer { player.listEnded(started) }
         var seen = Set(loaded.map(\.id))
         var token: String? = continuation
         var pages = 0
@@ -1019,7 +1022,7 @@ final class AppModel {
     /// loaded already (1 when missing); `only` keeps to the one service the list shows.
     func playLibrary(_ loaded: [Track], startAt index: Int? = nil, kind: LibraryKind, context: PlaybackContext,
                      continuations: [ProviderID: String], pagesDone: [ProviderID: Int], only: ProviderID?, maxPages: Int) async {
-        play(loaded, startAt: index, from: context)
+        play(loaded, startAt: index, from: context, pagesFollow: continuations.contains { only == nil || only == $0.key })
         await appendLibraryPages(after: loaded, kind: kind, context: context, continuations: continuations, pagesDone: pagesDone, only: only, maxPages: maxPages)
     }
 
@@ -1027,6 +1030,7 @@ final class AppModel {
     func appendLibraryPages(after loaded: [Track], kind: LibraryKind, context: PlaybackContext, continuations: [ProviderID: String],
                             pagesDone: [ProviderID: Int] = [:], only: ProviderID? = nil, maxPages: Int) async {
         let generation = playGeneration, started = player.startedList
+        defer { player.listEnded(started) }
         var seen = Set(loaded.map(\.id))
         var sent = loaded
         let order = ProviderID.allCases.filter { id in continuations[id] != nil && (only == nil || only == id) }

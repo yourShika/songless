@@ -41,7 +41,7 @@ import Testing
         player.onLoadFailure = { song, _ in log.failed.append(song.id) }
         player.onStandInHeard = { entry, _ in log.heard.append(entry.track.id) }
         setUp(player, provider.engine, log)
-        player.play(songs, startAt: startAt)
+        player.play(songs, goingTo: startAt)
         if settles { await player.settle() }
         await calm()
         return (player, provider.engine, log, songs)
@@ -345,7 +345,7 @@ import Testing
         }
         player.onSkipped = { log.skipped.append($0) }
         player.onLoadFailure = { song, _ in log.failed.append(song.id) }
-        player.play(songs, startAt: startAt, shuffled: shuffled, from: list)
+        if shuffled { player.play(songs, startAt: startAt, shuffled: true, from: list) } else { player.play(songs, goingTo: startAt, from: list) }
         await player.settle()
         player.repeatMode = .all
         await player.settle()
@@ -385,7 +385,7 @@ import Testing
         player.autoplay = true
         provider.engine.opensAhead = true
         provider.engine.failures[songs[0].id] = ProviderError.notFound
-        player.play(songs, startAt: 3, from: list)
+        player.play(songs, goingTo: 3, from: list)
         await player.settle()
         #expect(player.upNext.contains { $0.isAutoplay })
         player.repeatMode = .all
@@ -404,7 +404,7 @@ import Testing
         // The last one before the start.
         let last = player.queue[5].track
         engine.failures[last.id] = ProviderError.notFound
-        player.jump(to: player.queue[4].uid)
+        for _ in 0..<4 { player.next() }
         await player.settle()
         await calm()
         #expect(passed(player) == (copies ? [] : [5]))

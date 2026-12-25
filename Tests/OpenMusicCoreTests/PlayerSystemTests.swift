@@ -261,7 +261,7 @@ struct PersistenceTests {
         // Unshuffle still works after the relaunch.
         relaunched.shuffle = false
         #expect(relaunched.upNext.first?.track.id == "youtubeMusic:q0")
-        #expect(relaunched.upNext.dropFirst().map(\.track.id) == tracks[3...].map(\.id))
+        #expect(relaunched.upNext.dropFirst().map(\.track.id) == (tracks[3...] + tracks[..<2]).map(\.id))
 
         // Play loads the saved track at the saved position.
         relaunched.togglePlayPause()

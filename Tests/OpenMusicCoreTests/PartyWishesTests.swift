@@ -46,7 +46,7 @@ struct PartyWishesTests {
         player.register(provider)
         let party = PartyWishes(player: player)
         player.addChangeHandler { if $0 == .queue || $0 == .track { party.playerChanged() } }
-        player.play(makeTracks(3), startAt: 2, from: PlaybackContext(kind: .likedSongs, title: "Liked Songs"))
+        player.play(makeTracks(3), goingTo: 2, from: PlaybackContext(kind: .likedSongs, title: "Liked Songs"))
         await player.settle()
         player.next()
         await player.settle()

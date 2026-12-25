@@ -28,7 +28,7 @@ import Testing
 
     private func playing(_ startAt: Int, shuffled: Bool = false, from context: PlaybackContext? = list, autoplay: Bool = true) async -> (PlayerController, FakeProvider) {
         let (player, provider) = make(autoplay: autoplay)
-        player.play(makeTracks(10), startAt: startAt, shuffled: shuffled, from: context)
+        if shuffled { player.play(makeTracks(10), startAt: startAt, shuffled: true, from: context) } else { player.play(makeTracks(10), goingTo: startAt, from: context) }
         await player.settle()
         return (player, provider)
     }
@@ -48,7 +48,7 @@ import Testing
         return heard
     }
 
-    /// The user's case: in order, one of the last songs tapped, Autoplay fills up, then Repeat.
+    /// The user's case: in order, one of the last songs plays, Autoplay fills up, then Repeat.
     @Test(arguments: [9, 8])
     func repeatOnTakesAutoplaysSongsOut(_ startAt: Int) async {
         let (player, provider) = await playing(startAt)
@@ -62,6 +62,22 @@ import Testing
         // The engine doesn't keep Autoplay's song prepared.
         #expect(provider.engine.lastPrepared == "youtubeMusic:t\((startAt + 1) % 10)")
         #expect(await round(player) == (startAt + 1...startAt + 10).map { "t\($0 % 10)" })
+        #expect(player.queue.count == 10)
+    }
+
+    /// One of the last songs tapped: the round goes on with the list's front, which nothing has to bring back.
+    @Test(arguments: [9, 8])
+    func aSongTappedNearTheEndGoesRoundTheList(_ startAt: Int) async {
+        let (player, provider) = make()
+        player.play(makeTracks(10), startAt: startAt, from: Self.list)
+        await player.settle()
+        // The whole list is still to come: Autoplay isn't asked yet.
+        #expect(provider.radioCalls.isEmpty)
+        player.repeatMode = .all
+        let order = (startAt..<startAt + 10).map { "t\($0 % 10)" }
+        #expect(Self.ids(player.queue) == order)
+        #expect(await round(player) == Array(order.dropFirst()) + [order[0]])
+        #expect(await round(player) == Array(order.dropFirst()) + [order[0]])
         #expect(player.queue.count == 10)
     }
 
@@ -150,7 +166,7 @@ import Testing
     @Test(arguments: [false, true])
     func piecesOfALongPlaylistAreAddedWhileItRepeats(shuffled: Bool) async {
         let (player, _) = make()
-        player.play(makeTracks(3), startAt: 2, shuffled: false, from: Self.list)
+        player.play(makeTracks(3), goingTo: 2, from: Self.list)
         await player.settle()
         if shuffled { player.shuffleMode = .discover }
         player.repeatMode = .all
@@ -339,7 +355,7 @@ import Testing
     func songsAskedForBeforeRepeatDontComeAnyMore(discover: Bool) async {
         let (player, provider) = make(autoplay: !discover)
         provider.holdRadio = true
-        player.play(makeTracks(10), startAt: discover ? 0 : 9, shuffled: discover, from: Self.list)
+        if discover { player.play(makeTracks(10), startAt: 0, shuffled: true, from: Self.list) } else { player.play(makeTracks(10), goingTo: 9, from: Self.list) }
         if discover { player.shuffleMode = .discover }
         for _ in 0..<200 where provider.radioCalls.isEmpty { await Task.yield() }
         #expect(provider.radioCalls.count == 1)
@@ -357,7 +373,7 @@ import Testing
     @Test func aQueueThatWaitsForAutoplayStartsOver() async {
         let (player, provider) = make()
         provider.holdRadio = true
-        player.play(makeTracks(10), startAt: 9, shuffled: false, from: Self.list)
+        player.play(makeTracks(10), goingTo: 9, from: Self.list)
         for _ in 0..<200 where provider.radioCalls.isEmpty { await Task.yield() }
         provider.engine.finish()
         #expect(player.current?.providerID == "t9")

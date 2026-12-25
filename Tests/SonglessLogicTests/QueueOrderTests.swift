@@ -2,8 +2,115 @@ import Foundation
 import Testing
 @testable import SonglessLogic
 
-/// What the queue looks like when shuffle goes off, and where a playlist's later pages go.
+/// What the queue looks like after a start, a jump and when shuffle goes off, and where a playlist's later pages go.
 @Suite struct QueueOrderTests {
+    /// The cases both sides share (twin: QueueOrderTests.cs). `sources` belongs to the playing mark.
+    private struct Cases: Decodable {
+        struct Item: Decodable {
+            var id: String
+            var kind: QueueOrder.Kind
+
+            init(from decoder: any Decoder) throws {
+                var parts = try decoder.unkeyedContainer()
+                id = try parts.decode(String.self)
+                let name = try parts.decode(String.self)
+                let kinds: [String: QueueOrder.Kind] = ["own": .own, "queued": .queued, "discovery": .discovery, "autoplay": .autoplay]
+                guard let known = kinds[name] else { throw DecodingError.dataCorruptedError(in: parts, debugDescription: name) }
+                kind = known
+            }
+        }
+        struct Start: Decodable {
+            var songs: Int, at: Int
+            var order: [Int], moved: [Int]
+        }
+        struct Jump: Decodable {
+            var name: String
+            var items: [Item]
+            var current: Int, to: Int
+            var order: [String]
+            var currentAfter: Int
+            var moved: [String]
+        }
+        struct Page: Decodable {
+            var name: String
+            var upNext: [Item]
+            var moved: [String], page: [String], order: [String]
+        }
+        struct Unshuffle: Decodable {
+            var name: String
+            var items: [Item]
+            var current: Int
+            var ranks: [String: Int]
+            var order: [String]
+            var currentAfter: Int
+            var moved: [String]
+        }
+        var starts: [Start]
+        var jumps: [Jump]
+        var pages: [Page]
+        var unshuffles: [Unshuffle]
+    }
+
+    private static func cases() throws -> Cases {
+        let url = try #require(Bundle.module.url(forResource: "queue-order", withExtension: "json", subdirectory: "Fixtures"))
+        return try JSONDecoder().decode(Cases.self, from: Data(contentsOf: url))
+    }
+
+    private func items(_ list: [Cases.Item]) -> [QueueOrder.Item<String>] { list.map { .init(id: $0.id, kind: $0.kind) } }
+
+    @Test func aListStartsWithThePickedSong() throws {
+        let cases = try Self.cases().starts
+        #expect(!cases.isEmpty)
+        for test in cases {
+            let result = QueueOrder.started(Array(0..<test.songs), at: test.at)
+            #expect(result.order == test.order, "\(test.at) of \(test.songs)")
+            #expect(result.moved == test.moved, "\(test.at) of \(test.songs)")
+        }
+        #expect(QueueOrder.started([Int](), at: 0).order.isEmpty)
+    }
+
+    @Test func aJumpLeavesNothingBehind() throws {
+        let cases = try Self.cases().jumps
+        #expect(!cases.isEmpty)
+        for test in cases {
+            let result = QueueOrder.jumped(items(test.items), current: test.current < 0 ? nil : test.current, to: test.to)
+            #expect(result.order == test.order, "\(test.name)")
+            #expect(result.current == test.currentAfter, "\(test.name)")
+            #expect(result.moved == test.moved, "\(test.name)")
+        }
+    }
+
+    @Test func goingBackChangesNothing() {
+        let list = items("1 2 q1 3 a1")
+        for to in 0...2 {
+            let result = QueueOrder.jumped(list, current: 2, to: to)
+            #expect(result.order == list.map(\.id))
+            #expect(result.current == to)
+            #expect(result.moved.isEmpty)
+        }
+    }
+
+    @Test func aPageGoesBeforeWhatWaitsBehindTheEnd() throws {
+        let cases = try Self.cases().pages
+        #expect(!cases.isEmpty)
+        var random = Seeded(state: 1)
+        for test in cases {
+            let order = QueueOrder.adding(test.page, to: items(test.upNext), moved: Set(test.moved), shuffled: false, using: &random)
+            #expect(order == test.order, "\(test.name)")
+        }
+    }
+
+    @Test func withoutShuffleOnlyWhatWasHeardStaysBefore() throws {
+        let cases = try Self.cases().unshuffles
+        #expect(!cases.isEmpty)
+        for test in cases {
+            let result = QueueOrder.unshuffled(items(test.items), current: test.current, ranks: test.ranks)
+            #expect(result.order == test.order, "\(test.name)")
+            #expect(result.current == test.currentAfter, "\(test.name)")
+            #expect(result.moved == test.moved, "\(test.name)")
+        }
+    }
+
     /// "3" is the list's song 3, "q1" one the listener queued, "d1" a discovery, "a1" one from Autoplay.
     private func items(_ text: String) -> [QueueOrder.Item<String>] {
         text.split(separator: " ").map { word in
@@ -23,32 +130,35 @@ import Testing
         let result = QueueOrder.unshuffled(list, current: list.firstIndex { $0.id == current }!, ranks: known)
         #expect(result.order.sorted() == list.map(\.id).sorted(), "nothing gets lost or doubled")
         #expect(result.order[result.current] == current)
+        let heard = Set(list.map(\.id).prefix { $0 != current })
+        #expect(heard.isSuperset(of: result.order[..<result.current]), "only what was heard lies behind")
         return result.order.joined(separator: " ")
     }
 
     @Test(arguments: [
-        // The song that plays is the 4th of the list: the 5th comes next, the ones before it lie behind.
-        ("5 1 3 4 2 0", "3", "0 1 2 3 4 5", "0 1 2 3 4 5"),
-        ("2 0 1", "2", "0 1 2", "0 1 2"),
+        // The song that plays is the 4th of the list: the 5th comes next. The 2nd was heard and lies behind, the 1st and
+        // the 3rd still wait and follow after the end.
+        ("5 1 3 4 2 0", "3", "0 1 2 3 4 5", "1 3 4 5 0 2"),
+        ("2 0 1", "2", "0 1 2", "2 0 1"),
         // Play Next's songs still come first; what was added since goes after the list, Autoplay's last.
         ("2 0 q1 q2 1 3 q3 a1", "0", "0 1 2 3", "0 q1 q2 1 2 3 q3 a1"),
         // A queued song and a discovery heard while shuffled stay behind the current song.
-        ("3 q1 d1 1 2 d2 0", "1", "0 1 2 3", "0 q1 d1 1 2 3 d2"),
+        ("3 q1 d1 1 2 d2 0", "1", "0 1 2 3", "q1 d1 1 2 3 0 d2"),
         // A queued song plays: the list goes on after the song before it.
-        ("2 q1 0 1 3", "q1", "0 1 2 3", "0 1 2 q1 3"),
+        ("2 q1 0 1 3", "q1", "0 1 2 3", "2 q1 3 0 1"),
         // The same with a discovery right at the start.
         ("d1 1 0 2", "d1", "0 1 2", "d1 0 1 2"),
-        // Autoplay plays, shuffled or added later: the whole list lies behind it.
-        ("1 0 a2 a1", "a2", "0 1 a1 a2", "0 1 a1 a2"),
+        // Autoplay plays, shuffled or added later: the whole list lies behind it, and its own song that waits stays.
+        ("1 0 a2 a1", "a2", "0 1 a1 a2", "0 1 a2 a1"),
         ("1 0 a1 a2", "a1", "0 1", "0 1 a1 a2"),
         // A song queued before the shuffle and heard already isn't played again.
         ("0 q1 2 1", "0", "0 1 q1 2", "0 q1 1 2"),
         ("q1 0 2 1", "0", "0 1 q1 2", "q1 0 1 2"),
         // One that still waits is never left behind: its place has passed, so it comes next.
-        ("4 5 q1 1 3 2", "4", "1 2 q1 3 4 5", "1 2 3 4 q1 5"),
-        ("4 q2 5 q1 1 3 2", "4", "1 2 q1 3 4 5", "1 2 3 4 q2 q1 5"),
+        ("4 5 q1 1 3 2", "4", "1 2 q1 3 4 5", "4 q1 5 1 2 3"),
+        ("4 q2 5 q1 1 3 2", "4", "1 2 q1 3 4 5", "4 q2 q1 5 1 2 3"),
         // Its place is still to come: it waits there.
-        ("2 4 q1 1 3", "2", "1 2 3 q1 4", "1 2 3 q1 4"),
+        ("2 4 q1 1 3", "2", "1 2 3 q1 4", "2 3 q1 4 1"),
     ] as [(String, String, String, String)])
     func goesBackToTheOrderFromBefore(queue: String, current: String, ranks: String, expected: String) {
         #expect(unshuffled(queue, current: current, ranks: ranks) == expected)
