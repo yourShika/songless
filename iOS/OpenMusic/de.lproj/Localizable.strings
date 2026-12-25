@@ -983,6 +983,8 @@
 "Shorter" = "Kürzer";
 "Longer" = "Länger";
 "Step in beats" = "Schritt in Beats";
+"Match the Beat" = "An Beat angleichen";
+"Own Tempo" = "Eigenes Tempo";
 "¼ beat" = "¼ Beat";
 "Tap the whole song to go to any place in it." = "Tippe auf den ganzen Song, um an eine beliebige Stelle zu gehen.";
 "No beat known here: the songs go by time." = "Hier ist kein Beat bekannt: Die Songs laufen nach Zeit.";
@@ -1021,6 +1023,7 @@
 "Customize" = "Anpassen";
 "Your own mix of volume, EQ, filter and effect." = "Deine eigene Mischung aus Lautstärke, EQ, Filter und Effekt.";
 "Drag the points in the box: the upper line is this song, the lower one the next. Tap the box to add a point, tap a point to remove it." = "Zieh die Punkte im Kasten: Die obere Linie ist dieser Song, die untere der nächste. Tipp in den Kasten, um einen Punkt hinzuzufügen, und auf einen Punkt, um ihn zu entfernen.";
+"Drag points. Tap to add or remove." = "Punkte ziehen. Tippen fügt hinzu oder entfernt.";
 
 /* Flow */
 "Show Transitions on the Progress Bar" = "Übergänge auf dem Fortschrittsbalken zeigen";
