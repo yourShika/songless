@@ -7,6 +7,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for iPhone
 
+- **1.187.00** · 2026-12-25 · New: The next song's tempo can be set in a transition, in BPM or matched to the beat; the transition editor is in one calm order with far less text and Customize has a way back; a pair's own transition is named everywhere, a playlist marks only what was started from it, and the queue starts with the song you picked
 - **1.186.01** · 2026-12-25 · Fix: In a Private Session nothing is looked up for your own files any more (Canvas, lyrics, matches), also not by a search that had begun; what is saved still shows, and the rest comes after the session
 - **1.186.00** · 2026-12-25 · New: Your own music files (MP3, M4A, FLAC and more) next to your services, in search, playlists and Flow, with cover, lyrics and Canvas from the matching song; originals are never changed
 - **1.185.01** · 2026-12-24 · Fix: A next song that can't play is replaced or passed ahead of time, so Flow no longer hangs; no 8D or slowed copy for the original; a repeated playlist plays only its songs; no silence after a transition
@@ -342,6 +343,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Windows
 
+- **1.179.00** · 2026-12-25 · New: The next song's tempo can be set in a transition, in BPM or matched to the beat; the transition editor is in one calm order with far less text and asks before changes are dropped; a pair's own transition is named everywhere, a playlist marks only what was started from it, and the queue starts with the song you picked
 - **1.178.01** · 2026-12-25 · Fix: In a Private Session nothing is looked up for your own files any more (Canvas, lyrics, matches), also not by a search that had begun; what is saved still shows, and the rest comes after the session
 - **1.178.00** · 2026-12-25 · New: Your own music files (MP3, M4A, FLAC and more) next to your services, in search, playlists and Flow, with cover, lyrics and Canvas from the matching song; originals are never changed
 - **1.177.01** · 2026-12-24 · Fix: A next song that can't play is replaced or passed ahead of time, so Flow no longer hangs; no 8D or slowed copy for the original; a repeated playlist plays only its songs; no silence after a transition
@@ -650,6 +652,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Android
 
+- **1.53.00** · 2026-12-25 · New: The next song's tempo can be set in a transition, in BPM or matched to the beat; the transition editor is in one calm order with far less text, Customize has a way back, and it asks before changes are dropped; a pair's own transition is named everywhere, a playlist marks only what was started from it, and the queue starts with the song you picked
 - **1.52.01** · 2026-12-25 · Fix: In a Private Session nothing is looked up for your own files any more (lyrics, matches), also not by a search that had begun; what is saved still shows, and the rest comes after the session
 - **1.52.00** · 2026-12-25 · New: Your own music files (MP3, M4A, FLAC and more) next to your services, in search, playlists and Flow, with cover, lyrics and Canvas from the matching song; originals are never changed
 - **1.51.00** · 2026-12-24 · New: Flow Experimental (Beta), transitions anywhere in both songs, a Main Service so a song shows once; songs meet on the beat in more kinds of files; songs that can't play no longer hold up Flow, and a repeated playlist plays only its songs

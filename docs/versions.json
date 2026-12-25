@@ -5662,5 +5662,29 @@
   "kind": "fix",
   "commit": "",
   "text": "In a Private Session nothing is looked up for your own files any more (lyrics, matches), also not by a search that had begun; what is saved still shows, and the rest comes after the session"
+ },
+ {
+  "app": "ios",
+  "version": "1.187.00",
+  "date": "2026-12-25",
+  "kind": "feature",
+  "commit": "",
+  "text": "The next song's tempo can be set in a transition, in BPM or matched to the beat; the transition editor is in one calm order with far less text and Customize has a way back; a pair's own transition is named everywhere, a playlist marks only what was started from it, and the queue starts with the song you picked"
+ },
+ {
+  "app": "windows",
+  "version": "1.179.00",
+  "date": "2026-12-25",
+  "kind": "feature",
+  "commit": "",
+  "text": "The next song's tempo can be set in a transition, in BPM or matched to the beat; the transition editor is in one calm order with far less text and asks before changes are dropped; a pair's own transition is named everywhere, a playlist marks only what was started from it, and the queue starts with the song you picked"
+ },
+ {
+  "app": "android",
+  "version": "1.53.00",
+  "date": "2026-12-25",
+  "kind": "feature",
+  "commit": "",
+  "text": "The next song's tempo can be set in a transition, in BPM or matched to the beat; the transition editor is in one calm order with far less text, Customize has a way back, and it asks before changes are dropped; a pair's own transition is named everywhere, a playlist marks only what was started from it, and the queue starts with the song you picked"
  }
 ]
