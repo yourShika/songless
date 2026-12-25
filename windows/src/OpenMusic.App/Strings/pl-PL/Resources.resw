@@ -8008,6 +8008,10 @@
     <value>Znajdź muzykę na tym telefonie</value>
     <comment>Find Music on This Phone</comment>
   </data>
+  <data name="T_B3CA9A34" xml:space="preserve">
+    <value>Dźwięk</value>
+    <comment>Sound</comment>
+  </data>
   <data name="T_B40C22BB" xml:space="preserve">
     <value>Tekst niedostępny</value>
     <comment>Lyrics Unavailable</comment>
