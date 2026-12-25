@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using Microsoft.UI;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
@@ -90,6 +91,8 @@ public sealed partial class TransitionEditor
         _dialog.Resources["ContentDialogMaxHeight"] = 1000.0;
         AutomationProperties.SetAutomationId(_dialog, "TransitionEditor");
         AutomationProperties.SetName(_dialog, T("Edit Transition"));
+        // Enter counts once: held down, it would go on past the button it pressed to Save.
+        _dialog.PreviewKeyDown += (_, e) => e.Handled |= e.Key == Windows.System.VirtualKey.Enter && e.KeyStatus.WasKeyDown;
         // Not before: it may wait for another dialog to close.
         _dialog.Opened += (_, _) =>
         {
@@ -1216,6 +1219,21 @@ public sealed partial class TransitionEditor
         }
     }
 
+    /// <summary>To this app's own window only, so it needs neither the foreground nor a real keyboard.</summary>
+    private static void PostKey(Windows.System.VirtualKey key, int downs) => EnumChildWindows(WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow), (child, _) =>
+    {
+        var name = new char[64];
+        if (!new string(name, 0, GetClassName(child, name, name.Length)).StartsWith("InputSite", StringComparison.Ordinal)) return true;
+        for (var i = 0; i < downs; i++) PostMessage(child, 0x0100, (nint)key, i == 0 ? 0x00010001 : 0x40010001);
+        PostMessage(child, 0x0101, (nint)key, unchecked((nint)0xC0010001));
+        return true;
+    }, 0);
+
+    private delegate bool EachWindow(nint window, nint data);
+    [DllImport("user32.dll")] private static extern bool EnumChildWindows(nint parent, EachWindow each, nint data);
+    [DllImport("user32.dll", EntryPoint = "GetClassNameW", CharSet = CharSet.Unicode)] private static extern int GetClassName(nint window, char[] name, int length);
+    [DllImport("user32.dll", EntryPoint = "PostMessageW")] private static extern bool PostMessage(nint window, uint message, nint wParam, nint lParam);
+
     private void LogFocus()
     {
         var at = FocusManager.GetFocusedElement(_dialog.XamlRoot) as FrameworkElement;
@@ -1223,7 +1241,7 @@ public sealed partial class TransitionEditor
     }
 
     /// <summary>"&lt;style&gt;", "beats &lt;n&gt;|auto", "length &lt;more or less&gt;", "tempo auto|match|own|up|down [&lt;n&gt; [fine]]|hold|click up|down &lt;n&gt;|type|typing &lt;number&gt;|leave", "tab &lt;name&gt;", "menu [tempo|more|close]", "place a|b &lt;s&gt;", "step a|b &lt;step&gt; &lt;n&gt;", "settled", "drag length &lt;px&gt;", "move a|b &lt;steps&gt;", "drag a|b &lt;px&gt;", "page &lt;name&gt;",
-    /// "mix &lt;page&gt; &lt;option&gt;", "customize [reset]", "point &lt;song&gt; &lt;index&gt; &lt;level&gt;", "done", "preview",
+    /// "mix &lt;page&gt; &lt;option&gt;", "customize [reset|focus]", "press &lt;key&gt; [&lt;repeats&gt;]", "point &lt;song&gt; &lt;index&gt; &lt;level&gt;", "done", "preview",
     /// "stop", "next &lt;n&gt;", "focused", "size", "save", "reset", "cancel", "snap &lt;file&gt;".</summary>
     internal async Task SelfTestAsync(string[] words)
     {
@@ -1290,6 +1308,15 @@ public sealed partial class TransitionEditor
                 }
                 break;
             case ["focused"]: LogFocus(); break;
+            // The key itself, down and up, to whatever has the focus: "press Enter"; "press Enter 5" is held for that many repeats.
+            case ["press", var key, .. var held]:
+                LogFocus();
+                PostKey(Enum.Parse<Windows.System.VirtualKey>(key, true), held is [var times] ? int.Parse(times, CultureInfo.InvariantCulture) : 1);
+                await Task.Delay(700);
+                Log.Info($"selftest: after {key} the editor is {(ReferenceEquals(Current, this) ? "open" : "closed")}, customizing {_editing?.ToString() ?? "nothing"}");
+                if (!ReferenceEquals(Current, this)) return;
+                LogFocus();
+                break;
             case ["size"]:
                 Log.Info(FormattableString.Invariant($"selftest: editor's window {ShellPage.Current.ActualWidth:F0}x{ShellPage.Current.ActualHeight:F0}, deck {_deckWidth:F0}x{_deckHeight:F0}, panel {_panelHeight:F0} of {_panels.ActualHeight:F0} (needs {_panelNeeds:F0} to {_panelLeast:F0}), tight {_tight:F2}, scrolls {_scroll.ScrollableHeight:F0}, bar {_scrollBar.Visibility}"));
                 break;
@@ -1359,6 +1386,7 @@ public sealed partial class TransitionEditor
                 _customize.Focus(FocusState.Keyboard);
                 Customize(_page);
                 break;
+            case ["customize", "focus"]: _customize.Focus(FocusState.Keyboard); break;
             case ["customize", "reset"]: ResetCurves(); break;
             case ["point", var song, var index, var level] when _editing is { } part && _choice.Mix is { } mix && Curves(mix, part) is { } pair:
             {

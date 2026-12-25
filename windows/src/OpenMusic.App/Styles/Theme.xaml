@@ -400,7 +400,8 @@
         <Setter Property="CornerRadius" Value="4" />
         <Setter Property="MinHeight" Value="32" />
     </Style>
-    <Style x:Key="ChoiceStyle" TargetType="RadioButton">
+    <!-- (also for a plain button that stands with them: it shows Checked and Unchecked when it is told to) -->
+    <Style x:Key="ChoiceStyle" TargetType="ButtonBase">
         <Setter Property="MinWidth" Value="0" />
         <Setter Property="MinHeight" Value="32" />
         <Setter Property="Padding" Value="14,4,10,5" />
@@ -413,7 +414,7 @@
         <Setter Property="CornerRadius" Value="4" />
         <Setter Property="Template">
             <Setter.Value>
-                <ControlTemplate TargetType="RadioButton">
+                <ControlTemplate TargetType="ButtonBase">
                     <Grid Background="Transparent">
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">

@@ -21,8 +21,9 @@ public sealed partial class TransitionEditor
     private TransitionPage? _editing;
 
     private ChoiceRow<TransitionPage> _parts = null!;
-    /// <summary>One of the part's ways too, marked as they are while its curves are one's own.</summary>
-    private readonly RadioButton _customize = new() { Style = Ui.Style("ChoiceStyle"), HorizontalAlignment = HorizontalAlignment.Right };
+    /// <summary>Marked as the part's ways are while its curves are one's own. A button all the same: Enter on a radio button is the
+    /// dialog's, which saves.</summary>
+    private readonly Button _customize = new() { Style = Ui.Style("ChoiceStyle"), HorizontalAlignment = HorizontalAlignment.Right };
     private readonly FontIcon _customizeIcon = new() { Glyph = "\uE9E9", FontSize = 14 };
     private readonly Dictionary<TransitionPage, (FrameworkElement Ways, Action<TransitionMix> Show)> _ways = [];
     private readonly TextBlock _soundNote = new() { Style = Ui.Style("OpenMusicSecondaryTextStyle") };
@@ -99,7 +100,7 @@ public sealed partial class TransitionEditor
         _parts.Show(_page);
         _customize.Visibility = _page == TransitionPage.Effect || cut ? Visibility.Collapsed : Visibility.Visible;
         _customize.IsEnabled = _plan is not null;
-        _customize.IsChecked = Curves(mix, _page) is not null;
+        MarkCustomize(Curves(mix, _page) is not null);
         _customizeIcon.Visibility = Narrow ? Visibility.Collapsed : Visibility.Visible;
         _soundNote.Text = cut ? T("A cut has no overlap to shape.")
             : _page != TransitionPage.Volume && !FlowHost.EffectsAvailable ? T("Filters and echo aren't available on this PC: only the volume part plays.") : "";
@@ -111,6 +112,13 @@ public sealed partial class TransitionEditor
         }
         _customizing.Visibility = _editing is null ? Visibility.Collapsed : Visibility.Visible;
         if (_editing is { } editing) DressCustomize(editing);
+    }
+
+    private void MarkCustomize(bool own)
+    {
+        _customize.ApplyTemplate();
+        VisualStateManager.GoToState(_customize, own ? "Checked" : "Unchecked", false);
+        AutomationProperties.SetItemStatus(_customize, own ? T("Custom") : "");
     }
 
     private void DressCustomize(TransitionPage editing)
