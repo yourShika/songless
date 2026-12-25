@@ -138,6 +138,7 @@ public sealed partial class PlayerController
         ReplaceQueue(entries);
         SetRepeatQuietly(repeatMode);
         CurrentIndex = index;
+        MovedReached(_queue, index);
         QueueDidChange();
     }
 

@@ -53,8 +53,8 @@ internal sealed class RemoteStarts(IRemoteStartsLink link, TimeSpan pause)
         More([.. songs.Skip(start + count)]);
     }
 
-    /// <summary>Songs that belong after the ones sent last: they go to the end of that device's queue, while it still plays
-    /// those.</summary>
+    /// <summary>Songs that belong after the ones sent last: they go on after that device's list, before songs that wait
+    /// behind its end, while it still plays those.</summary>
     public void More(IReadOnlyList<H.Track> songs)
     {
         if (songs.Count == 0 || _sentTo is not { } device) return;

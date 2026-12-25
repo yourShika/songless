@@ -361,9 +361,13 @@ public final class PlayerController {
     private var crossfadeSeconds: TimeInterval = 0
     /// Rank of each entry before shuffle was turned on.
     @ObservationIgnored private var originalRank: [UUID: Int]?
-    /// The list's songs that were put behind its end (`QueueOrder`): its later pages go before them. One picked itself, or
-    /// playing when shuffle goes off, takes the ones after it along (`jump`). Not saved.
+    /// The list's songs that were put behind its end (`QueueOrder`): its later pages go before them. Once one of
+    /// them plays, the ones after it are the list going on and leave them (`movedReached`). Not saved.
     @ObservationIgnored private var movedBehind: Set<UUID> = []
+    /// What another device sent on (`addSent`). In the queue those count as queued by the listener, but when shuffle goes off
+    /// they return to their places like the list's own, until the listener moves one by hand. Not saved; a removed one stays
+    /// here, for Undo.
+    @ObservationIgnored private var sentHere: Set<UUID> = []
     /// The front of the list started last on another device, until its later pages are there (`listEnded`).
     @ObservationIgnored private var frontElsewhere: [Track] = []
 
@@ -642,7 +646,7 @@ public final class PlayerController {
             front = order.moved
         }
         if !here, let startsElsewhere {
-            // Songs sent later go to the end of that queue, so the front waits for the last page.
+            // That queue goes on with what is sent later, so the front waits for the last page.
             let later = pagesFollow ? front.count : 0
             if startsElsewhere(Array(entries.dropLast(later)), 0, useShuffle) {
                 frontElsewhere = entries.suffix(later).map(\.track)
@@ -854,8 +858,20 @@ public final class PlayerController {
     /// further down.
     public func addSent(_ tracks: [Track]) {
         // (While shuffling those stand anywhere.)
-        guard currentIndex != nil, !shuffleEnabled else { addToQueue(tracks); return }
-        insertUserEntries(tracks, at: upNextStartIndex + QueueOrder.placeOfSent(in: upNext.map(Self.orderItem), moved: movedBehind), context: nil)
+        let added = currentIndex == nil || shuffleEnabled ? addToQueue(tracks)
+            : insertUserEntries(tracks, at: upNextStartIndex + QueueOrder.placeOfSent(in: upNext.map(Self.orderItem), moved: movedBehind), context: nil)
+        sentHere.formUnion(added)
+        rankAsTheListsNext(added)
+    }
+
+    /// Later songs of the list, added while shuffling: in the order from before the shuffle too they go behind the list, before
+    /// what waits behind its end.
+    private func rankAsTheListsNext(_ added: [UUID]) {
+        guard !added.isEmpty, let ranks = originalRank else { return }
+        let first = movedBehind.compactMap { ranks[$0] }.min() ?? (ranks.values.max() ?? -1) + 1
+        var shifted = ranks.mapValues { $0 < first ? $0 : $0 + added.count }
+        for (i, uid) in added.enumerated() { shifted[uid] = first + i }
+        originalRank = shifted
     }
 
     /// The next page of the album or playlist that plays, loaded after its first songs started: they join the list's own,
@@ -866,13 +882,7 @@ public final class PlayerController {
         learnCatalogDurations(tracks)
         let entries = tracks.filter(\.isPlayable).map { QueueEntry(track: withKnownDuration($0), context: context) }
         guard !entries.isEmpty else { return }
-        if let ranks = originalRank {
-            // In the order from before the shuffle too, they go before the ones behind the list's end.
-            let first = movedBehind.compactMap { ranks[$0] }.min() ?? (ranks.values.max() ?? -1) + 1
-            var shifted = ranks.mapValues { $0 < first ? $0 : $0 + entries.count }
-            for (i, entry) in entries.enumerated() { shifted[entry.uid] = first + i }
-            originalRank = shifted
-        }
+        rankAsTheListsNext(entries.map(\.uid))
         var random = SystemRandomNumberGenerator()
         let order = QueueOrder.adding(entries.map(\.uid), to: upNext.map(Self.orderItem), moved: movedBehind, shuffled: shuffleEnabled,
                                       using: &random)
@@ -965,6 +975,7 @@ public final class PlayerController {
         guard remaining.map(\.uid) != queue.map(\.uid) else { return }
         movedAutoplay.formUnion(moving.filter(\.isAutoplay).map(\.uid))
         movedBehind.subtract(moving.map(\.uid))
+        sentHere.subtract(moving.map(\.uid))
         queue = remaining
         currentIndex = currentUID.flatMap { uid in queue.firstIndex { $0.uid == uid } }
         queueDidChange()
@@ -1167,19 +1178,19 @@ public final class PlayerController {
         if queue[i].playsFor == nil, !isFindingStandIn(uid) { forgetFailures(of: uid) }
         tryAfresh(queue[i].playsFor ?? queue[i].track)
         guard let after = orderAfterJump(to: uid) else { return }
-        // (While shuffling, the list's own order is kept in `originalRank`.)
-        if !shuffleEnabled {
-            if movedBehind.contains(uid) {
-                // From the list's front on, its songs follow the picked one: a later page goes behind them, not in between.
-                movedBehind.subtract(after.order[(after.current + 1)...].prefix { !after.moved.contains($0) })
-            }
-            movedBehind.formUnion(after.moved)
-        }
+        movedReached(after.order, at: after.current, skipped: after.moved)
         let reorders = after.order != queue.map(\.uid)
         if reorders { queue = Self.entries(queue, in: after.order) }
         startEntry(at: after.current)
         // Told once the picked song is the current one: a party puts its wishes right after that.
         if reorders { notify(.queue) }
+    }
+
+    /// The song at `current` is the current one now: which songs still wait behind the list's end (`QueueOrder.reached`).
+    private func movedReached(_ order: @autoclosure () -> [UUID], at current: Int, skipped: [UUID] = []) {
+        // (While shuffling, the list's own order is kept in `originalRank`.)
+        guard !shuffleEnabled, !movedBehind.isEmpty || !skipped.isEmpty else { return }
+        movedBehind = QueueOrder.reached(order(), at: current, moved: movedBehind, skipped: skipped)
     }
 
     // MARK: Transport
@@ -1669,6 +1680,7 @@ public final class PlayerController {
 
     private func makeCurrent(_ index: Int, position: TimeInterval, reason: LoadReason) {
         currentIndex = index
+        movedReached(queue.map(\.uid), at: index)
         currentTime = position
         lastTickTime = position
         lastTickWall = nil
@@ -2360,6 +2372,7 @@ public final class PlayerController {
         if needsLoad && !autoplay && syncGate == nil {
             clearRadioAdvance()
             currentIndex = index
+            movedReached(queue.map(\.uid), at: index)
             currentTime = 0
             lastTickTime = 0
             lastTickWall = nil
@@ -2559,6 +2572,7 @@ public final class PlayerController {
         resetDiscovery()
         originalRank = nil
         movedBehind = []
+        sentHere = []
         frontElsewhere = []
         consecutiveFailures = 0
         exhaustedRadioSeed = nil
@@ -2644,7 +2658,8 @@ public final class PlayerController {
             // The whole list goes back to its order from before and continues after the current song; what waited and
             // comes earlier follows behind its end.
             if let index = currentIndex, queue.indices.contains(index) {
-                let restored = QueueOrder.unshuffled(queue.map(Self.orderItem), current: index, ranks: originalRank ?? [:], moved: movedBehind)
+                let restored = QueueOrder.unshuffled(queue.map(Self.orderItem), current: index, ranks: originalRank ?? [:], moved: movedBehind,
+                                                     sent: sentHere)
                 queue = Self.entries(queue, in: restored.order)
                 currentIndex = restored.current
                 movedBehind = Set(restored.moved)
@@ -3154,6 +3169,7 @@ extension PlayerController {
         notePrivate(entries)
         queue = entries
         currentIndex = index
+        movedReached(queue.map(\.uid), at: index)
         if repeatMode != mode { repeatMode = mode }
         queueDidChange()
     }

@@ -38,6 +38,15 @@ import Testing
             var upNext: [Item]
             var moved: [String], page: [String], order: [String]
         }
+        struct Reach: Decodable {
+            var name: String
+            var queue: [String]
+            var current: Int
+            var moved: [String]
+            /// Songs the jump to the current one put behind the end.
+            var skipped: [String]?
+            var left: [String]
+        }
         struct Unshuffle: Decodable {
             var name: String
             var items: [Item]
@@ -45,6 +54,8 @@ import Testing
             var ranks: [String: Int]
             /// Songs that waited behind the list's end before.
             var movedBefore: [String]?
+            /// Songs another device sent on.
+            var sent: [String]?
             var order: [String]
             var currentAfter: Int
             var moved: [String]
@@ -54,6 +65,7 @@ import Testing
         var pages: [Page]
         /// Songs another device sends on (`queueAdd`).
         var sent: [Page]
+        var reached: [Reach]
         var unshuffles: [Unshuffle]
     }
 
@@ -143,11 +155,21 @@ import Testing
         }
     }
 
+    @Test func onceTheFrontIsReachedTheListGoesOnInIt() throws {
+        let cases = try Self.cases().reached
+        #expect(!cases.isEmpty)
+        for test in cases {
+            let left = QueueOrder.reached(test.queue, at: test.current, moved: Set(test.moved), skipped: test.skipped ?? [])
+            #expect(left == Set(test.left), "\(test.name)")
+        }
+    }
+
     @Test func withoutShuffleOnlyWhatWasHeardStaysBefore() throws {
         let cases = try Self.cases().unshuffles
         #expect(!cases.isEmpty)
         for test in cases {
-            let result = QueueOrder.unshuffled(items(test.items), current: test.current, ranks: test.ranks, moved: Set(test.movedBefore ?? []))
+            let result = QueueOrder.unshuffled(items(test.items), current: test.current, ranks: test.ranks, moved: Set(test.movedBefore ?? []),
+                                               sent: Set(test.sent ?? []))
             #expect(result.order == test.order, "\(test.name)")
             #expect(result.current == test.currentAfter, "\(test.name)")
             #expect(result.moved == test.moved, "\(test.name)")

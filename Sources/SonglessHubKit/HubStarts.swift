@@ -62,7 +62,8 @@ public final class HubStarts {
         more(Array(songs[window.upperBound...]))
     }
 
-    /// Songs that belong after the ones sent last: they go to the end of that device's queue, while it still plays those.
+    /// Songs that belong after the ones sent last: they go on after that device's list, before songs that wait behind its
+    /// end, while it still plays those.
     /// So the front of a list started further down comes after its last page (`PlayerController.listEnded`).
     public func more(_ songs: [HubTrack]) {
         guard !songs.isEmpty, let device = sentTo else { return }

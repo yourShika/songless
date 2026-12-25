@@ -481,9 +481,13 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     /// <summary>Rank of each entry before shuffle was turned on.</summary>
     private Dictionary<Guid, int>? _originalRank;
     /// <summary>The list's songs that wait behind its end, because it started further down, a jump skipped them or shuffle
-    /// went off behind them: its later pages go before them. One picked itself, or playing when
-    /// shuffle goes off, takes the ones after it along (<see cref="Jump"/>). Only in memory, for as long as pages can come.</summary>
+    /// went off behind them: its later pages go before them. Once one of them plays, the ones after it are the list going on
+    /// and leave them (<see cref="MovedReached"/>). Only in memory, for as long as pages can come.</summary>
     private readonly HashSet<Guid> _moved = [];
+    /// <summary>What another device sent on (<see cref="AddSent"/>). In the queue those count as queued by the listener, but
+    /// when shuffle goes off they return to their places like the list's own, until the listener moves one by hand. Only in
+    /// memory; a removed one stays here, for Undo.</summary>
+    private readonly HashSet<Guid> _sentHere = [];
 
     private Task? _loadTask;
     private CancellationTokenSource? _loadCts;
@@ -634,8 +638,8 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     /// <summary>Counts the lists another device took: the later songs of one follow it only until the next.</summary>
     internal int ListsElsewhere { get; private set; }
     private bool _lastListIsElsewhere;
-    /// <summary>The songs from the front of the list another device took, while its later pages still come: songs can only go
-    /// to the end of the queue there, so these wait for the last page (<see cref="PagesEnd"/>).</summary>
+    /// <summary>The songs from the front of the list another device took, while its later pages still come: its queue
+    /// goes on there with what is sent later, so these wait for the last page (<see cref="PagesEnd"/>).</summary>
     private List<Track> _frontElsewhere = [];
 
     /// <summary>Another device took a list. Those still loading here, to be played, are out of date.</summary>
@@ -945,8 +949,10 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     public void AddSent(IReadOnlyList<Track> tracks)
     {
         // (While shuffling those stand anywhere.)
-        if (_currentIndex is null || _shuffleEnabled) AddToQueue(tracks);
-        else InsertUserEntries(tracks, UpNextStartIndex + QueueOrder.PlaceOfSent(UpNext, _moved), null);
+        var added = _currentIndex is null || _shuffleEnabled ? AddToQueue(tracks)
+            : InsertUserEntries(tracks, UpNextStartIndex + QueueOrder.PlaceOfSent(UpNext, _moved), null);
+        _sentHere.UnionWith(added);
+        RankAsTheListsNext(added);
     }
 
     /// <summary>Undo <see cref="PlayNext"/> or <see cref="AddToQueue"/>: takes the entries that still wait out again. One
@@ -986,16 +992,21 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             {
                 foreach (var entry in entries) q.Insert(Random.Shared.Next(start, ++end), entry);
             });
-            if (_originalRank is { } rank)
-            {
-                var next = rank.Count == 0 ? 0 : rank.Values.Max() + 1;
-                foreach (var uid in _moved) if (rank.TryGetValue(uid, out var place)) next = Math.Min(next, place);
-                foreach (var uid in rank.Keys.Where(uid => rank[uid] >= next).ToList()) rank[uid] += entries.Count;
-                foreach (var entry in entries) rank[entry.Uid] = next++;
-            }
+            RankAsTheListsNext(entries.ConvertAll(e => e.Uid));
         }
         QueueDidChange();
         return true;
+    }
+
+    /// <summary>Later songs of the list, added while shuffling: in the order from before the shuffle too they go behind the
+    /// list, before what waits behind its end.</summary>
+    private void RankAsTheListsNext(IReadOnlyList<Guid> added)
+    {
+        if (added.Count == 0 || _originalRank is not { } rank) return;
+        var next = rank.Count == 0 ? 0 : rank.Values.Max() + 1;
+        foreach (var uid in _moved) if (rank.TryGetValue(uid, out var place)) next = Math.Min(next, place);
+        foreach (var uid in rank.Keys.Where(uid => rank[uid] >= next).ToList()) rank[uid] += added.Count;
+        foreach (var uid in added) rank[uid] = next++;
     }
 
     /// <summary>Insert at an absolute queue index. Indices at or before the current entry go to the start of Up Next.</summary>
@@ -1083,6 +1094,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         if (remaining.Select(e => e.Uid).SequenceEqual(_queue.Select(e => e.Uid))) return;
         foreach (var e in moving.Where(e => e.IsAutoplay)) _movedAutoplay.Add(e.Uid);
         _moved.ExceptWith(moving.Select(e => e.Uid));
+        _sentHere.ExceptWith(moving.Select(e => e.Uid));
         ReplaceQueue(remaining);
         CurrentIndex = currentUid is { } uid ? IndexOf(uid) : null;
         QueueDidChange();
@@ -1268,12 +1280,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         _networkFailedAt = null;
         if (IndexOf(uid) is not { } index) return;
         var (entries, at, moved) = JumpOrder(index);
-        if (!_shuffleEnabled)
-        {
-            // From the list's front on, its songs follow the picked one: a later page goes behind them, not in between.
-            if (_moved.Contains(uid)) _moved.ExceptWith(entries.Skip(at + 1).Select(e => e.Uid).TakeWhile(e => !moved.Contains(e)));
-            _moved.UnionWith(moved);
-        }
+        MovedReached(entries, at, moved);
         if (at != index)
         {
             ReplaceQueue(entries);
@@ -1281,6 +1288,17 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         }
         AskAfresh(_queue[at]);
         StartEntry(at);
+    }
+
+    /// <summary>The song at <paramref name="current"/> is the current one now: which songs still wait behind the list's end
+    /// (<see cref="QueueOrder.Reached"/>).</summary>
+    private void MovedReached(IReadOnlyList<QueueEntry> queue, int current, IReadOnlyCollection<Guid>? skipped = null)
+    {
+        // (While shuffling, the list's own order is kept in _originalRank.)
+        if (_shuffleEnabled || (_moved.Count == 0 && skipped is not { Count: > 0 })) return;
+        var left = QueueOrder.Reached(queue, current, _moved, skipped);
+        _moved.Clear();
+        _moved.UnionWith(left);
     }
 
     /// <summary>The queue as <see cref="Jump"/> would leave it, and the song's place in it: for another device that plays it
@@ -1663,6 +1681,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         var track = _queue[index].Track;
         startAt = LongSetStart(track, startAt);
         CurrentIndex = index;
+        MovedReached(_queue, index);
         CurrentTime = startAt;
         _lastTickTime = startAt;
         Duration = track.Duration;
@@ -2267,6 +2286,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         {
             ClearWaits();
             CurrentIndex = index;
+            MovedReached(_queue, index);
             CurrentTime = 0;
             _lastTickTime = 0;
             Duration = _queue[index].Track.Duration;
@@ -2478,6 +2498,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         ResetDiscovery();
         _originalRank = null;
         _moved.Clear();
+        _sentHere.Clear();
         _consecutiveFailures = 0;
         _networkFailedAt = null;
         _exhaustedRadioSeed = null;
@@ -2569,7 +2590,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         {
             if (_originalRank is { } rank)
             {
-                var (entries, at, moved) = QueueOrder.Unshuffled(_queue, _currentIndex, rank, _moved);
+                var (entries, at, moved) = QueueOrder.Unshuffled(_queue, _currentIndex, rank, _moved, _sentHere);
                 _moved.Clear();
                 _moved.UnionWith(moved);
                 // Both at once: the current song never reads as another one in between.

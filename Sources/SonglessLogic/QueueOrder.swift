@@ -82,6 +82,15 @@ public enum QueueOrder {
         return (order, place, others.filter { $0.kind != .queued }.map(\.id))
     }
 
+    /// The songs that still count as moved behind the list's end once the one at `current` is reached, by itself or picked.
+    /// When that is one of `moved`, the ones after it are the list going on and leave them: nothing that comes later goes
+    /// between it and its next song. `skipped` are those its jump put behind the end (`jumped`); then the picked one leaves
+    /// them too, since the list doesn't end right before it.
+    public static func reached<ID>(_ order: [ID], at current: Int, moved: Set<ID>, skipped: [ID] = []) -> Set<ID> {
+        guard order.indices.contains(current), moved.contains(order[current]) else { return moved.union(skipped) }
+        return moved.intersection(skipped.isEmpty ? order[...current] : order[..<current]).union(skipped)
+    }
+
     /// Where the list ends among the songs that wait: after the last of its own, or after Play Next's when none waits.
     private static func listEnd<ID>(_ upNext: ArraySlice<Item<ID>>) -> Int {
         upNext.lastIndex { $0.kind == .own || $0.kind == .discovery }.map { $0 + 1 - upNext.startIndex } ?? upNext.prefix { $0.kind == .queued }.count
@@ -98,6 +107,8 @@ public enum QueueOrder {
     /// - Songs the listener put next (the queued ones right after the current song) still come first; after them queued
     ///   ones further down that still wait and whose place in the list has passed.
     /// - Songs added since that still wait go after the list's own, Autoplay's after them.
+    /// - `sent` are songs another device sent on (`placeOfSent`): by their rank they are the list's own, not queued. Else all
+    ///   that wait would come at once, in shuffled order.
     /// - The current song wasn't in the list itself (queued, a discovery): the list goes on after the last of its songs
     ///   heard before it.
     ///
@@ -106,7 +117,9 @@ public enum QueueOrder {
     /// list before its end: a later page goes behind both.
     ///
     /// Without ranks nothing is known about the order before, and the queue stays as it is.
-    public static func unshuffled<ID>(_ items: [Item<ID>], current: Int, ranks: [ID: Int], moved were: Set<ID> = []) -> (order: [ID], current: Int, moved: [ID]) {
+    public static func unshuffled<ID>(_ items: [Item<ID>], current: Int, ranks: [ID: Int], moved were: Set<ID> = [],
+                                      sent: Set<ID> = []) -> (order: [ID], current: Int, moved: [ID]) {
+        let items = items.map { $0.kind == .queued && sent.contains($0.id) ? Item(id: $0.id, kind: .own) : $0 }
         let order = items.map(\.id)
         guard items.indices.contains(current), items.contains(where: { ranks[$0.id] != nil }) else {
             return (order, current, order.filter(were.contains))

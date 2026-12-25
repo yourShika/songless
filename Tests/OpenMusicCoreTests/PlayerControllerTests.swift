@@ -1145,11 +1145,109 @@ struct PlayerControllerTests {
         player.jump(to: player.queue[1].uid)
         player.appendToContext(page)
         #expect(player.queue.map(\.track.providerID) == ["t9"] + (0..<9).map { "t\($0)" } + ["p0", "p1"])
-        // Reached by itself, the page goes before what waits.
+        // Reached by itself: the same.
         player.play(songs, startAt: 9)
         player.next()
         player.appendToContext(page)
-        #expect(player.upNext.prefix(3).map(\.track.providerID) == ["p0", "p1", "t1"])
+        #expect(player.upNext.map(\.track.providerID) == (1..<9).map { "t\($0)" } + ["p0", "p1"])
+        await player.settle()
+    }
+
+    /// However the front is reached, nothing that comes later goes right behind the song that plays.
+    @Test(arguments: ["next", "end", "removed", "failed"])
+    func theFrontGoesOnBeforeWhatComesLater(way: String) async {
+        let (player, provider) = make()
+        let songs = makeTracks(4)
+        if way == "failed" { provider.engine.failingIDs = [songs[3].id] }
+        player.play(songs, startAt: 3)
+        await player.settle()
+        switch way {
+        case "next": player.next()
+        case "end": provider.engine.finish()
+        case "removed": player.remove(player.queue[0].uid)
+        default: break
+        }
+        await player.settle()
+        #expect(player.current?.providerID == "t0")
+        player.appendToContext(makeTracks(1, prefix: "p"))
+        player.addSent(makeTracks(2, prefix: "y"))
+        #expect(player.upNext.map(\.track.providerID) == ["t1", "t2", "p0", "y0", "y1"])
+        await player.settle()
+    }
+
+    /// A song of the front that was removed before the front was reached comes back as one of the list going on.
+    @Test func aRemovedSongOfTheFrontComesBackIntoTheList() async throws {
+        let (player, _) = make()
+        player.play(makeTracks(4), startAt: 3)
+        let removed = try #require(player.removeUpNext([player.queue[2].uid], undoManager: nil))
+        player.next()
+        player.restoreUpNext(removed)
+        player.addSent(makeTracks(1, prefix: "y"))
+        #expect(player.queue.map(\.track.providerID) == ["t3", "t0", "t1", "t2", "y0"])
+        await player.settle()
+    }
+
+    /// A song picked from the middle of the front doesn't mark the list's end: also back before it, nothing goes in between.
+    @Test func backBeforeASongPickedFromTheFront() async {
+        let (player, _) = make()
+        player.play(makeTracks(7), startAt: 5)
+        player.jump(to: player.queue[4].uid)
+        player.previous()
+        #expect(player.current?.providerID == "t5")
+        player.appendToContext(makeTracks(1, prefix: "p"))
+        player.addSent(makeTracks(1, prefix: "y"))
+        #expect(player.queue.map(\.track.providerID) == ["t5", "t2", "t3", "t4", "p0", "y0", "t6", "t0", "t1"])
+        await player.settle()
+    }
+
+    /// Shuffle in between puts the songs another device sent on back like the list's own, whichever song plays, and never all
+    /// of them next, in shuffled order.
+    @Test(arguments: [10, 80, 200])
+    func shuffleOffPutsWhatWasSentOnBackInOrder(picked: Int) async {
+        let (here, _) = make(), (sent, _) = make()
+        let songs = makeTracks(300)
+        func jump(_ player: PlayerController, _ song: Int) { player.jump(to: player.queue.first { $0.track.id == songs[song].id }!.uid) }
+        for player in [here, sent] {
+            player.play(Array(songs[..<100]), startAt: 0, shuffled: false)
+            jump(player, 60)
+        }
+        here.appendToContext(Array(songs[100...]))
+        sent.addSent(Array(songs[100..<200]))
+        // Some of them come while it shuffles.
+        sent.shuffle = true
+        sent.addSent(Array(songs[200...]))
+        here.shuffle = true
+        for player in [here, sent] {
+            jump(player, picked)
+            player.shuffle = false
+        }
+        var expected = [0, 60, picked]
+        if picked < 60 {
+            expected += Array((picked + 1)..<60) + Array(61..<300) + Array(1..<picked)
+        } else {
+            expected += Array((picked + 1)..<300) + Array(1..<60) + Array(61..<picked)
+        }
+        #expect(sent.queue.map(\.track.id) == expected.map { songs[$0].id })
+        #expect(here.queue.map(\.track.id) == sent.queue.map(\.track.id))
+        #expect(sent.currentIndex == 2)
+        await here.settle()
+        await sent.settle()
+    }
+
+    /// One sent on that the listener puts next is theirs from then on; one removed and brought back is still one of the list's.
+    @Test func aSentSongPutNextByHandStaysNext() async throws {
+        let (player, _) = make()
+        player.play(makeTracks(3), startAt: 2, shuffled: false)
+        player.addSent(makeTracks(4, prefix: "y"))
+        #expect(player.queue.map(\.track.providerID) == ["t2", "y0", "y1", "y2", "y3", "t0", "t1"])
+        player.moveUpNext(uid: player.queue[3].uid, by: -2)
+        let removed = try #require(player.removeUpNext([player.queue[4].uid], undoManager: nil))
+        player.restoreUpNext(removed)
+        #expect(player.queue.map(\.track.providerID) == ["t2", "y2", "y0", "y1", "y3", "t0", "t1"])
+        player.shuffle = true
+        player.jump(to: player.queue.first { $0.track.providerID == "t0" }!.uid)
+        player.shuffle = false
+        #expect(player.queue.map(\.track.providerID) == ["t2", "t0", "y2", "t1", "y0", "y1", "y3"])
         await player.settle()
     }
 
@@ -1167,7 +1265,7 @@ struct PlayerControllerTests {
         player.next()
         player.next()
         page()
-        #expect(player.queue.map(\.track.providerID) == ["t2", "t3", "t0", "t4", "t5", "t1"])
+        #expect(player.queue.map(\.track.providerID) == ["t2", "t3", "t0", "t1", "t4", "t5"])
         #expect(player.current?.providerID == "t0")
         player.play(Array(all[..<4]), startAt: 2)
         player.jump(to: player.queue[2].uid)
@@ -1227,7 +1325,7 @@ struct PlayerControllerTests {
         await player.settle()
     }
 
-    /// On another device songs only go to the end of the queue: the front of the list waits here for the last page.
+    /// On another device the queue goes on with what is sent later: the front of the list waits here for the last page.
     @Test func theFrontOfAListFollowsItsLastPageOnAnotherDevice() async {
         let (player, _) = make()
         let all = makeTracks(8)

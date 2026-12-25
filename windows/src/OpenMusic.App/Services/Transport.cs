@@ -248,8 +248,8 @@ public static class Transport
         if (!PlayThere(Player.Queue, ended ? 0 : Player.CurrentIndex ?? -1, ended ? 0 : Player.CurrentTime)) Player.Resume();
     }
 
-    /// <summary>Songs that belong after the ones sent last: they go to the end of that device's queue, while it still plays
-    /// those.</summary>
+    /// <summary>Songs that belong after the ones sent last: they go on after that device's list, before songs that wait
+    /// behind its end, while it still plays those.</summary>
     public static void SendMore(IReadOnlyList<Track> songs)
     {
         if (songs.Count == 0 || _sentTo is not { } device) return;
@@ -294,7 +294,7 @@ public static class Transport
         else
         {
             var sent = HubTracks.ToHub(song);
-            // A list still loading, to be played, is out of date. Songs on their way go on to the end of the same queue.
+            // A list still loading, to be played, is out of date. Songs on their way still go into the same queue.
             Player.BeginStart();
             _sent.Add(HubTracks.Original(sent));
             _sentAlone = HubTracks.Original(sent);

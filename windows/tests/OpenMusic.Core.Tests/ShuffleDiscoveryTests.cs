@@ -159,11 +159,13 @@ public sealed class ShuffleDiscoveryTests
             CheckGaps(player);
         }
 
+        // A discovery may play: then the order goes on after the last of Autoplay's songs heard before it.
+        var last = player.Queue.Take(player.CurrentIndex!.Value + 1).Last(e => order.Contains(e.Uid)).Uid;
         player.ShuffleMode = ShuffleMode.Off;
         Assert.DoesNotContain(player.UpNext, e => e.IsDiscovery);
         var left = player.UpNext.Select(e => e.Uid).ToList();
         // Autoplay's own order is back: on from the playing song, then the ones before it that weren't reached.
-        var place = order.IndexOf(player.CurrentEntry!.Uid);
+        var place = order.IndexOf(last);
         Assert.Equal(order.Skip(place + 1).Concat(order.Take(place + 1)).Where(left.Contains), left);
         player.Pause();
     });
