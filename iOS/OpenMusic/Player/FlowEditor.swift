@@ -1517,12 +1517,14 @@ struct TransitionEditor: View {
     private func row(_ name: Text, _ value: some View, @ViewBuilder _ buttons: () -> some View) -> some View {
         let isLarge = textSize.isAccessibilitySize
         let around = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: EditorGrid.row))
-        let inside = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 8))
+        let inside = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 0))
         return around {
             inside {
                 name.font(.subheadline).lineLimit(isLarge ? nil : 1).minimumScaleFactor(0.75).accessibilityHidden(true)
-                if !isLarge { Spacer(minLength: 0) }
-                value.layoutPriority(1)
+                    // (Where it gets narrow, the value is drawn smaller.)
+                    .layoutPriority(1)
+                if !isLarge { Spacer(minLength: 8) }
+                value
             }
             HStack(spacing: 8) { buttons() }
         }
@@ -1700,7 +1702,7 @@ private struct Chip: View {
             HStack(spacing: 8) {
                 if let symbol { Image(systemName: symbol).font(.footnote.weight(.semibold)).frame(width: 18) }
                 // (The largest text is drawn smaller before a name is cut off.)
-                title.font(.subheadline.weight(.medium)).lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.leading)
+                title.font(.subheadline.weight(.medium)).lineLimit(3).minimumScaleFactor(0.7).multilineTextAlignment(.leading)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 3)
@@ -2402,9 +2404,10 @@ struct TransitionDeck: View, Animatable {
         }
     }
 
-    /// The box's drawing area: the first song's curve hangs from `top`, the next one's rises from `bottom`.
+    /// The box's drawing area: the first song's curve hangs from `top`, under the line that says how long it is, the next one's
+    /// rises from `bottom`.
     private static func lanes(_ box: CGRect) -> (top: CGFloat, bottom: CGFloat, reach: CGFloat) {
-        let top = box.minY + 12, bottom = box.maxY - 12
+        let top = box.minY + 24, bottom = box.maxY - 12
         return (top, bottom, (bottom - top) * 0.47)
     }
 
