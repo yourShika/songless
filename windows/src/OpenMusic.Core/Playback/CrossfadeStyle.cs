@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace OpenMusic.Core;
 
 // Port of Sources/OpenMusicCore/Playback/CrossfadeStyle.swift.
@@ -63,10 +65,18 @@ public sealed record CrossfadeStyle(CrossfadeCurve Curve = CrossfadeCurve.Smooth
     /// order (<paramref name="inOrder"/>), or two songs that follow each other on it. Two songs of one album that met in
     /// a mix or a shuffled queue are two songs like any others. Never Repeat One's song followed by itself
     /// (<paramref name="repeating"/>): it goes into its own start with the transition, as into a next song. The same song
-    /// queued twice in a row is two songs of the album like any others.</summary>
+    /// queued twice in a row is two songs of the album like any others. From the album's end back to its front (one started
+    /// further down, Repeat All) nothing runs on: that is a lower number on the same disc, or an earlier disc.</summary>
     public bool KeepsTogether(Track current, Track next, bool inOrder, bool repeating = false) =>
         GaplessAlbums && !repeating && current.Album?.Id is { } album && album == next.Album?.Id && current.Provider == next.Provider
-        && (inOrder || (current.TrackNumber is { } number && next.TrackNumber == number + 1));
+        && (inOrder ? !GoesBack(current, next) : current.TrackNumber is { } number && next.TrackNumber == number + 1);
+
+    /// <summary>Without numbers nobody knows.</summary>
+    private static bool GoesBack(Track current, Track next) =>
+        DiscOf(current) is { } disc && DiscOf(next) is { } other && disc != other ? other < disc : next.TrackNumber < current.TrackNumber;
+
+    /// <summary>Only Spotify tells it.</summary>
+    private static int? DiscOf(Track track) => track.Extra.TryGetValue("disc", out var text) && int.TryParse(text, CultureInfo.InvariantCulture, out var disc) ? disc : null;
 
     /// <summary>The next song gets a crossfade from <paramref name="current"/>: not where the album runs on
     /// (<see cref="KeepsTogether"/>), and only for songs long enough to hold two fades.</summary>

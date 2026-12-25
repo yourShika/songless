@@ -29,7 +29,8 @@ public interface IMixingEngine : IConfigurableAudioEngine, ISongAdjustingEngine,
     Func<bool>? MovesAreShared { get; set; }
     /// <summary>Flow is on for the playlist that plays.</summary>
     Func<bool>? FlowOnForContext { get; set; }
-    /// <summary>An album plays, from its first song to its last (not shuffled): its songs may belong together.</summary>
+    /// <summary>An album plays, not shuffled: its songs may belong together. <see cref="CrossfadeStyle.KeepsTogether"/> leaves out
+    /// the step from its end to its front, which waits there when it was started further down.</summary>
     Func<bool>? AlbumInOrder { get; set; }
     /// <summary>A transition or Flow itself was changed.</summary>
     void FlowChanged();

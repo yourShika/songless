@@ -43,7 +43,8 @@ public sealed partial class MediaPlaybackEngine
     /// two songs of one album together.</summary>
     public Func<bool>? FlowOnForContext { get; set; }
 
-    /// <summary>An album plays, from its first song to its last (not shuffled): its songs may belong together.</summary>
+    /// <summary>An album plays, not shuffled: its songs may belong together. <see cref="CrossfadeStyle.KeepsTogether"/> leaves out
+    /// the step from its end to its front, which waits there when it was started further down.</summary>
     public Func<bool>? AlbumInOrder { get; set; }
 
     /// <summary>The id transitions are kept under: the song as listed (a stand-in plays under its original's id), as the

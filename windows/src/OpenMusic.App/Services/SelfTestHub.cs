@@ -14,6 +14,8 @@ internal static class SelfTestHub
     private static readonly List<string> _phoneAsked = [];
     /// <summary>The commands the made-up iPhone got (a transfer from it ends with a pause).</summary>
     private static readonly List<string> _phoneGot = [];
+    /// <summary>What it plays once it does as it is told ("hub-phone-plays"); null: it only answers.</summary>
+    private static H.PlaybackState? _phonePlays;
 
     public static async Task<bool> RunAsync(string command, string arg)
     {
@@ -65,10 +67,11 @@ internal static class SelfTestHub
                 _phone = new HubClient(credentials, new HubClientOptions
                 {
                     Device = device,
-                    CommandHandler = (command, _) =>
+                    CommandHandler = async (command, _) =>
                     {
                         lock (_phoneGot) _phoneGot.Add(command.Command.Kind);
-                        return Task.FromResult(new H.CommandResultData { CommandId = command.CommandId, Ok = true });
+                        if (_phonePlays is { } state) await PhonePlaysAsync(HubService.TestRun(state, command.Command));
+                        return new H.CommandResultData { CommandId = command.CommandId, Ok = true };
                     },
                     SongHandler = async (ask, ct) =>
                     {
@@ -130,6 +133,22 @@ internal static class SelfTestHub
                 lock (seen) Log.Info("selftest: the iPhone saw this PC: " + string.Join("; ", seen));
                 return true;
             }
+            case "hub-phone-plays":
+                // From now on the iPhone plays what it is sent, and tells so.
+                _phonePlays = new() { Queue = new H.QueueSnapshot { Tracks = [], Index = 0 } };
+                return true;
+            case "hub-phone-next":
+                // It goes on to its next song by itself.
+                await PhonePlaysAsync(HubService.TestRun(_phonePlays!, new() { Kind = H.CommandKinds.Next }));
+                return true;
+            case "hub-phone-got":
+                // "hub-phone-got <when>": the commands it got since the last time, and what it plays.
+                lock (_phoneGot)
+                {
+                    Log.Info($"selftest: {arg}: the iPhone got {(_phoneGot.Count == 0 ? "no command" : string.Join(", ", _phoneGot))}; it {(_phonePlays?.IsPlaying == true ? "plays" : "stands at")} \"{_phonePlays?.Track?.Title}\", at {_phonePlays?.Queue?.Index} of {_phonePlays?.Queue?.Tracks.Count}");
+                    _phoneGot.Clear();
+                }
+                return true;
             case "hub-take":
                 // The iPhone takes over what plays here, as Devices' Move does.
                 Log.Info($"selftest: moved to the iPhone: {await services.Hub.TransferAsync(services.Hub.DeviceId!, _phone!.DeviceId)}, here {services.Player.State}");
@@ -193,6 +212,12 @@ internal static class SelfTestHub
             default:
                 return false;
         }
+    }
+
+    private static Task PhonePlaysAsync(H.PlaybackState state)
+    {
+        _phonePlays = state;
+        return _phone!.PublishStateAsync(state with { PlayedAt = _phone.ServerNow });
     }
 }
 #endif

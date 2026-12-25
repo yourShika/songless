@@ -414,7 +414,8 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     /// <summary>Where the current entry came from.</summary>
     public PlaybackContext? CurrentContext => CurrentEntry?.Context;
 
-    /// <summary>An album plays, from its first song to its last (<see cref="CrossfadeStyle.KeepsTogether"/>).</summary>
+    /// <summary>An album plays, not shuffled: <see cref="CrossfadeStyle.KeepsTogether"/> leaves out the step from its end to its
+    /// front, which waits there when it was started further down.</summary>
     public bool PlaysAlbumInOrder => CurrentContext?.Kind == PlaybackContextKind.Album && !_shuffleEnabled;
 
     /// <summary>"Playing from &lt;album/playlist&gt;", or null when the current entry has no context.</summary>
@@ -480,7 +481,8 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     /// <summary>Rank of each entry before shuffle was turned on.</summary>
     private Dictionary<Guid, int>? _originalRank;
     /// <summary>The list's songs that wait behind its end, because it started further down, a jump skipped them or shuffle
-    /// went off behind them: its later pages go before them. Only in memory, for as long as pages can come.</summary>
+    /// went off behind them: its later pages go before them. One picked itself takes the ones after it along
+    /// (<see cref="Jump"/>). Only in memory, for as long as pages can come.</summary>
     private readonly HashSet<Guid> _moved = [];
 
     private Task? _loadTask;
@@ -1256,9 +1258,14 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         _networkFailedAt = null;
         if (IndexOf(uid) is not { } index) return;
         var (entries, at, moved) = JumpOrder(index);
+        if (!_shuffleEnabled)
+        {
+            // From the list's front on, its songs follow the picked one: a later page goes behind them, not in between.
+            if (_moved.Contains(uid)) _moved.ExceptWith(entries.Skip(at + 1).Select(e => e.Uid).TakeWhile(e => !moved.Contains(e)));
+            _moved.UnionWith(moved);
+        }
         if (at != index)
         {
-            if (!_shuffleEnabled) _moved.UnionWith(moved);
             ReplaceQueue(entries);
             Notify(PlayerChange.Queue);
         }

@@ -999,6 +999,8 @@ public sealed partial class HubService
                 break;
             case H.CommandKinds.Pause:
                 _player.Pause();
+                // The end of a move from here, whoever asked for it.
+                if (data.Command.TransferId is not null) Transport.MusicMoved();
                 break;
             case H.CommandKinds.Next:
                 _player.Next();

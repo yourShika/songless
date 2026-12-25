@@ -16,28 +16,35 @@ internal static class QueueOrder
 
     /// <summary>
     /// The queue for going from the song at <paramref name="current"/> (null: none yet) to the one at <paramref name="to"/>,
-    /// and where that one is then. Going back changes nothing. Further down it comes next, and of the songs skipped
+    /// and where that one is then. Going back changes nothing. Further down it comes next, and what is skipped still plays.
+    /// The run is what the listener put next: the queued songs right behind the current one.
     /// <list type="bullet">
-    /// <item>those the listener queued stay right behind it,</item>
-    /// <item>the list's go behind the list's last one, before what was added at the end and before Autoplay's (<c>Moved</c>),</item>
-    /// <item>Autoplay's go to the very end,</item>
-    /// <item>those that <paramref name="stay"/> (they can't play, and say why) stay where they are.</item>
+    /// <item>Picked behind the run: the run stays next, then comes all that followed the picked song (what was added at the end
+    /// too), then the other skipped songs in their order (the list's are <c>Moved</c>), then Autoplay's, its skipped ones last.</item>
+    /// <item>Picked in the run: the rest of the run, the run's skipped songs, then what stood behind the run.</item>
+    /// <item>Those that <paramref name="stay"/> (they can't play, and say why) stay where they are.</item>
     /// </list>
+    /// A whole album added by hand, and all that another device sends on for a list, is queued as well: there too the songs
+    /// after the picked one follow it.
     /// </summary>
     public static (List<QueueEntry> Entries, int Current, List<Guid> Moved) Jumped(IReadOnlyList<QueueEntry> queue, int? current, int to,
         Func<QueueEntry, bool>? stay = null)
     {
         var next = current is { } at ? at + 1 : 0;
         if (to <= next || to >= queue.Count) return ([.. queue], to, []);
-        var between = queue.Skip(next).Take(to - next).ToLookup(e => stay?.Invoke(e) == true);
-        var skipped = between[false].ToList();
+        var run = next + queue.Skip(next).TakeWhile(IsQueued).Count();
+        List<QueueEntry> before = [.. queue.Take(next)], put = [], others = [], autoplay = [];
+        for (var i = next; i < to; i++)
+            (stay?.Invoke(queue[i]) == true ? before : i < run ? put : queue[i].IsAutoplay ? autoplay : others).Add(queue[i]);
         var following = queue.Skip(to + 1).ToList();
-        var end = following.FindLastIndex(IsOfTheList) + 1;
-        if (end == 0) end = following.TakeWhile(IsQueued).Count();
-        var moved = skipped.Where(IsOfTheList).ToList();
-        List<QueueEntry> before = [.. queue.Take(next), .. between[true]];
-        return ([.. before, queue[to], .. skipped.Where(IsQueued), .. following.Take(end), .. moved, .. following.Skip(end), .. skipped.Where(e => e.IsAutoplay)],
-            before.Count, moved.ConvertAll(e => e.Uid));
+        if (to < run)
+        {
+            var rest = run - to - 1;
+            return ([.. before, queue[to], .. following.Take(rest), .. put, .. following.Skip(rest)], before.Count, []);
+        }
+        var end = following.TakeWhile(e => !e.IsAutoplay).Count();
+        return ([.. before, queue[to], .. put, .. following.Take(end), .. others, .. following.Skip(end), .. autoplay],
+            before.Count, [.. others.Where(IsOfTheList).Select(e => e.Uid)]);
     }
 
     /// <summary>Where a list's later page goes in <paramref name="upNext"/>: before the first song that was moved behind the
@@ -51,9 +58,10 @@ internal static class QueueOrder
 
     /// <summary>
     /// Shuffle goes off: <paramref name="queue"/> put back in the order from before, and where the entry at
-    /// <paramref name="current"/> is then. <paramref name="rank"/> is each entry's place from before the shuffle.
+    /// <paramref name="current"/> is then. <paramref name="rank"/> is each entry's place from before the shuffle; Autoplay's
+    /// songs count after all of the list's.
     /// <list type="bullet">
-    /// <item>Ranked entries after the current song's rank follow it (also ones already heard). The ones before it stay
+    /// <item>Ranked entries after the current song's place follow it (also ones already heard). The ones before it stay
     /// before it when they were heard; those that still wait go behind the list's end (<c>Moved</c>; Autoplay's to the very
     /// end). A current song without a rank (queued or discovered since) stands behind the last ranked one heard before it.</item>
     /// <item>Songs the listener queued that still wait come first: the ones right behind the current song stay there, a later
@@ -63,36 +71,25 @@ internal static class QueueOrder
     /// </summary>
     public static (List<QueueEntry> Entries, int? Current, List<Guid> Moved) Unshuffled(IReadOnlyList<QueueEntry> queue, int? current, IReadOnlyDictionary<Guid, int> rank)
     {
-        int? RankOf(QueueEntry e) => rank.TryGetValue(e.Uid, out var r) ? r : null;
+        (int Group, int Rank)? PlaceOf(QueueEntry e) => rank.TryGetValue(e.Uid, out var r) ? (e.IsAutoplay ? 1 : 0, r) : null;
         // OrderBy is stable: entries without a rank keep their order, after the ranked ones.
-        IEnumerable<QueueEntry> InOrder(IEnumerable<QueueEntry> entries) => entries.OrderBy(e => RankOf(e) ?? int.MaxValue);
+        IEnumerable<QueueEntry> InOrder(IEnumerable<QueueEntry> entries) => entries.OrderBy(e => PlaceOf(e) ?? (e.IsAutoplay ? 1 : 0, int.MaxValue));
 
-        if (current is not { } at || at < 0 || at >= queue.Count)
-            return ([.. InOrder(queue.Where(e => !e.IsAutoplay)), .. InOrder(queue.Where(e => e.IsAutoplay))], null, []);
+        if (current is not { } at || at < 0 || at >= queue.Count) return ([.. InOrder(queue)], null, []);
 
         var playing = queue[at];
-        var heard = queue.Take(at).ToList();
-        var waiting = queue.Skip(at + 1).ToList();
-        int place;
-        if (RankOf(playing) is { } own) place = own;
-        // Autoplay's own song, added since the shuffle: everything the listener chose has been passed.
-        else if (playing.IsAutoplay) place = int.MaxValue;
-        else place = heard.LastOrDefault(e => RankOf(e) is not null && !e.IsUserQueued && !e.IsAutoplay) is { } last ? RankOf(last) ?? -1 : -1;
+        // Autoplay's own song, added since the shuffle: everything the listener chose has been passed, its other ones still come.
+        var place = PlaceOf(playing) ?? (playing.IsAutoplay ? (1, -1) : queue.Take(at).Select(PlaceOf).LastOrDefault(p => p is not null) ?? (0, -1));
+        bool Passed(QueueEntry e) => PlaceOf(e) is { } p && p.CompareTo(place) <= 0;
 
-        var pinned = waiting.TakeWhile(e => e.IsUserQueued).ToList();
-        pinned.AddRange(waiting.Skip(pinned.Count).Where(e => e.IsUserQueued && RankOf(e) < place).ToList());
-        // Only the list's own songs move over the current one; a queued song that was heard is done.
-        var stays = heard.Where(e => RankOf(e) is null || (e.IsUserQueued && RankOf(e) > place)).ToList();
-        var fixedPlace = pinned.Concat(stays).Select(e => e.Uid).ToHashSet();
-        // (While a song Autoplay added since plays, its other ones still come.)
-        var passed = InOrder(waiting.Where(e => !fixedPlace.Contains(e.Uid) && RankOf(e) <= place && !(e.IsAutoplay && place == int.MaxValue))).ToList();
-        fixedPlace.UnionWith(passed.Select(e => e.Uid));
-        var after = InOrder(heard.Where(e => !fixedPlace.Contains(e.Uid) && RankOf(e) > place).Concat(waiting.Where(e => !fixedPlace.Contains(e.Uid)))).ToList();
-        var moved = passed.Where(e => !e.IsAutoplay).ToList();
-
-        List<QueueEntry> before = [.. InOrder(heard.Where(e => !fixedPlace.Contains(e.Uid) && RankOf(e) <= place)), .. stays];
-        return ([.. before, playing, .. pinned,
-            .. after.Where(e => !e.IsAutoplay && RankOf(e) is not null), .. moved, .. after.Where(e => !e.IsAutoplay && RankOf(e) is null),
-            .. after.Where(e => e.IsAutoplay), .. passed.Where(e => e.IsAutoplay)], before.Count, moved.ConvertAll(e => e.Uid));
+        var heard = queue.Take(at).ToLookup(e => PlaceOf(e) is null || (!Passed(e) && IsQueued(e)));
+        var next = queue.Skip(at + 1).TakeWhile(IsQueued).ToList();
+        var waiting = queue.Skip(at + 1 + next.Count).ToLookup(Passed);
+        // (Asked for once, played once: a queued song that was heard doesn't come again.)
+        List<QueueEntry> before = [.. InOrder(heard[false].Where(Passed)), .. heard[true]];
+        var after = InOrder(heard[false].Where(e => !Passed(e)).Concat(waiting[false])).ToLookup(e => (e.IsAutoplay, IsRanked: PlaceOf(e) is not null));
+        var front = InOrder(waiting[true].Where(e => !IsQueued(e))).ToLookup(e => e.IsAutoplay);
+        return ([.. before, playing, .. next, .. waiting[true].Where(IsQueued), .. after[(false, true)], .. front[false], .. after[(false, false)],
+            .. after[(true, true)], .. after[(true, false)], .. front[true]], before.Count, [.. front[false].Select(e => e.Uid)]);
     }
 }

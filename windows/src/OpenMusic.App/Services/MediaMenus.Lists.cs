@@ -64,7 +64,8 @@ public static partial class MediaMenus
     });
 
     /// <summary>Plays the playlist whose pages <paramref name="pager"/> loads: at once with what's there, the rest goes to
-    /// the end of the queue as it arrives; Shuffle and a sorted list load all of it first (<see cref="PlaylistPlayback"/>).</summary>
+    /// the end of the list as it arrives, before the songs from its front; Shuffle and a sorted list load all of it first
+    /// (<see cref="PlaylistPlayback"/>).</summary>
     /// <param name="shown">The songs as its page lists them.</param>
     /// <param name="startAt">The song to start with.</param>
     /// <param name="shuffled">Null: as shuffle is set.</param>

@@ -342,14 +342,23 @@ public static class Transport
         return true;
     }
 
+    /// <summary>This PC's music was moved to another device: what was sent before is over there, also when it went to the same
+    /// one.</summary>
+    public static void MusicMoved()
+    {
+        (_sentTo, _sentFrom, _sentAlone) = (null, [], null);
+        _sent.Clear();
+    }
+
     /// <summary>What the song on another device plays from, as far as this PC knows: a device doesn't tell. It is known for the
-    /// list sent from here. Without one, this PC's own song playing there was moved there and plays from where it did here.</summary>
+    /// list sent from here. Without one, a song of this PC's queue was moved there with it and plays from where it did here: the
+    /// current one first, for that device may have gone on since.</summary>
     private static PlaybackContext? PlaysThereFrom(H.DeviceView device, string song)
     {
         if (_sentTo?.Id == device.Id && _sent.Contains(song))
             // Songs that followed the list (its later pages) are the list's.
             return song == _sentAlone ? null : (_sentFrom.FirstOrDefault(IsSong) ?? _sentFrom.FirstOrDefault())?.Context;
-        return Player.CurrentEntry is { } own && IsSong(own) ? own.Context : null;
+        return (Player.CurrentEntry is { } own && IsSong(own) ? own : Player.Queue.FirstOrDefault(IsSong))?.Context;
 
         bool IsSong(QueueEntry entry) => HubTracks.Original(HubTracks.ToHub(entry)) == song;
     }

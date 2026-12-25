@@ -248,7 +248,7 @@ public sealed partial class HubService
     }
 
     /// <summary>The self-test's other device: what a command does to its state.</summary>
-    private static H.PlaybackState TestRun(H.PlaybackState state, H.HubCommand command)
+    internal static H.PlaybackState TestRun(H.PlaybackState state, H.HubCommand command)
     {
         var queue = state.Queue;
         List<H.Track> songs = queue is null ? [] : [.. queue.Tracks];
