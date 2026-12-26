@@ -619,6 +619,9 @@ public sealed partial class HubService
         {
             HostError = e is HubDataException damaged
                 ? Strings.F("The hub's file {0} is damaged, so the hub doesn't start. Put back a copy from a backup, or move the file away to start a new hub; every device then pairs again.", damaged.FilePath)
+                // An IOException too, but not about the port.
+                : e is HubFolderInUseException
+                ? Strings.T("Another hub is using this hub's folder. Stop that hub, then try again.")
                 : e is IOException or System.Net.Sockets.SocketException || e.InnerException is System.Net.Sockets.SocketException
                 ? Strings.F("Port {0} is in use by another program.", _settings.Values.HubPort)
                 : e.Message;

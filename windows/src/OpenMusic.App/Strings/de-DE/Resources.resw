@@ -11292,6 +11292,10 @@
     <value>Vorschau</value>
     <comment>Preview</comment>
   </data>
+  <data name="T_FDE489E6" xml:space="preserve">
+    <value>Ein anderer Hub verwendet den Ordner dieses Hubs. Beende den anderen Hub und versuch es dann noch einmal.</value>
+    <comment>Another hub is using this hub's folder. Stop that hub, then try again.</comment>
+  </data>
   <data name="T_FE2E59F1" xml:space="preserve">
     <value>Connect-Gerät</value>
     <comment>Connect device</comment>
