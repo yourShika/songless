@@ -23,8 +23,6 @@ final class HubSession {
     /// In the Keychain family the Mac's Keychain service already serves (`sync.credentials.state.<name>`), so no
     /// allow-list changes; the Mac's old hosted sync never reads this name.
     static let credentialsKey = "sync.credentials.state.hub"
-    /// In the same family: `HubDeviceInfo.installId`.
-    private static let installKey = "sync.credentials.state.hub.install"
     /// UserDefaults: a device name an earlier build saved (the hosted sync's, before the rename). Read only, for the
     /// name a new pairing suggests; the key must stay so that name is kept.
     static let legacyDeviceNameKey = "MedleySyncDeviceName"
@@ -339,11 +337,11 @@ final class HubSession {
     var isSignedIn: Bool { account != nil }
     var account: String? { client?.credentials.account }
 
-    /// Made once per installation. Signing in again then finds this iPhone's entry on the hub instead of adding another.
+    /// Made once per device. Signing in again then finds this iPhone's entry on the hub instead of adding another.
     private static let installId: String = {
-        if let saved = Keychain.data(for: installKey).map({ String(decoding: $0, as: UTF8.self) }), saved.count == 32 { return saved }
+        if let saved = Keychain.data(for: Keychain.hubInstallAccount).map({ String(decoding: $0, as: UTF8.self) }), saved.count == 32 { return saved }
         let new = HubSignIn.newInstallId()
-        Keychain.set(Data(new.utf8), for: installKey)
+        Keychain.set(Data(new.utf8), for: Keychain.hubInstallAccount)
         return new
     }()
 
