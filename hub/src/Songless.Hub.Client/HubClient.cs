@@ -486,7 +486,6 @@ public sealed partial class HubClient : IAsyncDisposable
             {
                 Diagnostic?.Invoke($"connection failed: {e.Message}");
             }
-            FailRequests(new HubException(HubException.Disconnected, "the connection to the hub closed"));
 
             if (closeCode is { } code && CloseCodes.IsTerminal(code))
             {
@@ -773,6 +772,8 @@ public sealed partial class HubClient : IAsyncDisposable
             }
             outbox.Writer.TryComplete();
             await connection.CancelAsync().ConfigureAwait(false);
+            // Here, so it also holds for a client that is stopped: nobody waits for an answer that can't come any more.
+            FailRequests(new HubException(HubException.Disconnected, "the connection to the hub closed"));
             await IgnoreAsync(writer).ConfigureAwait(false);
             if (heartbeat is not null) await IgnoreAsync(heartbeat).ConfigureAwait(false);
             if (homeward is not null) await IgnoreAsync(homeward).ConfigureAwait(false);
