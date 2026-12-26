@@ -2289,3 +2289,21 @@
 "Match the Beat" = "An Beat angleichen";
 "Own Tempo" = "Eigenes Tempo";
 "Drag points. Tap to add or remove." = "Punkte ziehen. Tippen fügt hinzu oder entfernt.";
+/* Songless Server: Settings › Devices & Hub › Songless Server */
+"Songless Server" = "Songless Server";
+"Keeps your playlists the same on all devices, even with your PC off." = "Hält deine Playlists auf allen Geräten gleich, auch wenn dein PC aus ist.";
+"Username" = "Benutzername";
+"Password" = "Passwort";
+"Playlists, folders, listening, transitions and song settings are synced. Song files and your other sign-ins stay on this device." = "Abgeglichen werden Playlists, Ordner, Hörverlauf, Übergänge und Song-Einstellungen. Songdateien und deine anderen Anmeldungen bleiben auf diesem Gerät.";
+"Last Synced" = "Zuletzt synchronisiert";
+"Not yet" = "Noch nicht";
+"Fingerprint Matches, Sign In" = "Fingerabdruck stimmt, anmelden";
+"Syncing only" = "Nur Synchronisierung";
+"Away from home, your server only syncs. At home you can play on your other devices again." = "Unterwegs synchronisiert dein Server nur. Zu Hause kannst du wieder auf deinen anderen Geräten abspielen.";
+"Wrong username or password." = "Benutzername oder Passwort ist falsch.";
+"Too many wrong tries. Try again in a few minutes." = "Zu viele falsche Versuche. Versuch es in ein paar Minuten noch mal.";
+"Everything on this device stays here. It syncs again once you sign in." = "Alles auf diesem Gerät bleibt hier. Es wird wieder synchronisiert, sobald du dich anmeldest.";
+"Your server signed this device out. Sign in again to keep syncing." = "Dein Server hat dieses Gerät abgemeldet. Melde dich wieder an, um weiter zu synchronisieren.";
+"No Songless Server answers at this address." = "Unter dieser Adresse antwortet kein Songless Server.";
+"This address has no valid certificate. Your password wasn't sent." = "Diese Adresse hat kein gültiges Zertifikat. Dein Passwort wurde nicht gesendet.";
+"This server has no account yet. Create one on the server first." = "Dieser Server hat noch kein Konto. Leg zuerst auf dem Server eins an.";

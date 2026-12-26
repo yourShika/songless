@@ -2289,3 +2289,21 @@
 "Match the Beat" = "Match the Beat";
 "Own Tempo" = "Own Tempo";
 "Drag points. Tap to add or remove." = "Drag points. Tap to add or remove.";
+/* Songless Server: Settings › Devices & Hub › Songless Server */
+"Songless Server" = "Songless Server";
+"Keeps your playlists the same on all devices, even with your PC off." = "Keeps your playlists the same on all devices, even with your PC off.";
+"Username" = "Username";
+"Password" = "Password";
+"Playlists, folders, listening, transitions and song settings are synced. Song files and your other sign-ins stay on this device." = "Playlists, folders, listening, transitions and song settings are synced. Song files and your other sign-ins stay on this device.";
+"Last Synced" = "Last Synced";
+"Not yet" = "Not yet";
+"Fingerprint Matches, Sign In" = "Fingerprint Matches, Sign In";
+"Syncing only" = "Syncing only";
+"Away from home, your server only syncs. At home you can play on your other devices again." = "Away from home, your server only syncs. At home you can play on your other devices again.";
+"Wrong username or password." = "Wrong username or password.";
+"Too many wrong tries. Try again in a few minutes." = "Too many wrong tries. Try again in a few minutes.";
+"Everything on this device stays here. It syncs again once you sign in." = "Everything on this device stays here. It syncs again once you sign in.";
+"Your server signed this device out. Sign in again to keep syncing." = "Your server signed this device out. Sign in again to keep syncing.";
+"No Songless Server answers at this address." = "No Songless Server answers at this address.";
+"This address has no valid certificate. Your password wasn't sent." = "This address has no valid certificate. Your password wasn't sent.";
+"This server has no account yet. Create one on the server first." = "This server has no account yet. Create one on the server first.";

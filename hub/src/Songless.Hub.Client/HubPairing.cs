@@ -4,13 +4,14 @@ using System.Net.Security;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using System.Text.Json.Serialization;
 using Songless.Hub.Protocol;
 
 namespace Songless.Hub.Client;
 
 /// <summary>
-/// What a paired device keeps: where the hub is, its own id and token, and the certificate pin (when the hub uses its
-/// own certificate). The token is a secret: store it in the OS credential store (Windows: PasswordVault / DPAPI).
+/// What a paired or signed-in device keeps: where the hub is, its own id and token, and the certificate pin (when the hub uses
+/// its own certificate). The token is a secret: store it in the OS credential store (Windows: PasswordVault / DPAPI).
 /// </summary>
 public sealed record HubCredentials
 {
@@ -27,6 +28,71 @@ public sealed record HubCredentials
     /// <summary>Where the hub answers away from home (<see cref="WelcomeData.AwayUrls"/>), such as its Tailscale address,
     /// as it said when this device last connected. Tried after the others.</summary>
     public Uri? AwayUrl { get; init; }
+    /// <summary>The hub's address on the internet (<see cref="WelcomeData.InternetUrl"/>), tried last. The system checks its
+    /// certificate, never the pin, and it never counts as the own network, whatever its name.</summary>
+    public Uri? InternetUrl { get; init; }
+    /// <summary>The name this device signed in with (<see cref="HubSignIn"/>); null: paired with a code.</summary>
+    public string? Account { get; init; }
+
+    public bool IsInternet(Uri address) => InternetUrl is { } internet && SameAddress(internet, address);
+
+    /// <summary>The pin the certificate at <paramref name="address"/> must have; null: the system's verdict counts.</summary>
+    public string? PinFor(Uri address) => IsInternet(address) ? null : Fingerprint;
+
+    /// <summary>Where to try the hub, in this order, each once.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<Uri> Addresses
+    {
+        get
+        {
+            var all = new List<Uri>(4);
+            foreach (var url in new[] { FoundUrl, HubUrl, AwayUrl, InternetUrl })
+                if (url is not null && !all.Exists(known => SameAddress(known, url))) all.Add(url);
+            return all;
+        }
+    }
+
+    /// <summary>What a welcome that came over <paramref name="address"/> says about the hub's addresses. The hub repeats them
+    /// all in every welcome, so one it no longer names is gone.</summary>
+    public HubCredentials With(WelcomeData welcome, Uri address)
+    {
+        var next = this with
+        {
+            AwayUrl = Away(welcome.AwayUrls),
+            // Signed in from outside, with no address at home known: the only one there is stays.
+            InternetUrl = Internet(welcome.InternetUrl) ?? (IsInternet(HubUrl) ? InternetUrl : null),
+        };
+        if (welcome.Internet != true || !IsInternet(address) && !next.IsInternet(address) || Home(welcome.Home) is not { } home) return next;
+        next = next with { Fingerprint = home.Pin };
+        // An address that was typed (Tailscale's, say) stays; the one at home is tried before it.
+        return IsInternet(HubUrl) || next.IsInternet(HubUrl) ? next with { HubUrl = home.Url }
+            : next with { FoundUrl = SameAddress(home.Url, HubUrl) ? null : home.Url };
+    }
+
+    /// <summary>Another hub answers at the internet address, which can pass to somebody else (it belongs to the tunnel's
+    /// provider). Nothing may be taken from it or sent to it.</summary>
+    public bool IsForeign(WelcomeData welcome, Uri address) => IsInternet(address) && HubId.Length > 0 && welcome.Hub.Id != HubId;
+
+    /// <summary>Whether <paramref name="address"/> is the own network. Tailscale's names are, but not when one leads in from the
+    /// internet (Funnel); a hub that saw this device come in from there knows best.</summary>
+    internal bool IsOwnNetwork(Uri address, bool internet) => !internet && !IsInternet(address) && LocalNetwork.IsLocal(address);
+
+    /// <summary>Scheme, host and port; https without one is 443.</summary>
+    internal static bool SameAddress(Uri a, Uri b) =>
+        a.Scheme == b.Scheme && a.Port == b.Port && string.Equals(a.IdnHost, b.IdnHost, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The first address away from home this device may use.</summary>
+    internal static Uri? Away(List<string>? urls) =>
+        urls?.Select(text => Uri.TryCreate(text, UriKind.Absolute, out var url) ? url : null)
+            .FirstOrDefault(url => url is not null && (url.Scheme == Uri.UriSchemeHttps || url.Scheme == Uri.UriSchemeHttp && LocalNetwork.IsLocal(url)));
+
+    internal static Uri? Internet(string? url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var parsed) && parsed.Scheme == Uri.UriSchemeHttps ? parsed : null;
+
+    /// <summary>The address at home, only with https and a pin (<see cref="HomeAddress"/>).</summary>
+    internal static (Uri Url, string Pin)? Home(HomeAddress? home) =>
+        home is { Fingerprint: { Length: > 0 } pin } && Uri.TryCreate(home.Url, UriKind.Absolute, out var url) && url.Scheme == Uri.UriSchemeHttps
+            ? (url, pin) : null;
 
     public override string ToString() => $"HubCredentials {{ HubUrl = {HubUrl}, DeviceId = {DeviceId}, Token = <redacted> }}";
 }
@@ -116,20 +182,28 @@ public static class HubPairing
 
     /// <summary>A validation callback: with a pin, the presented certificate must carry that public key (name and chain
     /// don't matter); without, the system's verdict stands.</summary>
-    public static RemoteCertificateValidationCallback Validator(string? fingerprint) => (_, certificate, _, errors) =>
+    public static RemoteCertificateValidationCallback Validator(string? fingerprint) => Validator(fingerprint, null);
+
+    /// <param name="system">The system's verdict. Only tests give one: they have no certificate the system trusts.</param>
+    internal static RemoteCertificateValidationCallback Validator(string? fingerprint, RemoteCertificateValidationCallback? system) => (sender, certificate, chain, errors) =>
         fingerprint is null
-            ? errors == SslPolicyErrors.None
+            ? system?.Invoke(sender, certificate, chain, errors) ?? errors == SslPolicyErrors.None
             : certificate is not null && CryptographicOperations.FixedTimeEquals(
                 System.Text.Encoding.ASCII.GetBytes(Pin(certificate)), System.Text.Encoding.ASCII.GetBytes(fingerprint));
 
-    internal static HttpClient CreateHttpClient(string? fingerprint)
+    internal static HttpClient CreateHttpClient(string? fingerprint) => CreateHttpClient(Validator(fingerprint), redirects: true);
+
+    /// <param name="redirects">False for signing in: a redirect would carry the password on to somewhere nobody checked.</param>
+    internal static HttpClient CreateHttpClient(RemoteCertificateValidationCallback validator, bool redirects)
     {
         var handler = new SocketsHttpHandler
         {
             ConnectTimeout = TimeSpan.FromSeconds(10),
-            SslOptions = new SslClientAuthenticationOptions { RemoteCertificateValidationCallback = Validator(fingerprint) },
+            AllowAutoRedirect = redirects,
+            SslOptions = new SslClientAuthenticationOptions { RemoteCertificateValidationCallback = validator },
         };
-        return new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(20) };
+        // Whatever answers may not be a hub: a hub's answers are small.
+        return new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(20), MaxResponseContentBufferSize = HubProtocol.MaxMessageBytes };
     }
 
     private static async Task<HubException> ErrorFromAsync(HttpResponseMessage response, CancellationToken cancellationToken)

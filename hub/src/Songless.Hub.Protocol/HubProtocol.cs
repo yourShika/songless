@@ -11,14 +11,22 @@ public static class HubProtocol
 
     public const int DefaultPort = 7843;
 
+    /// <summary>The port a proxy or tunnel reaches from the internet. Plain HTTP, so never published itself.</summary>
+    public const int DefaultInternetPort = 7844;
+
     /// <summary>DNS-SD service type the hub advertises over mDNS.</summary>
     public const string ServiceType = "_songless._tcp";
 
     public const string WebSocketPath = "/v1/ws";
     public const string InfoPath = "/v1/info";
     public const string PairPath = "/v1/pair";
+    /// <summary>POST signs a device in with the hub's account; GET answers 204, so an app can ask before it sends a password.</summary>
+    public const string LoginPath = "/v1/login";
     public const string AdminPairingCodePath = "/v1/admin/pairing-code";
     public const string AdminDevicesPath = "/v1/admin/devices";
+    public const string AdminAccountsPath = "/v1/admin/accounts";
+    public const string AdminBackupPath = "/v1/admin/backup";
+    public const string AdminStatusPath = "/v1/admin/status";
 
     /// <summary>Largest text message either side accepts (1 MiB).</summary>
     public const int MaxMessageBytes = 1024 * 1024;
@@ -107,6 +115,13 @@ public static class HubFeatures
     public const string SongFiles = "songFiles";
 }
 
+/// <summary>What a connection may do (<c>welcome.access</c>). Missing means everything.</summary>
+public static class HubAccess
+{
+    /// <summary>It only syncs the shared records: no playback, no commands, nothing about the other devices.</summary>
+    public const string Library = "library";
+}
+
 /// <summary>The shared records the hub itself understands (PROTOCOL.md section 7a); it only stores all others.</summary>
 public static class LibraryRecords
 {
@@ -148,6 +163,18 @@ public static class ErrorCodes
     public const string NoSync = "noSync";
     /// <summary>The group is further on than the order thought.</summary>
     public const string SyncStale = "syncStale";
+    /// <summary><c>/v1/login</c>: wrong name or password, and also when the hub has no account.</summary>
+    public const string InvalidCredentials = "invalidCredentials";
+    /// <summary><c>/v1/login</c>: a password over plain http, from anywhere but the hub's own machine.</summary>
+    public const string InsecureAddress = "insecureAddress";
+    /// <summary>This connection only syncs (<see cref="HubAccess.Library"/>).</summary>
+    public const string LibraryOnly = "libraryOnly";
+    /// <summary>Only at home, also when the hub lets devices be controlled from the internet.</summary>
+    public const string HomeOnly = "homeOnly";
+    /// <summary><c>library.put</c>: the shared records would get larger than the hub keeps. Nothing of the put was taken.</summary>
+    public const string LibraryFull = "libraryFull";
+    /// <summary>The hub has an account already; it takes one.</summary>
+    public const string AccountExists = "accountExists";
     public const string Internal = "internal";
 }
 
