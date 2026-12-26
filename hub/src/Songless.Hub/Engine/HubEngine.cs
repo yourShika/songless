@@ -593,7 +593,7 @@ internal sealed partial class HubEngine
         {
             _library.WriteDown(applied);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        catch (Exception e) // not only IOException: a file that got too large for its disk is an ArgumentOutOfRangeException
         {
             _log.LogError(e, "Couldn't write {File}", LibraryStore.LogFile);
         }
@@ -607,7 +607,7 @@ internal sealed partial class HubEngine
             _library.Save();
             _lastLibrarySave = Now;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        catch (Exception e) // as above
         {
             _log.LogError(e, "Couldn't save {File}", LibraryStore.FileName);
         }

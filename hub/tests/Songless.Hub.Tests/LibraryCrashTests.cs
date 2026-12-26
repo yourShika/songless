@@ -211,6 +211,21 @@ public sealed class LibraryCrashTests : IDisposable
         Assert.Equal(5, library.Count);
     }
 
+    [Fact]
+    public async Task A_hub_that_cant_write_its_log_goes_on()
+    {
+        using var hub = new EngineHarness();
+        var phone = await hub.ConnectAsync();
+        using (new FileStream(Path.Combine(hub.Directory, LibraryStore.LogFile), FileMode.Create, FileAccess.ReadWrite, FileShare.None))
+        {
+            phone.Send(MessageTypes.LibraryPut, new LibraryPutData { Records = [Record("a", Now)] }, "p");
+            Assert.Equal(1, (await phone.ReplyAsync("p")).Data<LibraryPutResult>().Applied);
+        }
+        Assert.Contains(hub.Log.Lines, l => l.StartsWith("Couldn't write library.log", StringComparison.Ordinal));
+        hub.Restart();
+        Assert.Equal("a", Assert.Single(LibraryStore.Read(Path.Combine(hub.Directory, LibraryStore.FileName)).Records).Id);
+    }
+
     // ---- with the rest
 
     /// <summary>Restoring over a killed hub: its log doesn't come on top of the backup, and the backup wins over what is in it.</summary>
