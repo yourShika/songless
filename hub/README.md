@@ -179,8 +179,8 @@ journalctl --user -u songless-hub -f                # the pairing code is in her
 
 ## Backups
 
-With `--backup-dir` the hub writes `songless-hub-<date>-<time>.zip` once a day, and before the first start of another version,
-and keeps the newest 14 (one dated in the future, from a wrong clock, doesn't count until then). A backup holds `hub.json`,
+With `--backup-dir` the hub writes `songless-hub-<date>-<time>.zip` once a day, and before the first start of a hub
+built from other code, and keeps the newest 14 (one dated in the future, from a wrong clock, doesn't count until then). A backup holds `hub.json`,
 `hub.secret`, `library.json` and `tls.pfx`: whoever has it can pass as your hub, so keep it like a key.
 
 `restore FILE`, with the hub stopped, is for undoing and for a new machine. A damaged `library.json` doesn't need it: the

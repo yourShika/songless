@@ -37,16 +37,16 @@ internal sealed class HubBackups(string dataDirectory, string directory, int kee
     /// <summary>None from the last day.</summary>
     public bool IsDue => Newest is not { } newest || time.GetUtcNow() - newest >= Due;
 
-    /// <summary>Whether another hub version wrote the data: an older one drops what it doesn't know, a newer one may change
-    /// it. Asked before <see cref="HubStore.Open"/>, which writes the file itself.</summary>
-    public bool IsFromAnotherVersion(string version)
+    /// <summary>Whether another hub wrote the data (<see cref="Engine.HubEngine.Build"/>): an older one drops what it doesn't know, a
+    /// newer one may change it. Asked before <see cref="HubStore.Open"/>, which writes the file itself.</summary>
+    public bool IsFromAnother(string build)
     {
         try
         {
             using var stream = File.OpenRead(Path.Combine(dataDirectory, HubStore.StateFile));
             using var file = JsonDocument.Parse(stream);
             return file.RootElement.ValueKind == JsonValueKind.Object
-                   && !(file.RootElement.TryGetProperty("savedBy", out var by) && by.ValueKind == JsonValueKind.String && by.GetString() == version);
+                   && !(file.RootElement.TryGetProperty("savedBy", out var by) && by.ValueKind == JsonValueKind.String && by.GetString() == build);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
         {

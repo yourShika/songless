@@ -129,7 +129,7 @@ public sealed class SonglessHub : IAsyncDisposable
         var backups = options.BackupDirectory is { Length: > 0 } directory
             ? new HubBackups(Path.GetFullPath(options.DataDirectory), Path.GetFullPath(directory), options.BackupKeep, options.TimeProvider, log) : null;
         // Opening the data writes it again, and an older hub drops what it doesn't know.
-        if (backups?.IsFromAnotherVersion(HubEngine.Version) == true) backups.TryMakeBeforeOpening();
+        if (backups?.IsFromAnother(HubEngine.Build) == true) backups.TryMakeBeforeOpening();
         var store = HubStore.Open(options.DataDirectory, options.Name);
 
         X509Certificate2? certificate = options.Tls switch

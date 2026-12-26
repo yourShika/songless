@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
 using Songless.Hub.Accounts;
 using Songless.Hub.Engine;
+using Songless.Hub.Hosting;
 using Songless.Hub.Protocol;
 using Songless.Hub.Storage;
 using Songless.Hub.Tests.Support;
@@ -104,13 +105,21 @@ public sealed class BackupTests : IDisposable
         if (!OperatingSystem.IsWindows()) Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(made[^1]));
     }
 
-    [Fact]
-    public async Task Data_from_another_version_is_backed_up_before_it_is_touched()
+    /// <summary>As hub.json spells it.</summary>
+    private static string Saved(string build) => JsonSerializer.Serialize(build);
+
+    /// <summary>The number alone says little: it stays the same while the code changes.</summary>
+    [Theory]
+    [InlineData("0.0.1")]
+    [InlineData("same")]
+    [InlineData("same+01234567.89abcdef")]
+    public async Task Data_from_another_hub_is_backed_up_before_it_is_touched(string savedBy)
     {
+        savedBy = savedBy.Replace("same", HubEngine.Version, StringComparison.Ordinal);
         Fill();
         var path = Path.Combine(Data, HubStore.StateFile);
-        Assert.False(Maker().IsFromAnotherVersion(HubEngine.Version));
-        var before = File.ReadAllText(path).Replace($"\"savedBy\": \"{HubEngine.Version}\"", "\"savedBy\": \"0.0.1\",\n  \"somethingNew\": [1, 2]", StringComparison.Ordinal);
+        Assert.False(Maker().IsFromAnother(HubEngine.Build));
+        var before = File.ReadAllText(path).Replace($"\"savedBy\": {Saved(HubEngine.Build)}", $"\"savedBy\": \"{savedBy}\",\n  \"somethingNew\": [1, 2]", StringComparison.Ordinal);
         Assert.Contains("somethingNew", before);
         File.WriteAllText(path, before);
         await using (await SonglessHub.StartAsync(Options()))
@@ -119,15 +128,16 @@ public sealed class BackupTests : IDisposable
         }
         Assert.DoesNotContain("somethingNew", File.ReadAllText(path));
 
-        // Of the same version none is due, a day later one is; without savedBy (a hub from before) it is another version.
+        // Of the same hub none is due, a day later one is; without savedBy (a hub from before) it is another one.
         _time.Advance(TimeSpan.FromHours(23));
         await using (var hub = await SonglessHub.StartAsync(Options())) hub.BackUpIfDue();
         Assert.Single(Directory.EnumerateFiles(Backups));
         _time.Advance(TimeSpan.FromHours(1));
         await using (var hub = await SonglessHub.StartAsync(Options())) hub.BackUpIfDue();
         Assert.Equal(2, Directory.EnumerateFiles(Backups).Count());
-        File.WriteAllText(path, File.ReadAllText(path).Replace($"\"savedBy\": \"{HubEngine.Version}\",", "", StringComparison.Ordinal));
-        Assert.True(Maker().IsFromAnotherVersion(HubEngine.Version));
+        File.WriteAllText(path, File.ReadAllText(path).Replace($"\"savedBy\": {Saved(HubEngine.Build)},", "", StringComparison.Ordinal));
+        Assert.DoesNotContain("savedBy", File.ReadAllText(path));
+        Assert.True(Maker().IsFromAnother(HubEngine.Build));
     }
 
     [Fact]
@@ -389,6 +399,41 @@ public sealed class BackupTests : IDisposable
         Assert.Throws<HubDataException>(() => HubRestore.Run(Data, Zip("nosecret.zip", z => Replace(z, "hub.secret", "short")), all: true, _time));
         Assert.Equal(before, Directory.EnumerateFiles(Data).Where(f => !f.EndsWith(DataFolderLock.FileName, StringComparison.Ordinal)).Order().Select(f => (f, Convert.ToBase64String(File.ReadAllBytes(f)))));
         Assert.Empty(Directory.EnumerateDirectories(Data));
+    }
+
+    [Fact]
+    public async Task A_certificate_comes_back_only_when_it_opens()
+    {
+        var options = Options();
+        options.Tls = HubTlsMode.SelfSigned;
+        string pin;
+        await using (var hub = await SonglessHub.StartAsync(options)) pin = hub.Fingerprint!;
+        var good = Maker().Make();
+        // Garbage, and one that another hub's secret opens.
+        using (var other = new TempFolder())
+        {
+            var store = HubStore.Open(other["data"], null);
+            using var _ = TlsCertificates.LoadOrCreateSelfSigned(store, NullLogger.Instance);
+            foreach (var (name, pfx) in new[] { ("garbage.zip", "not a certificate"u8.ToArray()), ("stranger.zip", File.ReadAllBytes(Path.Combine(other["data"], TlsCertificates.SelfSignedFile))) })
+            {
+                File.Copy(good, _folder[name]);
+                using (var zip = ZipFile.Open(_folder[name], ZipArchiveMode.Update))
+                {
+                    zip.GetEntry(TlsCertificates.SelfSignedFile)!.Delete();
+                    using var stream = zip.CreateEntry(TlsCertificates.SelfSignedFile).Open();
+                    stream.Write(pfx);
+                }
+                var before = File.ReadAllBytes(Path.Combine(Data, HubStore.StateFile));
+                Assert.Contains("tls.pfx is damaged", Assert.Throws<HubDataException>(() => HubRestore.Run(Data, _folder[name], all: true, _time)).Message);
+                Assert.Equal(before, File.ReadAllBytes(Path.Combine(Data, HubStore.StateFile)));
+                Assert.Empty(Directory.EnumerateDirectories(Data));
+                Assert.Empty(Directory.EnumerateFiles(Data, "*.restore"));
+            }
+        }
+        Directory.Delete(Data, recursive: true);
+        Assert.True(HubRestore.Run(Data, good, all: false, _time).Everything);
+        await using var back = await SonglessHub.StartAsync(options);
+        Assert.Equal(pin, back.Fingerprint);
     }
 
     [Fact]

@@ -48,6 +48,11 @@ internal sealed partial class HubEngine
     public static readonly string Version =
         typeof(HubEngine).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0.0.0";
 
+    /// <summary>The version and the code it was built from, which changes far more often than the number. The compiler makes both ids
+    /// from the sources, so the same code built again has the same.</summary>
+    internal static readonly string Build =
+        $"{Version}+{typeof(HubEngine).Module.ModuleVersionId.ToString("N")[..8]}.{typeof(HubProtocol).Module.ModuleVersionId.ToString("N")[..8]}";
+
     public HubEngine(HubStore store, HubOptions options, ILogger log)
     {
         _store = store;
@@ -561,10 +566,11 @@ internal sealed partial class HubEngine
         SayWhenLargeLocked();
         ReplyOkLocked(session, envelope.Id, new LibraryPutResult { Revision = _library.Revision, Applied = applied.Count });
         if (applied.Count == 0) return;
-        // Changes go out in pieces that stay under the message limit.
+        // Changes go out in pieces that stay under the message limit. Each says how far it goes, not how far the put did: a device
+        // that loses the connection between two asks for the rest.
         foreach (var page in LibraryStore.Pages(applied, 100))
         {
-            var changed = Envelope.Create(MessageTypes.LibraryChanged, new LibraryChangedData { Records = page, Revision = _library.Revision });
+            var changed = Envelope.Create(MessageTypes.LibraryChanged, new LibraryChangedData { Records = page, Revision = page[^1].Revision });
             BroadcastLocked(changed, except: session.DeviceId);
             BroadcastLocked(changed, except: session.DeviceId, _syncing);
         }

@@ -54,6 +54,9 @@ public static class HubRestore
             {
                 if (secret is null) throw Damaged(backup, $"{HubStore.SecretFile} is missing or damaged");
                 Stage(HubStore.SecretFile, stream => stream.Write(secret));
+                // The hub wouldn't start with one it can't open.
+                if (certificate is not null && !Hosting.TlsCertificates.CanLoad(certificate, HubStore.DeriveCertificatePassword(HubStore.ParseSecret(Encoding.UTF8.GetString(secret))!)))
+                    throw Damaged(backup, $"{Hosting.TlsCertificates.SelfSignedFile} is damaged");
                 if (certificate is not null) Stage(Hosting.TlsCertificates.SelfSignedFile, stream => stream.Write(certificate));
             }
             if (library is not null)
@@ -67,7 +70,7 @@ public static class HubRestore
             if (everything)
             {
                 stateFile.Devices = [];
-                stateFile.SavedBy = Engine.HubEngine.Version;
+                stateFile.SavedBy = Engine.HubEngine.Build;
                 Stage(HubStore.StateFile, stream => JsonSerializer.Serialize(stream, stateFile, StoreJsonContext.Default.HubFile));
             }
             return new Result(everything, Swap(data, staged, everything, now), library?.Skipped ?? 0);

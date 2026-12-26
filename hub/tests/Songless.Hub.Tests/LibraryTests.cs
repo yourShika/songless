@@ -305,6 +305,20 @@ public class LibraryTests
         Assert.Equal(30, pc.Peer.All.Where(m => m.Type == MessageTypes.LibraryChanged).Sum(m => m.Data<LibraryChangedData>().Records.Count));
     }
 
+    /// <summary>A device keeps the revision it was told last and asks from there: one cut off between two pieces would never get the rest.</summary>
+    [Fact]
+    public async Task Each_piece_of_a_change_says_how_far_it_goes()
+    {
+        using var hub = new EngineHarness();
+        var phone = await hub.ConnectAsync("Phone");
+        var pc = await hub.ConnectAsync("PC", DeviceKinds.Pc);
+        phone.Send(MessageTypes.LibraryPut, new LibraryPutData { Records = [.. Enumerable.Range(0, 250).Select(n => Mix($"m{n}", 1000 + n, "x"))] }, "p");
+        Assert.Equal(250, (await phone.ReplyAsync("p")).Data<LibraryPutResult>().Revision);
+        var pieces = pc.Peer.All.Where(m => m.Type == MessageTypes.LibraryChanged).Select(m => m.Data<LibraryChangedData>()).ToList();
+        Assert.Equal([100L, 200L, 250L], pieces.Select(p => p.Revision));
+        Assert.All(pieces, p => Assert.Equal(p.Revision, p.Records[^1].Revision));
+    }
+
     [Fact]
     public async Task A_records_data_is_limited_in_bytes()
     {

@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Net.WebSockets;
 using System.Text;
+using System.Text.Json;
 using Songless.Hub.Engine;
 using Songless.Hub.Hosting;
 using Songless.Hub.Protocol;
@@ -220,6 +221,71 @@ public sealed class InternetServerTests : IDisposable
         var data = System.Text.Json.JsonSerializer.SerializeToElement(new string[] { new('x', 100_000) });
         await SendAsync(phone, Envelope.Create(MessageTypes.LibraryPut, new LibraryPutData { Records = [new LibraryRecord { Collection = "c", Id = "a", UpdatedAt = 5, Data = data }] }, id: "p").ToJson());
         Assert.Equal(1, (await NextAsync(phone))!.Data<LibraryPutResult>().Applied);
+    }
+
+    /// <summary>One device, also one with a lost phone's token, doesn't fill the hub's memory.</summary>
+    [Fact]
+    public async Task Whoever_asks_and_doesnt_read_is_dropped()
+    {
+        await using var hub = await StartAsync();
+        var token = (await (await FromInternetAsync(hub, HttpMethod.Post, HubProtocol.LoginPath, Login())).Content.ReadFromJsonAsync<PairResponse>(HubProtocol.Json))!.Token;
+        async Task<ClientWebSocket> SyncAsync(int asks)
+        {
+            var socket = await ConnectAsync(hub);
+            await SendAsync(socket, Hello(token));
+            Assert.Equal(MessageTypes.Welcome, (await NextAsync(socket))!.Type);
+            try
+            {
+                for (var i = 0; i < asks; i++) await SendAsync(socket, Envelope.Create(MessageTypes.LibrarySync, new LibrarySyncData(), id: "s" + i).ToJson());
+            }
+            catch (WebSocketException)
+            {
+                // Dropped while it still asked.
+            }
+            return socket;
+        }
+        async Task<int> ReadToTheEndAsync(ClientWebSocket socket)
+        {
+            var read = 0;
+            try
+            {
+                while (await NextAsync(socket) is not null) read++;
+            }
+            catch (WebSocketException)
+            {
+                return read;
+            }
+            throw new InvalidOperationException($"it was all sent and closed, after {read} messages");
+        }
+        using (var first = await SyncAsync(0))
+        {
+            var data = JsonSerializer.SerializeToElement(new { text = new string('x', 240_000) });
+            await SendAsync(first, Envelope.Create(MessageTypes.LibraryPut, new LibraryPutData
+            {
+                Records = [.. Enumerable.Range(1, 3).Select(i => new LibraryRecord { Collection = "test", Id = "r" + i, UpdatedAt = i, Data = data })],
+            }, id: "p").ToJson());
+            Assert.Equal(MessageTypes.Ok, (await NextAsync(first))!.Type);
+        }
+        using (var asking = await SyncAsync(100))
+        {
+            for (var i = 0; i < 100 && !_log.Lines.Any(l => l.StartsWith("Send queue", StringComparison.Ordinal)); i++) await Task.Delay(100);
+            Assert.Contains(_log.Lines, l => l.StartsWith("Send queue", StringComparison.Ordinal));
+            Assert.InRange(await ReadToTheEndAsync(asking), 0, 40);
+        }
+        // Nor one connection after the other, each with a little less.
+        using (var before = await SyncAsync(8))
+        using (var now = await SyncAsync(1))
+        {
+            Assert.Equal(MessageTypes.Ok, (await NextAsync(now))!.Type);
+            await ReadToTheEndAsync(before);
+        }
+        // One that reads gets as much as it likes.
+        using var reading = await SyncAsync(0);
+        for (var i = 0; i < 40; i++)
+        {
+            await SendAsync(reading, Envelope.Create(MessageTypes.LibrarySync, new LibrarySyncData(), id: "s").ToJson());
+            Assert.Equal(3, (await NextAsync(reading))!.Data<LibrarySyncResult>().Records.Count);
+        }
     }
 
     [Fact]

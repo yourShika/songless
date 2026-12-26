@@ -40,7 +40,7 @@ internal sealed class HubFile
     public int Version { get; set; } = 1;
     public string HubId { get; set; } = "";
     public string Name { get; set; } = "";
-    /// <summary>The hub version that wrote the file: another one backs it up before it writes it again.</summary>
+    /// <summary>The hub that wrote the file (<see cref="Engine.HubEngine.Build"/>): another one backs it up before it writes it again.</summary>
     public string? SavedBy { get; set; }
     public List<DeviceRecord> Devices { get; set; } = [];
     /// <summary>One at most for now; null when there is none.</summary>
@@ -117,8 +117,10 @@ internal sealed class HubStore
     public string AdminKey => DeriveAdminKey(_secret);
 
     /// <summary>A password for the self-signed certificate's PKCS#12 file.</summary>
-    public string CertificatePassword =>
-        Convert.ToBase64String(HMACSHA256.HashData(_secret, "songless.tls.v1"u8));
+    public string CertificatePassword => DeriveCertificatePassword(_secret);
+
+    public static string DeriveCertificatePassword(byte[] secret) =>
+        Convert.ToBase64String(HMACSHA256.HashData(secret, "songless.tls.v1"u8));
 
     public static string DeriveAdminKey(byte[] secret) =>
         Base64Url(HMACSHA256.HashData(secret, "songless.admin.v1"u8));
@@ -128,7 +130,7 @@ internal sealed class HubStore
 
     public void Save()
     {
-        Data.SavedBy = Engine.HubEngine.Version;
+        Data.SavedBy = Engine.HubEngine.Build;
         WritePrivateFile(Path.Combine(Directory, StateFile), JsonSerializer.Serialize(Data, StoreJsonContext.Default.HubFile));
     }
 

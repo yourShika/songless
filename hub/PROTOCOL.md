@@ -510,7 +510,8 @@ LibraryRecord = { collection: string(1–32), id: string(1–256), updatedAt: un
 - **The first sync with a hub** (no `revision` and no library id kept for its hub id) counts as such a new library too: marks
   like "this play was sent" may come from another hub.
 - **Live.** Every applied put goes to the other online devices as `library.changed` (not back to the sender), in
-  pieces under the message limit. Its `revision` is the hub's counter after the put.
+  pieces under the message limit. Its `revision` is the one of its last record, so a device that loses the connection
+  between two pieces asks for the rest.
 - Collections used by Songless: `mix` (id: the playlist's UUID; data `{ title, tracks: Track[], created, updated,
   about?, cover?, pinned?, gone? }`, dates as Unix ms; the optional fields are left out when unset: `about` the playlist's
   description (string), `cover` the listener's own cover as a square JPEG of at most 600 px in base64 (as Swift's
@@ -1075,7 +1076,7 @@ rules are the clients' (`SessionFollow` and `SessionClock`, `HubSessionFollow` a
 | 4408 | Presence timeout | Reconnect at once |
 | 4409 | Replaced by a newer connection of this device | **Stop** this connection (another one is live) |
 | 4426 | Unsupported protocol version | **Stop.** Tell the user to update the app or the hub. |
-| 4429 | Too many messages (more than 50/s sustained, 200 burst) or not reading fast enough | Reconnect with backoff |
+| 4429 | Too many messages (more than 50/s sustained, 200 burst) or not reading fast enough; with much still waiting to be sent the connection ends without a code | Reconnect with backoff |
 
 Backoff: start at 0.5 s, double each failed attempt up to 30 s, multiply by a random 0.5–1.0; reset after a connection
 that stayed up 30 s. On iOS, also reconnect at once when the app comes to the foreground or the network path changes,
@@ -1132,6 +1133,7 @@ the truth.
 | A song file's part / a song file | 384 KiB / 120 MiB |
 | Open `song.ask` per connection | 4 |
 | Messages per connection | 50/s sustained, bursts of 200 |
+| Waiting to be sent to a connection | 1024 messages, 8 Mi characters together |
 | Devices per hub | 64 |
 | Valid pairing codes at once | 5 |
 | The shared library | 64 MiB |
