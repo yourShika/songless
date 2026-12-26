@@ -17,6 +17,8 @@ internal static class CoverChecks
         ("covers-missing-size", () => MissingSize(pump)),
         ("covers-retry", () => Retry(pump)),
         ("covers-network-back", () => NetworkBack(pump)),
+        ("covers-network-during", () => NetworkDuring(pump)),
+        ("covers-kept-page", () => KeptPage(pump)),
         ("covers-other-song", () => OtherSong(pump)),
         ("covers-near", () => Near(pump)),
         ("covers-playing", () => Playing(model, pump)),
@@ -135,6 +137,42 @@ internal static class CoverChecks
         var came = Until(pump, 2, () => view.Shown is not null);
         window.Close();
         return came ? null : "the network came back and the cover didn't";
+    }
+
+    /// <summary>The phone changes networks while a view's first request is under way, and that request fails.</summary>
+    private static string? NetworkDuring(Action<double> pump)
+    {
+        foreach (var bad in new[] { 1, 2 })
+        {
+            using var server = new Server
+            {
+                Says = (_, turn) =>
+                {
+                    if (turn == 1) Thread.Sleep(600);
+                    return turn <= bad ? 503 : 200; // a dropped one HttpClient repeats by itself
+                },
+            };
+            var (window, view) = Show(server.Artwork);
+            pump(0.3);
+            ArtworkLoader.Shared.NetworkIsBack();
+            var came = Until(pump, 5, () => view.Shown is not null);
+            window.Close();
+            if (!came) return $"the network came back during the request and the cover never did (asked {server.Count(640)} times)";
+        }
+        return null;
+    }
+
+    /// <summary>Earlier versions kept a server's web page as if it were the cover.</summary>
+    private static string? KeptPage(Action<double> pump)
+    {
+        using var server = new Server();
+        Directory.CreateDirectory(ArtworkLoader.Shared.CacheDirectory!);
+        var kept = ArtworkLoader.Shared.FileOf(server.Artwork.Images[2].Url)!;
+        File.WriteAllText(kept, "<html>sign in</html>");
+        var (window, view) = Show(server.Artwork);
+        var came = Until(pump, 3, () => view.Shown is not null);
+        window.Close();
+        return !came ? "a web page in the cache keeps the cover away" : new FileInfo(kept).Length < 100 ? "the web page is still in the cache" : null;
     }
 
     private static string? OtherSong(Action<double> pump)

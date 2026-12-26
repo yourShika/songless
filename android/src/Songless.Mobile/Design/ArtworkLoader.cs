@@ -229,17 +229,28 @@ public sealed partial class ArtworkLoader
         return null;
     }
 
-    private string? FileOf(Uri url) => CacheDirectory is { } dir
+    internal string? FileOf(Uri url) => CacheDirectory is { } dir
         ? Path.Combine(dir, Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(url.AbsoluteUri)))[..32]) : null;
 
-    /// <summary>The cover from the disk.</summary>
+    private static bool IsPicture(byte[] data)
+    {
+        using var codec = SKCodec.Create(new MemoryStream(data));
+        return codec is not null;
+    }
+
+    /// <summary>The cover from the disk. Earlier versions kept whatever a server sent, also a sign-in page: that goes, so the
+    /// cover is asked for again.</summary>
     private async Task<byte[]?> KeptAsync(Uri url)
     {
         try
         {
             if (FileOf(url) is not { } file || !File.Exists(file)) return null;
             var kept = await File.ReadAllBytesAsync(file).ConfigureAwait(false);
-            if (kept.Length == 0) return null;
+            if (kept.Length == 0 || !IsPicture(kept))
+            {
+                File.Delete(file);
+                return null;
+            }
             File.SetLastAccessTimeUtc(file, DateTime.UtcNow);
             return kept;
         }
@@ -269,8 +280,7 @@ public sealed partial class ArtworkLoader
         {
             _slots.Release();
         }
-        using (var codec = SKCodec.Create(new MemoryStream(data)))
-            if (codec is null) return new(null, ArtworkFailure.Broken, $"no picture, {data.Length} bytes");
+        if (!IsPicture(data)) return new(null, ArtworkFailure.Broken, $"no picture, {data.Length} bytes");
         try
         {
             if (FileOf(url) is { } file)

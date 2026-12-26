@@ -11,7 +11,7 @@ public sealed partial class ArtworkLoader
 
     private byte[]? SavedCover(Uri url)
     {
-        try { return Saved?.Invoke(url) is { } path ? File.ReadAllBytes(path) : null; }
+        try { return Saved?.Invoke(url) is { } path && File.ReadAllBytes(path) is var file && IsPicture(file) ? file : null; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
     }
 
