@@ -37,7 +37,7 @@ public static class HubRestore
         var now = (time ?? TimeProvider.System).GetUtcNow();
         var libraryPath = Path.Combine(data, LibraryStore.FileName);
         // Read before the backup's, so only one library is in memory at a time.
-        var redate = File.Exists(libraryPath) ? NewTime(libraryPath, now.ToUnixTimeMilliseconds()) : (long?)null;
+        var redate = File.Exists(libraryPath) ? NewTime(data, now.ToUnixTimeMilliseconds()) : (long?)null;
 
         var staged = new List<(string Name, string Path)>();
         void Stage(string name, Action<Stream> write)
@@ -84,8 +84,8 @@ public static class HubRestore
     /// <summary>The old files go aside, then the new ones take their places, <c>hub.json</c> last.</summary>
     private static string? Swap(string data, List<(string Name, string Path)> staged, bool everything, DateTimeOffset now)
     {
-        // A certificate stays only with the secret that opens it.
-        var going = (everything ? HubBackups.Files : [LibraryStore.FileName]).Where(name => File.Exists(Path.Combine(data, name))).ToList();
+        // A certificate stays only with the secret that opens it, and a log (of a hub that was killed) with its library.
+        var going = (everything ? HubBackups.Files : [LibraryStore.FileName]).Append(LibraryStore.LogFile).Where(name => File.Exists(Path.Combine(data, name))).ToList();
         string? aside = null;
         if (going.Count > 0)
         {
@@ -149,12 +149,12 @@ public static class HubRestore
 
     /// <summary>The time the backup's records get, so that they win over everything done since: the devices send that again.
     /// Now, or a second after the latest change here when that is a little ahead.</summary>
-    private static long NewTime(string libraryPath, long now)
+    private static long NewTime(string folder, long now)
     {
         var latest = 0L;
         try
         {
-            foreach (var record in LibraryStore.Read(libraryPath).Records)
+            foreach (var record in LibraryStore.ReadWithLog(folder).Records)
             {
                 if (record.Collection == LibraryRecords.Plays) continue;
                 // One further ahead is from a hub before the limit (LibraryStore.Apply); nothing later than that gets in.

@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -11,6 +12,8 @@ internal sealed class LibraryFile
     /// <summary>Which library this is (<see cref="LibrarySyncResult.Library"/>). A file from before gets one.</summary>
     public string? Id { get; set; }
     public long Revision { get; set; }
+    /// <summary>The revision at which the last <see cref="LibraryStore.LogFile"/> begins whose records are all in here.</summary>
+    public long? Log { get; set; }
     public List<StoredRecord> Records { get; set; } = [];
     /// <summary>How many records <see cref="LibraryStore.Read(Stream)"/> left out, because no device could get them.</summary>
     [JsonIgnore]
@@ -19,11 +22,15 @@ internal sealed class LibraryFile
 
 /// <summary>
 /// <c>library.json</c>: the records every device shares, newest change wins. Not thread-safe: the engine calls it
-/// under its lock. Saved at most every few seconds by the engine (and on shutdown).
+/// under its lock. Saved at most every few seconds by the engine (and on shutdown); until then what it took is in
+/// <c>library.log</c>, so a hub that is killed has everything it confirmed.
 /// </summary>
 internal sealed class LibraryStore
 {
     public const string FileName = "library.json";
+    /// <summary>The records taken since <see cref="FileName"/> was written (<see cref="WriteDown"/>), as JSON values one after the other.
+    /// The first is that file without its records, which says what they belong to.</summary>
+    public const string LogFile = "library.log";
     /// <summary>Records kept at most (removals included); past it the oldest removals go first, then the oldest measurements
     /// (<see cref="LibraryRecords.Measurements"/>), then the oldest records.</summary>
     public const int MaxRecords = 200_000;
@@ -36,7 +43,13 @@ internal sealed class LibraryStore
     public const int MaxPerPut = 500;
     public const int DefaultSyncLimit = 500;
 
-    private readonly string _path;
+    private readonly string _path, _logPath;
+    /// <summary>How far the log is good; -1 when something is missing from it.</summary>
+    private long _logged;
+    /// <summary>The revision in <see cref="FileName"/>.</summary>
+    private long _savedRevision;
+    /// <summary>The revision at which the log on the disk begins (<see cref="LibraryFile.Log"/>).</summary>
+    private long? _logStart;
     private readonly Dictionary<(string, string), StoredRecord> _records = [];
     /// <summary>A clear dated further ahead than this (ms) comes from a wrong clock and is limited to now.</summary>
     private const long ClearSlack = 60_000;
@@ -52,7 +65,7 @@ internal sealed class LibraryStore
     public long Bytes { get; private set; }
     public bool Dirty { get; private set; }
 
-    private LibraryStore(string path) => _path = path;
+    private LibraryStore(string directory) => (_path, _logPath) = (Path.Combine(directory, FileName), Path.Combine(directory, LogFile));
 
     /// <summary>Where a <c>library.json</c> that couldn't be read was put (<c>library.broken-&lt;time&gt;.json</c>); null when
     /// there was none.</summary>
@@ -64,13 +77,18 @@ internal sealed class LibraryStore
     /// <param name="now">Unix ms.</param>
     public static LibraryStore Open(string directory, long now)
     {
-        var store = new LibraryStore(Path.Combine(directory, FileName));
+        // A new library is saved at once, so that it keeps its id; and one with a log, which is then done with.
+        var store = new LibraryStore(directory);
+        store.Dirty = !File.Exists(store._path) || File.Exists(store._logPath);
         if (File.Exists(store._path))
         {
             LibraryFile file;
             try
             {
                 file = Read(store._path);
+                store._savedRevision = file.Revision;
+                store._logged = AddLog(file, store._logPath);
+                store._logStart = file.Log;
             }
             catch (JsonException)
             {
@@ -111,6 +129,48 @@ internal sealed class LibraryStore
     {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         return Read(stream);
+    }
+
+    /// <summary>A folder's library with what its log adds.</summary>
+    internal static LibraryFile ReadWithLog(string directory)
+    {
+        var file = Read(Path.Combine(directory, FileName));
+        AddLog(file, Path.Combine(directory, LogFile));
+        return file;
+    }
+
+    /// <summary>Adds the log's records to the library it belongs to. One that the library already has (killed before the log was
+    /// deleted) is done with. One that belongs to another state of it, or couldn't be
+    /// written (<see cref="WriteDown"/>), says that something confirmed may be missing: then the library loses its id, and with a new one
+    /// every device compares everything (PROTOCOL.md 7a, "A library that was started again").</summary>
+    /// <returns>How far the log is good. What comes after broke off while it was written, so nobody was told of it.</returns>
+    private static long AddLog(LibraryFile file, string path)
+    {
+        if (!File.Exists(path)) return 0;
+        var good = 0L;
+        try
+        {
+            var reader = new Utf8JsonReader(File.ReadAllBytes(path), new JsonReaderOptions { AllowMultipleValues = true });
+            if (reader.Read() && JsonSerializer.Deserialize(ref reader, LibraryJsonContext.Default.LibraryFile) is { Id.Length: > 0 } start
+                && start.Id == file.Id && (start.Revision == file.Revision || start.Revision == file.Log))
+            {
+                if (start.Revision != file.Revision) return 0;
+                file.Log = start.Revision;
+                good = reader.BytesConsumed;
+                while (reader.Read() && JsonSerializer.Deserialize(ref reader, LibraryJsonContext.Default.StoredRecord) is { } record)
+                {
+                    file.Records.Add(record);
+                    file.Revision = record.Revision;
+                    good = reader.BytesConsumed;
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            // It broke off here.
+        }
+        if (good == 0) file.Id = null;
+        return good;
     }
 
     internal static LibraryFile Read(Stream stream)
@@ -322,10 +382,47 @@ internal sealed class LibraryStore
         }
     }
 
+    /// <summary>Puts what <see cref="Apply"/> took on the disk. Before anybody hears of it: a device doesn't send again what was
+    /// confirmed, and one that saw a revision never asks for it again. If it can't be written, the log is left empty until the next
+    /// <see cref="Save"/> (<see cref="AddLog"/>); so is one that got as large as a library, because the saves fail. If it throws, the
+    /// log may not even be empty (somebody else holds it) and look whole: then only a <see cref="Save"/> helps.</summary>
+    public void WriteDown(IEnumerable<LibraryRecord> applied)
+    {
+        var from = _logged;
+        _logged = -1;
+        // Without a buffer: what it can't write it would try again when it closes.
+        using var stream = HubStore.OpenPrivateFile(_logPath, FileMode.OpenOrCreate, bufferSize: 0);
+        try
+        {
+            if (from is < 0 or > MaxBytes) return;
+            var text = new ArrayBufferWriter<byte>();
+            if (from == 0) text.Write(JsonSerializer.SerializeToUtf8Bytes(new LibraryFile { Id = Id, Revision = _savedRevision }, LibraryJsonContext.Default.LibraryFile));
+            foreach (var record in applied) text.Write(JsonSerializer.SerializeToUtf8Bytes(StoredRecord.From(record), LibraryJsonContext.Default.StoredRecord));
+            if (from == 0) _logStart = _savedRevision;
+            stream.SetLength(from);
+            stream.Position = from;
+            stream.Write(text.WrittenSpan);
+            stream.Flush(flushToDisk: true);
+            _logged = stream.Position;
+        }
+        finally
+        {
+            if (_logged < 0) stream.SetLength(0);
+        }
+    }
+
     public void Save()
     {
-        Write(_path, new LibraryFile { Id = Id, Revision = Revision, Records = _records.Values.OrderBy(r => r.Revision).ToList() });
-        Dirty = false;
+        Write(_path, new LibraryFile { Id = Id, Revision = Revision, Log = _logStart, Records = _records.Values.OrderBy(r => r.Revision).ToList() });
+        (_savedRevision, _logged, Dirty) = (Revision, 0, false);
+        try
+        {
+            File.Delete(_logPath);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Somebody holds it. The library says that it has what is in there.
+        }
     }
 }
 

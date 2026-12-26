@@ -499,11 +499,16 @@ LibraryRecord = { collection: string(1–32), id: string(1–256), updatedAt: un
   half, `"\ud83d"`) couldn't go out again and ended every device's sync. The put is refused with `badRequest`.
 - **Newest wins.** A put record replaces the hub's only if its `updatedAt` is later (on a tie only a removal replaces
   it). Older and equal records are dropped silently (`applied` counts the rest), so sending a record again is harmless.
+- **`ok` means it is on the hub's disk**, and other devices hear of a record only then. So a hub that is killed or loses its
+  power has everything a device counts as sent, under the same revisions. (Hubs up to 2026-12-26 wrote it up to 5 s later and could
+  come back without it, with the same library id.) If its disk was full, such a hub comes back without what it couldn't write, but
+  with a new library id (below), so the devices send it again. Only a hub that could open no file in its folder any more
+  (a disk that turned read-only) can't leave a sign of that, and comes back with the old id.
 - **Removals stay** as `deleted: true` without data, so devices that were away learn of them.
 - **Catching up.** After `welcome`, a device sends `library.sync` with the last `revision` it saw (0 the first time)
   and repeats from the reply's `revision` while `more` is true; then it puts what changed on it while it was away.
   A `since` past the hub's counter (the hub's data was reset) returns everything from the start.
-- **A library that was started again** (its file was lost): `library` is the id of the hub's library, a new one for a new
+- **A library that was started again** (its file was lost, or the hub can't tell whether everything it confirmed is in it): `library` is the id of the hub's library, a new one for a new
   library. A device that sees another id than before, or a `revision` lower than the `since` it asked for (hubs from before
   send no id), reads everything from 0 and then puts the playlists, removals, plays and transitions that didn't come. Until
   that is done it keeps the old `revision` and id, so one that was closed in between finds out again.

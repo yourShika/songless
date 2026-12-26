@@ -9,7 +9,8 @@ using static OpenMusic.Core.Tests.MixMergeTests;
 namespace OpenMusic.Core.Tests;
 
 /// <summary>A hub's backup as an undo (hub/PROTOCOL.md 7a): what somebody did to the library since is undone on the listener's
-/// devices too, although they took it. The hub, its client, its backup and the restore are the real ones, over loopback.</summary>
+/// devices too, although they took it. And a hub that is killed: what it confirmed isn't undone. The hub, its client, its backup
+/// and the restore are the real ones, over loopback.</summary>
 public sealed class LibraryRestoreTests : IAsyncLifetime
 {
     private const long Year3000 = 32_503_680_000;
@@ -126,6 +127,9 @@ public sealed class LibraryRestoreTests : IAsyncLifetime
         }
 
         public IEnumerable<string> Songs(Guid id) => Mixes.Get(id)!.Tracks.Select(t => t.ProviderID);
+        /// <summary>All it has, to compare devices.</summary>
+        public string Has => string.Join('\n', Mixes.All.Select(m => $"{m.Title}: {string.Join(',', m.Tracks.Select(t => t.ProviderID))}")
+            .Concat(Plays.Plays.Select(p => $"{p.Track.Id}@{p.Second}")).Append($"{Flow.TransitionBetween(From, Into)}").Order(StringComparer.Ordinal));
         public IEnumerable<string> Titles => Mixes.All.Select(m => m.Title).Order(StringComparer.Ordinal);
     }
 
@@ -135,6 +139,93 @@ public sealed class LibraryRestoreTests : IAsyncLifetime
         await _hub.DisposeAsync();
         Assert.False(HubRestore.Run(Data, backup, all: false, new HubTime(this)).Everything);
         _hub = await StartHubAsync();
+    }
+
+    /// <summary>The hub is stopped and starts again: all it has is in library.json then.</summary>
+    private async Task RestartAsync()
+    {
+        await _hub.DisposeAsync();
+        Later(3600);
+        _hub = await StartHubAsync();
+    }
+
+    /// <summary>The hub is killed and starts again: with what is on the disk at this moment.</summary>
+    /// <param name="logGone">Its log couldn't be written (a full disk).</param>
+    private async Task KillAsync(bool logGone)
+    {
+        var files = new[] { "hub.json", "hub.secret", "library.json", "library.log" }.Select(f => Path.Combine(Data, f)).Where(File.Exists).ToDictionary(f => f, File.ReadAllBytes);
+        if (logGone) files[Path.Combine(Data, "library.log")] = [];
+        await _hub.DisposeAsync();
+        Directory.Delete(Data, recursive: true);
+        Directory.CreateDirectory(Data);
+        foreach (var (file, bytes) in files) File.WriteAllBytes(file, bytes);
+        _hub = await StartHubAsync();
+    }
+
+    /// <summary>Only one device was there when the hub was killed. It counts everything as sent.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhatAKilledHubConfirmedIsntLost(bool logGone)
+    {
+        var a = await new Device(this, "a").JoinAsync();
+        a.Mixes.Create("Before", [Song("0")]);
+        await a.MeetAsync();
+        await RestartAsync();
+        a.Mixes.Create("Sent", [Song("1")]);
+        a.Plays.Record(new PlayedTrack(Song("2"), At(_now)));
+        a.Flow.SetTransition(Echo, From, Into);
+        Assert.Equal(3, await a.MeetAsync());
+
+        await KillAsync(logGone);
+        // Nobody notices, or this device sends it once more.
+        Assert.Equal(logGone ? 3 : 0, await a.MeetAsync());
+        Assert.Equal(0, await a.MeetAsync());
+        var b = await new Device(this, "b").JoinAsync();
+        await b.MeetAsync();
+        Assert.Equal(["Before", "Sent"], b.Titles);
+        Assert.Single(b.Plays.Plays);
+        Assert.Equal(Echo, b.Flow.TransitionBetween(From, Into));
+    }
+
+    /// <summary>One that was away comes back first, with changes of its own: they get numbers the others haven't seen, and what had been
+    /// deleted doesn't come back with it.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ADeviceThatComesBackFirstToAKilledHubTakesNothingAway(bool logGone)
+    {
+        var (a, b, c) = (await new Device(this, "a").JoinAsync(), await new Device(this, "b").JoinAsync(), await new Device(this, "c").JoinAsync());
+        a.Mixes.Create("Stays", [Song("1")]);
+        var goes = a.Mixes.Create("Goes", [Song("2")]).Id;
+        foreach (var n in new[] { 3, 4 }) a.Plays.Record(new PlayedTrack(Song($"{n}"), At(_now + 100 * n)));
+        a.Flow.SetTransition(Echo, From, Into);
+        await a.MeetAsync();
+        await b.MeetAsync();
+        await c.MeetAsync();
+        Assert.Equal(a.Has, c.Has);
+        await RestartAsync();
+
+        a.Mixes.Create("New", [Song("5")]);
+        a.Mixes.Delete(goes);
+        a.Plays.Forget(a.Plays.Plays.Where(p => p.Track.ProviderID == "3").Select(p => new PlayedTrack(p.Track, p.At)));
+        a.Flow.SetTransition(null, From, Into);
+        Assert.Equal(4, await a.MeetAsync());
+        await b.MeetAsync();
+        Assert.Equal(a.Has, b.Has);
+
+        await KillAsync(logGone);
+        c.Mixes.Create("From C", [Song("6")]);
+        foreach (var n in Enumerable.Range(1, 6)) c.Plays.Record(new PlayedTrack(Song("7"), At(_now - 200 * n)));
+        await c.MeetAsync();
+        foreach (var device in new[] { b, a, c, b }) await device.MeetAsync();
+        foreach (var device in new[] { a, b, c })
+        {
+            Assert.Equal(["From C", "New", "Stays"], device.Titles);
+            Assert.Equal(["4", "7", "7", "7", "7", "7", "7"], device.Plays.Plays.Select(p => p.Track.ProviderID).Order(StringComparer.Ordinal));
+            Assert.Null(device.Flow.TransitionBetween(From, Into));
+            Assert.Equal(0, await device.MeetAsync());
+        }
     }
 
     [Theory]
