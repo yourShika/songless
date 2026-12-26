@@ -180,6 +180,7 @@ public sealed partial class SharedRecordStoreTests : IDisposable
                 sync.SetRevision(page.Revision);
                 if (!page.More) break;
             }
+            sync.CaughtUp();
             if (behind)
             {
                 var left = breaksOffAfter ?? int.MaxValue;

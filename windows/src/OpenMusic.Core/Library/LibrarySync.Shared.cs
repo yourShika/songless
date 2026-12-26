@@ -48,6 +48,7 @@ public sealed partial class LibrarySync
     /// <returns>True: this page left out what is older in the new library; read it from the start.</returns>
     public bool Answered(long since, long revision, string? library = null)
     {
+        if (_hubHas is null && IsFirst(Revision, _libraryId)) Compare();
         var other = library is not null && _libraryId is not null && library != _libraryId;
         var lower = revision < since;
         // From the start, or on from a page that was read from the start.
@@ -69,6 +70,11 @@ public sealed partial class LibrarySync
         Revision = 0;
         return true;
     }
+
+    /// <summary>This device never synced with this hub: what counts as sent went to another one (a play has one mark for all
+    /// hubs), so the hub gets whatever it doesn't have, as one whose library was started again does. The other collections know what each
+    /// hub has (<see cref="SharedRecordStore.Adopt"/>). The cases are shared (server-sign-in.json, <c>firstSync</c>).</summary>
+    internal static bool IsFirst(long revision, string? library) => revision == 0 && library is null;
 
     /// <summary>Whether what is known of the hub was read whole by an app that knows a transition's places, its exact length,
     /// its way and the next song's tempo. One that doesn't takes the record without them and goes on past its revision, so after its update they would
@@ -95,12 +101,18 @@ public sealed partial class LibrarySync
     private void StartedOver()
     {
         _shared?.HubStartedOver();
+        Compare();
+    }
+
+    /// <summary>From here on what comes from the hub is noted, for <see cref="CaughtUp"/>.</summary>
+    private void Compare()
+    {
         _hubHas = new Dictionary<(string, string), long>();
         _parts.Clear();
     }
 
-    /// <summary>Null: the hub has what it is known to have. Else its library was started again, and these are the playlists,
-    /// plays and transitions that came from it since, with their times. Until the catch-up is through, the versions known
+    /// <summary>Null: the hub has what it is known to have. Else its library was started again or is new to
+    /// this device, and these are the playlists, plays and transitions that came from it since, with their times. Until the catch-up is through, the versions known
     /// before stay: a playlist changed on two devices is still merged with them.</summary>
     private Dictionary<(string Collection, string Id), long>? _hubHas;
 
@@ -140,7 +152,7 @@ public sealed partial class LibrarySync
             if (at > 0) _knownTransitions[id] = at;
             else _knownTransitions.Remove(id);
         }
-        _plays.HubStartedOver(id => has.ContainsKey((SharedRecords.PlayCollection, id)));
+        _plays.HubStartedOver(id => has.TryGetValue((SharedRecords.PlayCollection, id), out var at) ? at / 1000 : null);
         _keptLibraryId = _libraryId;
         Save();
         KeepRevision();
