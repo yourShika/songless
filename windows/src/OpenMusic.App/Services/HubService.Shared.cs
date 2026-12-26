@@ -63,26 +63,13 @@ public sealed partial class HubService
     private async Task<IReadOnlyList<SharedRecord>> PutTogetherAsync(HubClient client, LibrarySync library, IReadOnlyList<SharedRecord> records, Action full)
     {
         StillShared(client, library);
-        var result = await PutOnceAsync(client, records);
-        StillShared(client, library);
-        if (result == PutResult.Taken) return records;
-        if (result == PutResult.Full)
-        {
-            full();
-            var gone = await PutRemovalsAsync(client, records);
-            StillShared(client, library);
-            return gone;
-        }
-        // It refuses a message as a whole: the others go on their own.
         var taken = new List<SharedRecord>();
-        if (records.Count > 1)
-            foreach (var record in records)
-            {
-                var one = await PutOnceAsync(client, [record]);
-                StillShared(client, library);
-                if (one == PutResult.Taken) taken.Add(record);
-                else if (one == PutResult.Full) full();
-            }
+        if (await LibraryPut.SendAsync(records, async some =>
+        {
+            var answer = await PutOnceAsync(client, some);
+            StillShared(client, library);
+            return answer;
+        }, taken.AddRange)) full();
         return taken;
     }
 

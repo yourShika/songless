@@ -540,7 +540,8 @@ LibraryRecord = { collection: string(1–32), id: string(1–256), updatedAt: un
   do the above never get there. A device that doesn't keeps its own later date and refuses others' changes to that record
   until then. `play` is left out: there the time is part of the play.
 - **Size.** The whole library has at most 64 MiB. A put that would make it larger is refused as a whole with `libraryFull`;
-  one that only removes or shrinks always goes. A larger library from before still opens, it only can't grow.
+  one that only removes or shrinks always goes, so a device then sends its removals of that put on their own. A larger library
+  from before still opens, it only can't grow.
 - **A restored backup** is a library with a new id (above), so every device reads it all and sends what is missing. Restored
   over a library that is still there, its records (not plays, not removals) are dated anew so that they win, a `mix` with its
   former `updated` as `base`. What the devices added since stays; a restore deletes nothing on a device.

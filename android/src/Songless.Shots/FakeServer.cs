@@ -39,6 +39,8 @@ internal sealed class FakeServer : IDisposable
     /// <summary>How long a put takes, and whether the connection breaks instead.</summary>
     public TimeSpan PutTakes { get; set; }
     public volatile bool BreaksPuts;
+    /// <summary>The library is full: it refuses every put that isn't removals alone.</summary>
+    public volatile bool IsFull;
     /// <summary>How long a refused sign-in takes.</summary>
     public TimeSpan RefusalTakes { get; set; }
     /// <summary>Like a connection from the internet.</summary>
@@ -176,7 +178,13 @@ internal sealed class FakeServer : IDisposable
                         if (HoldsSync) break;
                         var since = message.DataAs<LibrarySyncData>()!.Since;
                         LibrarySyncResult page;
-                        lock (_gate) page = new() { Records = [.. Records.Where(r => r.Revision > since)], Revision = Math.Max(since, _revision), Library = "library-" + HubId };
+                        lock (_gate)
+                        {
+                            // In pages, as the hub: the demo's plays alone are more than one message holds.
+                            LibraryRecord[] newer = [.. Records.Where(r => r.Revision > since).OrderBy(r => r.Revision)], some = [.. newer.Take(500)];
+                            var more = some.Length < newer.Length;
+                            page = new() { Records = [.. some], Revision = more ? some[^1].Revision : Math.Max(since, _revision), More = more, Library = "library-" + HubId };
+                        }
                         await SendAsync(socket, Envelope.Create(MessageTypes.Ok, page, re: message.Id));
                         break;
                     case MessageTypes.LibraryPut:
@@ -222,6 +230,11 @@ internal sealed class FakeServer : IDisposable
     private async Task TakeAsync(WebSocket socket, Envelope message)
     {
         var records = message.DataAs<LibraryPutData>()!.Records;
+        if (IsFull && !records.All(r => r.Deleted))
+        {
+            await SendAsync(socket, Envelope.Create(MessageTypes.Error, new ErrorData { Code = ErrorCodes.LibraryFull, Message = "the library is full" }, re: message.Id));
+            return;
+        }
         lock (_gate)
             foreach (var record in records)
             {

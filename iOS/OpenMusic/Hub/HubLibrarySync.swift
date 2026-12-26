@@ -506,7 +506,7 @@ final class HubLibrarySync {
     }
 
     /// Sends records in order, in messages of at most `limit` records and about 700 KB; `done` after each. One the hub
-    /// refuses is left out and the rest go on.
+    /// refuses is left out and the rest go on; of what a full library doesn't take, the removals still go (`HubLibraryPut`).
     private func put(_ records: [HubLibraryRecord], limit: Int, _ client: HubClient, done: ([HubLibraryRecord]) -> Void) async throws {
         var batches: [[HubLibraryRecord]] = []
         var bytes = 0
@@ -519,22 +519,22 @@ final class HubLibrarySync {
             batches[batches.count - 1].append(record)
             bytes += size
         }
+        var isFull = false
         for batch in batches {
-            do {
-                try await client.libraryPut(batch)
-                done(batch)
-            } catch let error as HubError where error.code == HubErrorCode.badRequest {
-                diag("hub", "library: the hub refused \(batch.count) record(s): \(error.message ?? "")")
-                // It refuses a message as a whole: the others go on their own.
-                for record in batch where batch.count > 1 {
-                    do {
-                        try await client.libraryPut([record])
-                        done([record])
-                    } catch let error as HubError where error.code == HubErrorCode.badRequest {
-                        continue
-                    }
-                }
-            }
+            if try await HubLibraryPut.send(batch, put: { try await self.putOnce($0, client) }, taken: done) { isFull = true }
+        }
+        // Not everything is there: that isn't synced.
+        if isFull { throw HubError(HubErrorCode.libraryFull) }
+    }
+
+    /// One `library.put`. Throws when it didn't get there.
+    func putOnce(_ records: [HubLibraryRecord], _ client: HubClient) async throws -> HubLibraryPut.Answer {
+        do {
+            try await client.libraryPut(records)
+            return .taken
+        } catch let error as HubError where error.code == HubErrorCode.badRequest || error.code == HubErrorCode.libraryFull {
+            diag("hub", "library: the hub refused \(records.count) record(s): \(error.message ?? "")")
+            return error.code == HubErrorCode.libraryFull ? .full : .refused
         }
     }
 

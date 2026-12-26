@@ -957,7 +957,7 @@ public sealed partial class HubService
         SendBulkLater(library);
     }
 
-    /// <summary>Sends records in order. One the hub refuses is left out and the rest go on.</summary>
+    /// <summary>Sends records in order. One the hub refuses is left out and the rest go on (<see cref="LibraryPut"/>).</summary>
     private async Task<Outcome> PutAsync(HubClient client, LibrarySync library, string what, Func<IReadOnlyList<IReadOnlyList<SharedRecord>>> pending)
     {
         var sent = 0;
@@ -967,34 +967,16 @@ public sealed partial class HubService
         {
             foreach (var batch in pending())
             {
-                var result = await PutOnceAsync(client, batch);
-                if (!IsCurrent(client, library)) return new(sent, true);
-                if (result == PutResult.Taken)
+                failed |= await LibraryPut.SendAsync(batch, async records =>
                 {
-                    library.Sent(batch);
-                    sent += batch.Count;
-                }
-                else if (result == PutResult.Full)
+                    var answer = await PutOnceAsync(client, records);
+                    if (!IsCurrent(client, library)) throw new OperationCanceledException("no longer this hub's library");
+                    return answer;
+                }, records =>
                 {
-                    failed = true;
-                    var gone = await PutRemovalsAsync(client, batch);
-                    if (!IsCurrent(client, library)) return new(sent, true);
-                    library.Sent(gone);
-                    sent += gone.Count;
-                }
-                else if (batch.Count > 1)
-                {
-                    // It refuses a message as a whole: the others go on their own.
-                    foreach (var record in batch)
-                    {
-                        var one = await PutOnceAsync(client, [record]);
-                        if (!IsCurrent(client, library)) return new(sent, true);
-                        failed |= one == PutResult.Full;
-                        if (one != PutResult.Taken) continue;
-                        library.Sent([record]);
-                        sent++;
-                    }
-                }
+                    library.Sent(records);
+                    sent += records.Count;
+                });
             }
         }
         catch (Exception e)
