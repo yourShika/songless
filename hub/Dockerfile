@@ -15,11 +15,15 @@ ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 \
     SONGLESS_HUB_PORT=7843
 WORKDIR /app
 COPY --from=build /app ./
-# The data volume must belong to the app user; a named volume takes this ownership on first use.
-RUN mkdir -p /data && chown "$APP_UID:$APP_UID" /data && chmod 700 /data
+# The data volume must belong to the app user; a named volume takes this ownership on first use. /backups is for a folder of
+# the host (server/compose.yaml), which has to belong to the same user.
+RUN mkdir -p /data /backups && chown "$APP_UID:$APP_UID" /data /backups && chmod 700 /data /backups
+# The commands by a short name:  docker compose exec hub songless devices
+RUN printf '#!/bin/sh\nexec dotnet /app/Songless.Hub.Server.dll "$@"\n' > /usr/local/bin/songless && chmod 755 /usr/local/bin/songless
 USER $APP_UID
 VOLUME /data
 # 7847: the page for a party's guests (SONGLESS_HUB_PARTY=1).
-EXPOSE 7843 7847
+# 7844: plain HTTP for a proxy beside this container (SONGLESS_HUB_INTERNET_URL). Never publish it.
+EXPOSE 7843 7844 7847
 ENTRYPOINT ["dotnet", "Songless.Hub.Server.dll"]
 CMD ["run"]

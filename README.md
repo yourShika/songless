@@ -130,7 +130,7 @@ turn them on. In English, German and Polish.
 
 ## Private by design
 
-There is no Songless account, no Songless server and no telemetry. Songless talks to:
+We run no accounts, no servers and no telemetry (you can run [a server of your own](hub/README.md)). Songless talks to:
 
 - the services you use (YouTube Music, Spotify, SoundCloud), also for Your Mix, Release Radar and linked playlists, and
   LRCLIB for lyrics;
@@ -144,7 +144,7 @@ sealed by Windows or Android, and are never part of a backup. What is asked when
 [docs/privacy.md](docs/privacy.md).
 
 Want your iPhone and PC to see and control each other? Pair them with your **own** Songless Hub, a small relay that runs
-inside Songless for Windows or on a computer at home: **Settings › Devices & Hub** in every app
+inside Songless for Windows or, with an account of your own, on a computer at home that is always on: **Settings › Devices & Hub** in every app
 ([hub/README.md](hub/README.md)). Until you pair one, your devices know nothing of each other.
 
 ## Install
