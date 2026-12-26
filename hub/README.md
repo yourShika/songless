@@ -191,6 +191,8 @@ devices fill a new one by themselves.
   password from the time of the backup. A folder in which a hub has started once isn't empty: on a new machine take `--all`.
 - What it replaces is kept in `before-restore-<time>/` in the data folder.
 
+The date and time in a backup's name are UTC. Times the commands and the log show carry their zone.
+
 ## Docker
 
 For the server with an account take [server/](server/) instead. This is the plain hub, with pairing by code:
@@ -280,6 +282,7 @@ walks through state, commands, transfer, mDNS discovery, `devices` and `remove`.
 | `hub.secret` | 32 random bytes made on first run. Keys the token hashes, the admin key and the certificate file's password. |
 | `hub.json` | Hub id and name; per device: id, name, kind, model, app version, a random id of the installation, paired and last-seen times, `HMAC-SHA256(secret, token)`; with an account: its name, `PBKDF2-SHA256(password)` with its salt, and when it was made and changed |
 | `library.json` | What devices that share it have in common (never a sign-in): Songless playlists with their rules (smart ones) and service address (linked ones), folders and pins with the names of the services' playlists and albums in them, plays, Flow transitions, songs and artists not to suggest, Finds, Your Mix of the last days, songs' start, end, tempo, Canvas, lyrics choice and translation, the equalizer, measured beats and silences. At most 64 MiB |
+| `library.log` | The records taken since `library.json` was written, on the disk before a device hears that the hub has them. Gone a few seconds later, when `library.json` has them too; there for longer only after the hub was killed, until its next start |
 | `tls.pfx` | The self-signed certificate and its key (self-signed mode only) |
 | `runtime.json` | Ports and TLS of the running hub, for the admin commands; deleted on shutdown |
 | `hub.lock` | Empty; held open so that no second hub uses the folder |
@@ -287,7 +290,9 @@ walks through state, commands, transfer, mDNS discovery, `devices` and `remove`.
 
 A damaged `library.json` doesn't stop the hub: it is moved to `library.broken-<date>-<time>.json` (for whoever wants to
 look into it), the hub starts with a new, empty library, and the devices that share send what they have again (they see
-the new library id). A damaged `hub.json` or `hub.secret` stops the start with a message and is left as it is: put back a
+the new library id). A hub that is killed adds `library.log` when it starts, and no device notices. Only when that file doesn't
+belong to the `library.json` beside it, or couldn't be written (a full disk), the library gets a new id too, and the devices send
+what it lacks. A damaged `hub.json` or `hub.secret` stops the start with a message and is left as it is: put back a
 copy from a backup, or move it away to start a new hub with which every device pairs again. The hub doesn't take an older
 copy by itself, because a device removed since would come back with it.
 

@@ -72,10 +72,13 @@ Jeden Tag landet eine Datei in `backups`, die letzten 14 bleiben. Kopier ab und 
 
 ```
 docker compose exec hub songless backup                                    # jetzt sichern
+sudo ls backups                                                            # welche es gibt
 docker compose stop hub
 docker compose run --rm hub restore /backups/songless-hub-….zip            # zurückholen
 docker compose start hub
 ```
+Der Name einer Datei sagt, wann sie entstand, in UTC: im Winter eine, im Sommer zwei Stunden vor der deutschen Zeit.
+
 Zurück kommt die Bibliothek: Playlists, Ordner, Übergänge und Song-Einstellungen sind auf allen Geräten wieder wie zum Zeitpunkt der Sicherung. Was seitdem dazukam, bleibt. Einzeln gelöschte Songs im Hörverlauf und ein geleerter Hörverlauf kommen so nicht zurück, nur aus einer Sicherung in der App.
 
 Angemeldete und entfernte Geräte bleiben, wie sie sind, und dein Passwort auch.
@@ -95,8 +98,9 @@ Danach meldest du jedes Gerät neu an, mit dem Passwort aus der Zeit der Sicheru
 git pull
 docker compose pull caddy
 docker compose up -d --build
+docker compose restart caddy   # nur mit Zugang von außen (Schritt 5)
 ```
-Hat sich am Server etwas geändert, sichert er vor dem ersten Start von selbst.
+Die letzte Zeile braucht es, weil Caddy ein geändertes `Caddyfile` sonst nicht bemerkt. Hat sich am Server etwas geändert, sichert er vor dem ersten Start von selbst.
 
 ## 8. Nützlich
 | | |
@@ -109,6 +113,8 @@ Hat sich am Server etwas geändert, sichert er vor dem ersten Start von selbst.
 | Nach zu vielen Fehlversuchen | `docker compose exec hub songless user unlock NAME` |
 | Protokoll | `docker compose logs hub` |
 | Von außen wieder zu | Schritt 5, „Bevor du Premium kündigst“, Punkt 1 und 2 |
+
+Uhrzeiten stehen mit ihrer Zeitzone da. Der Container rechnet in UTC (`+00:00`).
 
 Ein neues Passwort meldet niemanden ab. Ist ein Gerät weg, entferne es oder nimm „Alle abmelden“. Hat jemand damit etwas gelöscht, hol **danach** die Bibliothek aus der Sicherung zurück.
 

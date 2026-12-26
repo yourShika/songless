@@ -71,6 +71,7 @@ internal sealed partial class HubEngine
             _log.LogWarning("{File} couldn't be read and was kept as {Aside}. The library starts again; the devices send what they have once more.",
                 LibraryStore.FileName, Path.GetFileName(aside));
         if (_library.Skipped > 0) _log.LogWarning("Left {Count} damaged record(s) out of {File}: no device could have got them.", _library.Skipped, LibraryStore.FileName);
+        SaveLibraryLocked();
         _lastLibrarySave = Now;
         _sync = new SyncRoom(() => Now, () => _online.Keys, (id, state) =>
         {
@@ -564,6 +565,7 @@ internal sealed partial class HubEngine
             throw new HubRequestException(ErrorCodes.LibraryFull, $"the library would get larger than {LibraryStore.MaxBytes / (1024 * 1024)} MiB");
         var applied = _library.Apply(data.Records, session.DeviceId!, now);
         SayWhenLargeLocked();
+        if (applied.Count > 0) WriteDownLocked(applied);
         ReplyOkLocked(session, envelope.Id, new LibraryPutResult { Revision = _library.Revision, Applied = applied.Count });
         if (applied.Count == 0) return;
         // Changes go out in pieces that stay under the message limit. Each says how far it goes, not how far the put did: a device
@@ -583,6 +585,18 @@ internal sealed partial class HubEngine
         _saidLibraryIsLarge = true;
         _log.LogWarning("The library has {Size} MiB of at most {Limit} MiB. Past that, devices can only remove from it.",
             _library.Bytes / (1024 * 1024), LibraryStore.MaxBytes / (1024 * 1024));
+    }
+
+    private void WriteDownLocked(List<LibraryRecord> applied)
+    {
+        try
+        {
+            _library.WriteDown(applied);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            _log.LogError(e, "Couldn't write {File}", LibraryStore.LogFile);
+        }
     }
 
     private void SaveLibraryLocked()

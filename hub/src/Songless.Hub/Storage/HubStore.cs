@@ -172,6 +172,14 @@ internal sealed class HubStore
         else System.IO.Directory.CreateDirectory(directory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
     }
 
+    /// <summary>Opens a file for writing, for the owner only on Unix.</summary>
+    internal static FileStream OpenPrivateFile(string path, FileMode mode, int bufferSize = 4096)
+    {
+        var options = new FileStreamOptions { Mode = mode, Access = FileAccess.Write, Share = FileShare.None, BufferSize = bufferSize };
+        if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        return new FileStream(path, options);
+    }
+
     /// <summary>Writes to a temporary file (owner-only on Unix) and renames it over the target. When that fails, the temporary
     /// file goes again: on a full disk it would keep the last of the room.</summary>
     internal static void WritePrivateFile(string path, string contents) => WritePrivateFile(path, Encoding.UTF8.GetBytes(contents));
@@ -181,11 +189,9 @@ internal sealed class HubStore
     internal static void WritePrivateFile(string path, Action<Stream> write)
     {
         var temp = path + ".tmp";
-        var options = new FileStreamOptions { Mode = FileMode.Create, Access = FileAccess.Write, Share = FileShare.None };
-        if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
         try
         {
-            using (var stream = new FileStream(temp, options))
+            using (var stream = OpenPrivateFile(temp, FileMode.Create))
             {
                 write(stream);
                 stream.Flush(flushToDisk: true);

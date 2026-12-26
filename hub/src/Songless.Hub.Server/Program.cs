@@ -208,7 +208,7 @@ internal static class Cli
             .AddSimpleConsole(console =>
             {
                 console.SingleLine = true;
-                console.TimestampFormat = "yyyy-MM-dd HH:mm:ss ";
+                console.TimestampFormat = "yyyy-MM-dd HH:mm:ss zzz ";
             }));
         if (noParty is not null) loggerFactory.CreateLogger("Songless.Hub.Party").LogInformation("{Why}", noParty);
         SonglessHub hub;
@@ -266,7 +266,7 @@ internal static class Cli
         var code = await response.Content.ReadFromJsonAsync<PairingCodeData>(HubProtocol.Json);
         if (code is null) return 1;
         var expires = DateTimeOffset.FromUnixTimeMilliseconds(code.ExpiresAt).ToLocalTime();
-        Console.WriteLine($"Pairing code: {PairingCodes.Format(code.Code)}   (one use, valid until {expires:HH:mm:ss})");
+        Console.WriteLine($"Pairing code: {PairingCodes.Format(code.Code)}   (one use, valid until {expires:HH:mm:ss zzz})");
         if (code.HubUrl is not null) Console.WriteLine($"Hub address:  {code.HubUrl}");
         if (code.Fingerprint is not null) Console.WriteLine($"Certificate:  {Fingerprints.Short(code.Fingerprint)}   (pin {code.Fingerprint})");
         if (code.Uri is not null) Console.WriteLine($"Link:         {code.Uri}");
@@ -282,8 +282,7 @@ internal static class Cli
         if (devices.Count == 0) Console.WriteLine("No devices yet. Sign in on one, or run `pair` to make a code.");
         foreach (var device in devices)
         {
-            var seen = DateTimeOffset.FromUnixTimeMilliseconds(device.LastSeenAt).ToLocalTime();
-            Console.WriteLine($"{device.Id}  {(device.Online ? "online " : device.Syncing == true ? "syncing" : "offline")}  {device.Kind,-7}  {device.Name}  (last seen {seen:yyyy-MM-dd HH:mm})");
+            Console.WriteLine($"{device.Id}  {(device.Online ? "online " : device.Syncing == true ? "syncing" : "offline")}  {device.Kind,-7}  {device.Name}  (last seen {Time(device.LastSeenAt)})");
         }
         return 0;
     }
@@ -429,7 +428,8 @@ internal static class Cli
         return 0;
     }
 
-    private static string Time(long unixMs) => DateTimeOffset.FromUnixTimeMilliseconds(unixMs).ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+    /// <summary>With its zone: a container's clock runs on UTC, its owner's seldom does.</summary>
+    private static string Time(long unixMs) => DateTimeOffset.FromUnixTimeMilliseconds(unixMs).ToLocalTime().ToString("yyyy-MM-dd HH:mm zzz", System.Globalization.CultureInfo.InvariantCulture);
 
     private static async Task<int> InfoAsync(List<string> args)
     {
