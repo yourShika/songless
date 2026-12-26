@@ -117,6 +117,7 @@ public static class SelfTest
                 // "type SignInEmail someone@example.com": sets a text box's text, as typing would.
                 var (id, text) = arg.Split(' ', 2) is { Length: 2 } it ? (it[0], it[1]) : (arg, "");
                 if (Find(id) is TextBox box) box.Text = text;
+                else if (Find(id) is PasswordBox secret) secret.Password = text;
                 else throw new InvalidOperationException($"{id} isn't a text box");
                 break;
             case "play-first": PlayFirst(); break;
@@ -277,6 +278,7 @@ public static class SelfTest
                 if (SelfTestShared.Run(parts[0], arg)) break;
                 if (await SelfTestPlaylists.Run(parts[0], arg)) break;
                 if (await SelfTestHub.RunAsync(parts[0], arg)) break;
+                if (await SelfTestServer.RunAsync(parts[0], arg, Find)) break;
                 if (await SelfTestPlayer.Run(parts[0], arg)) break;
                 if (await SelfTestWindow.Run(parts[0], arg)) break;
                 if (await SelfTestTogether.Run(parts[0], arg)) break;

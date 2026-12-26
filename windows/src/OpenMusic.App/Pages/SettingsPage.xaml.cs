@@ -76,7 +76,8 @@ public sealed partial class SettingsPage : Page
     }
 
     /// <summary>What opens the page where <paramref name="part"/>, one of its <see cref="Category.Also"/>, is.</summary>
-    internal static string PlaceOf(string key, string? part) => part is not null && key == "playback" && CantPlayParts.Contains(part) ? CantPlaySection : key;
+    internal static string PlaceOf(string key, string? part) => part is not null && key == "playback" && CantPlayParts.Contains(part) ? CantPlaySection
+        : part == "Songless Server" ? "server" : key;
 
     private static IEnumerable<Category> Categories()
     {
@@ -88,7 +89,7 @@ public sealed partial class SettingsPage : Page
         yield return new("nowplaying", "", T("Now Playing"), $"{T("Canvas")}, {T("Song-Colored Progress Bar")}, {T("Keep Screen On")}") { Also = ["Clean Up Song Titles", "Sound Picture"] };
         yield return new("suggestions", "\uE82F", T("Suggestions"), SuggestionsSummary()) { Also = ["Notify About New Releases", "Not Suggested"] };
         yield return new("downloads", "\uE896", T("Downloads"), DownloadsSummary()) { Also = ["Saved Only", "Keep Downloaded", "Smart Downloads"] };
-        yield return new("devices", "", T("Devices & Hub"), DevicesSummary()) { Also = ["Run the Hub on This PC", "Locking This PC", "Get What’s Saved From Your Devices"] };
+        yield return new("devices", "", T("Devices & Hub"), DevicesSummary()) { Also = ["Songless Server", "Run the Hub on This PC", "Locking This PC", "Get What’s Saved From Your Devices"] };
         yield return new("discord", "", T("Discord Status"), S.Discord.Enabled || !S.Overtone.IsConnected ? S.Discord.StatusText : S.Overtone.StatusText);
         yield return new("appearance", "", T("Appearance"), T("Light, dark, or follow Windows")) { Also = ["Theme", "Color Scheme", "Accent Color", "Lyrics Size", "Lyrics Alignment", "Cover in Full-Screen Lyrics", "Translate Lyrics", "Translate into", "Keep Lyrics on This PC"] };
         yield return new("language", "", T("Language"), LanguageName(S.Settings.Values.Language));
@@ -120,6 +121,7 @@ public sealed partial class SettingsPage : Page
         var home = new Crumb("", T("Settings"));
         Crumbs.ItemsSource = page.Length == 0
             ? new[] { home }
+            : page == "server" ? new[] { home, new Crumb("devices", T("Devices & Hub")), new Crumb(page, ServerName) }
             : new[] { home, new Crumb(page, Categories().FirstOrDefault(c => c.Key == page)?.Title ?? page) };
         Scroller.ChangeView(null, 0, null, disableAnimation: true);
         switch (page)
@@ -135,6 +137,7 @@ public sealed partial class SettingsPage : Page
             case "shortcuts": BuildShortcutsPage(); break;
             case "streamdeck": BuildLocalInterfacePage(); break;
             case "devices": BuildDevicesPage(); break;
+            case "server": BuildServerPage(); break;
             case "discord": BuildDiscordPage(); break;
             case "appearance": BuildAppearancePage(); break;
             case "language": BuildLanguagePage(); break;

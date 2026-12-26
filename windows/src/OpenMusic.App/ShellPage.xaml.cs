@@ -462,6 +462,12 @@ public sealed partial class ShellPage : Page
         NoticeBar.IsOpen = true;
     }
 
+    /// <summary>Takes a warning away that isn't so any more.</summary>
+    public void DropNotice(string text)
+    {
+        if (NoticeBar.IsOpen && NoticeBar.Message == Shown(text)) NoticeBar.IsOpen = false;
+    }
+
     private Action? _toastAction;
 
     private void ShowToast(string text, InfoBarSeverity severity, string? action, Action? run)
@@ -1244,6 +1250,9 @@ public sealed partial class ShellPage : Page
     public void FocusSearch() => SearchBox.Focus(FocusState.Keyboard);
 
 #if DEBUG
+    /// <summary>Self-test: the problem shown above the page.</summary>
+    internal string TestNotice => NoticeBar.IsOpen ? NoticeBar.Message : "";
+
     /// <summary>Debug self-test: types <paramref name="text"/> into the search box and opens its suggestions.</summary>
     public async Task ShowSuggestionsAsync(string text)
     {

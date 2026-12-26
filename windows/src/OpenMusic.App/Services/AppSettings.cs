@@ -107,6 +107,10 @@ public sealed partial class AppSettings
         /// <summary>Per paired hub (its id): whether this PC shares its Songless playlists and plays with it. Missing:
         /// a pairing from before the question, which shares (HubService.SharesLibrary).</summary>
         [JsonPropertyName("hubShareLibrary")] public Dictionary<string, bool> HubShareLibrary { get; set; } = [];
+        /// <summary>Per hub (its id): when it and this PC last had the same library, Unix ms (HubService.LastSynced).</summary>
+        [JsonPropertyName("hubSyncedAt")] public Dictionary<string, long> HubSyncedAt { get; set; } = [];
+        /// <summary>This installation, for a server it signs in to again: it stays one device there. Never in a backup.</summary>
+        [JsonPropertyName("hubInstallId")] public string? HubInstallId { get; set; }
         /// <summary>The user's own Spotify app (developer dashboard), for PKCE sign-in.</summary>
         [JsonPropertyName("spotifyClientId")] public string? SpotifyClientId { get; set; }
         /// <summary>How Spotify songs play: "connect" (Spotify Connect, Premium) or "youtube" (always their YouTube Music

@@ -68,6 +68,7 @@ public sealed partial class MainWindow : Window
             {
                 services.Updater.WindowActivated();
                 services.Own.WindowActivated();
+                services.Hub.WindowActivated();
             }
         };
         if (services.Options.Mini) services.Dispatcher.TryEnqueue(ShowMiniPlayer);

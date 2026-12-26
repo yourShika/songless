@@ -217,6 +217,7 @@ public sealed partial class HubService
             H.ErrorCodes.TargetOffline => Strings.F("{0} is offline.", name),
             H.ErrorCodes.Timeout => Strings.F("{0} didn't answer.", name),
             HubException.Disconnected => Strings.T("Not connected to your hub."),
+            H.ErrorCodes.LibraryOnly or H.ErrorCodes.HomeOnly => Strings.T("Away from home, your server only syncs. At home you can play on your other devices again."),
             H.ErrorCodes.CommandFailed => error.Reason switch
             {
                 H.CommandFailureReasons.NothingToPlay => Strings.F("{0} has nothing to play.", name),

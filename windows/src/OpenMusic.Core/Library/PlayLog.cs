@@ -238,13 +238,14 @@ public sealed class PlayLog
     }
 
     /// <summary>The hub's library was started again: plays, removals and a clear it hasn't got wait to be sent once more.</summary>
-    /// <param name="has">Whether the hub has the record with this id.</param>
-    public void HubStartedOver(Func<string, bool> has)
+    /// <param name="has">The time (Unix seconds) of the hub's record with this id, null when it has none. An older one doesn't
+    /// count: it may be a play that was taken out here, or a clear from before the one here.</param>
+    public void HubStartedOver(Func<string, long?> has)
     {
         var changed = false;
         for (var i = 0; i < _plays.Count; i++)
         {
-            if (_plays[i].Synced != true || has(_plays[i].Id)) continue;
+            if (_plays[i].Synced != true || has(_plays[i].Id) >= _plays[i].Version) continue;
             _plays[i] = _plays[i] with { Synced = null };
             changed = true;
         }

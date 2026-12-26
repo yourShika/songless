@@ -53,7 +53,7 @@ public sealed partial class SyncPage : Page
     {
         var room = Sync.Room;
         var shape = $"{Sync.IsAvailable}|{Sync.IsActive}|{Sync.IsStarting}|{Sync.IsPrivate}|{room?.Phase}|{string.Join(",", room?.Members.Select(m => m.DeviceId + m.Status + m.Reason) ?? [])}|"
-            + $"{string.Join(",", Hub.Devices.Select(d => d.Id + d.Name + d.Online))}|{Hub.StatusText}|{App.Services.Player.Current is null}";
+            + $"{string.Join(",", Hub.Devices.Select(d => d.Id + d.Name + d.Online))}|{Hub.IsLibraryOnly}|{Hub.StatusText}|{App.Services.Player.Current is null}";
         if (shape == _shown) return;
         _shown = shape;
         var focus = XamlRoot is null ? null : (FocusManager.GetFocusedElement(XamlRoot) as FrameworkElement) is { } element ? AutomationProperties.GetAutomationId(element) : null;
@@ -64,7 +64,7 @@ public sealed partial class SyncPage : Page
             {
                 IsOpen = true, IsClosable = false, Severity = InfoBarSeverity.Informational,
                 Title = T("Your hub connects the devices"),
-                Message = Hub.IsConnected ? T("This hub can't do it yet. Update it to the latest version.") : Hub.StatusText,
+                Message = Hub.IsLibraryOnly ? T("Away from home, your server only syncs. At home you can play on your other devices again.") : Hub.IsConnected ? T("This hub can't do it yet. Update it to the latest version.") : Hub.StatusText,
                 ActionButton = Hub.IsConnected ? null : Button(T("Devices"), "SyncDevices", () => ShellPage.Current.Navigate("devices")),
             });
             return;
