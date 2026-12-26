@@ -25,6 +25,19 @@
       ],
       "versions": [
         {
+          "version": "1.188.00",
+          "buildVersion": "215",
+          "date": "2026-12-26",
+          "downloadURL": "https://github.com/yourShika/songless/releases/download/ios-v1.188.00/Songless-1.188.00.ipa",
+          "size": 14234350,
+          "minOSVersion": "26.0",
+          "localizedDescription": "Sync your devices without a PC running: Songless Server. Transitions keep their bass, the Canvas search finds more, and covers come back. Goes with Songless for Windows 1.180.00 and Android 1.54.00.\n\n• Songless Server: run the hub with Docker on a computer that is always on and sign in with an account you make there. Playlists, listening history, transitions and song settings stay the same on all your devices. Song files are not stored on it\n• With an address on the internet, your devices sync away from home too\n• Large libraries get through on slow connections\n• Flow Experimental: the bass drops out far less often, and far fewer transitions are too loud for a moment\n• Canvas search: titles like \"Artist - Song\" are searched by the song's name\n• A cover that doesn't come is asked for again, or in another size\n• Songless Server is new: try it at home first. The iPhone syncs while Songless is open or playing",
+          "songlessNotes": {
+            "de": "Geräte abgleichen, ohne dass ein PC läuft: Songless Server. Übergänge behalten ihren Bass, die Canvas-Suche findet mehr, und Cover kommen wieder. Passt zu Songless für Windows 1.180.00 und Android 1.54.00.\n\n• Songless Server: Der Hub läuft mit Docker auf einem Rechner, der immer an ist, und du meldest dich mit einem Konto an, das du dort anlegst. Playlists, Hörverlauf, Übergänge und Song-Einstellungen sind auf allen Geräten gleich. Songdateien liegen nicht darauf\n• Mit einer Adresse im Internet gleichen sich deine Geräte auch unterwegs ab\n• Große Bibliotheken kommen auch über langsame Verbindungen durch\n• Flow Experimental: Der Bass fällt viel seltener weg, und viel weniger Übergänge sind kurz zu laut\n• Canvas-Suche: Bei Titeln wie „Künstler - Song“ wird nach dem Songnamen gesucht\n• Kommt ein Cover nicht an, wird es noch einmal oder in anderer Größe geholt\n• Songless Server ist neu: Probier ihn zuerst zu Hause aus. Das iPhone gleicht ab, solange Songless offen ist oder spielt",
+            "pl": "Synchronizacja urządzeń bez włączonego komputera: Songless Server. Przejścia zachowują bas, wyszukiwanie Canvas znajduje więcej, a okładki wracają. Pasuje do Songless dla Windows 1.180.00 i Androida 1.54.00.\n\n• Songless Server: Hub działa w Dockerze na komputerze, który jest zawsze włączony, a ty logujesz się na konto, które tam utworzysz. Playlisty, historia słuchania, przejścia i ustawienia utworów są takie same na wszystkich urządzeniach. Pliki utworów nie są tam zapisywane\n• Z adresem w internecie urządzenia synchronizują się też poza domem\n• Duże biblioteki przechodzą także przez wolne połączenia\n• Flow Experimental: bas znika znacznie rzadziej i znacznie mniej przejść jest przez chwilę za głośnych\n• Wyszukiwanie Canvas: przy tytułach typu „Artysta - Utwór” szukana jest nazwa utworu\n• Okładka, która nie dotarła, jest pobierana ponownie lub w innym rozmiarze\n• Songless Server to nowość: najpierw wypróbuj go w domu. iPhone synchronizuje się, gdy Songless jest otwarty lub odtwarza"
+          }
+        },
+        {
           "version": "1.187.00",
           "buildVersion": "214",
           "date": "2026-12-25",
