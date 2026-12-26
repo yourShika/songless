@@ -86,7 +86,8 @@ public sealed partial class ArtworkView : Grid
         }
         var scale = XamlRoot?.RasterizationScale ?? 1.0;
         var pixels = (int)Math.Ceiling(logical);
-        if (Source == Art.GetSource(_brush) && Art.Bucket(pixels * scale) == Art.RequestedPixels(_brush)) return;
+        // One whose cover didn't come asks again when it's on screen again (the loader decides whether that asks anybody).
+        if (Source == Art.GetSource(_brush) && Art.Bucket(pixels * scale) == Art.RequestedPixels(_brush) && !Art.IsMissing(_brush)) return;
         Art.Set(_brush, Source, pixels, scale);
     }
 }

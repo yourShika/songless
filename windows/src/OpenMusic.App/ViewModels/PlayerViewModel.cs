@@ -76,6 +76,12 @@ public sealed partial class PlayerViewModel : ObservableObject
         // Settings › Now Playing › Clean Up Song Titles: the bar, Now Playing and the queue show the other title at once.
         TitleNoise.EnabledChanged += OnTitleNoiseChanged;
         FlowMarker.Changed += SyncFlowLine;
+        // The playing song's cover is tried again whether or not a view shows it; its colors come with it.
+        ArtworkLoader.Shared.Want(url => url == Artwork || url == _paletteUrl);
+        ArtworkLoader.Shared.Arrived += url =>
+        {
+            if (url == _paletteUrl && ReferenceEquals(Palette, ArtworkPalette.Neutral)) _ = ShowPaletteAsync(url);
+        };
         SyncAll();
     }
 
@@ -167,10 +173,23 @@ public sealed partial class PlayerViewModel : ObservableObject
     {
         var request = ++_paletteRequest;
         _paletteTrackId = track?.Id;
-        var url = track?.Artwork?.Url(64) ?? (track is null ? null : Artwork);
+        var url = _paletteUrl = track?.Artwork?.Url(64) ?? (track is null ? null : Artwork);
         var palette = url is null ? null : ArtworkPalette.Cached(url) ?? await ArtworkPalette.LoadAsync(url);
         if (request != _paletteRequest) return;
-        var next = palette ?? (track is null ? ArtworkPalette.Songless : ArtworkPalette.Neutral);
+        Show(palette ?? (track is null ? ArtworkPalette.Songless : ArtworkPalette.Neutral));
+    }
+
+    /// <summary>The small cover the colors are taken from.</summary>
+    private Uri? _paletteUrl;
+
+    private async Task ShowPaletteAsync(Uri url)
+    {
+        var request = _paletteRequest;
+        if (await ArtworkPalette.LoadAsync(url) is { } palette && request == _paletteRequest) Show(palette);
+    }
+
+    private void Show(ArtworkPalette next)
+    {
         if (ReferenceEquals(next, Palette)) return;
         Palette = next;
         OnPropertyChanged(nameof(Palette));
@@ -352,6 +371,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         Title = track?.DisplayTitle ?? Strings.T("Not Playing");
         SyncArtist();
         AlbumTitle = track?.Album?.Title ?? "";
+        ArtworkLoader.Shared.Know(track?.Artwork);
         Artwork = track?.Artwork?.Url(600);
         if (track is { Artwork: null }) _ = FillArtworkAsync(track);
         SourceLabel = Source();

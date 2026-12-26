@@ -7,7 +7,6 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Imaging;
 using H = Songless.Hub.Protocol;
 
 namespace OpenMusic.App.Controls;
@@ -88,7 +87,7 @@ public sealed partial class NowPlayingBar
         if (track.ArtworkUrl != _remoteArtUrl)
         {
             _remoteArtUrl = track.ArtworkUrl;
-            _remoteArt!.Source = Uri.TryCreate(track.ArtworkUrl, UriKind.Absolute, out var art) ? new BitmapImage(art) { DecodePixelWidth = 112 } : null;
+            Art.Set(_remoteArt!, Uri.TryCreate(track.ArtworkUrl, UriKind.Absolute, out var art) ? art : null, 56, XamlRoot?.RasterizationScale ?? 1);
         }
         _remotePlay!.Content = plays ? "" : "";
         var label = plays ? Strings.T("Pause") : Strings.T("Play");

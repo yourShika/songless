@@ -283,6 +283,7 @@ public static class SelfTest
                 if (await SelfTestImports.Run(parts[0], arg)) break;
                 if (await SelfTestSystem.RunAsync(parts[0], arg)) break;
                 if (await SelfTestOwn.Run(parts[0], arg)) break;
+                if (await SelfTestCovers.Run(parts[0], arg)) break;
                 Log.Error($"selftest: unknown command {line}");
                 break;
         }
