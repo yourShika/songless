@@ -34,15 +34,19 @@ internal sealed class FakeServer : IDisposable
     public List<LoginRequest> Logins { get; } = [];
     public List<DeviceInfo?> Hellos { get; } = [];
     public List<LibraryRecord> Records { get; } = [];
+    /// <summary>It never says what is in the library.</summary>
+    public volatile bool HoldsSync;
     /// <summary>How long a put takes, and whether the connection breaks instead.</summary>
     public TimeSpan PutTakes { get; set; }
     public volatile bool BreaksPuts;
+    /// <summary>How long a refused sign-in takes.</summary>
+    public TimeSpan RefusalTakes { get; set; }
     /// <summary>Like a connection from the internet.</summary>
     public bool IsOutside { get; init; }
     /// <summary>The next sign-in's answer; null: it checks the password.</summary>
     public (HttpStatusCode Status, ErrorData Error)? Refuses { get; set; }
     public bool IsConnected => !_sockets.IsEmpty;
-    public int Puts;
+    public int Puts, Syncs;
 
     public FakeServer(string id, bool tls = false)
     {
@@ -84,6 +88,7 @@ internal sealed class FakeServer : IDisposable
             var refused = Refuses ?? (asked.Name == Name && asked.Password == Password ? null : (HttpStatusCode.Unauthorized, new ErrorData { Code = ErrorCodes.InvalidCredentials }));
             if (refused is { } no)
             {
+                await Task.Delay(RefusalTakes);
                 await Results.Json(new HttpError { Error = no.Error }, HubProtocol.Json, statusCode: (int)no.Status).ExecuteAsync(context);
                 return;
             }
@@ -160,6 +165,8 @@ internal sealed class FakeServer : IDisposable
                         await SendAsync(socket, Envelope.Create(MessageTypes.Welcome, Greeting(), re: message.Id));
                         break;
                     case MessageTypes.LibrarySync:
+                        Interlocked.Increment(ref Syncs);
+                        if (HoldsSync) break;
                         var since = message.DataAs<LibrarySyncData>()!.Since;
                         LibrarySyncResult page;
                         lock (_gate) page = new() { Records = [.. Records.Where(r => r.Revision > since)], Revision = Math.Max(since, _revision), Library = "library-" + HubId };

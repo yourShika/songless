@@ -66,6 +66,7 @@ public sealed partial class HubService
             IsSwitching = false;
             // It didn't work, and the hub before let this phone go meanwhile.
             if (_client is { StopCode: H.CloseCodes.Revoked or H.CloseCodes.Unauthorized }) Revoked();
+            RaiseChanged();
         }
     }
 

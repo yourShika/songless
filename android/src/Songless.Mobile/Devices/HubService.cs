@@ -196,9 +196,7 @@ public sealed partial class HubService
         Party.Detach();
         Sync.Detach();
         // Last: what waited goes on at once, and finds no connection.
-        var ended = _letGo;
-        _letGo = new CancellationTokenSource();
-        ended.Cancel();
+        _sync.LetGo.Cancel();
         End(client);
         RaiseChanged();
     }
@@ -242,12 +240,13 @@ public sealed partial class HubService
             Save(changed);
             RaiseChanged();
         });
+        var sync = _sync = new();
         client.ConnectionStateChanged += state =>
         {
             Log.Info($"hub: {state.ToString().ToLowerInvariant()}");
             On(() =>
             {
-                if (state != HubConnectionState.Connected) _caughtUp = false;
+                if (state != HubConnectionState.Connected) sync.CaughtUp = false;
                 RaiseChanged();
             });
         };

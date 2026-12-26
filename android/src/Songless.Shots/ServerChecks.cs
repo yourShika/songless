@@ -1,6 +1,7 @@
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using OpenMusic.Core;
@@ -24,9 +25,11 @@ internal static class ServerChecks
         ("server-wrong-password", () => Guarded(model, shell, () => WrongPassword(model, shell, Pump))),
         ("server-fingerprint", () => Guarded(model, shell, () => OwnCertificate(model, shell, Pump))),
         ("server-page-left", () => Guarded(model, shell, () => PageLeft(model, shell, Pump))),
+        ("server-page-left-late", () => Guarded(model, shell, () => PageLeftLate(model, shell, Pump))),
         ("server-again", () => Guarded(model, shell, () => Again(model, Pump))),
         ("server-again-fails", () => Guarded(model, shell, () => AgainFails(model, Pump))),
         ("server-moves-mid-sync", () => Guarded(model, shell, () => MovesMidSync(model, Pump))),
+        ("server-moves-mid-catch-up", () => Guarded(model, shell, () => MovesMidCatchUp(model, Pump))),
         ("server-sign-out", () => Guarded(model, shell, () => SignOut(model, Pump))),
         ("server-signed-out-there", () => Guarded(model, shell, () => SignedOutThere(model, shell, Pump))),
         ("server-last-synced", () => Guarded(model, shell, () => LastSynced(model, Pump))),
@@ -190,6 +193,9 @@ internal static class ServerChecks
         pump(0.4);
         if (server.Logins.Count > 0) return "the password went out before the fingerprint was compared";
         if (form.Place?.Pin is not { } pin || Find<RowPress>(shell, "Sign In") is not null || Find<RowPress>(shell, "Fingerprint Matches, Sign In") is null) return $"it doesn't show the fingerprint: {form.Failure}";
+        Find<Field>(shell, "Password")!.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
+        pump(1);
+        if (server.Logins.Count > 0) return "Enter in the field confirms the fingerprint";
         // Another address, another certificate.
         Find<Field>(shell, "Address")!.Text = "https://127.0.0.1:1";
         pump(0.2);
@@ -214,6 +220,31 @@ internal static class ServerChecks
         if (!Until(pump, () => !form.Busy)) return "it doesn't end";
         pump(1);
         return server.Logins.Count > 0 || model.Hub.IsPaired ? "the password went out after the page was left" : null;
+    }
+
+    /// <summary>Left when the password is on its way: the page shows that when it is opened again, and how it ended is said
+    /// wherever the listener is.</summary>
+    private static string? PageLeftLate(AppModel model, Shell shell, Action<double> pump)
+    {
+        using var server = new FakeServer("check-late") { RefusalTakes = TimeSpan.FromSeconds(4) };
+        string? said = null;
+        void Hear(Toast toast) => said = toast.Text;
+        model.ToastShown += Hear;
+        try
+        {
+            var form = Open(model, pump);
+            Fill(shell, pump, server.Url.ToString(), "not it");
+            if (!Tap(shell, "Sign In") || !Until(pump, () => server.Logins.Count > 0)) return "the password isn't sent";
+            shell.CloseOverlays();
+            pump(0.8);
+            Open(model, pump);
+            if (Find<Field>(shell, "Address") is not { IsEnabled: false }) return "it can be signed in twice at the same time";
+            if (!Until(pump, () => !form.Busy)) return "it doesn't end";
+            pump(0.4);
+            if (said != "Wrong username or password.") return $"it says {said ?? "nothing"}";
+            return Find<Field>(shell, "Address") is { IsEnabled: true } ? null : "it can't be tried again";
+        }
+        finally { model.ToastShown -= Hear; }
     }
 
     /// <summary>A phone that is connected signs in once more: the server ends the old connection before it answers.</summary>
@@ -251,6 +282,17 @@ internal static class ServerChecks
         if (!Until(pump, () => before.Puts > puts)) return "the change isn't sent";
         if (Enter(model, after, pump) is { } second) return second;
         return after.Records.Any(r => r.Id == SharedRecords.MixId(mix.Id)) ? null : "synced, without the change";
+    }
+
+    /// <summary>The same while the hub before was still asked what it has.</summary>
+    private static string? MovesMidCatchUp(AppModel model, Action<double> pump)
+    {
+        using var before = new FakeServer("check-asked") { HoldsSync = true };
+        using var after = new FakeServer("check-told");
+        var signing = model.Hub.SignInAsync(new HubSignIn.Place(before.Url, null, null), FakeServer.Name, FakeServer.Password);
+        if (!Until(pump, () => signing.IsCompletedSuccessfully && before.Syncs > 0)) return "the hub isn't asked";
+        if (Enter(model, after, pump) is { } problem) return problem;
+        return model.Settings.HubSyncedAt.ContainsKey(before.HubId) ? "the hub that never answered counts as synced" : null;
     }
 
     private static string? SignOut(AppModel model, Action<double> pump)

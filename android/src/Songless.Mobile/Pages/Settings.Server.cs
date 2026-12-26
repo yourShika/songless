@@ -103,25 +103,32 @@ public sealed partial class SettingsSheet
         Section(into, null, null, Ui.Column(12, ServerTile(48).Leading(),
             Ui.Text(L.T("Keeps your playlists the same on all devices, even with your PC off."), Style.Subheadline, Look.Secondary, lines: 6)).Pad(16, 18, 16, 16));
 
-        var address = Typed("songless.example.org", form.Address, TextInputContentType.Url, form.Busy).Named(L.T("Address"));
-        var name = Typed(L.T("Username"), form.Name, TextInputContentType.Normal, form.Busy).Named(L.T("Username"));
-        var password = Typed(L.T("Password"), form.Password, TextInputContentType.Password, form.Busy).Named(L.T("Password"));
+        // One begun on this page before it was left goes on too.
+        var busy = form.Busy || hub.IsSwitching;
+        var address = Typed("songless.example.org", form.Address, TextInputContentType.Url, busy).Named(L.T("Address"));
+        var name = Typed(L.T("Username"), form.Name, TextInputContentType.Normal, busy).Named(L.T("Username"));
+        var password = Typed(L.T("Password"), form.Password, TextInputContentType.Password, busy).Named(L.T("Password"));
         password.PasswordChar = '•';
         TextInputOptions.SetIsSensitive(password, true);
         TextInputOptions.SetReturnKeyType(password, TextInputReturnKeyType.Go);
         Section(into, L.T("Address"), null, Submits(address, () => name.Focus()));
-        Section(into, null, null, Submits(name, () => password.Focus()), Submits(password, () => SignIn(form)));
+        Section(into, null, null, Submits(name, () => password.Focus()), Submits(password, () =>
+        {
+            // The password goes to a place with its own certificate only by the button.
+            if (form.Place is null) SignIn(form);
+            else Unfocus();
+        }));
 
         if (hub.IsPaired) Section(into, null, null, Alert(L.F("This replaces the pairing with %@.", hub.HubName)));
         var print = new Stack();
         if (form.Place?.Pin is { } pin) Print(print, pin);
         into.Children.Add(print);
 
-        var plain = Act(L.T("Sign In"), null, () => SignIn(form), form.IsComplete && !form.Busy, form.Busy);
-        var confirms = Act(L.T("Fingerprint Matches, Sign In"), null, () => SignIn(form), form.IsComplete && !form.Busy, form.Busy);
+        var plain = Act(L.T("Sign In"), null, () => SignIn(form), form.IsComplete && !busy, busy);
+        var confirms = Act(L.T("Fingerprint Matches, Sign In"), null, () => SignIn(form), form.IsComplete && !busy, busy);
         void Changed()
         {
-            plain.IsEnabled = confirms.IsEnabled = form.IsComplete && !form.Busy;
+            plain.IsEnabled = confirms.IsEnabled = form.IsComplete && !busy;
             (plain.IsVisible, confirms.IsVisible, print.IsVisible) = (form.Place is null, form.Place is not null, form.Place is not null);
         }
         Changed();
@@ -184,6 +191,8 @@ public sealed partial class SettingsSheet
             // Without a fingerprint to confirm, the next tap finds the hub again.
             if (form.Place?.Pin is null) form.Place = null;
             if (IsUp(form)) Write();
+            // The page is gone: it says so wherever the listener is now.
+            else if (form.Failure is { } failure) Model.Show(failure, "exclamationmark.triangle");
         }
         if (!done) return;
         form.Place = null;
