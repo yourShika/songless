@@ -56,7 +56,7 @@ public sealed class LyricsCardSheet : Panel
         for (var i = 0; i < 4; i++) Grid.SetRow(grid.Children[i], i);
         Children.Add(grid);
         Draw();
-        Cover();
+        ArtworkLoader.Shared.Follow(this, track.Artwork, 150, cover => { _cover = cover; Draw(); });
     }
 
     private IReadOnlyList<string> Picked => [.. _chosen.Select(i => _lyrics.Lines[i].Text)];
@@ -82,13 +82,6 @@ public sealed class LyricsCardSheet : Panel
                 Draw();
             },
         }.Named(_lyrics.Lines[index].Text);
-    }
-
-    private async void Cover()
-    {
-        if (ArtworkLoader.AddressOf(_track.Artwork, 150) is not { } url) return;
-        _cover = await ArtworkLoader.Shared.LoadAsync(url, 150, _track.Artwork);
-        if (_cover is not null) Draw();
     }
 
     private void Draw()

@@ -2,11 +2,13 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using Avalonia.Controls;
+using Avalonia.VisualTree;
 using OpenMusic.Core;
 using OpenMusic.Core.Mock;
 using SkiaSharp;
 using Songless.Mobile.App;
 using Songless.Mobile.Design;
+using Songless.Mobile.PlayerViews;
 
 /// <summary>Covers that don't come at once, from a small server in this process (127.0.0.1): one that says 404 for a size,
 /// fails first, or drops every connection until it's told not to.</summary>
@@ -21,6 +23,9 @@ internal static class CoverChecks
         ("covers-kept-page", () => KeptPage(pump)),
         ("covers-other-song", () => OtherSong(pump)),
         ("covers-near", () => Near(pump)),
+        ("covers-busy", () => Busy(pump)),
+        ("covers-cards", () => Cards(pump)),
+        ("covers-download", () => Download(pump)),
         ("covers-playing", () => Playing(model, pump)),
     ];
 
@@ -203,6 +208,62 @@ internal static class CoverChecks
         pump(2);
         window.Close();
         return !near ? "the size the phone has isn't shown" : !waits ? "the view is content with it" : !came || !right ? "the right size didn't follow" : server.Count(640) != 3 ? "it is asked for on and on" : null;
+    }
+
+    /// <summary>The app is so busy that the first new try is due before the view hears that its cover didn't come.</summary>
+    private static string? Busy(Action<double> pump)
+    {
+        using var server = new Server
+        {
+            Says = (_, turn) =>
+            {
+                if (turn == 1) Thread.Sleep(300);
+                return turn == 1 ? 503 : 200;
+            },
+        };
+        var (window, view) = Show(server.Artwork);
+        Until(pump, 2, () => server.Count(640) == 1);
+        Thread.Sleep(2000);
+        var came = Until(pump, 3, () => view.Shown is not null);
+        window.Close();
+        return came ? null : $"a cover whose first new try fell into a busy moment never came (asked {server.Count(640)} times)";
+    }
+
+    /// <summary>The cards to share draw their cover themselves.</summary>
+    private static string? Cards(Action<double> pump)
+    {
+        foreach (var card in new Func<Track, Control>[] { t => new NowPlayingCardSheet(t), t => new LyricsCardSheet(t, new Lyrics([new LyricLine(0, "One line")]), Avalonia.Media.Colors.White) })
+        {
+            using var server = new Server { Says = (_, turn) => turn <= 2 ? 503 : 200 };
+            var sheet = card(new Track { ProviderID = "cover-card", Provider = ProviderId.YouTubeMusic, Title = "Cover Card", Duration = 200, Artwork = server.Artwork });
+            var window = new Window { Width = 412, Height = 915, Content = sheet };
+            window.Show();
+            bool Drawn() => sheet.GetVisualDescendants().OfType<Image>().Any(i => i.Source is not null);
+            pump(0.5);
+            var early = Drawn();
+            var came = Until(pump, 8, Drawn);
+            window.Close();
+            if (early) return "the server's error was a picture";
+            if (!came) return $"{sheet.GetType().Name} stays without its cover";
+            if (ArtworkView.Waiting.ContainsKey(sheet)) return $"{sheet.GetType().Name} still waits after it closed";
+        }
+        return null;
+    }
+
+    /// <summary>What a download keeps for good isn't the thumbnail that happens to be on the phone, but may be the next best size
+    /// when the large one doesn't exist.</summary>
+    private static string? Download(Action<double> pump)
+    {
+        using var server = new Server { Says = (size, _) => size == 320 ? 200 : 503 };
+        var small = ArtworkLoader.Shared.LoadAsync(server.Artwork.Images[0].Url, 64);
+        Until(pump, 3, () => small.IsCompleted);
+        var file = ArtworkLoader.Shared.FileAsync(server.Artwork.Images[2].Url, server.Artwork);
+        if (!Until(pump, 3, () => file.IsCompleted)) return "the cover to keep is waited for";
+        if (file.Result is not null) return "a small size is kept as the download's cover";
+        using var without = new Server { Says = (size, _) => size == 640 ? 404 : 200 };
+        var next = ArtworkLoader.Shared.FileAsync(without.Artwork.Images[2].Url, without.Artwork);
+        Until(pump, 3, () => next.IsCompleted);
+        return next is { IsCompleted: true, Result: not null } && without.Count(480) == 1 ? null : "a cover without its large size isn't kept";
     }
 
     /// <summary>No view shows the playing song's cover: it comes all the same, and its colors with it.</summary>

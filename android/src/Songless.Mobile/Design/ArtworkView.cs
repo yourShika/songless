@@ -23,8 +23,11 @@ public sealed class ArtworkView : Control
     /// <summary>The artwork <see cref="_image"/> belongs to.</summary>
     private Artwork? _of;
 
-    /// <summary>The views on screen whose cover isn't there, and its address. Written on the UI thread, read on any.</summary>
-    internal static ConcurrentDictionary<ArtworkView, Uri> Waiting { get; } = [];
+    /// <summary>The views on screen whose cover isn't there, and its address: from the moment they ask, since a new try may be
+    /// due before a busy UI thread tells them that the first one failed. Written on the UI thread, read on any.</summary>
+    internal static ConcurrentDictionary<Control, Uri> Waiting { get; } = [];
+    /// <summary>Counts up with each request: what an earlier one brings doesn't show any more.</summary>
+    private int _turn;
     private readonly Motion _fade;
 
     public double CornerRadius { get; set; } = 8;
@@ -109,19 +112,17 @@ public sealed class ArtworkView : Control
             InvalidateVisual();
             return;
         }
+        Waiting[this] = url;
+        var turn = ++_turn;
         var image = await ArtworkLoader.Shared.LoadAsync(url, pixels, artwork);
-        if (_asked != url) return;
-        if (image is null || ArtworkLoader.Shared.IsNear(url))
+        if (_asked != url || _turn != turn) return;
+        if (image is not null && !ArtworkLoader.Shared.IsNear(url)) Waiting.TryRemove(this, out _);
+        // Not another song's cover meanwhile.
+        if (image is null && _image is not null && !Equals(_of, artwork))
         {
-            if (TopLevel.GetTopLevel(this) is not null) Waiting[this] = url;
-            // Not another song's cover meanwhile.
-            if (image is null && _image is not null && !Equals(_of, artwork))
-            {
-                (_image, _of, _before) = (null, null, null);
-                InvalidateVisual();
-            }
+            (_image, _of, _before) = (null, null, null);
+            InvalidateVisual();
         }
-        else Waiting.TryRemove(this, out _);
         if (image is null) return;
         _before = _image;
         (_image, _of) = (image, artwork);

@@ -43,12 +43,12 @@ public sealed class NowPlayingCardSheet : Panel
         for (var i = 0; i < 4; i++) Grid.SetRow(grid.Children[i], i);
         Children.Add(grid);
         Draw();
-        Load();
+        ArtworkLoader.Shared.Follow(this, track.Artwork, 900, cover => { _cover = cover; Tint(); });
+        Tint();
     }
 
-    private async void Load()
+    private async void Tint()
     {
-        if (ArtworkLoader.AddressOf(_track.Artwork, 900) is { } url) _cover = await ArtworkLoader.Shared.LoadAsync(url, 900, _track.Artwork);
         if (await ArtworkPalette.LoadAsync(_track.Artwork) is { } sampled) _palette = sampled;
         Draw();
     }

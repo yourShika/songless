@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Threading;
@@ -65,6 +66,25 @@ public sealed partial class ArtworkLoader
 
     /// <summary>The playing song's covers: tried again also while no view shows them (its colors, the notification).</summary>
     public IReadOnlyList<Uri> Playing { get; set => Volatile.Write(ref field, value); } = [];
+
+    /// <summary>The cover for a view that draws it itself. While it is on screen, <paramref name="show"/> gets what there is, and
+    /// the right one also when it comes only with a new try. UI thread.</summary>
+    public void Follow(Control view, Artwork? artwork, int pixels, Action<Bitmap> show)
+    {
+        if (AddressOf(artwork, pixels) is not { } url) return;
+        view.While(() => { Came += Late; Load(); }, () => { Came -= Late; ArtworkView.Waiting.TryRemove(view, out _); });
+
+        void Late(Uri came) { if (came == url) Load(); }
+
+        async void Load()
+        {
+            ArtworkView.Waiting[view] = url;
+            var image = await LoadAsync(url, pixels, artwork);
+            if (image is null) return;
+            if (!IsNear(url)) ArtworkView.Waiting.TryRemove(view, out _);
+            show(image);
+        }
+    }
 
     public void NetworkIsBack() => _web.NetworkIsBack();
 
@@ -208,6 +228,22 @@ public sealed partial class ArtworkLoader
 
     private async Task<byte[]?> BytesAsync(Uri url, Artwork? artwork)
     {
+        _near.TryRemove(url, out _);
+        if (await RightAsync(url, artwork).ConfigureAwait(false) is { } file) return file;
+        if (url.IsFile) return null;
+        // Without a connection: any size the phone has, until the right one comes.
+        foreach (var other in ArtworkSizes.Order(url, artwork?.Images).Skip(1))
+        {
+            if (await KeptAsync(other).ConfigureAwait(false) is not { } near) continue;
+            _near[url] = 0;
+            return near;
+        }
+        return null;
+    }
+
+    /// <summary>The cover itself, or the next best size where its server doesn't have it.</summary>
+    private async Task<byte[]?> RightAsync(Uri url, Artwork? artwork)
+    {
         try
         {
             if (url.IsFile) return File.Exists(url.LocalPath) ? await File.ReadAllBytesAsync(url.LocalPath).ConfigureAwait(false) : null;
@@ -217,16 +253,7 @@ public sealed partial class ArtworkLoader
             return null;
         }
         if (_late.TryGetValue(url, out var late)) return late;
-        _near.TryRemove(url, out _);
-        if ((await KeptAsync(url).ConfigureAwait(false) ?? await _web.GetAsync(url, artwork?.Images).ConfigureAwait(false) ?? SavedCover(url)) is { } file) return file;
-        // Without a connection: any size the phone has, until the right one comes.
-        foreach (var other in ArtworkSizes.Order(url, artwork?.Images).Skip(1))
-        {
-            if (await KeptAsync(other).ConfigureAwait(false) is not { } near) continue;
-            _near[url] = 0;
-            return near;
-        }
-        return null;
+        return await KeptAsync(url).ConfigureAwait(false) ?? await _web.GetAsync(url, artwork?.Images).ConfigureAwait(false) ?? SavedCover(url);
     }
 
     internal string? FileOf(Uri url) => CacheDirectory is { } dir

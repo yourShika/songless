@@ -1,3 +1,5 @@
+using OpenMusic.Core;
+
 namespace Songless.Mobile.Design;
 
 /// <summary>Downloaded songs keep their covers, also after the cache gave them up.</summary>
@@ -15,6 +17,6 @@ public sealed partial class ArtworkLoader
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
     }
 
-    /// <summary>A cover's picture as the service has it.</summary>
-    public Task<byte[]?> FileAsync(Uri url) => Task.Run(() => BytesAsync(url, null));
+    /// <summary>A cover's picture as the service has it, to be kept: no other size that merely happens to be on the phone.</summary>
+    public Task<byte[]?> FileAsync(Uri url, Artwork? artwork) => Task.Run(() => RightAsync(url, artwork));
 }
