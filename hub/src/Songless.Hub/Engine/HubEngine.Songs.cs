@@ -23,6 +23,8 @@ internal sealed partial class HubEngine
         if (data.Hash is { Length: > 64 }) throw Validation.Bad("hash is too long");
         CheckTargetLocked(session.DeviceId!, data.Target);
         var target = _online[data.Target];
+        // Songs stay at home, also when the device itself may be controlled from outside.
+        if (target.Door == HubDoor.Internet) throw new HubRequestException(ErrorCodes.TargetOffline, $"{Name(data.Target)} isn't at home");
         if (target.Commands?.Contains(SongFiles.Gives) != true)
             throw new HubRequestException(ErrorCodes.CommandFailed, $"{Name(data.Target)} gives no songs", SongFileReasons.Off);
         if (_asks.Values.Count(a => a.Asker == session) >= MaxOpenAsks)

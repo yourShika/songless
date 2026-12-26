@@ -21,5 +21,7 @@
     <Using Include="Xunit" />
     <ProjectReference Include="..\..\src\Songless.Hub\Songless.Hub.csproj" />
     <ProjectReference Include="..\..\src\Songless.Hub.Client\Songless.Hub.Client.csproj" />
+    <!-- Run as a process of its own (Support/HubProcess.cs). -->
+    <ProjectReference Include="..\..\src\Songless.Hub.Server\Songless.Hub.Server.csproj" />
   </ItemGroup>
 </Project>

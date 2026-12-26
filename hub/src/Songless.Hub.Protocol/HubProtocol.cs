@@ -125,6 +125,9 @@ public static class HubAccess
 /// <summary>The shared records the hub itself understands (PROTOCOL.md section 7a); it only stores all others.</summary>
 public static class LibraryRecords
 {
+    /// <summary>Songless playlists. The devices take a playlist's date from its data (<c>updated</c>), so the hub limits
+    /// that one too.</summary>
+    public const string Playlists = "mix";
     public const string Plays = "play";
     /// <summary>The record in <see cref="Plays"/> that clears the statistics: every play up to its data's
     /// <c>before</c> (Unix ms) is gone, on the hub too.</summary>

@@ -1,6 +1,6 @@
 using System.Text.Json;
 using System.Threading.Channels;
-using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging;
 using Songless.Hub.Engine;
 using Songless.Hub.Protocol;
 using Songless.Hub.Storage;
@@ -14,6 +14,33 @@ internal sealed class ManualTime(DateTimeOffset start) : TimeProvider
     public override DateTimeOffset GetUtcNow() => _now;
     public void Advance(TimeSpan by) => _now += by;
     public long NowMs => _now.ToUnixTimeMilliseconds();
+}
+
+/// <summary>Keeps what is logged.</summary>
+internal sealed class ListLogger : ILogger, ILoggerFactory
+{
+    private readonly List<string> _lines = [];
+    public IReadOnlyList<string> Lines
+    {
+        get
+        {
+            lock (_lines) return [.. _lines];
+        }
+    }
+    public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+    public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Information;
+    public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+    {
+        if (!IsEnabled(logLevel)) return;
+        lock (_lines) _lines.Add(formatter(state, exception) + exception);
+    }
+    public ILogger CreateLogger(string categoryName) => this;
+    public void AddProvider(ILoggerProvider provider)
+    {
+    }
+    public void Dispose()
+    {
+    }
 }
 
 /// <summary>Captures what the engine sends to one connection.</summary>
@@ -39,6 +66,9 @@ internal sealed class FakePeer : IHubPeer
         CloseCode ??= code;
         CloseReason ??= reason;
     }
+
+    public bool Aborted { get; private set; }
+    public void Abort() => Aborted = true;
 
     /// <summary>The next message (skipping none). Fails after 5 s.</summary>
     public async Task<Envelope> NextAsync(TimeSpan? timeout = null)
@@ -109,10 +139,11 @@ internal sealed class EngineHarness : IDisposable
     public HubStore Store { get; private set; }
     public HubEngine Engine { get; private set; }
     public List<PairingCodeData> CodesCreated { get; } = [];
+    public ListLogger Log { get; } = new();
 
     public EngineHarness(Action<HubOptions>? configure = null)
     {
-        Options = new HubOptions { DataDirectory = Directory, TimeProvider = Time, PairingCodeWhenEmpty = false, Mdns = false };
+        Options = new HubOptions { DataDirectory = Directory, TimeProvider = Time, PairingCodeWhenEmpty = false, Mdns = false, PasswordIterations = 100 };
         configure?.Invoke(Options);
         Store = HubStore.Open(Directory, "Test Hub");
         Engine = NewEngine();
@@ -120,7 +151,7 @@ internal sealed class EngineHarness : IDisposable
 
     private HubEngine NewEngine()
     {
-        var engine = new HubEngine(Store, Options, NullLogger.Instance) { PublicUrl = new Uri("http://192.168.1.2:7843") };
+        var engine = new HubEngine(Store, Options, Log) { PublicUrl = new Uri("http://192.168.1.2:7843") };
         engine.PairingCodeCreated += (data, _) => { lock (CodesCreated) CodesCreated.Add(data); };
         return engine;
     }
@@ -141,10 +172,10 @@ internal sealed class EngineHarness : IDisposable
         return (outcome.Response!.DeviceId, outcome.Response.Token);
     }
 
-    public FakeDevice Open(string source = "10.0.0.1")
+    public FakeDevice Open(string source = "10.0.0.1", HubDoor door = HubDoor.Home)
     {
         var peer = new FakePeer();
-        var session = Engine.Open(peer, source);
+        var session = Engine.Open(peer, source, door);
         return new FakeDevice(Engine, session, peer, "");
     }
 
@@ -155,10 +186,12 @@ internal sealed class EngineHarness : IDisposable
         return await ConnectExistingAsync(id, token, commands);
     }
 
-    public async Task<FakeDevice> ConnectExistingAsync(string id, string token, params string[] commands)
+    public Task<FakeDevice> ConnectExistingAsync(string id, string token, params string[] commands) => ConnectExistingAsync(HubDoor.Home, id, token, commands);
+
+    public async Task<FakeDevice> ConnectExistingAsync(HubDoor door, string id, string token, params string[] commands)
     {
         var peer = new FakePeer();
-        var session = Engine.Open(peer, "10.0.0.9");
+        var session = Engine.Open(peer, "10.0.0.9", door);
         var device = new FakeDevice(Engine, session, peer, id);
         device.Send(MessageTypes.Hello, new HelloData
         {
