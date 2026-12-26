@@ -18,6 +18,7 @@ public sealed partial class HubService
     /// the next connection goes on where this one stopped.</summary>
     private async Task ReadSharedAsync(HubClient client, LibrarySync library)
     {
+        var sync = _sync;
         try
         {
             await library.ReadSharedAsync(since => SharedPageAsync(client, library, since));
@@ -26,11 +27,11 @@ public sealed partial class HubService
         {
             Log.Info($"hub: library: reading the other collections: {e.Message}");
             // Not all of the library is here.
-            _caughtUp = false;
+            sync.CaughtUp = false;
         }
         // A new connection meanwhile: its own catch-up goes on from here.
-        if (_catchingUp || !IsCurrent(client, library)) return;
-        _sharedWaits = false;
+        if (sync.CatchingUp || !IsCurrent(client, library)) return;
+        sync.SharedWaits = false;
         await PushLibraryAsync(afterCatchUp: false);
     }
 
@@ -91,7 +92,7 @@ public sealed partial class HubService
     /// from home they wait on this PC.</summary>
     private void SendBulkLater(LibrarySync library)
     {
-        if (!library.HasBulk || _sharedWaits || _client?.IsOwnNetwork != true || _bulkTimer is { IsRunning: true }) return;
+        if (!library.HasBulk || _sync.SharedWaits || _client?.IsOwnNetwork != true || _bulkTimer is { IsRunning: true }) return;
         if (_bulkTimer is null)
         {
             _bulkTimer = _ui.CreateTimer();
@@ -106,7 +107,7 @@ public sealed partial class HubService
     {
         if (_client is not { State: HubConnectionState.Connected, HasLibrary: true } client || _library is not { } library || !SharesLibrary) return;
         // Whatever runs now comes first; its end asks again.
-        if (_catchingUp || _pushing || GameMode.HoldsBack(() => SendBulkLater(library))) return;
+        if (_sync.CatchingUp || _sync.Pushing || GameMode.HoldsBack(() => SendBulkLater(library))) return;
         try
         {
             if (await library.SendBulkAsync(() => client.ServerNow, records => PutTogetherAsync(client, library, records, () => { }))) SendBulkLater(library);

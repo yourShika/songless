@@ -38,13 +38,7 @@ public sealed partial class HubService
     private LibrarySync? _library;
     /// <summary>The library was fetched from the hub again after a damaged file (once per run).</summary>
     private bool _libraryStartedOver;
-    private bool _catchingUp;
-    /// <summary>What the hub had in new collections is still to be read (<see cref="ReadSharedAsync"/>); these are sent after
-    /// that.</summary>
-    private bool _sharedWaits;
-    private bool _catchUpAgain;
-    private bool _pushing;
-    private bool _pushAgain;
+    private SyncRun _sync = new();
     private IReadOnlyList<string> _tooLargeToShare = [];
     private HubClient? _client;
     private HubCredentials? _credentials;
@@ -445,11 +439,12 @@ public sealed partial class HubService
             Keep(changed);
             RaiseChanged();
         });
+        var sync = _sync = new();
         client.ConnectionStateChanged += state =>
         {
             Log.Info($"hub: {state.ToString().ToLowerInvariant()}");
             // What came in the meantime is fetched first.
-            if (state != HubConnectionState.Connected) _caughtUp = false;
+            if (state != HubConnectionState.Connected) sync.CaughtUp = false;
             RaiseChanged();
         };
         // mixes.json that couldn't be opened at all is left alone this run, and so are the playlists on the hub. One that
@@ -467,7 +462,7 @@ public sealed partial class HubService
         }
         _library = library;
         _tooLargeToShare = [];
-        _caughtUp = _cameThroughInternet = false;
+        _cameThroughInternet = false;
         client.Welcomed += welcome =>
         {
             _cameThroughInternet = welcome.Internet == true;
@@ -823,17 +818,18 @@ public sealed partial class HubService
     private async Task CatchUpAsync(HubClient client, LibrarySync? library)
     {
         if (!IsCurrent(client, library) || !client.HasLibrary || !SharesLibrary) return;
-        if (_catchingUp)
+        var sync = _sync;
+        if (sync.CatchingUp)
         {
             // A new welcome while the last catch-up still runs (a quick reconnect): once more after it.
-            _catchUpAgain = true;
+            sync.CatchUpAgain = true;
             return;
         }
-        _catchingUp = true;
-        _caughtUp = false;
+        sync.CatchingUp = true;
+        sync.CaughtUp = false;
         try
         {
-            _sharedWaits = library!.AdoptShared();
+            sync.SharedWaits = library!.AdoptShared();
             var since = library.Revision;
             var received = 0;
             var everything = false;
@@ -858,7 +854,7 @@ public sealed partial class HubService
                 since = 0;
             }
             library.CaughtUp();
-            _caughtUp = _syncDue = true;
+            sync.CaughtUp = sync.Due = true;
             if (library.GiveUpOnParts() is > 0 and var missing) Log.Info($"hub: library: {missing} playlist(s) without all of their parts");
             if (received > 0) Log.Info($"hub: library: took {received} change(s) from the other devices");
             await PushLibraryAsync(afterCatchUp: true);
@@ -869,14 +865,14 @@ public sealed partial class HubService
         }
         finally
         {
-            _catchingUp = false;
-            if (_catchUpAgain)
+            sync.CatchingUp = false;
+            if (sync.CatchUpAgain)
             {
-                _catchUpAgain = false;
+                sync.CatchUpAgain = false;
                 if (IsCurrent(client, library) && client.State == HubConnectionState.Connected) _ = CatchUpAsync(client, library);
             }
         }
-        if (_sharedWaits && !_catchingUp && IsCurrent(client, library)) await ReadSharedAsync(client, library!);
+        if (sync.SharedWaits && !sync.CatchingUp && IsCurrent(client, library)) await ReadSharedAsync(client, library!);
     }
 
     /// <summary>Another device changed something.</summary>
@@ -886,7 +882,7 @@ public sealed partial class HubService
         if (!IsCurrent(client, library) || !SharesLibrary) return;
         library!.Apply(change.Records.Select(FromHub));
         // While catching up the pages before it may still be missing: the catch-up moves the revision on.
-        if (_catchingUp) return;
+        if (_sync.CatchingUp) return;
         if (change.Revision > library.Revision) library.SetRevision(change.Revision);
         if (library.NeedsEverything) _ = CatchUpAsync(client, library);
     }
@@ -903,26 +899,27 @@ public sealed partial class HubService
     private async Task PushLibraryAsync(bool afterCatchUp)
     {
         if (_client is not { State: HubConnectionState.Connected, HasLibrary: true } client || _library is not { } library || !SharesLibrary) return;
-        if (_catchingUp && !afterCatchUp)
+        var sync = _sync;
+        if (sync.CatchingUp && !afterCatchUp)
         {
             // The catch-up sends what changed here when it's done; try again later in case this came after that.
             _libraryTimer.Start();
             return;
         }
-        if (_pushing)
+        if (sync.Pushing)
         {
-            _pushAgain = true;
+            sync.PushAgain = true;
             return;
         }
-        _pushing = true;
+        sync.Pushing = true;
         try
         {
             do
             {
-                _pushAgain = false;
-                await PushOnceAsync(client, library);
+                sync.PushAgain = false;
+                await PushOnceAsync(client, library, sync);
             }
-            while (_pushAgain && IsCurrent(client, library));
+            while (sync.PushAgain && IsCurrent(client, library));
         }
         catch (Exception e)
         {
@@ -930,11 +927,11 @@ public sealed partial class HubService
         }
         finally
         {
-            _pushing = false;
+            sync.Pushing = false;
         }
     }
 
-    private async Task PushOnceAsync(HubClient client, LibrarySync library)
+    private async Task PushOnceAsync(HubClient client, LibrarySync library, SyncRun sync)
     {
         // Whatever goes wrong with the playlists, the plays and transitions still go.
         var mixes = await PutAsync(client, library, "playlists", () =>
@@ -950,7 +947,7 @@ public sealed partial class HubService
         });
         var plays = await PutAsync(client, library, "plays", library.PendingPlays);
         var transitions = await PutAsync(client, library, "transitions", library.PendingTransitions);
-        var shared = _sharedWaits ? default : await PutSharedAsync(client, library);
+        var shared = sync.SharedWaits ? default : await PutSharedAsync(client, library);
         if (mixes.Sent > 0 || plays.Sent > 0 || transitions.Sent > 0 || shared.Sent > 0)
             Log.Info($"hub: library: sent {mixes.Sent} playlist change(s), {plays.Sent} play(s), {transitions.Sent} transition change(s) and {shared.Sent} other change(s)");
         if (IsCurrent(client, library)) NoteSync(mixes, plays, transitions, shared);

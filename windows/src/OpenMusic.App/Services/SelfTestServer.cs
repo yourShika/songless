@@ -19,9 +19,9 @@ namespace OpenMusic.App.Services;
 /// <summary>
 /// Debug self-test commands for a Songless Server (needs <c>--hub</c>): an account on loopback in front of a real hub in this
 /// process, which can be reached "from outside", refuse, break off and sign out. <c>server start [tls]</c>, <c>server address</c>
-/// (types its address), <c>server home|away|devices-away</c>, <c>server login &lt;error&gt;|ok</c>, <c>server put ok|drop|full</c>,
+/// (types its address), <c>server home|away|devices-away</c>, <c>server login &lt;error&gt;|ok</c>, <c>server put ok|drop|full|hang</c>,
 /// <c>server slow &lt;ms&gt;</c>, <c>server pair</c>, <c>server phone</c>, <c>server revoke</c>, <c>server drop</c>, <c>server off|on</c>,
-/// <c>server play &lt;n&gt;</c>, <c>server state</c>.
+/// <c>server play &lt;n&gt;</c>, <c>server enter [held]</c> (the key, where the focus is), <c>server state</c>.
 /// </summary>
 internal static class SelfTestServer
 {
@@ -70,18 +70,32 @@ internal static class SelfTestServer
                 // Counts as heard: that goes to the server.
                 services.PlayLog.Record(new PlayedTrack(services.Mock!.Catalog.AllTracks.DistinctBy(t => t.Id).ElementAt(int.Parse(rest, System.Globalization.CultureInfo.InvariantCulture)), DateTimeOffset.UtcNow));
                 break;
+            case "enter":
+            {
+                var key = (nint)(0x001C0001 | (rest == "held" ? 0x40000000 : 0));
+                PostMessage(GetFocus(), 0x100, 13, key);
+                PostMessage(GetFocus(), 0x101, 13, unchecked((nint)0xC01C0001));
+                break;
+            }
             case "state":
             {
+                var focused = ShellPage.Current is { } page ? Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(page.XamlRoot) as Microsoft.UI.Xaml.DependencyObject : null;
                 var hub = services.Hub;
                 var notice = ShellPage.Current is { } shell ? shell.TestNotice : "";
                 Log.Info($"selftest: server {rest}: signed in {hub.IsSignedIn} ({hub.Account}), paired {hub.IsPaired}, {hub.State}, \"{hub.ServerStatus.Text}\", syncing only {hub.IsLibraryOnly}, manages {hub.CanManageDevices}, "
-                    + $"synced {hub.LastSynced?.ToUnixTimeMilliseconds()}, runs the hub {hub.Host is not null}/{services.Settings.Values.HubHost}, logins {_logins}, puts {_puts}, on the server {(_hub is null ? 0 : _hub.Devices.Count)} device(s), notice \"{notice}\"");
+                    + $"synced {hub.LastSynced?.ToUnixTimeMilliseconds()}, runs the hub {hub.Host is not null}/{services.Settings.Values.HubHost}, logins {_logins}, puts {_puts}, on the server {(_hub is null ? 0 : _hub.Devices.Count)} device(s), notice \"{notice}\", "
+                    + $"unsent plays {services.PlayLog.Unsynced.Count}, focus {(focused is null ? "" : Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(focused))}/{focused?.GetType().Name}");
                 break;
             }
             default: return false;
         }
         return true;
     }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern nint GetFocus();
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool PostMessage(nint window, uint message, nint wParam, nint lParam);
 
     private static async Task StartAsync(bool tls)
     {
@@ -203,6 +217,7 @@ internal static class SelfTestServer
                 near.Abort();
                 return null;
             }
+            if (_put == "hang") return null;
             if (_put == "full")
             {
                 var full = H.Envelope.Create(H.MessageTypes.Error, new H.ErrorData { Code = H.ErrorCodes.LibraryFull, Message = "the library is full" }, re: envelope.Id).ToJson();

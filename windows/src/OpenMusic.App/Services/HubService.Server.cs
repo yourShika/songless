@@ -45,11 +45,26 @@ public sealed partial class HubService
     private int _changingHub;
     private HubClient? _revokedMeanwhile;
 
+    /// <summary>The password is on its way: also for a page opened meanwhile.</summary>
+    public bool IsSigningIn { get; private set; }
+    private string? _signInProblem;
+
+    /// <summary>Why the last sign-in didn't work, once: for whichever page is open when it ends, or the next one.</summary>
+    public string? TakeSignInProblem()
+    {
+        var problem = _signInProblem;
+        _signInProblem = null;
+        return problem;
+    }
+
     /// <summary>Signs in at a place <see cref="HubSignIn.FindAsync"/> found (one with a pin only once the listener compared it).
-    /// Until the server has answered, the pairing and the hub on this PC stay as they are; then both end. Throws what
-    /// <see cref="ExplainSignIn"/> puts into words.</summary>
+    /// Until the server has answered, the pairing and the hub on this PC stay as they are; then both end. It goes on when
+    /// the page is left; <see cref="TakeSignInProblem"/> has what went wrong.</summary>
     public async Task SignInAsync(HubSignIn.Place place, string name, string password)
     {
+        if (IsSigningIn) return;
+        IsSigningIn = true;
+        _signInProblem = null;
         _changingHub++;
         try
         {
@@ -69,8 +84,14 @@ public sealed partial class HubService
             await UseAsync(credentials);
             ShellPage.Current?.DropNotice(SignedOutText);
         }
+        catch (Exception e)
+        {
+            NoteSignIn(e);
+        }
         finally
         {
+            IsSigningIn = false;
+            RaiseChanged();
             _changingHub--;
             // The old hub took this PC off its list while the new one didn't answer: that counts now.
             if (_revokedMeanwhile is { } client)
@@ -103,8 +124,15 @@ public sealed partial class HubService
         ShellPage.Current?.ShowNotice(said, InfoBarSeverity.Warning);
     }
 
+    /// <summary>For the log, and for the page.</summary>
+    public void NoteSignIn(Exception e)
+    {
+        Log.Info($"hub: signing in: {(e is HubException { Code: var code } ? code : e.GetType().Name)}");
+        _signInProblem = ExplainSignIn(e);
+    }
+
     /// <summary>Why signing in didn't work, for the listener.</summary>
-    internal static string ExplainSignIn(Exception e) => e switch
+    private static string ExplainSignIn(Exception e) => e switch
     {
         HubException error => error.Code switch
         {
@@ -156,10 +184,19 @@ public sealed partial class HubService
     /// that was sent whole. Null: not yet.</summary>
     public DateTimeOffset? LastSynced => _credentials is { } c && _settings.Values.HubSyncedAt.TryGetValue(c.HubId, out var at) ? DateTimeOffset.FromUnixTimeMilliseconds(at) : null;
 
-    /// <summary>All of the hub's library is here, over this connection.</summary>
-    private bool _caughtUp;
-    /// <summary>Nothing was sent whole since the catch-up.</summary>
-    private bool _syncDue;
+    /// <summary>What runs with the library over one <see cref="HubClient"/>. The next one starts with its own: a request to the hub
+    /// before, which may wait half a minute for an answer that never comes, doesn't hold it up.</summary>
+    private sealed class SyncRun
+    {
+        public bool CatchingUp, CatchUpAgain, Pushing, PushAgain;
+        /// <summary>What the hub had in new collections is still to be read (<see cref="ReadSharedAsync"/>); these are sent
+        /// after that.</summary>
+        public bool SharedWaits;
+        /// <summary>All of the hub's library is here, over this connection.</summary>
+        public bool CaughtUp;
+        /// <summary>Nothing was sent whole since the catch-up.</summary>
+        public bool Due;
+    }
 
     /// <summary>What a send came to. <paramref name="Failed"/>: something the hub should have didn't get there. One record the hub
     /// refuses for good isn't that.</summary>
@@ -167,19 +204,19 @@ public sealed partial class HubService
 
     private void NoteSync(params ReadOnlySpan<Outcome> sends)
     {
-        if (!_caughtUp || _sharedWaits || _credentials is not { } credentials) return;
+        if (!_sync.CaughtUp || _sync.SharedWaits || _credentials is not { } credentials) return;
         var sent = 0;
         foreach (var send in sends)
         {
             if (send.Failed)
             {
-                _syncDue = true;
+                _sync.Due = true;
                 return;
             }
             sent += send.Sent;
         }
-        if (!_syncDue && sent == 0) return;
-        _syncDue = false;
+        if (!_sync.Due && sent == 0) return;
+        _sync.Due = false;
         _settings.Values.HubSyncedAt[credentials.HubId] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         _settings.SaveQuietly();
         RaiseChanged();
