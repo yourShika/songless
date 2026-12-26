@@ -156,6 +156,36 @@ public sealed class LibraryCrashTests : IDisposable
         }
     }
 
+    /// <summary>Killed between writing library.json and deleting the log: all of it is there, so no device has to compare.</summary>
+    [Fact]
+    public void A_log_the_library_already_has_changes_nothing()
+    {
+        var library = Saved(Record("a", 1000));
+        Put(library, Record("b", 1000), Record("a", 2000, null));
+        var log = File.ReadAllBytes(Log);
+        library.Save();
+        File.WriteAllBytes(Log, log);
+
+        // Killed again before the start got to save, and again after that save, before it deleted the log.
+        Assert.Equal(Text(library), Text(Open()));
+        var again = Open();
+        again.Save();
+        File.WriteAllBytes(Log, log);
+        again = Open();
+        Assert.Equal(Text(library), Text(again));
+        // The next change starts a log of its own.
+        Put(again, Record("c", 1000));
+        Assert.Equal(Text(again), Text(Open()));
+        Assert.Equal(library.Id, again.Id);
+
+        // A hub that knows no log wrote library.json since: what is in the log may be missing there.
+        var file = LibraryStore.Read(Library);
+        file.Records.Add(new StoredRecord { Collection = "folder", Id = "x", UpdatedAt = 1000, Revision = ++file.Revision });
+        file.Log = null;
+        LibraryStore.Write(Library, file);
+        Assert.NotEqual(library.Id, Open().Id);
+    }
+
     // ---- when it can't be told what was confirmed
 
     /// <summary>Another library.json than the log goes with: an old copy put back by hand, or a hub that knows no log wrote it since.</summary>
@@ -224,6 +254,34 @@ public sealed class LibraryCrashTests : IDisposable
         Assert.Contains(hub.Log.Lines, l => l.StartsWith("Couldn't write library.log", StringComparison.Ordinal));
         hub.Restart();
         Assert.Equal("a", Assert.Single(LibraryStore.Read(Path.Combine(hub.Directory, LibraryStore.FileName)).Records).Id);
+    }
+
+    /// <summary>Somebody holds the log just for one put, so it can't even be emptied, and looks whole: library.json has the put.</summary>
+    [Fact]
+    public async Task A_put_the_log_couldnt_take_is_there_after_a_kill()
+    {
+        using var hub = new EngineHarness();
+        var phone = await hub.ConnectAsync();
+        async Task PutAsync(string name)
+        {
+            phone.Send(MessageTypes.LibraryPut, new LibraryPutData { Records = [Record(name, Now)] }, name);
+            Assert.Equal(1, (await phone.ReplyAsync(name)).Data<LibraryPutResult>().Applied);
+        }
+        await PutAsync("a");
+        var id = LibraryStore.Read(Path.Combine(hub.Directory, LibraryStore.FileName)).Id;
+        using (new FileStream(Path.Combine(hub.Directory, LibraryStore.LogFile), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            await PutAsync("b");
+            await PutAsync("c");
+        }
+        var killed = LibraryStore.Open(hub.Directory, Now);
+        Assert.Equal((id, 3L, 3), (killed.Id, killed.Revision, killed.Count));
+
+        // And the log takes the next one again.
+        await PutAsync("d");
+        Assert.Equal(3, LibraryStore.Read(Path.Combine(hub.Directory, LibraryStore.FileName)).Records.Count);
+        killed = LibraryStore.Open(hub.Directory, Now);
+        Assert.Equal((id, 4L, 4), (killed.Id, killed.Revision, killed.Count));
     }
 
     // ---- with the rest

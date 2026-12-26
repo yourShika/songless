@@ -502,7 +502,8 @@ LibraryRecord = { collection: string(1–32), id: string(1–256), updatedAt: un
 - **`ok` means it is on the hub's disk**, and other devices hear of a record only then. So a hub that is killed or loses its
   power has everything a device counts as sent, under the same revisions. (Hubs up to 2026-12-26 wrote it up to 5 s later and could
   come back without it, with the same library id.) If its disk was full, such a hub comes back without what it couldn't write, but
-  with a new library id (below), so the devices send it again.
+  with a new library id (below), so the devices send it again. Only a hub that could open no file in its folder any more
+  (a disk that turned read-only) can't leave a sign of that, and comes back with the old id.
 - **Removals stay** as `deleted: true` without data, so devices that were away learn of them.
 - **Catching up.** After `welcome`, a device sends `library.sync` with the last `revision` it saw (0 the first time)
   and repeats from the reply's `revision` while `more` is true; then it puts what changed on it while it was away.

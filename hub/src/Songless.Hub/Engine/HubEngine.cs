@@ -596,6 +596,7 @@ internal sealed partial class HubEngine
         catch (Exception e) // not only IOException: a file that got too large for its disk is an ArgumentOutOfRangeException
         {
             _log.LogError(e, "Couldn't write {File}", LibraryStore.LogFile);
+            SaveLibraryLocked();
         }
     }
 

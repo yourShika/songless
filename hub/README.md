@@ -292,7 +292,8 @@ A damaged `library.json` doesn't stop the hub: it is moved to `library.broken-<d
 look into it), the hub starts with a new, empty library, and the devices that share send what they have again (they see
 the new library id). A hub that is killed adds `library.log` when it starts, and no device notices. Only when that file doesn't
 belong to the `library.json` beside it, or couldn't be written (a full disk), the library gets a new id too, and the devices send
-what it lacks. A damaged `hub.json` or `hub.secret` stops the start with a message and is left as it is: put back a
+what it lacks. When the hub can't open `library.log` (another program holds it), it writes `library.json` at once instead. When it
+can open neither (a disk that turned read-only), it goes on and says so in its log, but what it takes then is gone if it is killed. A damaged `hub.json` or `hub.secret` stops the start with a message and is left as it is: put back a
 copy from a backup, or move it away to start a new hub with which every device pairs again. The hub doesn't take an older
 copy by itself, because a device removed since would come back with it.
 
