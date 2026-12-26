@@ -897,6 +897,11 @@ public sealed class FlowProcessor
         return changed;
     }
 
+    /// <summary>The same once the transition's mix is gone: a song still turned up goes back as its listener says for as long
+    /// as that <see cref="FlowListener.Carries"/>, else by itself. One at its own level is left alone: played there once more,
+    /// alone, it would be turned up for the hole of back then.</summary>
+    public bool ListenOn(Span<float> samples, double at, FlowHearing? hearing) => _lift != 1 && Listen(samples, at, hearing?.After(at), true);
+
     /// <summary>One sample's step from <paramref name="value"/> to <paramref name="target"/>.</summary>
     private static float Toward(float value, float target, float step) =>
         value < target ? Math.Min(target, value + step) : value > target ? Math.Max(target, value - step) : value;
