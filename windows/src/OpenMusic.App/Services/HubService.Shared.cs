@@ -49,7 +49,11 @@ public sealed partial class HubService
         var full = false;
         try
         {
-            var sent = await library.SendSharedAsync(() => client.ServerNow, records => PutTogetherAsync(client, library, records, () => full = true), () => client.PutBytes);
+            var sent = await library.SendSharedAsync(() => client.ServerNow, async records =>
+            {
+                (var taken, full) = await PutTogetherAsync(client, library, records, full);
+                return taken;
+            }, () => client.PutBytes);
             return new(sent, full);
         }
         catch (Exception e)
@@ -59,31 +63,18 @@ public sealed partial class HubService
         }
     }
 
-    /// <summary>Returns the ones the hub took.</summary>
-    private async Task<IReadOnlyList<SharedRecord>> PutTogetherAsync(HubClient client, LibrarySync library, IReadOnlyList<SharedRecord> records, Action full)
+    /// <summary>Returns the ones the hub took, and whether its library is full.</summary>
+    private async Task<(IReadOnlyList<SharedRecord> Taken, bool Full)> PutTogetherAsync(HubClient client, LibrarySync library, IReadOnlyList<SharedRecord> records, bool full = false)
     {
         StillShared(client, library);
-        var result = await PutOnceAsync(client, records);
-        StillShared(client, library);
-        if (result == PutResult.Taken) return records;
-        if (result == PutResult.Full)
-        {
-            full();
-            var gone = await PutRemovalsAsync(client, records);
-            StillShared(client, library);
-            return gone;
-        }
-        // It refuses a message as a whole: the others go on their own.
         var taken = new List<SharedRecord>();
-        if (records.Count > 1)
-            foreach (var record in records)
-            {
-                var one = await PutOnceAsync(client, [record]);
-                StillShared(client, library);
-                if (one == PutResult.Taken) taken.Add(record);
-                else if (one == PutResult.Full) full();
-            }
-        return taken;
+        full = await LibraryPut.SendAsync([records], async some =>
+        {
+            var answer = await PutOnceAsync(client, some);
+            StillShared(client, library);
+            return answer;
+        }, taken.AddRange, full);
+        return (taken, full);
     }
 
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _bulkTimer;
@@ -110,7 +101,7 @@ public sealed partial class HubService
         if (_sync.CatchingUp || _sync.Pushing || GameMode.HoldsBack(() => SendBulkLater(library))) return;
         try
         {
-            if (await library.SendBulkAsync(() => client.ServerNow, records => PutTogetherAsync(client, library, records, () => { }), () => client.PutBytes)) SendBulkLater(library);
+            if (await library.SendBulkAsync(() => client.ServerNow, async records => (await PutTogetherAsync(client, library, records)).Taken, () => client.PutBytes)) SendBulkLater(library);
         }
         catch (Exception e)
         {

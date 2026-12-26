@@ -39,6 +39,10 @@ internal sealed class FakeServer : IDisposable
     /// <summary>How long a put takes, and whether the connection breaks instead.</summary>
     public TimeSpan PutTakes { get; set; }
     public volatile bool BreaksPuts;
+    /// <summary>The library is full: it refuses every put that isn't removals alone.</summary>
+    public volatile bool IsFull;
+    /// <summary>The ids that came in puts it refused as full.</summary>
+    public ConcurrentDictionary<string, bool> NoRoomFor { get; } = new();
     /// <summary>How long a refused sign-in takes.</summary>
     public TimeSpan RefusalTakes { get; set; }
     /// <summary>Like a connection from the internet.</summary>
@@ -237,6 +241,12 @@ internal sealed class FakeServer : IDisposable
     private async Task TakeAsync(WebSocket socket, Envelope message)
     {
         var records = message.DataAs<LibraryPutData>()!.Records;
+        if (IsFull && !records.All(r => r.Deleted))
+        {
+            foreach (var record in records) NoRoomFor[record.Id] = true;
+            await SendAsync(socket, Envelope.Create(MessageTypes.Error, new ErrorData { Code = ErrorCodes.LibraryFull, Message = "the library is full" }, re: message.Id));
+            return;
+        }
         lock (_gate)
             foreach (var record in records)
             {

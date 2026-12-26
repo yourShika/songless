@@ -619,6 +619,9 @@ public sealed partial class HubService
         {
             HostError = e is HubDataException damaged
                 ? Strings.F("The hub's file {0} is damaged, so the hub doesn't start. Put back a copy from a backup, or move the file away to start a new hub; every device then pairs again.", damaged.FilePath)
+                // An IOException too, but not about the port.
+                : e is HubFolderInUseException
+                ? Strings.T("Another hub is using this hub's folder. Stop that hub, then try again.")
                 : e is IOException or System.Net.Sockets.SocketException || e.InnerException is System.Net.Sockets.SocketException
                 ? Strings.F("Port {0} is in use by another program.", _settings.Values.HubPort)
                 : e.Message;
@@ -954,7 +957,7 @@ public sealed partial class HubService
         SendBulkLater(library);
     }
 
-    /// <summary>Sends records in order. One the hub refuses is left out and the rest go on.</summary>
+    /// <summary>Sends records in order. One the hub refuses is left out and the rest go on (<see cref="LibraryPut"/>).</summary>
     private async Task<Outcome> PutAsync(HubClient client, LibrarySync library, string what, Func<IReadOnlyList<IReadOnlyList<SharedRecord>>> pending)
     {
         var sent = 0;
@@ -962,37 +965,16 @@ public sealed partial class HubService
         if (!IsCurrent(client, library)) return new(sent, true);
         try
         {
-            foreach (var batch in LibrarySync.Parts(pending(), () => client.PutBytes))
+            failed = await LibraryPut.SendAsync(pending(), async records =>
             {
-                var result = await PutOnceAsync(client, batch);
-                if (!IsCurrent(client, library)) return new(sent, true);
-                if (result == PutResult.Taken)
-                {
-                    library.Sent(batch);
-                    sent += batch.Count;
-                }
-                else if (result == PutResult.Full)
-                {
-                    failed = true;
-                    var gone = await PutRemovalsAsync(client, batch);
-                    if (!IsCurrent(client, library)) return new(sent, true);
-                    library.Sent(gone);
-                    sent += gone.Count;
-                }
-                else if (batch.Count > 1)
-                {
-                    // It refuses a message as a whole: the others go on their own.
-                    foreach (var record in batch)
-                    {
-                        var one = await PutOnceAsync(client, [record]);
-                        if (!IsCurrent(client, library)) return new(sent, true);
-                        failed |= one == PutResult.Full;
-                        if (one != PutResult.Taken) continue;
-                        library.Sent([record]);
-                        sent++;
-                    }
-                }
-            }
+                var answer = await PutOnceAsync(client, records);
+                if (!IsCurrent(client, library)) throw new OperationCanceledException("no longer this hub's library");
+                return answer;
+            }, records =>
+            {
+                library.Sent(records);
+                sent += records.Count;
+            }, bytes: () => client.PutBytes);
         }
         catch (Exception e)
         {

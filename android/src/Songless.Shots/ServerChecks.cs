@@ -36,6 +36,7 @@ internal static class ServerChecks
         ("server-last-synced", () => Guarded(model, shell, () => LastSynced(model, Pump))),
         ("server-leaves-after-sync", () => Guarded(model, shell, () => LeavesAfterSync(model, Pump))),
         ("server-leaves-in-time", () => Guarded(model, shell, () => LeavesInTime(model, Pump))),
+        ("server-full", () => Guarded(model, shell, () => FullLibrary(model, Pump))),
         ("server-away", () => Guarded(model, shell, () => Away(model, shell, Pump))),
         ("server-texts", Texts),
     ];
@@ -400,6 +401,43 @@ internal static class ServerChecks
         if (!server.IsConnected) return "it left too early";
         if (!Until(pump, () => !server.IsConnected, 5)) return "it waits for ever";
         return hub.LastSynced == before ? null : "it counts as synced";
+    }
+
+    /// <summary>What was removed here gets through together with something new that doesn't: else a full library never had room again.</summary>
+    private static string? FullLibrary(AppModel model, Action<double> pump)
+    {
+        using var server = new FakeServer("check-full");
+        var (mix, folder) = (model.Mixes.Create("Check Mix", []), model.Folders.Create("Check Folder")!);
+        var kept = new List<string>();
+        try
+        {
+            if (Enter(model, server, pump) is { } problem) return problem;
+            H.LibraryRecord? There(string id) => server.Records.ToArray().LastOrDefault(r => r.Id == id);
+            string old = SharedRecords.MixId(mix.Id);
+            if (There(old) is null || There(folder.Id) is null) return "the server didn't get everything";
+            var before = model.Hub.LastSynced;
+            server.IsFull = true;
+            model.Mixes.Delete(mix.Id);
+            model.Folders.Delete(folder.Id);
+            var added = SharedRecords.MixId(model.Mixes.Create("Check Mix", []).Id);
+            // More than one message of them.
+            var more = Enumerable.Range(0, 45).Select(_ => model.Mixes.Create("Check Mix", []).Id).ToList();
+            kept.Add(model.Folders.Create("Check Folder")!.Id);
+            if (!Until(pump, () => There(old)!.Deleted && There(folder.Id)!.Deleted)) return "the full library keeps what was removed here";
+            pump(1);
+            if (There(added) is not null || There(kept[0]) is not null) return "the full library took something new";
+            if (model.Hub.LastSynced != before) return "not everything is there, and it counts as synced";
+            if (more.All(id => server.NoRoomFor.ContainsKey(SharedRecords.MixId(id)))) return "everything that waits is uploaded to a full library";
+            foreach (var id in more) model.Mixes.Delete(id);
+            server.IsFull = false;
+            kept.Add(model.Folders.Create("Check Folder 2")!.Id);
+            return Until(pump, () => There(added) is not null && kept.All(id => There(id) is not null) && model.Hub.LastSynced > before) ? null : "with room again, the rest doesn't follow";
+        }
+        finally
+        {
+            model.Folders.Delete(folder.Id);
+            foreach (var id in kept) model.Folders.Delete(id);
+        }
     }
 
     private const string SyncedHere = "Your Songless playlists with their folders and pins, your listening for Stats, your transitions and what else you set for your music stay the same on every device paired with this hub.";

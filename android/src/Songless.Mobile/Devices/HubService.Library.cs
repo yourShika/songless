@@ -259,50 +259,31 @@ public sealed partial class HubService
         SendBulkLater(library);
     }
 
-    /// <summary>Sends records in order. One the hub refuses is left out and the rest go on. Returns how many it took, and whether
-    /// something else kept the rest from it.</summary>
+    /// <summary>Sends records in order. One the hub refuses is left out and the rest go on (<see cref="LibraryPut"/>). Returns how
+    /// many it took, and whether something else kept the rest from it: a full library too.</summary>
     private async Task<(int Sent, bool Failed)> PutAsync(HubClient client, LibrarySync library, string what, Func<IReadOnlyList<IReadOnlyList<SharedRecord>>> pending)
     {
-        var sent = 0;
+        var (sent, full) = (0, false);
         if (!IsCurrent(client, library)) return (sent, true);
         try
         {
-            foreach (var batch in LibrarySync.Parts(pending(), () => client.PutBytes))
+            full = await LibraryPut.SendAsync(pending(), async records =>
             {
-                try
-                {
-                    await client.LibraryPutAsync([.. batch.Select(ToHub)], _sync.LetGo.Token);
-                    if (!IsCurrent(client, library)) return (sent, true);
-                    library.Sent(batch);
-                    sent += batch.Count;
-                }
-                catch (HubException e) when (e.Code == H.ErrorCodes.BadRequest)
-                {
-                    Log.Info($"hub: library: the hub refused {batch.Count} record(s): {e.Message}");
-                    if (batch.Count == 1) continue;
-                    // It refuses a message as a whole: the others go on their own.
-                    foreach (var record in batch)
-                    {
-                        try
-                        {
-                            await client.LibraryPutAsync([ToHub(record)], _sync.LetGo.Token);
-                            if (!IsCurrent(client, library)) return (sent, true);
-                            library.Sent([record]);
-                            sent++;
-                        }
-                        catch (HubException refused) when (refused.Code == H.ErrorCodes.BadRequest)
-                        {
-                        }
-                    }
-                }
-            }
+                var answer = await PutOnceAsync(client, records);
+                if (!IsCurrent(client, library)) throw new OperationCanceledException("no longer this hub's library");
+                return answer;
+            }, records =>
+            {
+                library.Sent(records);
+                sent += records.Count;
+            }, bytes: () => client.PutBytes);
         }
         catch (Exception e)
         {
             Log.Info($"hub: library: sending {what}: {e.Message}");
             return (sent, true);
         }
-        return (sent, false);
+        return (sent, full);
     }
 
     private static H.LibraryRecord ToHub(SharedRecord record) => new()
@@ -358,9 +339,15 @@ public sealed partial class HubService
     private async Task<(int Sent, bool Failed)> PutSharedAsync(HubClient client, LibrarySync library)
     {
         if (!IsCurrent(client, library)) return (0, true);
+        var full = false;
         try
         {
-            return (await library.SendSharedAsync(() => client.ServerNow, records => PutTogetherAsync(client, library, records), () => client.PutBytes), false);
+            var sent = await library.SendSharedAsync(() => client.ServerNow, async records =>
+            {
+                (var taken, full) = await PutTogetherAsync(client, library, records, full);
+                return taken;
+            }, () => client.PutBytes);
+            return (sent, full);
         }
         catch (Exception e)
         {
@@ -369,18 +356,18 @@ public sealed partial class HubService
         }
     }
 
-    /// <summary>Returns the ones the hub took.</summary>
-    private async Task<IReadOnlyList<SharedRecord>> PutTogetherAsync(HubClient client, LibrarySync library, IReadOnlyList<SharedRecord> records)
+    /// <summary>Returns the ones the hub took, and whether its library is full.</summary>
+    private async Task<(IReadOnlyList<SharedRecord> Taken, bool Full)> PutTogetherAsync(HubClient client, LibrarySync library, IReadOnlyList<SharedRecord> records, bool full = false)
     {
         StillShared(client, library);
-        if (await PutOrRefusedAsync(client, library, records)) return records;
-        // It refuses a message as a whole: the others go on their own.
         var taken = new List<SharedRecord>();
-        if (records.Count > 1)
-            foreach (var record in records)
-                if (await PutOrRefusedAsync(client, library, [record])) taken.Add(record);
-        Log.Info($"hub: library: the hub refused {records.Count - taken.Count} record(s)");
-        return taken;
+        full = await LibraryPut.SendAsync([records], async some =>
+        {
+            var answer = await PutOnceAsync(client, some);
+            StillShared(client, library);
+            return answer;
+        }, taken.AddRange, full);
+        return (taken, full);
     }
 
     /// <summary>Measurements (beats, silence) follow everything else a few at a time, and only over the local network; away
@@ -398,7 +385,7 @@ public sealed partial class HubService
         if (_sync.CatchingUp || _sync.Pushing) return;
         try
         {
-            if (await library.SendBulkAsync(() => client.ServerNow, records => PutTogetherAsync(client, library, records), () => client.PutBytes)) SendBulkLater(library);
+            if (await library.SendBulkAsync(() => client.ServerNow, async records => (await PutTogetherAsync(client, library, records)).Taken, () => client.PutBytes)) SendBulkLater(library);
         }
         catch (Exception e)
         {
@@ -406,17 +393,18 @@ public sealed partial class HubService
         }
     }
 
-    private async Task<bool> PutOrRefusedAsync(HubClient client, LibrarySync library, IReadOnlyList<SharedRecord> records)
+    /// <summary>One <c>library.put</c>. Throws when it didn't get there.</summary>
+    private async Task<PutAnswer> PutOnceAsync(HubClient client, IReadOnlyList<SharedRecord> records)
     {
         try
         {
             await client.LibraryPutAsync([.. records.Select(ToHub)], _sync.LetGo.Token);
+            return PutAnswer.Taken;
         }
-        catch (HubException e) when (e.Code == H.ErrorCodes.BadRequest)
+        catch (HubException e) when (e.Code is H.ErrorCodes.BadRequest or H.ErrorCodes.LibraryFull)
         {
-            return false;
+            Log.Info($"hub: library: the hub refused {records.Count} record(s): {e.Message}");
+            return e.Code == H.ErrorCodes.LibraryFull ? PutAnswer.Full : PutAnswer.Refused;
         }
-        StillShared(client, library);
-        return true;
     }
 }

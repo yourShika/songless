@@ -222,31 +222,18 @@ public sealed partial class HubService
         RaiseChanged();
     }
 
-    private enum PutResult { Taken, Refused, Full }
-
     /// <summary>One <c>library.put</c>. Throws when it didn't get there.</summary>
-    private static async Task<PutResult> PutOnceAsync(HubClient client, IReadOnlyList<SharedRecord> records)
+    private static async Task<PutAnswer> PutOnceAsync(HubClient client, IReadOnlyList<SharedRecord> records)
     {
         try
         {
             await client.LibraryPutAsync([.. records.Select(ToHub)]);
-            return PutResult.Taken;
+            return PutAnswer.Taken;
         }
         catch (HubException e) when (e.Code is H.ErrorCodes.BadRequest or H.ErrorCodes.LibraryFull)
         {
             Log.Info($"hub: library: the hub refused {records.Count} record(s): {e.Message}");
-            return e.Code == H.ErrorCodes.LibraryFull ? PutResult.Full : PutResult.Refused;
+            return e.Code == H.ErrorCodes.LibraryFull ? PutAnswer.Full : PutAnswer.Refused;
         }
-    }
-
-    /// <summary>What a full library still takes: removals, and a clear of the statistics. The hub refuses a message as a whole,
-    /// so they go on their own; else it could never have room again. Returns the ones it took.</summary>
-    private static async Task<List<SharedRecord>> PutRemovalsAsync(HubClient client, IReadOnlyList<SharedRecord> records)
-    {
-        var taken = new List<SharedRecord>();
-        List<SharedRecord>[] parts = [[.. records.Where(r => r.Deleted)], [.. records.Where(r => r is { Collection: SharedRecords.PlayCollection, Id: SharedRecords.PlaysClearedId })]];
-        foreach (var part in parts)
-            if (part.Count > 0 && part.Count < records.Count && await PutOnceAsync(client, part) == PutResult.Taken) taken.AddRange(part);
-        return taken;
     }
 }
