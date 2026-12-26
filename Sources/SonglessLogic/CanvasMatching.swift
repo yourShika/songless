@@ -52,7 +52,8 @@ public enum CanvasMatching {
 
     private static let credit = #"(?:feat\.|ft\.|fit\.|prod\.(?:\s*by\b)?|(?:feat|ft|featuring|prod(?:uced)?\s+by)\b)"#
     private static let creditInBrackets = Pattern(#"[(\[]\s*"# + credit + #"[^)\]]*[)\]]"#)
-    private static let creditInTitle = Pattern(#"\s"# + credit + #".*?(?=\s[-–—]\s|[(\[|/／【]|$)"#)
+    static let creditMark = Pattern(#"\s"# + credit)
+    static let creditInTitle = Pattern(#"\s"# + credit + #".*?(?=\s[-–—]\s|[(\[|/／【]|$)"#)
 
     /// A title without who else is on it: "feat. X", "FIT. X, Y" (Polish), "(prod. by Z)". Videos name them in other
     /// ways or not at all. What follows after a dash or a bracket stays ("A ft. B - Song").
@@ -279,7 +280,7 @@ public enum CanvasMatching {
         if isVisualizerChannel(video, for: song) { return no("visualizer") }
         if unusable(title: video.artists.map(\.name).joined(separator: " "), duration: nil) == "game play" { return no("game play") }
         let pair = pairs.of(video)
-        let wanted = otherSpeed ? [] : versions(pair.song.own), have = versions(pair.video.own)
+        let wanted = otherSpeed ? [] : pair.wanted, have = pair.have
         if otherSpeed, kind != "MUSIC_VIDEO_TYPE_OMV" { return no("other version, not official") }
         if wanted != have { return no("other version (\(wanted.symmetricDifference(have).sorted().joined(separator: ", ")))") }
         var difference: TimeInterval?
@@ -360,7 +361,7 @@ public enum CanvasMatching {
         for video in videos where video.providerID != song.providerID && video.extra["musicVideoType"] == "MUSIC_VIDEO_TYPE_OMV" {
             guard unusable(title: video.title, duration: video.duration) == nil, !isVisualizerChannel(video, for: song) else { continue }
             let pair = pairs.of(video)
-            if !versions(pair.video.own).subtracting(versions(pair.song.own)).isEmpty { continue }
+            if !pair.have.subtracting(pair.wanted).isEmpty { continue }
             if let a = video.duration, let b = song.duration, a > 0, b > 0, a - b < -45 || a - b > 300 { continue }
             if let half = pair.half() {
                 return Pick(video: video, score: 59, why: "first official video (\(half.hits) of \(half.of) words)")
@@ -375,7 +376,7 @@ public enum CanvasMatching {
     /// lyrics (2), somebody else's song of that name (3), everything else (4).
     private static func place(_ video: Track, in pairs: Pairs) -> Int {
         let pair = pairs.of(video), song = pairs.song
-        let isSameKind = versions(pair.song.own) == versions(pair.video.own) && unusable(title: video.title, duration: nil) == nil
+        let isSameKind = pair.wanted == pair.have && unusable(title: video.title, duration: nil) == nil
         if isSameKind, !pair.extras.isEmpty, abs((video.duration ?? 0) - (song.duration ?? 0)) > sameLength { return 4 }
         let fit = pair.fit()
         if fit.why == nil { return isSameKind ? 1 : 2 }
