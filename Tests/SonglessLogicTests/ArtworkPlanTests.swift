@@ -51,27 +51,30 @@ import Testing
     /// A server that says what it's told.
     private final class World: @unchecked Sendable {
         private let lock = NSLock()
-        private var _asked: [URL] = [], _log: [String] = [], _answer: @Sendable (URL) -> ArtworkAnswer, _open = 0, _most = 0, _holds = false
+        private var _asked: [URL] = [], _log: [String] = [], _answer: @Sendable (URL) -> ArtworkAnswer, _retrying = 0, _most = 0, _holds = false
         private(set) var files: ArtworkFiles!
 
-        init(slowness: Double = 0.01, asks: Duration = .zero, _ answer: @escaping @Sendable (URL) -> ArtworkAnswer) {
+        /// - Parameter endless: waits this long, or longer, don't end here.
+        init(slowness: Double = 0.01, asks: Duration = .zero, endless: TimeInterval = .infinity, _ answer: @escaping @Sendable (URL) -> ArtworkAnswer) {
             _answer = answer
             files = ArtworkFiles(ask: { [unowned self] url in
-                let answer = lock.withLock {
+                let (answer, isRetry) = lock.withLock {
+                    let isRetry = _asked.contains(url)
                     _asked.append(url)
-                    _open += 1
-                    _most = max(_most, _open)
-                    return _answer(url)
+                    if isRetry { _retrying += 1 }
+                    _most = max(_most, _retrying)
+                    return (_answer(url), isRetry)
                 }
                 if asks > .zero { try? await Task.sleep(for: asks) }
                 while holds { try? await Task.sleep(for: .milliseconds(5)) }
-                lock.withLock { _open -= 1 }
+                if isRetry { lock.withLock { _retrying -= 1 } }
                 return answer
-            }, log: { [unowned self] line in lock.withLock { _log.append(line) } }, sleep: { try? await Task.sleep(for: .seconds($0 * slowness)) })
+            }, log: { [unowned self] line in lock.withLock { _log.append(line) } }, sleep: { try? await Task.sleep(for: .seconds($0 >= endless ? 3600 : $0 * slowness)) })
         }
 
         var asked: [URL] { lock.withLock { _asked } }
         var log: [String] { lock.withLock { _log } }
+        /// New tries under way at once, at most.
         var most: Int { lock.withLock { _most } }
         func says(_ answer: ArtworkAnswer) { lock.withLock { _answer = { _ in answer } } }
         /// While set, answers wait.
@@ -79,7 +82,6 @@ import Testing
             get { lock.withLock { _holds } }
             set { lock.withLock { _holds = newValue } }
         }
-        func forget() { lock.withLock { _most = 0 } }
 
         func until(_ done: @Sendable () -> Bool) async -> Bool {
             for _ in 0..<500 {
@@ -138,17 +140,19 @@ import Testing
 
     /// The Share button of a card waits for its cover: some seconds, not until everything was tried.
     @Test func whatHoldsSomethingUpWaitsForTwoNewTries() async {
-        let world = World(slowness: 0.1) { _ in Self.down }
+        let world = World(endless: 10) { _ in Self.down }
         #expect(await world.files.file(Self.lone, patience: .brief) == nil)
         #expect(world.asked.count == 3)
         #expect(await world.files.file(Self.lone, patience: .brief) == nil) // not for the long wait it is in now
         #expect(world.asked.count == 3)
 
-        let other = World(slowness: 0.05) { _ in Self.down }
-        let view = Task { await other.files.file(Self.lone, patience: .brief) }
-        #expect(await other.until { other.asked.count == 2 })
-        other.says(Self.fine)
-        #expect(await view.value != nil)
+        nonisolated(unsafe) var asks = 0 // under the world's lock
+        let other = World(endless: 10) { _ in
+            asks += 1
+            return asks < 3 ? Self.down : Self.fine
+        }
+        #expect(await other.files.file(Self.lone, patience: .brief) != nil)
+        #expect(other.asked.count == 3)
     }
 
     @Test func theNetworkEndsAWait() async {
@@ -189,13 +193,13 @@ import Testing
     }
 
     @Test func aListIsRepeatedAFewAtATime() async {
-        let world = World(slowness: 0.1, asks: .milliseconds(5)) { _ in Self.down }
+        let world = World(asks: .milliseconds(5)) { _ in Self.down }
+        world.holds = true
         let list = (0..<40).map { URL(string: "https://img.example/\($0).jpg")! }
         let views = list.map { url in Task { await world.files.file(url, patience: .view) } }
         #expect(await world.until { world.asked.count == 40 })
-        try? await Task.sleep(for: .milliseconds(30))
-        world.forget()
         world.says(Self.fine)
+        world.holds = false
         for view in views { #expect(await view.value != nil) }
         #expect(world.most <= ArtworkFiles.atOnce)
         #expect(world.asked.count == 80)
