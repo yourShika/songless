@@ -120,6 +120,19 @@ public class FlowListenerTests
     }
 
     [Fact]
+    public void OnceItPlaysAloneItOnlyGoesBackDown()
+    {
+        // 14 dB quieter and staying so: lifted out of the hole, and gone from there within two seconds.
+        var all = Heard(0.2, _ => 0.04, 1);
+        var after = all.Where(m => m.At >= 108).ToList();
+        Assert.True(after[0].Lift > 1.5f);
+        for (var i = 1; i < after.Count; i++) Assert.True(after[i].Lift <= after[i - 1].Lift, $"{after[i].At}");
+        Assert.All(after.Where(m => m.At > 110), m => Assert.InRange(m.Lift, 1f, 1.01f));
+        // As loud as the last one until the end, quiet from there: not turned up at all.
+        Assert.All(Heard(0.2, at => at < 18 ? 0.2 : 0.04, 1).Where(m => m.At > 108), m => Assert.Equal(1f, m.Lift));
+    }
+
+    [Fact]
     public void ItListensOnForTwoSecondsInFlowExperimentalOnly()
     {
         var plan = new FlowPlan(TransitionStyle.Fade, 100, 108, 10, 1, 0.5, 16);

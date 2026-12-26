@@ -6,8 +6,9 @@ namespace OpenMusic.Core;
 /// how loud A was before, the next song is turned up a little (6 dB at most), slowly enough not to pump, and back to its
 /// own level over two seconds after the transition. The players work on their sound ahead of time, each by itself: by
 /// the place, A's sound is there when B's is (or A's latest is taken).
-/// <para>In Flow Experimental the next song is turned up only by what its transition still holds it down, so nothing is
-/// left to be taken back when it plays alone. Over its own level it goes only where the two fall more than 6 dB under.</para>
+/// <para>In Flow Experimental the next song is turned up only by what its transition still holds it down; over its own level
+/// it goes only where the two fall more than 6 dB under. Once it plays alone it only goes back down: a song that begins
+/// quietly is quiet, that is no hole.</para>
 /// </summary>
 public sealed class FlowListener
 {
@@ -111,6 +112,7 @@ public sealed class FlowListener
             if (k <= _lastLift) return _lift[k];
             // Pieces not asked for (a jump): from the last one.
             var lift = _lastLift >= 0 ? _lift[_lastLift] : 1;
+            var alone = _plan.Score is null ? int.MaxValue : BinOf(_plan.OutEnd);
             for (var i = _lastLift + 1; i <= k; i++)
             {
                 var want = Wanted(i, Allowed);
@@ -119,6 +121,8 @@ public sealed class FlowListener
                     // As much as the transition holds it down there; more only out of a hole.
                     var gain = score.Fx((_from + (i + 1) * Bin - _plan.OutStart) / Math.Max(0.01, _plan.Length)).B.Gain;
                     want = Math.Max(Math.Min(want, 1 / Math.Clamp(gain, 1 / MostLift, 1)), Wanted(i, Deep));
+                    // The last song is gone: from where it is only down, faster where the song is loud enough by itself.
+                    if (i >= alone) want = Math.Max(1, Math.Min(want, lift * Release));
                 }
                 lift = want > lift ? Math.Min(want, lift * Up) : Math.Max(want, lift * Down);
                 _lift[i] = lift;
@@ -129,7 +133,7 @@ public sealed class FlowListener
     }
 
     /// <summary>Flow Experimental: B is past its transition at <paramref name="seconds"/> of it and still listened to, so that it
-    /// isn't lifted a moment longer than it is quiet.</summary>
+    /// goes back faster where it is loud enough by itself.</summary>
     public bool Carries(double seconds) => _plan.Score is not null && OfB(seconds) is var at && at >= _plan.OutEnd && at < _end;
 
     /// <summary>What B would have to be turned up by at piece <paramref name="k"/> (its last 0.4 s and A's), for the

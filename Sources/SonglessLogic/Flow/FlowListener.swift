@@ -6,8 +6,9 @@ import Foundation
 /// level over two seconds after the transition. The players work on their sound ahead of time, each by itself: by the
 /// place, A's sound is there when B's is (or A's latest is taken). Port: windows/src/OpenMusic.Core/Playback/Flow/FlowListener.cs.
 ///
-/// In Flow Experimental the next song is turned up only by what its transition still holds it down, so nothing is left to be
-/// taken back when it plays alone. Over its own level it goes only where the two fall more than 6 dB under.
+/// In Flow Experimental the next song is turned up only by what its transition still holds it down; over its own level it
+/// goes only where the two fall more than 6 dB under. Once it plays alone it only goes back down: a song that begins quietly
+/// is quiet, that is no hole.
 ///
 /// The taps call it once per piece of sound (a few ms), never per sample.
 public final class FlowListener: @unchecked Sendable {
@@ -127,12 +128,15 @@ public final class FlowListener: @unchecked Sendable {
         if k <= lastLift { return lift[k] }
         // Pieces not asked for (a jump): from the last one.
         var value: Float = lastLift >= 0 ? lift[lastLift] : 1
+        let alone = plan.score == nil ? Int.max : binOf(plan.outEnd)
         for i in (lastLift + 1)...k {
             var want = wanted(i, Self.allowed)
             if let score = plan.score {
                 // As much as the transition holds it down there; more only out of a hole.
                 let gain = score.fx((from + Double(i + 1) * Self.bin - plan.outStart) / max(0.01, plan.length)).b.gain
                 want = max(min(want, 1 / max(1 / Self.mostLift, min(1, gain))), wanted(i, Self.deep))
+                // The last song is gone: from where it is only down, faster where the song is loud enough by itself.
+                if i >= alone { want = max(1, min(want, value * Self.release)) }
             }
             value = want > value ? min(want, value * Self.up) : max(want, value * Self.down)
             lift[i] = value
@@ -141,8 +145,8 @@ public final class FlowListener: @unchecked Sendable {
         return value
     }
 
-    /// Flow Experimental: B is past its transition at `seconds` of it and still listened to, so that it isn't lifted a moment
-    /// longer than it is quiet.
+    /// Flow Experimental: B is past its transition at `seconds` of it and still listened to, so that it goes back faster
+    /// where it is loud enough by itself.
     public func carries(_ seconds: TimeInterval) -> Bool {
         let at = ofB(seconds)
         return plan.score != nil && at >= plan.outEnd && at < end

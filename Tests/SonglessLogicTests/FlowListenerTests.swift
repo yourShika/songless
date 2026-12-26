@@ -111,6 +111,16 @@ struct FlowListenerTests {
         #expect(all[all.count - 1].lift == 1)
     }
 
+    @Test func onceItPlaysAloneItOnlyGoesBackDown() {
+        // 14 dB quieter and staying so: lifted out of the hole, and gone from there within two seconds.
+        let after = Self.heard(0.2, 1) { _ in 0.04 }.filter { $0.at >= 108 }
+        #expect(after[0].lift > 1.5)
+        for i in 1..<after.count { #expect(after[i].lift <= after[i - 1].lift, "\(after[i].at)") }
+        #expect(after.allSatisfy { $0.at <= 110 || $0.lift <= 1.01 })
+        // As loud as the last one until the end, quiet from there: not turned up at all.
+        #expect(Self.heard(0.2, 1) { $0 < 18 ? 0.2 : 0.04 }.allSatisfy { $0.at <= 108 || $0.lift == 1 })
+    }
+
     @Test func itListensOnForTwoSecondsInFlowExperimentalOnly() {
         var plan = Self.experimental
         let listener = FlowListener(plan: plan)
