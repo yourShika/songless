@@ -49,6 +49,8 @@ public sealed class SharedRecordStore
 
     /// <summary>The hub closes the connection over a message of more than 1 MiB.</summary>
     private const int MaxMessage = 1024 * 1024 - 1024;
+    /// <summary>About the bytes of a record as it is sent, beside its id and its data (its times, its collection).</summary>
+    internal const int AroundData = 120;
 
     private readonly List<SharedCollection> _collections = [];
     private readonly Dictionary<string, SharedCollection> _byName = new(StringComparer.Ordinal);
@@ -207,7 +209,9 @@ public sealed class SharedRecordStore
     /// <param name="except">What it refused.</param>
     /// <param name="bulk">The collections that wait for the local network (<see cref="SharedSpec.IsBulk"/>) instead of the
     /// others.</param>
-    internal List<SharedRecord> Pending(long hubNow, IReadOnlySet<(string, string)>? except = null, int limit = RecordsPerPut, bool bulk = false)
+    /// <param name="maxBytes">Less than usual on a slow line.</param>
+    internal List<SharedRecord> Pending(long hubNow, IReadOnlySet<(string, string)>? except = null, int limit = RecordsPerPut, bool bulk = false,
+        int maxBytes = LibrarySync.BytesPerPut)
     {
         var records = new List<SharedRecord>();
         var bytes = 0;
@@ -220,11 +224,11 @@ public sealed class SharedRecordStore
             foreach (var (id, at, json) in ledger.ToSend())
             {
                 if (except?.Contains((collection.Name, id)) == true) continue;
-                // In bytes, as it is sent; the rest of a record (its times, its collection) is about 120.
-                var size = 120 + Encoding.UTF8.GetByteCount(id) + (json is null ? 0 : Encoding.UTF8.GetByteCount(json));
+                // In bytes, as it is sent.
+                var size = AroundData + Encoding.UTF8.GetByteCount(id) + (json is null ? 0 : Encoding.UTF8.GetByteCount(json));
                 // One that fills a message by itself (another app's, written differently here) would only cut the connection.
                 if (size > MaxMessage) continue;
-                if (records.Count >= limit || (records.Count > 0 && bytes + size > LibrarySync.BytesPerPut)) return records;
+                if (records.Count >= limit || (records.Count > 0 && bytes + size > maxBytes)) return records;
                 records.Add(new SharedRecord(collection.Name, id, at, Deleted: json is null, Data: json is null ? null : JsonNode.Parse(json)));
                 bytes += size;
             }
@@ -246,11 +250,12 @@ public sealed class SharedRecordStore
     /// <summary>Sends what the hub doesn't have. Returns how many records it took.</summary>
     /// <param name="hubNow">The hub's clock, Unix ms.</param>
     /// <param name="put"><c>library.put</c>; returns the records the hub took. The rest is left for the next time.</param>
-    public async Task<int> SendAsync(Func<long> hubNow, Func<IReadOnlyList<SharedRecord>, Task<IReadOnlyList<SharedRecord>>> put)
+    /// <param name="putBytes">What the line carries in one put (<c>HubClient.PutBytes</c>).</param>
+    public async Task<int> SendAsync(Func<long> hubNow, Func<IReadOnlyList<SharedRecord>, Task<IReadOnlyList<SharedRecord>>> put, Func<int>? putBytes = null)
     {
         var refused = new HashSet<(string, string)>();
         var count = 0;
-        while (Pending(hubNow(), refused) is { Count: > 0 } records)
+        while (Pending(hubNow(), refused, maxBytes: putBytes?.Invoke() ?? LibrarySync.BytesPerPut) is { Count: > 0 } records)
         {
             var taken = await put(records);
             Sent(taken);
@@ -270,9 +275,9 @@ public sealed class SharedRecordStore
 
     /// <summary>Sends the next few measurements the hub doesn't have. True when more wait: call it again after
     /// <see cref="BulkPause"/>. Ones the hub refuses wait for the next connection.</summary>
-    public async Task<bool> SendBulkAsync(Func<long> hubNow, Func<IReadOnlyList<SharedRecord>, Task<IReadOnlyList<SharedRecord>>> put)
+    public async Task<bool> SendBulkAsync(Func<long> hubNow, Func<IReadOnlyList<SharedRecord>, Task<IReadOnlyList<SharedRecord>>> put, Func<int>? putBytes = null)
     {
-        var records = Pending(hubNow(), limit: BulkPerPut, bulk: true);
+        var records = Pending(hubNow(), limit: BulkPerPut, bulk: true, maxBytes: putBytes?.Invoke() ?? LibrarySync.BytesPerPut);
         if (records.Count == 0) return false;
         var taken = await put(records);
         Sent(taken);

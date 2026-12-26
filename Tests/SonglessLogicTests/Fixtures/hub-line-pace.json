@@ -1,0 +1,321 @@
+{
+ "about": "LinePace (C#, hub/src/Songless.Hub.Client; Swift, SonglessHubKit): how much of the shared library goes into one message (hub/PROTOCOL.md section 7a, Slow lines). limit: what a hub is asked for that only counts records; null for none.",
+ "numbers": {
+  "fullPage": 786432,
+  "fullPut": 716800,
+  "least": 16384,
+  "quickMs": 4000,
+  "slowMs": 12000,
+  "aimMs": 8000,
+  "faultMs": 10000,
+  "mostPatience": 4
+ },
+ "cases": [
+  {
+   "name": "a fast line: one small message, then full ones",
+   "steps": [
+    {
+     "did": "page",
+     "bytes": 190000,
+     "records": 400,
+     "ms": 80,
+     "after": {
+      "page": 786432,
+      "put": 179200,
+      "patience": 1,
+      "slow": false,
+      "limit": null
+     }
+    },
+    {
+     "did": "put",
+     "bytes": 170000,
+     "ms": 60,
+     "after": {
+      "page": 786432,
+      "put": 716800,
+      "patience": 1,
+      "slow": false,
+      "limit": null
+     }
+    },
+    {
+     "did": "page",
+     "bytes": 780000,
+     "records": 500,
+     "ms": 300,
+     "after": {
+      "page": 786432,
+      "put": 716800,
+      "patience": 1,
+      "slow": false,
+      "limit": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "a few bytes are quick on any line, and only say how large the records are",
+   "steps": [
+    {
+     "did": "page",
+     "bytes": 300,
+     "records": 1,
+     "ms": 70,
+     "after": {
+      "page": 196608,
+      "put": 179200,
+      "patience": 1,
+      "slow": false,
+      "limit": null
+     }
+    },
+    {
+     "did": "page",
+     "bytes": 95000,
+     "records": 1,
+     "ms": 3900,
+     "after": {
+      "page": 196608,
+      "put": 179200,
+      "patience": 1,
+      "slow": false,
+      "limit": 2
+     }
+    },
+    {
+     "did": "put",
+     "bytes": 2000,
+     "ms": 50,
+     "after": {
+      "page": 196608,
+      "put": 179200,
+      "patience": 1,
+      "slow": false,
+      "limit": 2
+     }
+    }
+   ]
+  },
+  {
+   "name": "64 kbit/s: the first page takes long, the next ones are what comes in eight seconds",
+   "steps": [
+    {
+     "did": "page",
+     "bytes": 196608,
+     "records": 480,
+     "ms": 24000,
+     "after": {
+      "page": 65536,
+      "put": 179200,
+      "patience": 1,
+      "slow": true,
+      "limit": 160
+     }
+    },
+    {
+     "did": "page",
+     "bytes": 64000,
+     "records": 133,
+     "ms": 7900,
+     "after": {
+      "page": 65536,
+      "put": 179200,
+      "patience": 1,
+      "slow": true,
+      "limit": 136
+     }
+    },
+    {
+     "did": "put",
+     "bytes": 180000,
+     "ms": 24000,
+     "after": {
+      "page": 65536,
+      "put": 60000,
+      "patience": 1,
+      "slow": true,
+      "limit": 136
+     }
+    }
+   ]
+  },
+  {
+   "name": "a hub from before sends a full page anyway",
+   "steps": [
+    {
+     "did": "page",
+     "bytes": 786432,
+     "records": 400,
+     "ms": 96000,
+     "after": {
+      "page": 65536,
+      "put": 179200,
+      "patience": 1,
+      "slow": true,
+      "limit": 33
+     }
+    },
+    {
+     "did": "page",
+     "bytes": 65000,
+     "records": 33,
+     "ms": 8000,
+     "after": {
+      "page": 65536,
+      "put": 179200,
+      "patience": 1,
+      "slow": true,
+      "limit": 33
+     }
+    }
+   ]
+  },
+  {
+   "name": "what doesn't get through gets smaller and more time",
+   "steps": [
+    {
+     "did": "pageFailed",
+     "ms": 45000,
+     "after": {
+      "page": 49152,
+      "put": 179200,
+      "patience": 2,
+      "slow": true,
+      "limit": 3
+     }
+    },
+    {
+     "did": "pageFailed",
+     "ms": 75000,
+     "after": {
+      "page": 16384,
+      "put": 179200,
+      "patience": 4,
+      "slow": true,
+      "limit": 1
+     }
+    },
+    {
+     "did": "putFailed",
+     "ms": 130000,
+     "after": {
+      "page": 16384,
+      "put": 44800,
+      "patience": 4,
+      "slow": true,
+      "limit": 1
+     }
+    },
+    {
+     "did": "page",
+     "bytes": 525000,
+     "records": 1,
+     "ms": 64000,
+     "after": {
+      "page": 16384,
+      "put": 44800,
+      "patience": 4,
+      "slow": true,
+      "limit": 1
+     }
+    },
+    {
+     "did": "page",
+     "bytes": 16000,
+     "records": 4,
+     "ms": 2000,
+     "after": {
+      "page": 65536,
+      "put": 44800,
+      "patience": 4,
+      "slow": false,
+      "limit": 16
+     }
+    },
+    {
+     "did": "page",
+     "bytes": 64000,
+     "records": 16,
+     "ms": 8000,
+     "after": {
+      "page": 65536,
+      "put": 44800,
+      "patience": 4,
+      "slow": true,
+      "limit": 16
+     }
+    }
+   ]
+  },
+  {
+   "name": "back on a fast line, the usual patience is enough again",
+   "steps": [
+    {
+     "did": "pageFailed",
+     "ms": 30000,
+     "after": {
+      "page": 49152,
+      "put": 179200,
+      "patience": 2,
+      "slow": true,
+      "limit": 3
+     }
+    },
+    {
+     "did": "page",
+     "bytes": 48000,
+     "records": 60,
+     "ms": 100,
+     "after": {
+      "page": 196608,
+      "put": 179200,
+      "patience": 2,
+      "slow": false,
+      "limit": 245
+     }
+    },
+    {
+     "did": "page",
+     "bytes": 190000,
+     "records": 250,
+     "ms": 150,
+     "after": {
+      "page": 786432,
+      "put": 179200,
+      "patience": 1,
+      "slow": false,
+      "limit": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "a connection that broke at once says nothing about the size",
+   "steps": [
+    {
+     "did": "pageFailed",
+     "ms": 9999,
+     "after": {
+      "page": 196608,
+      "put": 179200,
+      "patience": 1,
+      "slow": false,
+      "limit": null
+     }
+    },
+    {
+     "did": "putFailed",
+     "ms": 300,
+     "after": {
+      "page": 196608,
+      "put": 179200,
+      "patience": 1,
+      "slow": false,
+      "limit": null
+     }
+    }
+   ]
+  }
+ ]
+}

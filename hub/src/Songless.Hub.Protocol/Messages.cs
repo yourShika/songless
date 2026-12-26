@@ -338,6 +338,8 @@ public sealed record LibrarySyncData
     /// <summary>The revision the device has; 0 for everything.</summary>
     public long Since { get; init; }
     public int? Limit { get; init; }
+    /// <summary>About how many bytes the page may have, less than usual, for a slow line. One record alone may be bigger.</summary>
+    public int? MaxBytes { get; init; }
 }
 
 public sealed record LibrarySyncResult

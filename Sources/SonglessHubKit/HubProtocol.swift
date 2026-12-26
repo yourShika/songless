@@ -78,6 +78,8 @@ public enum HubMessageType {
 public enum HubFeature {
     /// Shared records (section 7a): `library.sync`, `library.put`, `library.changed`.
     public static let library = "library"
+    /// The hub keeps to `maxBytes` in `library.sync`.
+    public static let pages = "pages"
     /// A party (section 7b): the hub serves a page where guests in the same Wi-Fi wish for songs.
     public static let party = "party"
     /// Several devices play the same song at the same time (section 7c).

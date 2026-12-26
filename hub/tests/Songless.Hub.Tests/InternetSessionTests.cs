@@ -129,7 +129,7 @@ public class InternetSessionTests
         var welcome = (await hub.ConnectExistingAsync(HubDoor.Internet, id, token)).Welcome!;
         Assert.True(welcome.Internet);
         Assert.Equal(HubAccess.Library, welcome.Access);
-        Assert.Equal([HubFeatures.Library], welcome.Features!);
+        Assert.Equal([HubFeatures.Library, HubFeatures.Pages], welcome.Features!);
         Assert.Equal("https://songless.example.org", welcome.InternetUrl);
         Assert.Equal(["https://100.101.102.103:7843"], welcome.AwayUrls!);
         Assert.Null(welcome.Home); // this hub has no certificate of its own
@@ -279,7 +279,7 @@ public class InternetSessionTests
         {
             var phone = await hub.ConnectExistingAsync(HubDoor.Internet, id, token);
             Assert.True(phone.Welcome is { Internet: true, Access: null });
-            Assert.Equal([HubFeatures.Library, HubFeatures.Sync], phone.Welcome!.Features!);
+            Assert.Equal([HubFeatures.Library, HubFeatures.Pages, HubFeatures.Sync], phone.Welcome!.Features!);
             pc.Peer.Drain();
             phone.Send(type, Data(type, pc.Id), "r");
             if (type == MessageTypes.CommandSend)

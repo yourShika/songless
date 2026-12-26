@@ -962,7 +962,7 @@ public sealed partial class HubService
         if (!IsCurrent(client, library)) return new(sent, true);
         try
         {
-            foreach (var batch in pending())
+            foreach (var batch in LibrarySync.Parts(pending(), () => client.PutBytes))
             {
                 var result = await PutOnceAsync(client, batch);
                 if (!IsCurrent(client, library)) return new(sent, true);

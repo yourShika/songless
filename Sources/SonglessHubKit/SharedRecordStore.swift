@@ -37,7 +37,7 @@ public final class SharedRecordStore {
     /// Records in one message to the hub, fewer when they are big (`bytesPerPut`).
     public static let recordsPerPut = 400
     /// The hub closes the connection over a message of more than 1 MiB.
-    static let bytesPerPut = 700 * 1024
+    public static let bytesPerPut = LinePace.fullPut
 
     private(set) var collections: [AnySharedCollection] = []
     private var byName: [String: AnySharedCollection] = [:]
@@ -153,11 +153,13 @@ public final class SharedRecordStore {
     /// - Parameters:
     ///   - hubNow: the hub's clock, unix ms.
     ///   - put: `library.put`; returns the records the hub took. The rest is left for the next time.
-    public func send(hubNow: @MainActor () -> Int64, put: @MainActor ([HubLibraryRecord]) async throws -> [HubLibraryRecord]) async throws -> Int {
+    ///   - putBytes: what the line carries in one put (`HubClient.putBytes`).
+    public func send(hubNow: @MainActor () -> Int64, putBytes: @MainActor () -> Int = { SharedRecordStore.bytesPerPut },
+                     put: @MainActor ([HubLibraryRecord]) async throws -> [HubLibraryRecord]) async throws -> Int {
         var refused: Set<String> = []
         var count = 0
         while true {
-            let records = pending(hubNow: hubNow(), except: refused)
+            let records = pending(hubNow: hubNow(), except: refused, maxBytes: putBytes())
             guard !records.isEmpty else { return count }
             let taken = try await put(records)
             sent(taken)
@@ -191,8 +193,9 @@ public final class SharedRecordStore {
 
     /// Sends the next few measurements the hub doesn't have. True when more wait: call it again after `bulkPause`. Ones the
     /// hub refuses wait for the next connection.
-    public func sendBulk(hubNow: @MainActor () -> Int64, put: @MainActor ([HubLibraryRecord]) async throws -> [HubLibraryRecord]) async throws -> Bool {
-        let records = pending(hubNow: hubNow(), limit: Self.bulkPerPut, bulk: true)
+    public func sendBulk(hubNow: @MainActor () -> Int64, putBytes: @MainActor () -> Int = { SharedRecordStore.bytesPerPut },
+                         put: @MainActor ([HubLibraryRecord]) async throws -> [HubLibraryRecord]) async throws -> Bool {
+        let records = pending(hubNow: hubNow(), limit: Self.bulkPerPut, bulk: true, maxBytes: putBytes())
         guard !records.isEmpty else { return false }
         let taken = try await put(records)
         sent(taken)
@@ -215,7 +218,9 @@ public final class SharedRecordStore {
     ///   - hubNow: the hub's clock, unix ms.
     ///   - except: what it refused (`key(_:)`).
     ///   - bulk: the collections that wait for the local network (`SharedSpec.isBulk`) instead of the others.
-    func pending(hubNow: Int64, except refused: Set<String> = [], limit: Int = SharedRecordStore.recordsPerPut, bulk: Bool = false) -> [HubLibraryRecord] {
+    ///   - maxBytes: less than usual on a slow line.
+    func pending(hubNow: Int64, except refused: Set<String> = [], limit: Int = SharedRecordStore.recordsPerPut, bulk: Bool = false,
+                 maxBytes: Int = SharedRecordStore.bytesPerPut) -> [HubLibraryRecord] {
         var records: [HubLibraryRecord] = []
         var bytes = 0
         // As `HubEnvelope` writes them.
@@ -229,7 +234,7 @@ public final class SharedRecordStore {
             for record in collection.ledger.toSend(collection.name) where !refused.contains(Self.key(record)) {
                 // One that fills a message by itself (another app's, written differently here) would only cut the connection.
                 guard let size = try? encoder.encode(record).count + 1, size < HubProtocol.maxMessageBytes - 1024 else { continue }
-                if records.count >= limit || (!records.isEmpty && bytes + size > Self.bytesPerPut) { return records }
+                if records.count >= limit || (!records.isEmpty && bytes + size > maxBytes) { return records }
                 records.append(record)
                 bytes += size
             }

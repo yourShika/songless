@@ -429,6 +429,33 @@ public sealed partial class LibrarySync
     /// <summary>The snapshots of the playlists in the last <see cref="PendingMixes"/>, until <see cref="Sent"/>.</summary>
     private readonly Dictionary<string, MixSnapshot> _sending = new(StringComparer.Ordinal);
 
+    /// <summary>The puts in smaller parts for a slow line, each made when its turn comes: by then <paramref name="bytes"/> says
+    /// what the line carries (<c>HubClient.PutBytes</c>). Call <see cref="Sent"/> after each part, so one that broke off goes on
+    /// where it was.</summary>
+    public static IEnumerable<IReadOnlyList<SharedRecord>> Parts(IEnumerable<IReadOnlyList<SharedRecord>> puts, Func<int> bytes)
+    {
+        foreach (var put in puts)
+        {
+            for (var from = 0; from < put.Count;)
+            {
+                var most = bytes();
+                var count = put.Count - from;
+                if (most < BytesPerPut)
+                {
+                    count = 0;
+                    for (var size = 0; from + count < put.Count; count++)
+                    {
+                        var record = put[from + count];
+                        size += SharedRecordStore.AroundData + record.Id.Length + (record.Data is { } data ? MixRecords.Size(data) : 0);
+                        if (count > 0 && size > most) break;
+                    }
+                }
+                yield return from == 0 && count == put.Count ? put : [.. put.Skip(from).Take(count)];
+                from += count;
+            }
+        }
+    }
+
     /// <summary>Playlists changed or deleted here since the hub last had them, in puts (at most
     /// <see cref="MixesPerPut"/> and about <see cref="BytesPerPut"/> each), large ones in parts (<see cref="MixRecords"/>).
     /// One too large even for that is left out (<paramref name="leftOut"/> has their names). Call <see cref="Sent"/> after

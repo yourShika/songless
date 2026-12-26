@@ -259,12 +259,12 @@ internal sealed class LibraryStore
     }
 
     /// <summary>Records changed after <paramref name="since"/>, oldest change first.</summary>
-    public LibrarySyncResult Since(long since, int limit)
+    public LibrarySyncResult Since(long since, int limit, int maxBytes = PageBytes)
     {
         // Past the hub's counter: the hub's library was started again, so the device gets everything.
         if (since > Revision || since < 0) since = 0;
         var newer = _records.Values.Where(r => r.Revision > since).OrderBy(r => r.Revision).ToList();
-        var page = Pages(newer.Select(r => r.ToRecord()), limit).FirstOrDefault() ?? [];
+        var page = Pages(newer.Select(r => r.ToRecord()), limit, maxBytes).FirstOrDefault() ?? [];
         return new LibrarySyncResult
         {
             Records = page,
@@ -276,16 +276,23 @@ internal sealed class LibraryStore
 
     /// <summary>Bytes a page of records may take in one message (under the 1 MiB limit, with room for the envelope).</summary>
     public const int PageBytes = 768 * 1024;
+    /// <summary>The smallest page a device can ask for.</summary>
+    public const int LeastPageBytes = 16 * 1024;
 
-    /// <summary>Splits records into pages of at most <paramref name="limit"/> records and about <see cref="PageBytes"/>.</summary>
-    public static IEnumerable<List<LibraryRecord>> Pages(IEnumerable<LibraryRecord> records, int limit)
+    /// <summary>The size of the pieces for a device that asks for pages of <paramref name="page"/> bytes: a few steps, since every
+    /// size is made anew for each put.</summary>
+    public static int PieceBytes(int page) =>
+        page >= PageBytes ? PageBytes : LeastPageBytes << System.Numerics.BitOperations.Log2((uint)(Math.Max(page, LeastPageBytes) / LeastPageBytes));
+
+    /// <summary>Splits records into pages of at most <paramref name="limit"/> records and about <paramref name="maxBytes"/>.</summary>
+    public static IEnumerable<List<LibraryRecord>> Pages(IEnumerable<LibraryRecord> records, int limit, int maxBytes = PageBytes)
     {
         var page = new List<LibraryRecord>();
         var bytes = 0;
         foreach (var record in records)
         {
             var size = SentBytes(record);
-            if (page.Count > 0 && (page.Count >= limit || bytes + size > PageBytes))
+            if (page.Count > 0 && (page.Count >= limit || bytes + size > maxBytes))
             {
                 yield return page;
                 page = [];

@@ -524,10 +524,26 @@ public struct HubLibraryPutResult: Decodable, Sendable {
 struct LibrarySyncData: Encodable {
     var since: Int64
     var limit: Int?
+    /// About how many bytes the page may have, less than usual, for a slow line. One record alone may be bigger.
+    var maxBytes: Int?
 }
 
 struct LibraryPutData: Encodable {
     var records: [HubLibraryRecord]
+}
+
+extension HubLibraryRecord {
+    /// How many records from `start` on go into one put of at most `limit` records and about `bytes`; at least one.
+    public static func count(in records: [HubLibraryRecord], from start: Int, limit: Int, bytes: Int) -> Int {
+        var size = 0, count = 0
+        let encoder = JSONEncoder()
+        for record in records[start...].prefix(limit) {
+            size += ((try? encoder.encode(record).count) ?? 0) + 1
+            if count > 0, size > bytes { break }
+            count += 1
+        }
+        return count
+    }
 }
 
 public struct HubLibraryChanged: Decodable, Sendable {

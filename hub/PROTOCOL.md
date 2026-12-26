@@ -311,7 +311,7 @@ Four optional fields, with the meaning of section 4a: `internetUrl`, `internet`,
 `awayUrls` go out through both ports, so a device learns the internet address at home.
 
 A connection with `access: "library"` **only syncs**:
-- `features` is exactly `["library"]`. The snapshot lists every device with `online: false` and without `commands`, no states
+- `features` is exactly `["library","pages"]`. The snapshot lists every device with `online: false` and without `commands`, no states
   and no active device.
 - It may send `ping`, `library.sync`, `library.put`, and `device.rename` and `device.remove` **of itself**. `state.publish` and
   `state.clear` are answered `ok` and thrown away. Everything else gets `libraryOnly`; the connection stays open.
@@ -319,7 +319,8 @@ A connection with `access: "library"` **only syncs**:
 - For the others the device stays `online: false`, with `syncing: true` in its `DeviceView`, so nobody offers it for playback.
   A device that played at home and comes back through the internet counts as gone there.
 
-The hub's owner can allow more with `--internet-control`: then `access` is left out and `features` is `["library","sync"]`.
+The hub's owner can allow more with `--internet-control`: then `access` is left out and `features` is
+`["library","pages","sync"]`.
 What stays at home anyway gets `homeOnly`: `pairing.create`, `party.*`, `song.*`, and renaming or removing any device but
 itself. A `song.ask` for such a device gets `targetOffline`, and its `songFile` and `pack` commands aren't shown.
 
@@ -491,7 +492,7 @@ LibraryRecord = { collection: string(1–32), id: string(1–256), updatedAt: un
 
 | Type | `data` | Reply `ok` data |
 | --- | --- | --- |
-| `library.sync` | `{ since: revision, limit?: 1–500 }` | `{ records, revision, more, library? }` |
+| `library.sync` | `{ since: revision, limit?: 1–500, maxBytes? }` | `{ records, revision, more, library? }` |
 | `library.put` | `{ records: LibraryRecord[] (≤ 500) }` | `{ revision, applied }` |
 | `library.changed` (hub to client) | `{ records, revision }` | |
 
@@ -512,6 +513,14 @@ LibraryRecord = { collection: string(1–32), id: string(1–256), updatedAt: un
 - **Live.** Every applied put goes to the other online devices as `library.changed` (not back to the sender), in
   pieces under the message limit. Its `revision` is the one of its last record, so a device that loses the connection
   between two pieces asks for the rest.
+- **Slow lines.** A page has at most 768 KiB. `maxBytes` asks for less: 16 KiB to 768 KiB, anything else is taken as the nearest
+  of the two. A single record always goes out, alone, even when it is larger (up to 512 KiB of data and its frame). From then on
+  this connection's `library.changed` keeps to that size too (rounded down to 16 KiB times a power of two). A hub that knows
+  `maxBytes` says `"pages"` in `welcome.features`; one from before ignores it, so a client asks it for fewer records instead (`limit`).
+  The apps start with pages of 192 KiB and puts of 175 KiB, take four times as much after one that came within 4 s, and
+  what the line carries in 8 s after one that took over 12 s. One that didn't come through (after at least 10 s) makes the
+  next a quarter as large, down to 16 KiB. The numbers and cases are in `Tests/SonglessLogicTests/Fixtures/hub-line-pace.json`.
+  A page or a put has no time limit of its own while the line works on it: section 10.
 - Collections used by Songless: `mix` (id: the playlist's UUID; data `{ title, tracks: Track[], created, updated,
   about?, cover?, pinned?, gone? }`, dates as Unix ms; the optional fields are left out when unset: `about` the playlist's
   description (string), `cover` the listener's own cover as a square JPEG of at most 600 px in base64 (as Swift's
@@ -1054,13 +1063,20 @@ rules are the clients' (`SessionFollow` and `SessionClock`, `HubSessionFollow` a
 
 ## 10. Presence and heartbeats
 
-- The client sends `ping` (with an `id`) every `heartbeatSeconds` (15). Any message counts as a sign of life.
+- The client sends `ping` (with an `id`) every `heartbeatSeconds` (15), also while the answer to the one before is still
+  waiting behind a long message. Any message counts as a sign of life, and so do each further 32 KiB of a message that is
+  still coming in (after `hello`; hubs from before count whole messages only, so over 64 kbit/s about 360 KiB in one message is the
+  most that gets to them).
 - A device is **online** while it has an authenticated connection that sent something in the last
   `presenceTimeoutSeconds` (45). After that the hub closes the connection with `4408`.
 - When a device goes offline (close or timeout) the others get `device.updated` with `online: false` and `lastSeenAt`.
   If it was playing, its state is frozen: `isPlaying: false` at the position it had reached when it was last heard from,
   with `positionAt` and `updatedAt` both the moment of the freeze, and the others get `state.changed`. If it was the active device, `active.changed` to `null` follows.
-- If a ping isn't answered within two intervals, the client drops the connection and reconnects.
+- If a ping isn't answered and nothing else came in for two intervals, the client drops the connection and reconnects. Where a
+  client sees parts of messages pass (Windows, Android), they count as well. The iPhone sees whole ones only: while a page or a
+  put is on its way it waits twice as long after one that didn't come through, four times at most.
+- Whether a page or a put failed on a working line: replies come in order, so it did when a `ping` sent after it was answered and it
+  still wasn't 30 seconds after it was sent.
 - The hub also sends WebSocket pings every 20 seconds; clients only need to answer them (every WebSocket stack does).
 
 ## 11. Close codes and reconnecting
@@ -1126,6 +1142,7 @@ the truth.
 | What | Limit |
 | --- | --- |
 | Message | 1 MiB |
+| A page of `library.sync` | 768 KiB, less with `maxBytes`; one record alone may be larger |
 | Device name | 1–64 characters |
 | Track: id 256, title/artist/album 500, artists 20, URL 2048, extra 16 entries (key 64, value 1024) | cut, not refused (section 6); a longer id is refused |
 | Queue window, songs of a `queueNext` or `queueAdd` | 500 tracks |

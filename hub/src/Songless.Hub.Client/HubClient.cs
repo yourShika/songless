@@ -54,6 +54,8 @@ public sealed class HubClientOptions
     internal TimeSpan HomeLookAfter { get; set; } = TimeSpan.FromSeconds(10);
     internal TimeSpan HomeLookEvery { get; set; } = TimeSpan.FromMinutes(5);
     internal TimeSpan HomeAnswerTimeout { get; set; } = TimeSpan.FromSeconds(2);
+    /// <summary>Tests: how many times faster than real the line and the heartbeat run, for <see cref="LinePace"/>.</summary>
+    internal double PaceSpeed { get; set; } = 1;
     /// <summary>Tests: what stands in for the system's check of a certificate.</summary>
     internal RemoteCertificateValidationCallback? SystemCheck { get; set; }
 }
@@ -71,7 +73,12 @@ public sealed partial class HubClient : IAsyncDisposable
     private Uri _address;
     private bool _wasWelcomed;
     private readonly HubClientOptions _options;
-    private readonly Dictionary<string, TaskCompletionSource<Envelope>> _requests = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, PendingRequest> _requests = new(StringComparer.Ordinal);
+    private readonly LinePace _pace = new();
+    /// <summary>When the line last moved (<see cref="Stopwatch"/>): bytes came in, or more of a message went out.</summary>
+    private long _movedAt;
+    /// <summary>The last ping that was answered (<see cref="PendingRequest.Number"/>).</summary>
+    private long _answeredPing;
     private readonly Dictionary<string, DeviceView> _devices = new(StringComparer.Ordinal);
     private readonly Dictionary<string, PlaybackState> _states = new(StringComparer.Ordinal);
     private readonly CancellationTokenSource _stop = new();
@@ -87,10 +94,13 @@ public sealed partial class HubClient : IAsyncDisposable
     private long _clockOffsetMs;
     private long _bestRttMs = long.MaxValue;
     private long _nextRequestId;
+    private long _lastRequest;
     private Task? _loop;
     private HubConnectionState _state;
     /// <summary>The last welcome came through the hub's internet port.</summary>
     private bool _internet;
+    /// <summary>The hub keeps to the size of a page this device asks for (<see cref="HubFeatures.Pages"/>).</summary>
+    private bool _hasPages;
     /// <summary>Where the hub answered at home; the connection loop goes there next.</summary>
     private Uri? _home;
     /// <summary>The last way home answered, but the connection there may not have worked: no hurry with the next look.</summary>
@@ -233,15 +243,16 @@ public sealed partial class HubClient : IAsyncDisposable
         {
             try
             {
-                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                timeout.CancelAfter(answer);
-                await PingAsync(timeout.Token).ConfigureAwait(false);
-                return;
+                // On a line known to be slow, the answer waits behind a page or a put that is on its way.
+                bool busy;
+                lock (_gate) busy = _pace.IsSlow && IsLibraryBusy;
+                if (await AnswersAsync(PingAsync(Timeout.InfiniteTimeSpan, cancellationToken), busy ? _quiet : answer, cancellationToken).ConfigureAwait(false)) return;
             }
-            catch (Exception e) when (e is HubException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
+            catch (HubException)
             {
-                Diagnostic?.Invoke("the hub doesn't answer; reconnecting");
+                // The connection is gone already.
             }
+            Diagnostic?.Invoke("the hub doesn't answer; reconnecting");
             lock (_gate)
             {
                 // The wait below is for the next welcome, not the last one.
@@ -392,12 +403,25 @@ public sealed partial class HubClient : IAsyncDisposable
 
     /// <summary>One page of the shared records changed after revision <paramref name="since"/> (0 for everything). Ask
     /// again from the reply's <see cref="LibrarySyncResult.Revision"/> while <see cref="LibrarySyncResult.More"/> is true.
+    /// The page is as large as the line carries (<see cref="LinePace"/>).
     /// Throws <see cref="HubException"/> (<c>unsupported</c> on a hub without the library).</summary>
     public async Task<LibrarySyncResult> LibrarySyncAsync(long since, int? limit = null, CancellationToken ct = default)
     {
-        var reply = await RequestAsync(MessageTypes.LibrarySync, new LibrarySyncData { Since = since, Limit = limit }, _options.RequestTimeout, ct)
-            .ConfigureAwait(false);
-        return reply.DataAs<LibrarySyncResult>() ?? throw new HubException(ErrorCodes.Internal, "empty library page");
+        (int? MaxBytes, int? Limit) ask;
+        lock (_gate) ask = _pace.Ask(_hasPages);
+        return await LibraryRequestAsync<LibrarySyncData, LibrarySyncResult>(MessageTypes.LibrarySync,
+            new LibrarySyncData { Since = since, Limit = limit ?? ask.Limit, MaxBytes = ask.MaxBytes }, _pace.PageFailed,
+            (result, _, received, ms) => _pace.PageCame(received, result.Records.Count, ms), ct).ConfigureAwait(false);
+    }
+
+    /// <summary>How many bytes of records the next <see cref="LibraryPutAsync"/> should have at most, by what the line carried so
+    /// far. One record alone may be bigger.</summary>
+    public int PutBytes
+    {
+        get
+        {
+            lock (_gate) return _pace.Put;
+        }
     }
 
     /// <summary>Stores records on the hub (at most 500, under the 1 MiB message limit). The newest <c>updatedAt</c> wins;
@@ -405,9 +429,32 @@ public sealed partial class HubClient : IAsyncDisposable
     public async Task<LibraryPutResult> LibraryPutAsync(IReadOnlyList<LibraryRecord> records, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(records);
-        var reply = await RequestAsync(MessageTypes.LibraryPut, new LibraryPutData { Records = [.. records] }, _options.RequestTimeout, ct)
-            .ConfigureAwait(false);
-        return reply.DataAs<LibraryPutResult>() ?? throw new HubException(ErrorCodes.Internal, "empty library put result");
+        return await LibraryRequestAsync<LibraryPutData, LibraryPutResult>(MessageTypes.LibraryPut, new LibraryPutData { Records = [.. records] },
+            _pace.PutFailed, (_, sent, _, ms) => _pace.PutCame(sent, ms), ct).ConfigureAwait(false);
+    }
+
+    /// <summary>A page or a put. It has no time limit of its own while the line is slow (<see cref="RequestAsync"/>), and tells
+    /// <see cref="_pace"/> how it went.</summary>
+    private async Task<TResult> LibraryRequestAsync<T, TResult>(string type, T data, Action<long> failed, Action<TResult, int, int, long> came, CancellationToken ct)
+        where TResult : class
+    {
+        var request = new PendingRequest(type);
+        var started = Stopwatch.GetTimestamp();
+        long Ms() => (long)(Stopwatch.GetElapsedTime(started).TotalMilliseconds * _options.PaceSpeed);
+        Envelope reply;
+        try
+        {
+            reply = await RequestAsync(request, data, _options.RequestTimeout, ct).ConfigureAwait(false);
+        }
+        catch (HubException e) when (e.Code is HubException.Disconnected or ErrorCodes.Timeout)
+        {
+            if (!_stopping.IsCancellationRequested)
+                lock (_gate) failed(Ms());
+            throw;
+        }
+        var result = reply.DataAs<TResult>() ?? throw new HubException(ErrorCodes.Internal, $"empty answer to {type}");
+        lock (_gate) came(result, request.Sent, request.Received, Ms());
+        return result;
     }
 
     /// <summary>One part of a song that is downloaded on another device (<see cref="SongFileFetcher"/> asks for them all).
@@ -418,14 +465,17 @@ public sealed partial class HubClient : IAsyncDisposable
         return reply.DataAs<SongPartData>() ?? throw new HubException(ErrorCodes.Internal, "empty song part");
     }
 
-    public async Task<long> PingAsync(CancellationToken ct = default)
+    public Task<long> PingAsync(CancellationToken ct = default) => PingAsync(_options.RequestTimeout, ct);
+
+    private async Task<long> PingAsync(TimeSpan timeout, CancellationToken ct)
     {
         var sent = Stopwatch.GetTimestamp();
-        var reply = await RequestAsync<object?>(MessageTypes.Ping, null, _options.RequestTimeout, ct).ConfigureAwait(false);
+        var reply = await RequestAsync<object?>(MessageTypes.Ping, null, timeout, ct).ConfigureAwait(false);
         var rtt = (long)Stopwatch.GetElapsedTime(sent).TotalMilliseconds;
         var best = Interlocked.Read(ref _bestRttMs);
-        // Keep the estimate from the fastest round trips (their halves are the most symmetric).
-        if (reply.DataAs<PongData>() is { } pong && (best == long.MaxValue || rtt <= best + 50))
+        // Keep the estimate from the fastest round trips (their halves are the most symmetric). One that waited behind a long
+        // message is worse than the welcome's.
+        if (reply.DataAs<PongData>() is { } pong && (best == long.MaxValue ? rtt <= MaxFirstRttMs : rtt <= best + 50))
         {
             Interlocked.Exchange(ref _bestRttMs, Math.Min(rtt, best));
             Interlocked.Exchange(ref _clockOffsetMs, pong.ServerTime + rtt / 2 - DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
@@ -433,25 +483,56 @@ public sealed partial class HubClient : IAsyncDisposable
         return rtt;
     }
 
-    private async Task<Envelope> RequestAsync<T>(string type, T data, TimeSpan timeout, CancellationToken cancellationToken)
+    private const long MaxFirstRttMs = 2_000;
+
+    private sealed class PendingRequest(string type)
+    {
+        public string Type => type;
+        /// <summary>Its place among everything sent.</summary>
+        public long Number { get; set; }
+        /// <summary>The bytes of the message, and of its reply.</summary>
+        public int Sent { get; set; }
+        public int Received { get; set; }
+        public TaskCompletionSource<Envelope> Completion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        /// <summary>Its message or its reply may be long.</summary>
+        public bool IsLibrary => type is MessageTypes.LibrarySync or MessageTypes.LibraryPut;
+    }
+
+    /// <summary>Under the lock.</summary>
+    private bool IsLibraryBusy => _requests.Values.Any(r => r.IsLibrary);
+
+    private Task<Envelope> RequestAsync<T>(string type, T data, TimeSpan timeout, CancellationToken cancellationToken) =>
+        RequestAsync(new PendingRequest(type), data, timeout, cancellationToken);
+
+    private async Task<Envelope> RequestAsync<T>(PendingRequest request, T data, TimeSpan timeout, CancellationToken cancellationToken)
     {
         var id = "r" + Interlocked.Increment(ref _nextRequestId).ToString(System.Globalization.CultureInfo.InvariantCulture);
-        var completion = new TaskCompletionSource<Envelope>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var envelope = data is null ? Envelope.Create(type, id: id) : Envelope.Create(type, data, id: id);
+        var json = (data is null ? Envelope.Create(request.Type, id: id) : Envelope.Create(request.Type, data, id: id)).ToJson();
+        if (request.IsLibrary) request.Sent = Encoding.UTF8.GetByteCount(json);
         lock (_gate)
         {
             if (_outbox is null || _state != HubConnectionState.Connected)
                 throw new HubException(HubException.Disconnected, "not connected to the hub");
-            _requests[id] = completion;
-            _outbox.Writer.TryWrite(envelope.ToJson());
+            request.Number = ++_lastRequest;
+            _requests[id] = request;
+            _outbox.Writer.TryWrite(json);
         }
         try
         {
-            return await completion.Task.WaitAsync(timeout, cancellationToken).ConfigureAwait(false);
-        }
-        catch (TimeoutException)
-        {
-            throw new HubException(ErrorCodes.Timeout, $"no reply to {type} in time");
+            while (true)
+            {
+                try
+                {
+                    return await request.Completion.Task.WaitAsync(timeout, cancellationToken).ConfigureAwait(false);
+                }
+                catch (TimeoutException)
+                {
+                    // The hub answers in order: while no later ping is answered either, the page or put is still on its way over a
+                    // slow line, and whether the line is dead is the heartbeat's to say.
+                    if (!request.IsLibrary || Interlocked.Read(ref _answeredPing) > request.Number)
+                        throw new HubException(ErrorCodes.Timeout, $"no reply to {request.Type} in time");
+                }
+            }
         }
         finally
         {
@@ -732,11 +813,18 @@ public sealed partial class HubClient : IAsyncDisposable
             while (socket.State == WebSocketState.Open || socket.State == WebSocketState.CloseSent)
             {
                 var result = await socket.ReceiveAsync(buffer.AsMemory(), connection.Token).ConfigureAwait(false);
+                Moved();
                 if (result.MessageType == WebSocketMessageType.Close) break;
                 if (message.Length + result.Count > HubProtocol.MaxMessageBytes) throw new WebSocketException("message too large");
                 message.Write(buffer, 0, result.Count);
-                if (!result.EndOfMessage) continue;
-                var text = Encoding.UTF8.GetString(message.GetBuffer(), 0, (int)message.Length);
+                if (!result.EndOfMessage)
+                {
+                    // A long welcome over a slow line.
+                    if (!welcomed) welcomeTimeout.CancelAfter(_options.ConnectTimeout);
+                    continue;
+                }
+                var received = (int)message.Length;
+                var text = Encoding.UTF8.GetString(message.GetBuffer(), 0, received);
                 message.SetLength(0);
                 var envelope = Envelope.Parse(text);
                 if (envelope.Type == MessageTypes.Welcome && envelope.DataAs<WelcomeData>() is { } welcome)
@@ -756,7 +844,7 @@ public sealed partial class HubClient : IAsyncDisposable
                     heartbeat = HeartbeatLoopAsync(socket, TimeSpan.FromSeconds(Math.Max(1, welcome.HeartbeatSeconds)), connection.Token);
                     continue;
                 }
-                Dispatch(envelope, connection.Token);
+                Dispatch(envelope, received, connection.Token);
             }
             if (socket.State == WebSocketState.CloseReceived)
                 await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "bye", CancellationToken.None).ConfigureAwait(false);
@@ -803,29 +891,78 @@ public sealed partial class HubClient : IAsyncDisposable
         }
     }
 
-    private static async Task WriteLoopAsync(ClientWebSocket socket, Channel<string> outbox, CancellationToken cancellation)
+    private async Task WriteLoopAsync(ClientWebSocket socket, Channel<string> outbox, CancellationToken cancellation)
     {
+        // A long message goes piece by piece: each one that is through says that the line still moves. A short one doesn't, it is
+        // taken off our hands on a dead line too.
+        const int Piece = 16 * 1024;
         await foreach (var json in outbox.Reader.ReadAllAsync(cancellation).ConfigureAwait(false))
-            await socket.SendAsync(Encoding.UTF8.GetBytes(json), WebSocketMessageType.Text, true, cancellation).ConfigureAwait(false);
+        {
+            var bytes = Encoding.UTF8.GetBytes(json);
+            for (var at = 0; at < bytes.Length; at += Piece)
+            {
+                var piece = bytes.AsMemory(at, Math.Min(Piece, bytes.Length - at));
+                await socket.SendAsync(piece, WebSocketMessageType.Text, at + piece.Length == bytes.Length, cancellation).ConfigureAwait(false);
+                if (bytes.Length > Piece) Moved();
+            }
+        }
     }
+
+    private void Moved() => Interlocked.Exchange(ref _movedAt, Stopwatch.GetTimestamp());
+
+    /// <summary>How long the line may be quiet while an answer is due: two heartbeats.</summary>
+    private TimeSpan _quiet;
 
     private async Task HeartbeatLoopAsync(ClientWebSocket socket, TimeSpan interval, CancellationToken cancellation)
     {
+        _quiet = interval * 2;
+        var watch = Task.CompletedTask;
         while (!cancellation.IsCancellationRequested)
         {
             await Task.Delay(interval, cancellation).ConfigureAwait(false);
+            // Also while the answer before still waits behind a long message: the hub wants to hear of this device.
+            var ping = PingAsync(Timeout.InfiniteTimeSpan, cancellation);
+            if (watch.IsCompleted) watch = WatchAsync(ping, socket, cancellation);
+            else _ = IgnoreAsync(ping);
+        }
+    }
+
+    private async Task WatchAsync(Task ping, ClientWebSocket socket, CancellationToken cancellation)
+    {
+        try
+        {
+            if (await AnswersAsync(ping, _quiet, cancellation).ConfigureAwait(false)) return;
+        }
+        catch (Exception e) when (e is HubException or OperationCanceledException)
+        {
+            if (cancellation.IsCancellationRequested) return;
+        }
+        Diagnostic?.Invoke("heartbeat unanswered; reconnecting");
+        socket.Abort();
+    }
+
+    /// <summary>Whether the ping is answered. It may take as long as it needs while the line moves: not when nothing came in and
+    /// nothing went out for <paramref name="quiet"/>, longer while a page or put is on its way that may be too much for it.</summary>
+    private async Task<bool> AnswersAsync(Task ping, TimeSpan quiet, CancellationToken cancellationToken)
+    {
+        var asked = Stopwatch.GetTimestamp();
+        while (true)
+        {
+            int patience;
+            lock (_gate) patience = IsLibraryBusy ? _pace.Patience : 1;
+            var left = quiet * patience - Stopwatch.GetElapsedTime(Math.Max(asked, Interlocked.Read(ref _movedAt)));
+            if (left <= TimeSpan.Zero)
+            {
+                _ = IgnoreAsync(ping);
+                return false;
+            }
             try
             {
-                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-                timeout.CancelAfter(interval * 2);
-                await PingAsync(timeout.Token).ConfigureAwait(false);
+                await ping.WaitAsync(left, cancellationToken).ConfigureAwait(false);
+                return true;
             }
-            catch (Exception e) when (e is HubException or OperationCanceledException)
+            catch (TimeoutException)
             {
-                if (cancellation.IsCancellationRequested) return;
-                Diagnostic?.Invoke("heartbeat unanswered; reconnecting");
-                socket.Abort();
-                return;
             }
         }
     }
@@ -840,6 +977,7 @@ public sealed partial class HubClient : IAsyncDisposable
         {
             Hub = welcome.Hub;
             HasLibrary = welcome.Features.Contains(HubFeatures.Library);
+            _hasPages = welcome.Features.Contains(HubFeatures.Pages);
             HasSync = welcome.Features.Contains(HubFeatures.Sync);
             HasParty = welcome.Features.Contains(HubFeatures.Party);
             // When somebody plays together, the hub says so next.
@@ -872,7 +1010,7 @@ public sealed partial class HubClient : IAsyncDisposable
         Welcomed?.Invoke(welcome);
     }
 
-    private void Dispatch(Envelope envelope, CancellationToken connection)
+    private void Dispatch(Envelope envelope, int received, CancellationToken connection)
     {
         switch (envelope.Type)
         {
@@ -880,14 +1018,16 @@ public sealed partial class HubClient : IAsyncDisposable
             case MessageTypes.Error:
                 if (envelope.Re is { } re)
                 {
-                    TaskCompletionSource<Envelope>? request;
+                    PendingRequest? request;
                     lock (_gate) _requests.Remove(re, out request);
                     if (request is null) return;
-                    if (envelope.Type == MessageTypes.Ok) request.TrySetResult(envelope);
+                    request.Received = received;
+                    if (request.Type == MessageTypes.Ping) Interlocked.Exchange(ref _answeredPing, request.Number);
+                    if (envelope.Type == MessageTypes.Ok) request.Completion.TrySetResult(envelope);
                     else
                     {
                         var error = envelope.DataAs<ErrorData>() ?? new ErrorData { Code = ErrorCodes.Internal };
-                        request.TrySetException(new HubException(error.Code, error.Message, error.Reason, error.RetryAfterMs));
+                        request.Completion.TrySetException(new HubException(error.Code, error.Message, error.Reason, error.RetryAfterMs));
                     }
                 }
                 else if (envelope.Type == MessageTypes.Error)
@@ -986,13 +1126,13 @@ public sealed partial class HubClient : IAsyncDisposable
 
     private void FailRequests(HubException error)
     {
-        List<TaskCompletionSource<Envelope>> pending;
+        List<PendingRequest> pending;
         lock (_gate)
         {
             pending = _requests.Values.ToList();
             _requests.Clear();
         }
-        foreach (var request in pending) request.TrySetException(error);
+        foreach (var request in pending) request.Completion.TrySetException(error);
     }
 
     private void SetState(HubConnectionState state)
