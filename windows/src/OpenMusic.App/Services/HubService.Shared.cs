@@ -49,7 +49,7 @@ public sealed partial class HubService
         var full = false;
         try
         {
-            var sent = await library.SendSharedAsync(() => client.ServerNow, records => PutTogetherAsync(client, library, records, () => full = true));
+            var sent = await library.SendSharedAsync(() => client.ServerNow, records => PutTogetherAsync(client, library, records, () => full = true), () => client.PutBytes);
             return new(sent, full);
         }
         catch (Exception e)
@@ -110,7 +110,7 @@ public sealed partial class HubService
         if (_sync.CatchingUp || _sync.Pushing || GameMode.HoldsBack(() => SendBulkLater(library))) return;
         try
         {
-            if (await library.SendBulkAsync(() => client.ServerNow, records => PutTogetherAsync(client, library, records, () => { }))) SendBulkLater(library);
+            if (await library.SendBulkAsync(() => client.ServerNow, records => PutTogetherAsync(client, library, records, () => { }), () => client.PutBytes)) SendBulkLater(library);
         }
         catch (Exception e)
         {

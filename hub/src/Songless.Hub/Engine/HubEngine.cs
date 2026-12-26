@@ -250,6 +250,13 @@ internal sealed partial class HubEngine
         return true;
     }
 
+    /// <summary>A long message is still coming in over a slow line: as good a sign of life as a short one that is through.</summary>
+    public void StillSending(HubSession session)
+    {
+        lock (_gate)
+            if (session is { Closing: false, DeviceId: not null }) session.LastMessageAt = Now;
+    }
+
     /// <summary>Handles one message. Work under the lock happens before it returns; replies to commands and transfers
     /// follow later from the tasks it starts, so the caller's read loop is never blocked.</summary>
     public void Handle(HubSession session, string text)
@@ -512,9 +519,9 @@ internal sealed partial class HubEngine
                 States = session.LibraryOnly ? [] : WelcomeStates.Fit([.. _states.Select(kv => (kv.Key, kv.Value, _online.ContainsKey(kv.Key)))]),
                 ActiveDeviceId = session.LibraryOnly ? null : _activeDeviceId,
             },
-            Features = session.LibraryOnly ? [HubFeatures.Library]
-                : session.Door == HubDoor.Internet ? [HubFeatures.Library, HubFeatures.Sync]
-                : [HubFeatures.Library, HubFeatures.SongFiles, HubFeatures.Sync, .. Party is { IsPossible: true } ? new[] { HubFeatures.Party } : []],
+            Features = session.LibraryOnly ? [HubFeatures.Library, HubFeatures.Pages]
+                : session.Door == HubDoor.Internet ? [HubFeatures.Library, HubFeatures.Pages, HubFeatures.Sync]
+                : [HubFeatures.Library, HubFeatures.Pages, HubFeatures.SongFiles, HubFeatures.Sync, .. Party is { IsPossible: true } ? new[] { HubFeatures.Party } : []],
             AwayUrls = AwayUrlTexts,
             Internet = session.Door == HubDoor.Internet ? true : null,
             Access = AccessOf(session.LibraryOnly),
@@ -537,7 +544,20 @@ internal sealed partial class HubEngine
     {
         var data = envelope.DataAs<LibrarySyncData>() ?? new LibrarySyncData();
         var limit = Math.Clamp(data.Limit ?? LibraryStore.DefaultSyncLimit, 1, LibraryStore.DefaultSyncLimit);
-        ReplyOkLocked(session, envelope.Id, _library.Since(data.Since, limit));
+        var maxBytes = Math.Clamp(data.MaxBytes ?? LibraryStore.PageBytes, LibraryStore.LeastPageBytes, LibraryStore.PageBytes);
+        session.PieceBytes = LibraryStore.PieceBytes(maxBytes);
+        var page = _library.Since(data.Since, limit, maxBytes);
+        if (envelope.Id is not null && Coming(page.Records, session.PieceBytes) is { } coming) SendLocked(session, coming);
+        ReplyOkLocked(session, envelope.Id, page);
+    }
+
+    /// <summary>What goes right before a large message to a device that asked for small pages: the iPhone sees a message only once
+    /// it is whole, and would take the line for dead meanwhile.</summary>
+    private static Envelope? Coming(List<LibraryRecord> records, int pieceBytes)
+    {
+        if (pieceBytes >= LibraryStore.PageBytes) return null;
+        var bytes = records.Sum(LibraryStore.SentBytes);
+        return bytes > LibraryStore.ComingBytes ? Envelope.Create(MessageTypes.LibraryComing, new LibraryComingData { Bytes = bytes }) : null;
     }
 
     private void LibraryPutLocked(HubSession session, Envelope envelope)
@@ -569,12 +589,15 @@ internal sealed partial class HubEngine
         ReplyOkLocked(session, envelope.Id, new LibraryPutResult { Revision = _library.Revision, Applied = applied.Count });
         if (applied.Count == 0) return;
         // Changes go out in pieces that stay under the message limit. Each says how far it goes, not how far the put did: a device
-        // that loses the connection between two asks for the rest.
-        foreach (var page in LibraryStore.Pages(applied, 100))
+        // that loses the connection between two asks for the rest. A device on a slow line gets smaller ones.
+        foreach (var to in _online.Concat(_syncing).Where(d => d.Key != session.DeviceId).GroupBy(d => d.Value.PieceBytes).ToList())
         {
-            var changed = Envelope.Create(MessageTypes.LibraryChanged, new LibraryChangedData { Records = page, Revision = page[^1].Revision });
-            BroadcastLocked(changed, except: session.DeviceId);
-            BroadcastLocked(changed, except: session.DeviceId, _syncing);
+            var devices = to.ToDictionary();
+            foreach (var page in LibraryStore.Pages(applied, 100, to.Key))
+            {
+                if (Coming(page, to.Key) is { } coming) BroadcastLocked(coming, except: null, devices);
+                BroadcastLocked(Envelope.Create(MessageTypes.LibraryChanged, new LibraryChangedData { Records = page, Revision = page[^1].Revision }), except: null, devices);
+            }
         }
     }
 

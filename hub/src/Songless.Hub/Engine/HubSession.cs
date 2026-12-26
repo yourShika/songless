@@ -41,6 +41,8 @@ internal sealed class HubSession(IHubPeer peer, string source, long openedAt, Hu
     /// <summary>It only syncs the shared records (<see cref="HubAccess.Library"/>): from the internet, unless the owner allows more.</summary>
     public bool LibraryOnly { get; } = libraryOnly;
     public long LastMessageAt { get; set; } = openedAt;
+    /// <summary>How large the pieces are in which changed records go to the device: as its last <c>library.sync</c> asked.</summary>
+    public int PieceBytes { get; set; } = Storage.LibraryStore.PageBytes;
     /// <summary>Set once hello succeeded.</summary>
     public string? DeviceId { get; set; }
     /// <summary>The commands beyond the first seven its app runs (hello). They belong to the connection: another app

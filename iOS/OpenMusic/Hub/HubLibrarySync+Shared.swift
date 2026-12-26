@@ -28,7 +28,7 @@ extension HubLibrarySync {
 
     /// Sends what the hub doesn't have. One it refuses is left out and the rest go on.
     func pushShared(_ client: HubClient) async throws {
-        let sent = try await shared.send(hubNow: { client.hubNow() }) { try await self.putTogether($0, client) }
+        let sent = try await shared.send(hubNow: { client.hubNow() }, putBytes: { client.putBytes }) { try await self.putTogether($0, client) }
         if sent > 0 { diag("hub", "library: sent \(sent) other change(s)") }
     }
 
@@ -57,7 +57,7 @@ extension HubLibrarySync {
                 // Whatever runs now comes first.
                 if self.catchingUp { continue }
                 do {
-                    more = try await self.shared.sendBulk(hubNow: { client.hubNow() }) { try await self.putTogether($0, client) }
+                    more = try await self.shared.sendBulk(hubNow: { client.hubNow() }, putBytes: { client.putBytes }) { try await self.putTogether($0, client) }
                 } catch {
                     diag("hub", "library: sending measurements: \(error.localizedDescription)")
                     more = false

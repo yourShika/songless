@@ -489,8 +489,7 @@ final class HubLibrarySync {
             let records = try batch.map { play in
                 HubLibraryRecord(collection: "play", id: play.id, updatedAt: play.version * 1000, data: try HubJSON.from(SharedPlay(play)))
             }
-            try await client.libraryPut(records)
-            log.markSynced(Set(batch.map(\.id)))
+            try await put(records, limit: 400, client) { log.markSynced(Set($0.map(\.id))) }
         }
         if !plays.isEmpty { diag("hub", "library: sent \(plays.count) play(s)") }
     }
@@ -505,21 +504,14 @@ final class HubLibrarySync {
         if !pending.isEmpty { diag("hub", "library: sent \(pending.count) transition change(s)") }
     }
 
-    /// Sends records in order, in messages of at most `limit` records and about 700 KB; `done` after each. One the hub
-    /// refuses is left out and the rest go on.
+    /// Sends records in order, in messages of at most `limit` records and about 700 KB, less over a slow line; `done` after
+    /// each, so one that broke off goes on where it was. One the hub refuses is left out and the rest go on.
     private func put(_ records: [HubLibraryRecord], limit: Int, _ client: HubClient, done: ([HubLibraryRecord]) -> Void) async throws {
-        var batches: [[HubLibraryRecord]] = []
-        var bytes = 0
-        for record in records {
-            let size = (try? JSONEncoder().encode(record).count) ?? 0
-            if batches.isEmpty || batches[batches.count - 1].count >= limit || bytes + size > 700_000 {
-                batches.append([])
-                bytes = 0
-            }
-            batches[batches.count - 1].append(record)
-            bytes += size
-        }
-        for batch in batches {
+        var next = 0
+        while next < records.count {
+            let count = HubLibraryRecord.count(in: records, from: next, limit: limit, bytes: min(700_000, client.putBytes))
+            let batch = Array(records[next..<(next + count)])
+            next += count
             do {
                 try await client.libraryPut(batch)
                 done(batch)

@@ -201,6 +201,44 @@ public sealed partial class SharedRecordStoreTests : IDisposable
         }
     }
 
+    // MARK: A slow line
+
+    [Fact]
+    public async Task ASlowLineGetsSmallerPutsAndTheirSizeFollowsIt()
+    {
+        var store = Opened(new SharedRecordStore(null, [Auto], () => StartTime));
+        store.Adopt("hub", seen: 0);
+        for (var i = 0; i < 9; i++) store.Get(Auto).Set($"r{i}", new TestRecord { Name = new string('x', 4000) });
+        var carries = new Queue<int>([10_000, 10_000, 100]);
+        var puts = new List<int>();
+        var sent = await store.SendAsync(() => StartTime, records =>
+        {
+            puts.Add(records.Count);
+            return Task.FromResult(records);
+        }, () => carries.TryDequeue(out var bytes) ? bytes : 700 * 1024);
+        Assert.Equal(9, sent);
+        Assert.Equal([2, 2, 1, 4], puts);
+    }
+
+    [Fact]
+    public void PartsOfAPutAreMadeWhenTheirTurnComes()
+    {
+        SharedRecord Record(int n, int bytes) => new("play", $"r{n}", 1, Data: new JsonObject { ["a"] = new string('x', bytes) });
+        List<IReadOnlyList<SharedRecord>> puts = [[.. Enumerable.Range(0, 7).Select(n => Record(n, n == 2 ? 50_000 : 1000))], [Record(7, 10)]];
+        // Whole ones on a line that takes them, not even copied.
+        Assert.Equal(puts, LibrarySync.Parts(puts, () => LibrarySync.BytesPerPut));
+
+        var carries = 3000;
+        var parts = new List<string[]>();
+        foreach (var part in LibrarySync.Parts(puts, () => carries))
+        {
+            parts.Add([.. part.Select(r => r.Id)]);
+            // The big one went alone; from then on the line is fast.
+            if (part.Count == 1) carries = LibrarySync.BytesPerPut;
+        }
+        Assert.Equal<string[]>([["r0", "r1"], ["r2"], ["r3", "r4", "r5", "r6"], ["r7"]], parts);
+    }
+
     // MARK: The shared cases
 
     public static TheoryData<string> Cases()

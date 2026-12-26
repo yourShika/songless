@@ -338,6 +338,8 @@ public sealed record LibrarySyncData
     /// <summary>The revision the device has; 0 for everything.</summary>
     public long Since { get; init; }
     public int? Limit { get; init; }
+    /// <summary>About how many bytes the page may have, less than usual, for a slow line. One record alone may be bigger.</summary>
+    public int? MaxBytes { get; init; }
 }
 
 public sealed record LibrarySyncResult
@@ -369,6 +371,14 @@ public sealed record LibraryChangedData
 {
     public List<LibraryRecord> Records { get; init; } = [];
     public long Revision { get; init; }
+}
+
+/// <summary>To a device that asked for small pages: the next message is a large one. Not every platform sees it come in, so this
+/// says how long that may take.</summary>
+public sealed record LibraryComingData
+{
+    /// <summary>About how many bytes it has.</summary>
+    public int Bytes { get; init; }
 }
 
 public sealed record ErrorData
@@ -589,6 +599,7 @@ public sealed record HttpError
 [JsonSerializable(typeof(LibraryPutData))]
 [JsonSerializable(typeof(LibraryPutResult))]
 [JsonSerializable(typeof(LibraryChangedData))]
+[JsonSerializable(typeof(LibraryComingData))]
 [JsonSerializable(typeof(PartyOpenData))]
 [JsonSerializable(typeof(PartyUpdateData))]
 [JsonSerializable(typeof(PartyActData))]

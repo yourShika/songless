@@ -18,6 +18,9 @@ internal sealed class WebSocketPeer(WebSocket socket) : IHubPeer
     internal const int MaxQueuedAtClose = 256 * 1024;
     /// <summary>The largest message from the internet before its hello.</summary>
     internal const int MaxHelloBytes = 16 * 1024;
+    /// <summary>So much more of a message is a sign of life (<see cref="HubEngine.StillSending"/>). Single bytes aren't, so one
+    /// message can't be drawn out for ever: at the slowest it takes 32 times the presence timeout.</summary>
+    internal const int SignOfLifeBytes = 32 * 1024;
     private static readonly TimeSpan CloseGrace = TimeSpan.FromSeconds(3);
     /// <summary>How long a close may take in all when the other side doesn't read.</summary>
     internal static readonly TimeSpan CloseWithin = TimeSpan.FromSeconds(6);
@@ -109,6 +112,7 @@ internal sealed class WebSocketPeer(WebSocket socket) : IHubPeer
         try
         {
             using var message = new MemoryStream();
+            var unheard = 0;
             while (socket.State is WebSocketState.Open or WebSocketState.CloseSent)
             {
                 var result = await socket.ReceiveAsync(buffer.AsMemory(), cancellation).ConfigureAwait(false);
@@ -127,7 +131,15 @@ internal sealed class WebSocketPeer(WebSocket socket) : IHubPeer
                     continue;
                 }
                 message.Write(buffer, 0, result.Count);
-                if (!result.EndOfMessage) continue;
+                if (!result.EndOfMessage)
+                {
+                    unheard += result.Count;
+                    if (unheard < SignOfLifeBytes) continue;
+                    unheard = 0;
+                    engine.StillSending(session);
+                    continue;
+                }
+                unheard = 0;
                 var text = Encoding.UTF8.GetString(message.GetBuffer(), 0, (int)message.Length);
                 message.SetLength(0);
                 engine.Handle(session, text);

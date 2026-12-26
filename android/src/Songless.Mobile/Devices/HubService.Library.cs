@@ -267,7 +267,7 @@ public sealed partial class HubService
         if (!IsCurrent(client, library)) return (sent, true);
         try
         {
-            foreach (var batch in pending())
+            foreach (var batch in LibrarySync.Parts(pending(), () => client.PutBytes))
             {
                 try
                 {
@@ -360,7 +360,7 @@ public sealed partial class HubService
         if (!IsCurrent(client, library)) return (0, true);
         try
         {
-            return (await library.SendSharedAsync(() => client.ServerNow, records => PutTogetherAsync(client, library, records)), false);
+            return (await library.SendSharedAsync(() => client.ServerNow, records => PutTogetherAsync(client, library, records), () => client.PutBytes), false);
         }
         catch (Exception e)
         {
@@ -398,7 +398,7 @@ public sealed partial class HubService
         if (_sync.CatchingUp || _sync.Pushing) return;
         try
         {
-            if (await library.SendBulkAsync(() => client.ServerNow, records => PutTogetherAsync(client, library, records))) SendBulkLater(library);
+            if (await library.SendBulkAsync(() => client.ServerNow, records => PutTogetherAsync(client, library, records), () => client.PutBytes)) SendBulkLater(library);
         }
         catch (Exception e)
         {
