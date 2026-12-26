@@ -45,7 +45,7 @@ Ein Handy gleicht ab, solange Songless offen ist oder Musik spielt.
 Bis hierher ist von außen nichts erreichbar. Nutz es ruhig ein paar Tage so.
 
 ## 5. Von außen erreichbar machen (Playit Premium)
-1. Auf dem Server muss der Agent von Playit laufen, ein kleines Programm, das den Tunnel hält. Fehlt er noch, installier ihn nach <https://playit.gg/download/linux> und verbinde ihn mit deinem Konto. Läuft er selbst in Docker, braucht er `--network host`.
+1. Auf dem Server muss der Agent von Playit laufen, ein kleines Programm, das den Tunnel hält. Fehlt er noch, installier ihn nach <https://playit.gg/download/linux> und verbinde ihn mit deinem Konto.
 2. Auf playit.gg einen **HTTPS-Tunnel** anlegen und eine Adresse wählen, zum Beispiel `name.playit.plus`. Als Agent den von eben nehmen.
 3. Ziel des Tunnels: Adresse `SONGLESS_LAN_IP`, Port `8443`. „Proxy Protocol“ bleibt aus.
 4. In `.env`: `SONGLESS_INTERNET_HOST=name.playit.plus` (ohne `https://`) und `COMPOSE_PROFILES=internet`.
