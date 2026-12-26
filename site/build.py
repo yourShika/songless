@@ -221,6 +221,7 @@ def install(t, up, here):
 {part("android", i["droid"], i["droidp"], steps(i["droidsteps"]) + f'<div class="go">{get("android", t["get"]["android"][2])}</div>')}
 {part("spotify", i["spotify"], i["spotifyp"], link(REPO + "/blob/main/docs/spotify.md", i["spotifylink"]))}
 {part("devices", i["link"], i["linkp"])}
+{part("server", i["server"], i["serverp"], link(REPO + "/blob/main/hub/server/ANLEITUNG.md", i["serverlink"]))}
 {part("help", i["help"], i["helpp"], link(REPO + "/blob/main/docs/troubleshooting.md", i["helplink"]))}</div>"""
 
 

@@ -25,7 +25,7 @@
  },
  "devices": {
   "h": "Zacznij na PC. Słuchaj dalej na iPhonie.",
-  "p": "Zobacz, co gra na drugim urządzeniu, steruj nim i zabierz utwór co do sekundy. Playlisty, statystyki i przejścia są takie same na obu. Wszystko działa przez mały hub na twoim własnym komputerze, a nie przez chmurę.",
+  "p": "Zobacz, co gra na drugim urządzeniu, steruj nim i zabierz utwór co do sekundy. Playlisty, statystyki i przejścia są takie same na obu. Wszystko działa przez mały hub na twoim własnym komputerze albo własnym Songless Server, a nie przez chmurę.",
   "alt": "Teraz odtwarzane w Windows",
   "first": "Gra na PC", "then": "Gra na iPhonie, co do sekundy"
  },
@@ -71,6 +71,7 @@
   "items": [
    ["Ile to kosztuje?", "Nic. Nie ma naszych reklam, abonamentu ani płatnej wersji."],
    ["Czy potrzebuję Spotify Premium?", "Do utworów ze Spotify tak, a do tego własnego Client ID, który tworzy się raz w dwie minuty. Gdy utwór tam nie działa, Songless odtwarza ten sam utwór z YouTube Music."],
+   ["Czy mój PC musi być włączony, żeby urządzenia się synchronizowały?", "Nie, jeśli uruchomisz Songless Server. To hub na twoim własnym komputerze, który jest zawsze włączony. W innym razie robi to twój PC, dopóki działa na nim Songless. Telefony synchronizują się, gdy Songless jest otwarty albo gra muzykę."],
    ["Czy mogę odtwarzać własne pliki muzyczne?", "Tak: MP3, M4A, FLAC, WAV i inne, we wszystkich trzech aplikacjach. Songless tylko odczytuje twoje pliki. Aplikacja na iPhone'a tworzy kopie plików, które wybierzesz. Plików z zabezpieczeniem przed kopiowaniem nie da się odtworzyć."],
    ["Dlaczego Songless nie ma w App Store?", "Songless łączy serwisy w sposób, na który App Store nie pozwala. Dlatego instalujesz go samodzielnie, z własnym Apple ID."],
    ["Dlaczego Windows mnie ostrzega?", "Instalator nie jest podpisany, bo certyfikat kosztuje kilkaset euro rocznie. Wybierz „Więcej informacji”, a potem „Uruchom mimo to”. Kod jest otwarty, więc możesz go sprawdzić."],
@@ -101,6 +102,7 @@
   ],
   "spotify": "Połącz Spotify", "spotifyp": "YouTube Music i SoundCloud działają od razu. Spotify wymaga Premium i własnego Client ID. Instrukcja pokazuje każde kliknięcie (po angielsku).", "spotifylink": "Otwórz instrukcję Spotify",
   "link": "Połącz iPhone'a z PC", "linkp": "Na PC otwórz Ustawienia, Urządzenia i hub, i włącz hub. Pojawi się kod. Zeskanuj go aparatem iPhone'a i potwierdź. Za pierwszym razem oba urządzenia muszą być w tej samej sieci Wi-Fi.",
+  "server": "Gdy PC jest wyłączony: Songless Server", "serverp": "Masz w domu komputer z Linuksem i Dockerem, który jest zawsze włączony? Wtedy hub działa na nim. Tworzysz na nim własne konto i logujesz się na nie na każdym urządzeniu: Ustawienia, Urządzenia i hub, Songless Server. Nie zapisuje plików utworów. Poza domem synchronizacja działa, jeśli dasz mu adres w internecie. To nowość: najpierw wypróbuj go w domu.", "serverlink": "Otwórz instrukcję Songless Server (po niemiecku)",
   "help": "Coś nie działa?", "helpp": "Większość problemów da się rozwiązać w dwie minuty (po angielsku).", "helplink": "Otwórz pomoc",
   "copy": "Kopiuj adres", "done": "Skopiowano", "add": "Dodaj w SideStore", "addalt": "Dodaj w AltStore"
  },
@@ -109,6 +111,7 @@
   "now": "Aktualne wersje", "list": "Wszystkie zmiany", "listp": "Każda wersja z datą, po angielsku.", "listlink": "Otwórz listę zmian",
   "how": "Jak przychodzą aktualizacje", "howp": "Na iPhonie nową wersję proponuje SideStore lub AltStore. Songless sam też pokazuje informację i listę zmian. W Windows Songless pobiera nowy instalator w tle i pyta, zanim uruchomi się ponownie. Na Androidzie Songless pokazuje nową wersję i instaluje ją, gdy ją stukniesz. Playlisty, pobrane utwory i ustawienia zostają.",
   "news": [
+   ["Songless Server", "Playlisty, historia, statystyki i przejścia synchronizują się bez włączonego PC. Hub działa wtedy w Dockerze na komputerze, który jest zawsze włączony, a ty logujesz się tam na własne konto. Jeśli chcesz, działa to także poza domem. Poza tym w przejściach Flow Experimental bas rzadziej znika, a wyszukiwanie Canvas znajduje więcej."],
    ["Własne pliki muzyczne", "MP3, M4A, FLAC i inne grają teraz obok serwisów, na iPhonie, w Windows i na Androidzie: w wyszukiwarce, na playlistach i z Flow. Songless dodaje okładkę, tekst i Canvas pasującego utworu i nigdy nie zmienia oryginałów."],
    ["Android nadrabia", "Prawie wszystko z iPhone'a jest teraz na Androidzie: pobieranie, hub, korektor, Flow, inteligentne playlisty, podsumowanie, kopie zapasowe i tryb samochodowy. I działa znacznie płynniej."],
    ["Utwory i playlisty", "Inteligentne playlisty z regułami, foldery, połączone playlisty, poprzednie kolejki, znaleziska, Twój miks i radar premier. Wyślij playlistę z przejściami jako plik albo zrób ją ze zrzutu ekranu."],
@@ -125,7 +128,7 @@
  "privacy": {
   "title": "Prywatność w Songless",
   "h": "Prywatność",
-  "p": "Songless nie ma konta, serwera, reklam ani śledzenia. Tutaj piszemy, jakie dane mimo to dokąd trafiają. Stan: 25 grudnia 2026.",
+  "p": "Nie prowadzimy kont ani serwerów, nie ma też reklam ani śledzenia. Tutaj piszemy, jakie dane mimo to dokąd trafiają. Stan: 26 grudnia 2026.",
   "parts": [
    ["Kto odpowiada", [
     "Songless to prywatny projekt hobbystyczny yourShika na GitHubie. Tam możesz zadać pytania o prywatność. Nie pisz niczego osobistego, bo wpisy są publiczne. W sprawach poufnych poproś tam tylko o prywatny kontakt.",
@@ -138,7 +141,7 @@
     [["https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement", "Prywatność w GitHubie (po angielsku)"]]
    ]],
    ["Co zostaje na twoich urządzeniach", [
-    "Playlisty, historia, statystyki, ustawienia, pobrane utwory i teksty są tylko na twoich urządzeniach. Zostaje tam też do 1 GB odtworzonych utworów z YouTube Music, żeby Songless rzadziej pytał YouTube; możesz to wyłączyć. Jeśli dodasz własne pliki muzyczne, one też zostają na twoim urządzeniu: Songless tylko je odczytuje, a aplikacja na iPhone'a tworzy tam ich kopie. Dane logowania są tam zaszyfrowane. Niczego z tego nie widzimy. Dlatego nie możemy też tego przywrócić: zrób kopię zapasową. Nie zawiera ona plików muzycznych ani pobranych utworów."
+    "Playlisty, historia, statystyki, ustawienia, pobrane utwory i teksty są tylko na twoich urządzeniach. Jeśli używasz huba, jest na nim także to, co twoje urządzenia mają wspólnego. Na urządzeniu zostaje też do 1 GB odtworzonych utworów z YouTube Music, żeby Songless rzadziej pytał YouTube; możesz to wyłączyć. Jeśli dodasz własne pliki muzyczne, one też zostają na twoim urządzeniu: Songless tylko je odczytuje, a aplikacja na iPhone'a tworzy tam ich kopie. Dane logowania są tam zaszyfrowane. Niczego z tego nie widzimy. Dlatego nie możemy też tego przywrócić: zrób kopię zapasową. Nie zawiera ona plików muzycznych ani pobranych utworów."
    ]],
    ["Komu aplikacje coś wysyłają", [
     "YouTube Music, Spotify i SoundCloud dostają twoje wyszukiwania, otwierane utwory i dane logowania, jeśli się zalogujesz. Songless pyta je też samo, na przykład raz dziennie dla Twojego miksu i Radaru premier. Obie funkcje można wyłączyć.",
@@ -151,10 +154,12 @@
     [["https://policies.google.com/privacy", "Prywatność w YouTube"], ["https://www.spotify.com/legal/privacy-policy/", "Prywatność w Spotify"], ["https://soundcloud.com/pages/privacy", "Prywatność w SoundCloud"]]
    ]],
    ["Twój hub i imprezy", [
-    "Songless Hub działa na twoim własnym komputerze. Łączy twoje urządzenia i przechowuje to, co mają wspólnego, na przykład playlisty i historię. W domu urządzenia przekazują sobie przez niego także to, co mają zapisane: utwory, teksty, klipy Canvas, playlisty i albumy. Przechodzi to przez hub zaszyfrowane, a hub niczego z tego nie zatrzymuje. Podczas imprezy goście w twojej sieci widzą odtwarzane utwory i życzenia z wpisanymi imionami. To znika, gdy impreza się kończy."
+    "Songless Hub działa na twoim PC albo innym twoim komputerze. Łączy twoje urządzenia i przechowuje to, co mają wspólnego, na przykład playlisty i historię. W domu urządzenia przekazują sobie przez niego także to, co mają zapisane: utwory, teksty, klipy Canvas, playlisty i albumy. Przechodzi to przez hub zaszyfrowane, a hub niczego z tego nie zatrzymuje. Podczas imprezy goście w twojej sieci widzą odtwarzane utwory i życzenia z wpisanymi imionami. To znika, gdy impreza się kończy.",
+    "Hub, który działa cały czas, może mieć własne konto: to Songless Server. Nazwę i hasło ustalasz na swoim komputerze i konto istnieje tylko tam. Zapisywane są: nazwa, wartość kontrolna, z której nie da się odtworzyć hasła, oraz dla każdego zalogowanego urządzenia jego nazwa, model, wersja aplikacji i czas ostatniego połączenia. Dziennik zapisuje, kiedy które urządzenie się zalogowało, połączyło i rozłączyło, a w domu także jego adres w twojej sieci. Aplikacje nie zachowują hasła. Songless Server codziennie zapisuje kopię zapasową jako plik na tym samym komputerze i zachowuje 14 ostatnich. Zawiera ona wszystko, co przechowuje serwer.",
+    "Jeśli dasz serwerowi adres w internecie, połączenie jest szyfrowane od aplikacji aż do twojego komputera. Usługa tunelu pośrodku, na przykład Playit, widzi adresy IP, czas i ilość danych, ale nie ich treść. Nazwa adresu jest w publicznych rejestrach certyfikatów, jak przy każdej stronie internetowej."
    ]],
    ["Usuwanie i twoje prawa", [
-    "Dane usuniesz, usuwając z urządzenia aplikację i jej dane. To, co przechowują serwisy, usuniesz tam na swoim koncie.",
+    "Dane usuniesz, usuwając z urządzenia aplikację i jej dane. To, co zapisał twój hub lub Songless Server, usuniesz na komputerze, na którym działa, razem z kopiami zapasowymi. To, co przechowują serwisy, usuniesz tam na swoim koncie.",
     "Zgodnie z RODO masz prawo dostępu, sprostowania, usunięcia, ograniczenia, przenoszenia i sprzeciwu oraz możesz złożyć skargę do organu ochrony danych. Sami nic o tobie nie przechowujemy, chyba że napiszesz do nas na GitHubie.",
     [["https://github.com/yourShika/songless/blob/main/docs/privacy.md", "Wszystkie szczegóły o aplikacjach (po angielsku)"]]
    ]]

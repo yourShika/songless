@@ -25,7 +25,7 @@
  },
  "devices": {
   "h": "Start on the PC. Go on with the iPhone.",
-  "p": "See what plays on your other device, control it, and take the song along at the same second. Playlists, stats and transitions stay the same on both. It all runs over a small hub on your own PC, not over a cloud.",
+  "p": "See what plays on your other device, control it, and take the song along at the same second. Playlists, stats and transitions stay the same on both. It all runs over a small hub on your own PC or your own Songless Server, not over a cloud.",
   "alt": "Now Playing on Windows",
   "first": "Playing on the PC", "then": "Playing on the iPhone, at the same second"
  },
@@ -71,6 +71,7 @@
   "items": [
    ["What does it cost?", "Nothing. There are no ads of ours, no subscription and no paid version."],
    ["Do I need Spotify Premium?", "For Spotify songs, yes, and a Client ID of your own that you make once in two minutes. If a song can't play there, Songless plays the same song from YouTube Music."],
+   ["Does my PC have to be on for my devices to sync?", "Not if you set up a Songless Server. That is the hub on a computer of yours that is always on. Otherwise your PC does it while Songless runs on it. Phones sync while Songless is open or playing music."],
    ["Can I play my own music files?", "Yes: MP3, M4A, FLAC, WAV and more, on all three apps. Songless only reads your files. The iPhone app makes copies of the ones you choose. Files with copy protection can't be played."],
    ["Why isn't it in the App Store?", "Songless connects services in a way the App Store doesn't allow. That's why you install it yourself with your own Apple ID."],
    ["Why does Windows warn me?", "The installer isn't signed, because a certificate costs a few hundred euros a year. Choose More info, then Run anyway. The code is open, so you can check it."],
@@ -101,6 +102,7 @@
   ],
   "spotify": "Connect Spotify", "spotifyp": "YouTube Music and SoundCloud work right away. Spotify needs Premium and a Client ID of your own. The guide shows every click.", "spotifylink": "Open the Spotify guide",
   "link": "Connect iPhone and PC", "linkp": "On the PC, open Settings, Devices & Hub, and turn the hub on. A code appears. Scan it with the iPhone's camera and confirm. Both must be in the same Wi-Fi the first time.",
+  "server": "With your PC off: Songless Server", "serverp": "Do you have a Linux computer with Docker at home that is always on? Then the hub runs there. You make an account of your own on it and sign in with it on every device, under Settings, Devices & Hub, Songless Server. It stores no song files. Away from home it syncs if you give it an address on the internet. It is new: try it at home first.", "serverlink": "Open the Songless Server guide (in German)",
   "help": "Something doesn't work?", "helpp": "Most problems are solved in two minutes.", "helplink": "Open troubleshooting",
   "copy": "Copy address", "done": "Copied", "add": "Add in SideStore", "addalt": "Add in AltStore"
  },
@@ -109,6 +111,7 @@
   "now": "Current versions", "list": "The full list of changes", "listp": "Every version with its date.", "listlink": "Open the changelog",
   "how": "How updates arrive", "howp": "On the iPhone, SideStore or AltStore offers the new version. Songless itself also shows a note, and what has changed. On Windows, Songless downloads the new installer in the background and asks before it restarts. On Android, Songless shows the new version and installs it when you tap it. Your playlists, downloads and settings stay.",
   "news": [
+   ["Songless Server", "Playlists, history, stats and transitions sync without your PC running. For that, the hub runs with Docker on a computer that is always on, and you sign in to it with an account of your own. If you want, it works away from home too. Also new: the bass drops out less often in the transitions of Flow Experimental, and the Canvas search finds more."],
    ["Your own music files", "MP3, M4A, FLAC and more play next to your services now, on the iPhone, Windows and Android: in search, in playlists and with Flow. Songless adds the cover, lyrics and Canvas of the matching song and never changes your originals."],
    ["Android catches up", "Almost everything from the iPhone is on Android now: downloads, the hub, the equalizer, Flow, smart playlists, the Recap, backups and Auto Mode. And it runs much more smoothly."],
    ["Songs and playlists", "Smart playlists with rules, folders, linked playlists, earlier queues, Finds, Your Mix and Release Radar. Share a playlist with its transitions as a file, or make one from a screenshot."],
@@ -125,7 +128,7 @@
  "privacy": {
   "title": "Privacy at Songless",
   "h": "Privacy",
-  "p": "Songless has no account, no server, no ads and no tracking. This page says which data still goes where. Last changed: 25 December 2026.",
+  "p": "We have no accounts and no servers, and there are no ads and no tracking. This page says which data still goes where. Last changed: 26 December 2026.",
   "parts": [
    ["Who is responsible", [
     "Songless is a private hobby project by yourShika on GitHub. Ask questions about privacy there. Please write nothing personal, because the entries are public. For something confidential, only ask there for a private contact.",
@@ -138,7 +141,7 @@
     [["https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement", "GitHub's privacy statement"]]
    ]],
    ["What stays on your devices", [
-    "Playlists, history, statistics, settings, downloads and lyrics are only on your devices. So are up to 1 GB of YouTube Music songs you played, so that Songless asks YouTube less; you can turn that off. If you add your own music files, they stay on your device too: Songless only reads them, and the iPhone app makes copies of them there. Your sign-ins are stored there encrypted. We can't see any of it. That also means we can't bring it back: make a backup. Music files and downloads are not in it."
+    "Playlists, history, statistics, settings, downloads and lyrics are only on your devices. If you use a hub, what your devices have in common is there too. Your device also keeps up to 1 GB of YouTube Music songs you played, so that Songless asks YouTube less; you can turn that off. If you add your own music files, they stay on your device too: Songless only reads them, and the iPhone app makes copies of them there. Your sign-ins are stored there encrypted. We can't see any of it. That also means we can't bring it back: make a backup. Music files and downloads are not in it."
    ]],
    ["Whom the apps send something", [
     "YouTube Music, Spotify and SoundCloud get your searches, the songs you open, and your sign-in if you signed in. Songless also asks them by itself, for example once a day for Your Mix and Release Radar. Both can be turned off.",
@@ -151,10 +154,12 @@
     [["https://policies.google.com/privacy", "Privacy at YouTube"], ["https://www.spotify.com/legal/privacy-policy/", "Privacy at Spotify"], ["https://soundcloud.com/pages/privacy", "Privacy at SoundCloud"]]
    ]],
    ["Your hub and parties", [
-    "The Songless Hub runs on your own PC. It connects your devices and stores what they have in common, for example playlists and history. At home, your devices also give each other what they have saved: songs, lyrics, Canvas clips, playlists and albums. It goes through the hub encrypted, and the hub keeps none of it. At a party, guests in your network see the songs that play and the wishes with the names typed in. That is gone when the party ends."
+    "The Songless Hub runs on your own PC or another computer of yours. It connects your devices and stores what they have in common, for example playlists and history. At home, your devices also give each other what they have saved: songs, lyrics, Canvas clips, playlists and albums. It goes through the hub encrypted, and the hub keeps none of it. At a party, guests in your network see the songs that play and the wishes with the names typed in. That is gone when the party ends.",
+    "A hub that is always on can have an account of its own: the Songless Server. You make its name and password on your computer, and the account exists only there. Stored are the name, a check value that can't be turned back into the password, and for each signed-in device its name, model, app version and when it was last connected. Its log says when each device signed in, connected and disconnected, at home with its address in your network too. The apps don't keep the password. The Songless Server makes a backup every day, a file on the same computer, and keeps the last 14. It holds everything the server stores.",
+    "If you give the server an address on the internet, the connection is encrypted from the app to your computer. A tunnel service in between, for example Playit, sees IP addresses, times and amounts of data, but not what is in it. The name of the address is in public lists of certificates, as with every website."
    ]],
    ["Deleting, and your rights", [
-    "You delete your data by removing the app and its data from the device. What is stored at the services you delete in your account there.",
+    "You delete your data by removing the app and its data from the device. What your hub or Songless Server has stored you delete on the computer it runs on, its backups too. What is stored at the services you delete in your account there.",
     "Under the GDPR you have the right to access, correction, deletion, restriction, portability and objection, and you can complain to a data protection authority. We store nothing about you ourselves, unless you write to us on GitHub.",
     [["https://github.com/yourShika/songless/blob/main/docs/privacy.md", "Every detail about the apps"]]
    ]]
