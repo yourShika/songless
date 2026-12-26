@@ -25,6 +25,8 @@ public sealed partial class AppModel
         SetUpPlayed();
         SetUpSpotifyHistory();
         ArtworkLoader.Shared.Saved = Downloads.CoverFor;
+        ArtworkLoader.Came += CoverCame;
+        Platform.Current.NetworkCame += ArtworkLoader.Shared.NetworkIsBack;
         Player.IsOnline = () => Downloads.IsOnline;
         Player.StaysOffline = () => Downloads.SavedOnly;
         Player.PlaysOffline = track => PlaysOffline(track) || Played.Has(track);

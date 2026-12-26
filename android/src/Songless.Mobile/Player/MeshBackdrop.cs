@@ -23,6 +23,15 @@ public sealed class MeshBackdrop : Control
         IsHitTestVisible = false;
         _now = Paint(ArtworkPalette.Neutral);
         _motion = new Motion(this, v => { _blend = v; InvalidateVisual(); });
+        this.While(() => ArtworkLoader.Came += Came, () => ArtworkLoader.Came -= Came);
+    }
+
+    /// <summary>The cover came late: its colors after it.</summary>
+    private void Came(Uri url)
+    {
+        if (_shown is not { } artwork || !ArtworkPalette.IsOf(artwork, url)) return;
+        _shown = null;
+        Show(artwork);
     }
 
     public async void Show(Artwork? artwork)

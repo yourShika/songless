@@ -18,6 +18,7 @@ public sealed partial class AppServices
         Player.MatchOf = own.MatchOf;
         ArtworkLoader.Own = own.PictureOf;
         own.CoverChanged += ArtworkLoader.Shared.ForgetOwn;
+        ArtworkLoader.Shared.WatchNetwork(Dispatcher);
         own.Links.Changed += id =>
         {
             Lyrics.MatchChanged(id);

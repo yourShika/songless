@@ -1,10 +1,13 @@
 using System.Runtime.InteropServices.WindowsRuntime;
 using OpenMusic.Core.Mock;
+using OpenMusic.Core.Support;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
+using Microsoft.UI.Xaml.Media.Animation;
 using Windows.Graphics.Imaging;
+using Windows.Networking.Connectivity;
 using Windows.Storage;
 using Windows.Storage.Streams;
 
@@ -17,7 +20,8 @@ namespace OpenMusic.App.Services;
 /// downloaded demo covers or the core's procedural renderer the same way. Two caches, both bounded by bytes: the
 /// decoded images (<see cref="DecodedBudget"/>), so revisiting a page draws its art at once, and the downloaded files
 /// (<see cref="EncodedBudget"/>, a few dozen KB each), so art scrolled away and evicted decodes again without the
-/// network. Use from the UI thread.
+/// network. A cover that doesn't come is asked for again, or in another size (<see cref="ArtworkFiles"/>), and announced
+/// when it's there (<see cref="Arrived"/>). Use from the UI thread.
 /// <para>XAML: <c>&lt;Image svc:Art.Source="{x:Bind Artwork}" svc:Art.Pixels="300"/&gt;</c>.</para>
 /// </summary>
 public sealed class ArtworkLoader
@@ -39,6 +43,72 @@ public sealed class ArtworkLoader
     private readonly ByteLru<byte[]> _files = new(EncodedBudget);
     private readonly Dictionary<string, Task<ImageSource?>> _pending = [];
     private readonly Dictionary<Uri, Task<byte[]?>> _downloads = [];
+    private readonly ArtworkFiles _web;
+    private readonly List<Func<Uri, bool>> _wants = [];
+    private readonly Dictionary<Uri, IReadOnlyList<OpenMusic.Core.ArtworkImage>> _sizes = [];
+
+    private ArtworkLoader()
+    {
+        _web = new ArtworkFiles(Fetch, Log.Info) { Wanted = url => Art.Wants(url) || _wants.Any(w => w(url)) };
+        _web.Arrived += (url, file) =>
+        {
+            _files.Put(url.AbsoluteUri, file, file.Length);
+            Art.Came(url);
+            Arrived?.Invoke(url);
+        };
+    }
+
+    /// <summary>A cover that couldn't be had at first is there now. Views that show it have it already.</summary>
+    public event Action<Uri>? Arrived;
+
+    /// <summary>Who else waits for covers than the views: asked before one is tried again.</summary>
+    public void Want(Func<Uri, bool> isWanted) => _wants.Add(isWanted);
+
+    /// <summary>The sizes a cover comes in, for when the one asked for can't be had. Most addresses say it themselves
+    /// (<see cref="ArtworkSizes"/>); Spotify's don't.</summary>
+    public void Know(OpenMusic.Core.Artwork? artwork)
+    {
+        if (artwork is not { Images: { Count: > 1 } images }) return;
+        if (_sizes.Count >= 200) _sizes.Clear();
+        foreach (var image in images) _sizes[image.Url] = images;
+    }
+
+    /// <summary>Asks again for what is missing on screen as soon as the network is back (or is another one).</summary>
+    public void WatchNetwork(Microsoft.UI.Dispatching.DispatcherQueue dispatcher)
+    {
+        var last = Connection();
+        try
+        {
+            NetworkInformation.NetworkStatusChanged += _ => dispatcher.TryEnqueue(() =>
+            {
+                var now = Connection();
+                if (now == last) return;
+                last = now;
+                if (now is not null) NetworkIsBack();
+            });
+        }
+        catch (Exception e)
+        {
+            Log.Info($"covers: can't watch the network ({e.GetType().Name})");
+        }
+    }
+
+    internal void NetworkIsBack() => _web.NetworkIsBack();
+
+    /// <summary>Which connection reaches the internet, and how far (a hotel's before and after its sign-in page); null: none does.</summary>
+    private static string? Connection()
+    {
+        try
+        {
+            return NetworkInformation.GetInternetConnectionProfile() is { } profile
+                && profile.GetNetworkConnectivityLevel() is var level and (NetworkConnectivityLevel.InternetAccess or NetworkConnectivityLevel.ConstrainedInternetAccess)
+                    ? $"{profile.NetworkAdapter?.NetworkAdapterId} {level}" : null;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
 
     public static ArtworkLoader Shared { get; } = new();
 
@@ -47,6 +117,11 @@ public sealed class ArtworkLoader
 
     /// <summary>The picture of one of the listener's files (<see cref="OwnFiles.PictureOf"/>): a file, or an address on the web.</summary>
     public static Func<Uri, (string? File, Uri? Web)?>? Own { get; set; }
+
+    /// <summary>Whether <paramref name="shown"/> gets its picture from <paramref name="web"/>: it is that address, or a file of
+    /// the listener's with its match's cover. What came late (<see cref="Arrived"/>) is always the address on the web.</summary>
+    public static bool IsFrom(Uri? shown, Uri web) =>
+        shown == web || OpenMusic.Core.Library.OwnCover.IsOwn(shown) && Own?.Invoke(shown!)?.Web == web;
 
     /// <summary>One of the listener's files has another cover now: it is loaded again wherever it is on screen.</summary>
     /// <param name="song">The song's <see cref="OpenMusic.Core.Track.ProviderID"/>.</param>
@@ -101,13 +176,8 @@ public sealed class ArtworkLoader
             // straight to that size (short side at `size`), keeping one decoded copy.
             if (await Task.Run(() => MeasureAsync(file)) is not { } dims) return null;
             var (w, h) = Fit(dims.Width, dims.Height, size);
-            var image = new BitmapImage { DecodePixelType = DecodePixelType.Physical };
-            if (dims.Width >= dims.Height) image.DecodePixelHeight = (int)h;
-            else image.DecodePixelWidth = (int)w;
-            var stream = new InMemoryRandomAccessStream();
-            await stream.WriteAsync(file.AsBuffer());
-            stream.Seek(0);
-            await image.SetSourceAsync(stream);
+            var image = await DecodeAsync(file, w, h, isWide: dims.Width >= dims.Height);
+            if (image is null) return null;
             _decoded.Put(key, image, (long)w * h * 4);
             return image;
         }
@@ -121,12 +191,38 @@ public sealed class ArtworkLoader
         }
     }
 
+    /// <summary>XAML refuses a good file now and then (the graphics card was just lost, memory is short): once more after a
+    /// second, and after three.</summary>
+    private static async Task<BitmapImage?> DecodeAsync(byte[] file, uint width, uint height, bool isWide)
+    {
+        for (var tries = 0; ; tries++)
+        {
+            try
+            {
+                var image = new BitmapImage { DecodePixelType = DecodePixelType.Physical };
+                if (isWide) image.DecodePixelHeight = (int)height;
+                else image.DecodePixelWidth = (int)width;
+                var stream = new InMemoryRandomAccessStream();
+                await stream.WriteAsync(file.AsBuffer());
+                stream.Seek(0);
+                await image.SetSourceAsync(stream);
+                return image;
+            }
+            catch (Exception e)
+            {
+                if (tries == 0) Log.Info($"cover: couldn't be drawn ({e.GetType().Name} 0x{e.HResult:X8})");
+                if (tries == 2) return null;
+            }
+            await Task.Delay(TimeSpan.FromSeconds(ArtworkPlan.Waits[tries]));
+        }
+    }
+
     /// <summary>The file at <paramref name="url"/>, from the cache of downloads or the network (one request per URL at a time).</summary>
     private Task<byte[]?> DownloadAsync(Uri url)
     {
         if (_files.Get(url.AbsoluteUri) is { } cached) return Task.FromResult<byte[]?>(cached);
         if (_downloads.TryGetValue(url, out var running)) return running;
-        var task = OpenMusic.Core.Library.OwnCover.IsOwn(url) ? ReadOwn(url) : Fetch(url);
+        var task = OpenMusic.Core.Library.OwnCover.IsOwn(url) ? ReadOwn(url) : FromWeb(url);
         if (!task.IsCompleted) _downloads[url] = task;
         return task;
 
@@ -150,38 +246,53 @@ public sealed class ArtworkLoader
             }
         }
 
-        async Task<byte[]?> Fetch(Uri u)
+        async Task<byte[]?> FromWeb(Uri u)
         {
             try
             {
-                // One deadline for the headers and the body, and a body read that stops at the size limit (a chunked
-                // response has no Content-Length to check first).
-                using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
-                using var response = await Http.GetAsync(u, HttpCompletionOption.ResponseHeadersRead, deadline.Token);
-                if (!response.IsSuccessStatusCode || response.Content.Headers.ContentLength > MaxFileBytes) return null;
-                await using var body = await response.Content.ReadAsStreamAsync(deadline.Token);
-                using var buffer = new MemoryStream();
-                var chunk = new byte[81920];
-                int read;
-                while ((read = await body.ReadAsync(chunk, deadline.Token)) > 0)
-                {
-                    if (buffer.Length + read > MaxFileBytes) return null;
-                    buffer.Write(chunk, 0, read);
-                }
-                var raw = buffer.ToArray();
-                // A cover cut from a video: without its black bars (once, here, for every view).
-                var bytes = await Task.Run(() => VideoBars.CropAsync(raw));
-                _files.Put(u.AbsoluteUri, bytes, bytes.Length);
-                return bytes;
-            }
-            catch (Exception)
-            {
-                return null;
+                var file = await _web.GetAsync(u, _sizes.GetValueOrDefault(u));
+                if (file is not null) _files.Put(u.AbsoluteUri, file, file.Length);
+                return file;
             }
             finally
             {
                 _downloads.Remove(u);
             }
+        }
+    }
+
+    /// <summary>Asks a server for one picture.</summary>
+    private static async Task<ArtworkAnswer> Fetch(Uri url)
+    {
+        try
+        {
+            // One deadline for the headers and the body, and a body read that stops at the size limit (a chunked
+            // response has no Content-Length to check first).
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            using var response = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, deadline.Token);
+            if (!response.IsSuccessStatusCode) return ArtworkAnswer.Status((int)response.StatusCode);
+            if (response.Content.Headers.ContentLength > MaxFileBytes) return new(null, ArtworkFailure.Broken, "too large");
+            await using var body = await response.Content.ReadAsStreamAsync(deadline.Token);
+            using var buffer = new MemoryStream();
+            var chunk = new byte[81920];
+            int read;
+            while ((read = await body.ReadAsync(chunk, deadline.Token)) > 0)
+            {
+                if (buffer.Length + read > MaxFileBytes) return new(null, ArtworkFailure.Broken, "too large");
+                buffer.Write(chunk, 0, read);
+            }
+            var raw = buffer.ToArray();
+            return await Task.Run(async () =>
+            {
+                if (await MeasureAsync(raw) is null) return new ArtworkAnswer(null, ArtworkFailure.Broken, $"no picture, {raw.Length} bytes");
+                // A cover cut from a video: without its black bars (once, here, for every view).
+                var cut = await VideoBars.CropAsync(raw);
+                return new ArtworkAnswer(ReferenceEquals(cut, raw) || await MeasureAsync(cut) is not null ? cut : raw);
+            });
+        }
+        catch (Exception e)
+        {
+            return new(null, ArtworkFailure.Passing, e is HttpRequestException web ? web.HttpRequestError.ToString() : e is OperationCanceledException ? "timeout" : e.GetType().Name);
         }
     }
 
@@ -333,15 +444,15 @@ public sealed class ArtworkLoader
     public static async Task<RandomAccessStreamReference?> ThumbnailAsync(Uri? url)
     {
         if (url is null) return null;
-        if (OpenMusic.Core.Library.OwnCover.IsOwn(url))
+        if (!MockArtwork.IsMock(url))
         {
+            // Not by its address: Windows would ask for it once, by itself, and show nothing if that failed.
             if (await Shared.DownloadAsync(url) is not { } bytes) return null;
             var picture = new InMemoryRandomAccessStream();
             await picture.WriteAsync(bytes.AsBuffer());
             picture.Seek(0);
             return RandomAccessStreamReference.CreateFromStream(picture);
         }
-        if (!MockArtwork.IsMock(url)) return RandomAccessStreamReference.CreateFromUri(url);
         var (kind, seed) = MockArtwork.Parse(url);
         if (kind is "demo" or "art" or "portrait" && MockArtwork.DemoFile(seed) is { } file)
             return RandomAccessStreamReference.CreateFromFile(await StorageFile.GetFileFromPathAsync(file));
@@ -434,7 +545,9 @@ public static class TrackArtwork
         }
         catch (Exception)
         {
-            return null; // offline or not found: the placeholder stays
+            // Offline or not found: the placeholder stays, and the song is looked up again when it plays the next time.
+            Known.Remove($"{track.Provider}:{track.ProviderID}");
+            return null;
         }
     }
 }
@@ -510,7 +623,38 @@ public static class Art
         Own.Add(new WeakReference<DependencyObject>(d));
     }
 
-    private static async void Refresh(DependencyObject d)
+    /// <summary>What shows the placeholder although it has an address: its cover couldn't be had.</summary>
+    private static readonly List<WeakReference<DependencyObject>> Waiting = [];
+
+    /// <summary>Its cover isn't there: it is on its way or couldn't be had.</summary>
+    internal static bool IsMissing(DependencyObject d) => GetSource(d) is { } url && !Equals(d.GetValue(ShownProperty), url);
+
+    /// <summary>Whether something on screen waits for the cover at <paramref name="url"/>.</summary>
+    internal static bool Wants(Uri url) => For(url).Any(d => d is not FrameworkElement { IsLoaded: false });
+
+    internal static void Came(Uri url)
+    {
+        foreach (var d in For(url)) Refresh(d, isLate: true);
+    }
+
+    private static List<DependencyObject> For(Uri url)
+    {
+        Waiting.RemoveAll(w => !w.TryGetTarget(out var d) || !IsMissing(d));
+        var found = new List<DependencyObject>();
+        foreach (var waiting in Waiting)
+            if (waiting.TryGetTarget(out var d) && ArtworkLoader.IsFrom(GetSource(d), url)) found.Add(d);
+        return found;
+    }
+
+    private static void WaitFor(DependencyObject d)
+    {
+        foreach (var known in Waiting)
+            if (known.TryGetTarget(out var other) && other.Equals(d)) return;
+        if (Waiting.Count > 200) Waiting.RemoveAll(w => !w.TryGetTarget(out var other) || !IsMissing(other));
+        Waiting.Add(new WeakReference<DependencyObject>(d));
+    }
+
+    private static async void Refresh(DependencyObject d, bool isLate = false)
     {
         var url = GetSource(d);
         if (OpenMusic.Core.Library.OwnCover.IsOwn(url)) Watch(d);
@@ -529,11 +673,41 @@ public static class Art
             return;
         }
         // The same art at another size keeps showing until the new size is ready.
-        if (!Equals(d.GetValue(ShownProperty), url)) Apply(d, null);
+        if (IsMissing(d))
+        {
+            d.SetValue(ShownProperty, null);
+            Apply(d, null);
+        }
+        var asked = Environment.TickCount64;
         var source = await ArtworkLoader.Shared.LoadAsync(url, pixels);
-        if (GetSource(d) != url || RequestedPixels(d) != pixels || source is null) return;
+        if (GetSource(d) != url) return;
+        if (source is null)
+        {
+            if (IsMissing(d)) WaitFor(d);
+            return;
+        }
+        // Another size is wanted by now: until that one is there, this one is better than none.
+        var isFirst = IsMissing(d);
+        if (!isFirst && RequestedPixels(d) != pixels) return;
         d.SetValue(ShownProperty, url);
         Apply(d, source);
+        // From the disk or the memory it is there at once; what one waited for comes up softly.
+        if (isFirst && (isLate || Environment.TickCount64 - asked > 100)) FadeIn(d);
+    }
+
+    private static readonly DependencyProperty FadeProperty = DependencyProperty.RegisterAttached(
+        "Fade", typeof(Storyboard), typeof(Art), new PropertyMetadata(null));
+
+    private static void FadeIn(DependencyObject d)
+    {
+        if (!Controls.Motion.Enabled) return;
+        // A brush's opacity isn't animated by the compositor; for a fifth of a second that's fine.
+        var fade = new DoubleAnimation { From = 0, To = 1, Duration = TimeSpan.FromMilliseconds(200), EnableDependentAnimation = d is Brush };
+        Storyboard.SetTarget(fade, d);
+        Storyboard.SetTargetProperty(fade, "Opacity");
+        var story = new Storyboard { FillBehavior = FillBehavior.Stop, Children = { fade } };
+        d.SetValue(FadeProperty, story);
+        story.Begin();
     }
 
     /// <summary>Physical pixels rounded up to a few sizes, so rows and cards of nearly the same size share cache entries.</summary>
@@ -546,6 +720,13 @@ public static class Art
 
     private static void Apply(DependencyObject d, ImageSource? source)
     {
+        // Two asked for the same: the second doesn't cut the first one's fade short.
+        if (source is not null && source.Equals((d as Image)?.Source ?? (d as ImageBrush)?.ImageSource)) return;
+        if (d.GetValue(FadeProperty) is Storyboard fade)
+        {
+            fade.Stop();
+            d.SetValue(FadeProperty, null);
+        }
         switch (d)
         {
             case Image image: image.Source = source; break;

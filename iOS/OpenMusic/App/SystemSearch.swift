@@ -222,7 +222,7 @@ final class SystemSearch {
         }
         attributes.keywords = keywords + [kind]
         if attributes.thumbnailData == nil, let url = entry.artwork?.shownURL(minPixels: 180),
-           let cover = await ArtworkPipeline.shared.image(url, pixels: 180) {
+           let cover = await ArtworkPipeline.shared.image(url, pixels: 180, of: entry.artwork) {
             attributes.thumbnailData = UIImage(cgImage: cover.cgImage).jpegData(compressionQuality: 0.8)
         }
         let item = CSSearchableItem(uniqueIdentifier: entry.page.identifier, domainIdentifier: "songless", attributeSet: attributes)

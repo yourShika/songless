@@ -66,6 +66,12 @@ public sealed class SystemMediaControls
             };
             _dispatcher.TryEnqueue(() => _player.RepeatMode = mode);
         };
+        // A cover that came only now, for the song still shown.
+        ArtworkLoader.Shared.Want(url => ArtworkLoader.IsFrom(_artUrl, url));
+        ArtworkLoader.Shared.Arrived += url =>
+        {
+            if (ArtworkLoader.IsFrom(_artUrl, url)) _ = ShowCover(_artUrl, _artGeneration);
+        };
         player.AddChangeHandler(Changed);
         player.PropertyChanged += (_, e) =>
         {
@@ -148,8 +154,12 @@ public sealed class SystemMediaControls
         properties.AlbumTitle = _live.Line is null ? track.Album?.Title ?? "" : track.ArtistLine;
     }
 
+    /// <summary>The cover asked for, for the song shown: one that comes later is put in then.</summary>
+    private Uri? _artUrl;
+
     private async Task ShowTrack(Track? track)
     {
+        _artUrl = null;
         _shownTrackId = track?.Id;
         var gen = ++_artGeneration;
         var updater = _smtc.DisplayUpdater;
@@ -170,10 +180,23 @@ public sealed class SystemMediaControls
         {
             var art = track.Artwork ?? await TrackArtwork.FindAsync(track);
             if (gen != _artGeneration) return;
-            var thumbnail = await ArtworkLoader.ThumbnailAsync(art?.Url(300));
+            _artUrl = art?.Url(300);
+        }
+        catch (Exception)
+        {
+            // Without one, as below.
+        }
+        await ShowCover(_artUrl, gen);
+    }
+
+    private async Task ShowCover(Uri? url, int gen)
+    {
+        try
+        {
+            var thumbnail = await ArtworkLoader.ThumbnailAsync(url);
             if (gen != _artGeneration) return;
-            updater.Thumbnail = thumbnail;
-            updater.Update();
+            _smtc.DisplayUpdater.Thumbnail = thumbnail;
+            _smtc.DisplayUpdater.Update();
         }
         catch (Exception)
         {

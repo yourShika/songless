@@ -9,7 +9,8 @@ nonisolated struct DecodedImage: @unchecked Sendable {
 }
 
 /// Loads artwork: memory `NSCache` → `URLCache` on disk → network, then decodes and downsamples with ImageIO
-/// to the displayed pixel size, all off the main actor. Same pipeline as the Mac app.
+/// to the displayed pixel size, all off the main actor. A cover that doesn't come is asked for again, or in another size
+/// (`ArtworkFiles`).
 nonisolated final class ArtworkPipeline: Sendable {
     static let shared = ArtworkPipeline()
 
@@ -20,6 +21,7 @@ nonisolated final class ArtworkPipeline: Sendable {
     }()
     private let session: URLSession
     private let inflight = Inflight()
+    private let files: ArtworkFiles
 
     private final class CacheEntry: @unchecked Sendable {
         let image: DecodedImage
@@ -33,8 +35,13 @@ nonisolated final class ArtworkPipeline: Sendable {
         config.urlCache = URLCache(memoryCapacity: 4 * 1024 * 1024, diskCapacity: 200 * 1024 * 1024, directory: dir)
         config.requestCachePolicy = .returnCacheDataElseLoad
         config.httpMaximumConnectionsPerHost = 6
-        session = URLSession(configuration: config)
+        let session = URLSession(configuration: config)
+        self.session = session
+        files = ArtworkFiles(ask: { await Self.fetch($0, session: session) }, log: { diag("covers", $0) })
     }
+
+    /// The phone has a network again, or another one.
+    func networkIsBack() { Task { await files.networkIsBack() } }
 
     static func bucket(_ pixels: Int) -> Int {
         let buckets = [64, 128, 192, 256, 384, 512, 768, 1024, 1600]
@@ -48,27 +55,28 @@ nonisolated final class ArtworkPipeline: Sendable {
         memory.object(forKey: key(url, Self.bucket(pixels)))?.image.cgImage
     }
 
-    func image(_ url: URL, pixels: Int) async -> DecodedImage? {
+    /// The cover, or nil when it can't be had within `patience`. `artwork` names its other sizes, for when this one doesn't
+    /// exist.
+    func image(_ url: URL, pixels: Int, of artwork: Artwork? = nil, patience: ArtworkFiles.Patience = .once) async -> DecodedImage? {
         let px = Self.bucket(pixels)
         let k = key(url, px)
         if let hit = memory.object(forKey: k) { return hit.image }
-        let decoded = await inflight.run(k as String) { [session] in
-            await Self.fetchAndDecode(url, pixels: px, session: session)
+        var data: Data?
+        if !MockArtwork.isMock(url), !url.isFileURL {
+            data = await files.file(url, given: artwork?.images, patience: patience)
+            if data == nil { return nil }
+            // Another view was quicker with the same.
+            if let hit = memory.object(forKey: k) { return hit.image }
         }
+        let decoded = await inflight.run(k as String) { [data] in Self.decode(url, data, pixels: px) }
         guard let decoded else { return nil }
         memory.setObject(CacheEntry(decoded), forKey: k, cost: decoded.cgImage.bytesPerRow * decoded.cgImage.height)
         return decoded
     }
 
-    /// `image(_:pixels:)` with two retries for dropped connections.
-    func load(_ url: URL, pixels: Int) async -> DecodedImage? {
-        if let image = await image(url, pixels: pixels) { return image }
-        for delay in [Duration.seconds(1), .seconds(3)] {
-            try? await Task.sleep(for: delay)
-            if Task.isCancelled { return nil }
-            if let image = await image(url, pixels: pixels) { return image }
-        }
-        return nil
+    /// `image(_:pixels:of:patience:)` with two new tries for dropped connections.
+    func load(_ url: URL, pixels: Int, of artwork: Artwork? = nil) async -> DecodedImage? {
+        await image(url, pixels: pixels, of: artwork, patience: .brief)
     }
 
     // MARK: Offline
@@ -86,11 +94,7 @@ nonisolated final class ArtworkPipeline: Sendable {
     func pin(_ artwork: Artwork?) async {
         guard let artwork, let url = artwork.webURL(minPixels: 1200), let file = Self.pinnedFile(url),
               !FileManager.default.fileExists(atPath: file.path) else { return }
-        let request = URLRequest(url: url)
-        guard let (data, response) = try? await session.data(for: request),
-              (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? true,
-              Self.downsample(data, pixels: 64) != nil
-        else { return }
+        guard let data = await files.file(url, given: artwork.images) else { return }
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? data.write(to: file, options: .atomic)
     }
@@ -119,23 +123,33 @@ nonisolated final class ArtworkPipeline: Sendable {
         return nil
     }
 
-    private static func fetchAndDecode(_ url: URL, pixels: Int, session: URLSession) async -> DecodedImage? {
+    private static func decode(_ url: URL, _ data: Data?, pixels: Int) -> DecodedImage? {
         if MockArtwork.isMock(url) {
             return MockArtwork.render(url, pixels: pixels).map(DecodedImage.init)
         }
         if url.isFileURL { return (try? Data(contentsOf: url)).flatMap { downsample($0, pixels: pixels) } }
-        if let file = pinnedFile(url), let data = try? Data(contentsOf: file), let image = downsample(data, pixels: pixels, from: url) {
-            return image
-        }
+        return data.flatMap { downsample($0, pixels: pixels, from: url) }
+    }
+
+    /// Asks for one address: a downloaded song's saved cover, the disk cache, the server.
+    private static func fetch(_ url: URL, session: URLSession) async -> ArtworkAnswer {
+        if let file = pinnedFile(url), let data = try? Data(contentsOf: file), isPicture(data) { return .file(data) }
         let request = URLRequest(url: url)
-        guard let (data, response) = try? await session.data(for: request),
-              (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? true
-        else { return nil }
-        guard let image = downsample(data, pixels: pixels, from: url) else {
+        do {
+            let (data, response) = try await session.data(for: request)
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 200
+            if (200..<300).contains(status), isPicture(data) { return .file(data) }
+            // The cache answers whatever it holds, however old: a failure mustn't stay there.
             session.configuration.urlCache?.removeCachedResponse(for: request)
-            return nil
+            return (200..<300).contains(status) ? .failed(.broken, said: "no picture, \(data.count) bytes") : .failed(ArtworkFailure(status: status), said: "\(status)")
+        } catch {
+            return .failed(.passing, said: "\((error as? URLError)?.code.rawValue ?? 0)")
         }
-        return image
+    }
+
+    private static func isPicture(_ data: Data) -> Bool {
+        CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary)
+            .flatMap { CGImageSourceCopyPropertiesAtIndex($0, 0, nil) } != nil
     }
 
     /// `downsample`, and a YouTube video thumbnail (4:3, a 16:9 picture with black bars burnt in above and below) cut
@@ -221,16 +235,17 @@ struct ArtworkView: View {
         }
         .task(id: url) {
             guard let url, currentImage == nil else { return }
-            if let decoded = await ArtworkPipeline.shared.image(url, pixels: pixels) {
+            if let decoded = await ArtworkPipeline.shared.image(url, pixels: pixels, of: artwork), !Task.isCancelled {
                 withAnimation(.easeOut(duration: 0.2)) { loaded = (url, decoded.cgImage) }
                 return
             }
-            // Offline or a dropped connection: show any size of the cover the phone already has, then keep trying.
+            // Offline or a dropped connection: show any size of the cover the phone already has, then keep trying, and once
+            // more when the network is back.
             if let near = await ArtworkPipeline.shared.onPhone(artwork, pixels: pixels), !Task.isCancelled {
                 withAnimation(.easeOut(duration: 0.2)) { loaded = (url, near.cgImage) }
             }
-            if let decoded = await ArtworkPipeline.shared.load(url, pixels: pixels), !Task.isCancelled {
-                loaded = (url, decoded.cgImage)
+            if let decoded = await ArtworkPipeline.shared.image(url, pixels: pixels, of: artwork, patience: .view), !Task.isCancelled {
+                withAnimation(.easeOut(duration: 0.2)) { loaded = (url, decoded.cgImage) }
             }
         }
     }
@@ -345,15 +360,16 @@ nonisolated struct ArtworkPalette: Equatable, Sendable {
         sampled[url] = palette
     }
 
-    static func load(_ artwork: Artwork?) async -> ArtworkPalette? {
+    /// - Parameter patience: how long to wait for a cover that doesn't come.
+    static func load(_ artwork: Artwork?, patience: ArtworkFiles.Patience = .brief) async -> ArtworkPalette? {
         guard let url = artwork?.shownURL(minPixels: 64) else { return nil }
         let found: DecodedImage?
-        if let exact = await ArtworkPipeline.shared.image(url, pixels: 64) {
+        if let exact = await ArtworkPipeline.shared.image(url, pixels: 64, of: artwork) {
             found = exact
         } else if let near = await ArtworkPipeline.shared.onPhone(artwork, pixels: 64) {
             found = near
         } else {
-            found = await ArtworkPipeline.shared.load(url, pixels: 64)
+            found = await ArtworkPipeline.shared.image(url, pixels: 64, of: artwork, patience: patience)
         }
         guard let decoded = found else { return nil }
         let image = decoded.cgImage

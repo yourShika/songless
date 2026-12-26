@@ -30,7 +30,7 @@ struct AutoModeView: View {
         .onAppear { PlayerOrientation.allowLandscape(true) }
         .onDisappear { PlayerOrientation.allowLandscape(false) }
         .task(id: track?.id) {
-            guard let sampled = await ArtworkPalette.load(track?.artwork) else { return }
+            guard let sampled = await ArtworkPalette.load(track?.artwork, patience: .view) else { return }
             withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.6)) { palette = sampled }
             ArtworkPalette.remember(sampled, for: track?.artwork)
         }

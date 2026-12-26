@@ -106,6 +106,9 @@ public sealed class ArtworkPalette : IEquatable<ArtworkPalette>
 
     private static readonly Dictionary<Uri, ArtworkPalette> Sampled = [];
 
+    /// <summary>Whether what just came (<see cref="ArtworkLoader.Came"/>) is the picture this cover's colors are taken from.</summary>
+    public static bool IsOf(Artwork? artwork, Uri came) => ArtworkLoader.AddressOf(artwork, 64) == came;
+
     public static ArtworkPalette? Cached(Artwork? artwork) => ArtworkLoader.AddressOf(artwork, 64) is { } url ? Sampled.GetValueOrDefault(url) : null;
 
     /// <summary>The cover's palette, sampled once. UI thread.</summary>
@@ -113,7 +116,7 @@ public sealed class ArtworkPalette : IEquatable<ArtworkPalette>
     {
         if (ArtworkLoader.AddressOf(artwork, 64) is not { } url) return null;
         if (Sampled.TryGetValue(url, out var known)) return known;
-        var sampled = await ArtworkLoader.Shared.SampleAsync(url);
+        var sampled = await ArtworkLoader.Shared.SampleAsync(url, artwork);
         if (sampled is null) return null;
         if (Sampled.Count >= 200) Sampled.Clear();
         return Sampled[url] = sampled;

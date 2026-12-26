@@ -57,6 +57,11 @@ internal sealed partial class RemoteNowPlaying : Grid
         Visibility = Visibility.Collapsed;
         AutomationProperties.SetAutomationId(this, "RemoteNowPlaying");
         Children.Add(_backdrop);
+        // The cover brings itself when it comes late; its colors follow.
+        ArtworkLoader.Shared.Arrived += url =>
+        {
+            if (Uri.TryCreate(_art, UriKind.Absolute, out var shown) && ArtworkLoader.IsFrom(shown, url)) _ = ShowColors(shown);
+        };
 
         _coverBox.Children.Add(new FontIcon { Glyph = "\uE8D6", FontSize = 56, Foreground = White(0x66) });
         _coverBox.Children.Add(new Border { Background = _cover });
@@ -233,8 +238,14 @@ internal sealed partial class RemoteNowPlaying : Grid
         _art = track.ArtworkUrl;
         var url = Uri.TryCreate(track.ArtworkUrl, UriKind.Absolute, out var u) ? u : null;
         Art.Set(_cover, url, 900, 1);
+        await ShowColors(url);
+    }
+
+    private async Task ShowColors(Uri? url)
+    {
+        var art = _art;
         var palette = ArtworkPalette.Cached(url) ?? await ArtworkPalette.LoadAsync(url);
-        if (palette is null || _art != track.ArtworkUrl) return;
+        if (palette is null || _art != art) return;
         _backdrop.Show(palette, animate: true);
         _pane.Lyrics.Show(palette);
     }
