@@ -185,7 +185,8 @@ enum CanvasStills {
 /// Which of a song's Canvas searches is due (`CanvasMatching.queries`): one per play, the next one only when it found
 /// nothing.
 enum CanvasSearches {
-    private static let key = "canvas.searches"
+    /// ("2" since titles that begin with the artist are read right: starts anew with `CanvasMisses`.)
+    private static let key = "canvas.searches.2"
     private static let lock = NSLock()
 
     static func next(_ song: String) -> Int {
@@ -207,8 +208,9 @@ enum CanvasSearches {
 
 /// Songs for which no usable video was found: not searched again for three days.
 enum CanvasMisses {
-    /// ("3" since the rules got wider again, with the first official video: what was missed before is looked for again.)
-    private static let key = "canvas.misses.3"
+    /// (A new number whenever the rules got wider, last when titles that begin with the artist were read right: what was
+    /// missed before is looked for again, once and only when the song plays, from the same budget.)
+    private static let key = "canvas.misses.4"
     static let rest: TimeInterval = 3 * 86_400
     private static let lock = NSLock()
 

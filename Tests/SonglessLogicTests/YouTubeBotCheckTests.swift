@@ -102,6 +102,44 @@ import Testing
         }
     }
 
+    /// Choose Canvas asks a second time only for its own first words, only when they gave no video of the song, and only while
+    /// the budget has room (C#: `CanvasSearchTests`).
+    @Test func theCanvasChooserAsksAgainOnlyWhenTheSongWasNotFound() async throws {
+        func video(_ id: String, _ title: String, _ artist: String, _ duration: Double = 200) -> Track {
+            Track(providerID: id, provider: .youtubeMusic, title: title, artists: [ArtistRef(name: artist)], duration: duration, isPlayable: true,
+                  extra: ["musicVideoType": "MUSIC_VIDEO_TYPE_OMV"])
+        }
+        let song = video("song", "Nova Hale - Midnight Train", "Big Harbor Records")
+        let first = "Nova Hale Midnight Train Big Harbor Records", second = "Nova Hale Midnight Train"
+        let other = video("other", "Nova Hale - Paper Boats", "Nova Hale")
+        let live = video("live", "Nova Hale - Midnight Train (Live)", "Nova Hale", 260)
+        let right = video("right", "Midnight Train", "Nova Hale")
+        var asked: [String] = []
+        func ask(_ wanted: String, isWanted: Bool = true, _ answer: (String) throws -> [Track]) async throws -> [String] {
+            try await CanvasMatching.search(wanted, for: song, isWanted: { isWanted }) { query in
+                asked.append(query)
+                return try answer(query)
+            }.map(\.providerID)
+        }
+        #expect(try await ask(first) { $0 == first ? [other] : [other, right] } == ["right", "other"])
+        #expect(asked == [first, second])
+        // Typed words, or a chip's, are searched for once.
+        asked = []
+        #expect(try await ask(first + " AMV") { _ in [other] } == ["other"])
+        // A concert of the song is a video of it.
+        #expect(try await ask(first) { _ in [other, live] } == ["live", "other"])
+        // Closed meanwhile.
+        _ = try await ask(first, isWanted: false) { _ in [other] }
+        #expect(asked == [first + " AMV", first, first])
+        // The second fails: the first answer shows.
+        #expect(try await ask(first) { if $0 != first { throw CancellationError() }; return [other] } == ["other"])
+        // Nothing extra after a bot check.
+        asked = []
+        YouTubeBotCheck.note("Sign in to confirm you're not a bot")
+        _ = try await ask(first) { _ in [other] }
+        #expect(asked == [first])
+    }
+
     @Test func extrasHaveABudget() {
         let clock = Clock()
         #expect((0..<20).filter { _ in YouTubeRequests.tryExtra(.canvas) }.count == YouTubeRequests.extrasShort)

@@ -14,7 +14,7 @@ struct CanvasMatchingTests {
     }
 
     struct Case: Decodable {
-        var name: String, song: Song, queries: [String], videos: [Song], picks: [String]
+        var name: String, song: Song, queries: [String], videos: [Song], picks: [String], sorted: [String]?
     }
 
     @Test func picksTheVideosThatFit() throws {
@@ -26,6 +26,7 @@ struct CanvasMatchingTests {
             let sorted = CanvasMatching.sorted(videos, for: song)
             #expect(Array(sorted.prefix(picks.count)) == picks.map(\.video))
             #expect(sorted.count == videos.count)
+            if let order = c.sorted { #expect(sorted.map(\.providerID) == order, "\(c.name)") }
         }
     }
 }

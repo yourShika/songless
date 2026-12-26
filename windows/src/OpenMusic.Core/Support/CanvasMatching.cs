@@ -158,20 +158,13 @@ public static partial class CanvasMatching
         return all;
     }
 
-    private static readonly (char Open, char Close)[] Brackets = [('(', ')'), ('[', ']'), ('{', '}'), ('【', '】'), ('「', '」'), ('『', '』')];
+    private static readonly (char Open, char Close)[] Brackets = [('(', ')'), ('（', '）'), ('[', ']'), ('{', '}'), ('【', '】'), ('「', '」'), ('『', '』')];
 
     private static string WithoutBrackets(string text, IEnumerable<(char Open, char Close)> brackets)
     {
         foreach (var (open, close) in brackets)
             while (text.IndexOf(open) is var a and >= 0 && text.IndexOf(close, a) is var b and >= 0) text = text.Remove(a, b - a + 1).Insert(a, " ");
         return text;
-    }
-
-    /// <summary>The song's name without extras, and its other names after " - " ("共鳴ソナタ - Kyoumei Sonata").</summary>
-    private static (List<string> Base, List<List<string>> Others) Names(string title)
-    {
-        var parts = WithoutBrackets(Fold(title), Brackets).Split([" - ", " – ", " — "], StringSplitOptions.None).Select(Words).ToList();
-        return (parts[0], parts.Skip(1).ToList());
     }
 
     private static readonly string[] ChannelEndings = [.. new[] { "vevo", "official", "music", "topic", "channel", "ch", "ちゃんねる", "チャンネル" }.Select(Fold)];
@@ -201,31 +194,15 @@ public static partial class CanvasMatching
     public static string Query(Track song) => Query(song, versions: true);
 
     /// <summary>The searches to try, one after the other until one finds a video: the song's own name; then, for a sped up or
-    /// slowed song, the original (its picture fits just as well), else the title exactly as written.</summary>
+    /// slowed song, the original (its picture fits just as well), else the title exactly as written, or its other reading when
+    /// "One - Two" names nobody that is known.</summary>
     public static IReadOnlyList<string> Queries(Track song)
     {
-        var second = IsOtherSpeed(song) ? Query(song, versions: false)
-            : string.Join(' ', new[] { song.Artists.FirstOrDefault()?.Name, song.Title }.Where(s => !string.IsNullOrEmpty(s)));
-        return [.. new[] { Query(song), second }.Where(q => q.Length > 0).Distinct(StringComparer.Ordinal)];
+        return [.. new[] { Query(song), SecondQuery(song) }.Where(q => q.Length > 0).DistinctBy(q => string.Join(' ', Words(Fold(q))), StringComparer.Ordinal)];
     }
 
     /// <summary>Sped up or slowed, and nothing else: the same song at another speed.</summary>
     private static bool IsOtherSpeed(Track song) => Versions(song.Title) is { Count: > 0 } kinds && kinds.All(k => k is "sped up" or "slowed");
-
-    private static string Query(Track song, bool versions)
-    {
-        var title = WithoutCredits(song.Title);
-        if (IsUpload(song))
-        {
-            var seen = new HashSet<string>(StringComparer.Ordinal);
-            return string.Join(' ', Words(title.Normalize(NormalizationForm.FormKC)).Where(w =>
-                Fold(w) is var f && !Junk.Contains(f) && !SubtitleWords.Contains(f) && (versions || !VersionWords.Contains(f)) && seen.Add(f)));
-        }
-        var name = WithoutBrackets(title, [('(', ')'), ('[', ']')]);
-        if (name.IndexOf(" - ", StringComparison.Ordinal) is var dash and >= 0) name = name[..dash];
-        IEnumerable<string?> parts = [name, .. versions ? Versions(song.Title).Order(StringComparer.Ordinal) : Enumerable.Empty<string>(), song.Artists.FirstOrDefault()?.Name];
-        return string.Join(' ', parts.SelectMany(p => (p ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries)));
-    }
 
     // MARK: Scoring
 
@@ -243,6 +220,206 @@ public static partial class CanvasMatching
     public static bool IsVisualizerChannel(string channel, Track song) =>
         Fold(channel) is var name && VisualizerChannels.Contains(name) && !song.Artists.Any(a => Fold(a.Name) == name);
 
+    /// <summary>Seconds within which a video whose name goes on ("Stay teledysk 2020") is still taken for the song.</summary>
+    private const double SameLength = 5;
+
+    /// <summary>Words of a video's title that say what kind of upload it is, beyond <see cref="Junk"/>: no other song's name.</summary>
+    private static readonly HashSet<string> UploadWords = Set(
+        "remaster", "remastered", "restored", "uhd", "8k", "2160p", "1440p", "60fps", "single", "album", "radio", "edit", "extended", "explicit", "clean",
+        "censored", "uncensored", "visual", "vertical", "performance", "dance", "short", "film", "upgrade", "upgraded", "upscaled", "teaser", "premiere", "exclusive", "vevo", "deluxe", "bonus", "track",
+        "oficial", "ufficiale", "officiel", "officielle", "clipe", "klip", "videoklip", "teledysk", "oficjalny", "oficjalne", "premiera", "offiziell",
+        "offizielles", "musikvideo", "resmi", "премьера", "клип", "официальный", "뮤직비디오");
+
+    /// <summary>What a video's name says about the upload in more than a word: "Official Harbor Video", "*OFFICIAL ANTHEM*",
+    /// "Dir. by Ida Brook", "from the album Boats".</summary>
+    [GeneratedRegex(@"(?<![\p{L}\p{N}*])\*[^*]+\*(?![\p{L}\p{N}*])|\bofficial(?:\s+[\p{L}\p{N}]+){1,3}?\s+(?:video|clip|film|mv)\b|\bout\s+now\b"
+        + @"|\b(?:dir\.|dir(?:ected)?\s+by\b|shot\s+by\b|from\s+the\s+(?:album|ep|movie|film)\b).*$", RegexOptions.CultureInvariant)]
+    private static partial Regex UploadNote();
+
+    /// <summary>A video's title and channel held against a song's title and artists.</summary>
+    private sealed class Pair
+    {
+        /// <summary>The song's title and the video's, each other's censored words read.</summary>
+        public Reading Song { get; }
+        public Reading Video { get; }
+        /// <summary>The video's title words that count, its channel's, and all of both.</summary>
+        private readonly List<string> _title, _channel, _pool;
+        private readonly string _glued, _joined;
+        private readonly string _songTitle;
+        private readonly Track _song, _video;
+        /// <summary>Words of the video's title the song doesn't account for: another song, or a lot of extras.</summary>
+        public List<string> Strays { get; }
+        /// <summary>Those that stand in the video's name for the song: "Stay With Me" for "Stay".</summary>
+        public List<string> Extras { get; }
+        /// <summary>For a song called "One - Two": the video has "One" and, instead of "Two", something else.</summary>
+        private readonly bool _isOther;
+        /// <summary>Who the song is by, as words.</summary>
+        public List<List<string>> Artists { get; }
+
+        public Pair(Track video, Track song)
+        {
+            (_song, _video) = (song, video);
+            // (A guest the video names too: "Paper Love w/ Mira" and "Nova Hale, Mira - Paper Love".)
+            var named = !song.Title.Contains('/') ? [] : SongMatching.Upload.Split(string.Join(" & ", video.Title.Split([" - ", "(", ")", "[", "]"], StringSplitOptions.None)).Replace("feat.", "&", StringComparison.OrdinalIgnoreCase));
+            _songTitle = Spelled(Uncensored(song.Title, video.Title), song.Artists.Concat(video.Artists).Select(a => a.Name).Concat(named));
+            var videoTitle = Spelled(Uncensored(video.Title, _songTitle));
+            Song = Read(_songTitle, song.Artists, atEnds: !IsUpload(song));
+            Video = Read(videoTitle, [.. song.Artists, .. Song.People.Select(p => new ArtistRef(null, p)), .. video.Artists]);
+            // Somebody else's upload: the video says who in the song's title is the artist ("Nova Hale // Midnight Train").
+            if (Song.People.Count == 0 && IsUpload(song))
+                Song = Read(_songTitle, [.. song.Artists, .. video.Artists, .. Video.People.Select(p => new ArtistRef(null, p))], atEnds: true);
+            _title = CoreWords(videoTitle);
+            _channel = Words(Fold(string.Join(' ', video.Artists.Select(a => a.Name))));
+            var all = Words(Fold(videoTitle));
+            _pool = [.. all, .. _channel];
+            (_glued, _joined) = (Glued(_channel), string.Concat(all));
+            Artists = [.. song.Artists.Select(x => Words(Fold(x.Name))).Where(x => x.Count > 0)];
+            HashSet<string> accounted = [.. CoreWords(_songTitle)];
+            if (!IsUpload(song)) accounted.UnionWith([.. NameWords(Song.Name), .. Artists.SelectMany(a => a), .. Words(Fold(Song.Rest))]);
+            Strays = CoreWords(WithoutCredits(videoTitle)).Where(w => !accounted.Any(x => Matches(x, w) || Matches(w, x)) && !_channel.Contains(w)).ToList();
+            Extras = InName();
+            _isOther = Song.IsOpen && IsOther(videoTitle);
+        }
+
+        private bool IsOther(string videoTitle)
+        {
+            if (NameWords(Song.Rest).All(w => Found(w, _pool[..^_channel.Count]))) return false;
+            var name = NameWords(Song.Name);
+            var said = new[] { Video.Name, Video.Rest }.SelectMany(p => WithoutBrackets(UploadNote().Replace(Fold(p), " "), [('(', ')'), ('[', ']')]).Split('|', '/')).ToList();
+            if (said.Any(p => IsAfterGuests(p, name))) return false;
+            var parts = said.Select(Words).Select(words => (Words: words, HasName: name.All(w => Found(w, words)))).ToList();
+            // Beside its artist and the name, a part of its own is a note: "Nova Hale - Midnight Train - Harbor Sessions". But
+            // "Nova Hale - Paper Boats" isn't "Nova Hale - Midnight Train", also with the label behind it.
+            var hasArtist = Video.People.Count > 0 && (!IsOfficial(_song) || !videoTitle.TrimEnd().EndsWith(Video.People[^1], StringComparison.Ordinal));
+            if (hasArtist && parts.Any(p => p.HasName)) parts.RemoveAll(p => !p.HasName);
+            return parts.Any(p => Strays.Any(w => p.Words.Contains(w) && !(p.HasName && (UploadWords.Contains(w) || w.All(char.IsDigit)))));
+        }
+
+        /// <summary>"Performer - Song": what an official video is called whose "artist" is a label. The video names nobody else.</summary>
+        private bool IsPerformers => IsOfficial(_song) && Video.People.All(p => Called(p).Overlaps(Called(Song.Name)));
+
+        private List<string> InName()
+        {
+            var name = NameWords(Song.Name);
+            var said = new[] { Video.Name, Video.Rest }.SelectMany(p => WithoutBrackets(Fold(p), Brackets).Split('|', '/')).ToList();
+            // (Held against all words: "Turn It Off" has its "off".)
+            bool HasName(string part) => Words(part) is var words && name.All(w => Found(w, words));
+            var own = CoreWords(said.Select(p => UploadNote().Replace(p, " ")).FirstOrDefault(HasName) ?? said.FirstOrDefault(HasName) ?? string.Join(' ', said));
+            if (said.Any(p => IsAfterGuests(p, name))) return [];
+            return own.Any(IsCjk) ? [] : Strays.Where(w => own.Contains(w) && !UploadWords.Contains(w) && !w.All(char.IsDigit)).ToList();
+        }
+
+        /// <summary>"Nova Hale x Mira Stone Paper Love": no dash, but the artist first, the song last, and only guests between.
+        /// (Not for a name of one word: "Nova Hale &amp; Mira Paper Love" isn't "Love".)</summary>
+        private bool IsAfterGuests(string folded, List<string> name)
+        {
+            var pieces = SongMatching.Upload.Split(UploadNote().Replace(folded, " "));
+            if (name.Count < 2 || pieces.Count < 2 || !_song.Artists.Any(a => Called(a.Name).Contains(OneName(pieces[0])))) return false;
+            var last = NameWords(pieces[^1]).Where(w => !UploadWords.Contains(w) && !w.All(char.IsDigit)).ToList();
+            return last.Count >= name.Count && last.TakeLast(name.Count).SequenceEqual(name);
+        }
+
+        /// <summary>The artist is named in the video's title or is its channel ("NovaHaleOfficial").</summary>
+        public bool Names(IReadOnlyList<string> artist)
+        {
+            if (artist.Count > 1 && artist[0] == "the") artist = [.. artist.Skip(1)];
+            if (artist.Count == 0) return false;
+            if (artist.All(w => Found(w, _pool))) return true;
+            var name = Glued(artist);
+            return name.Length >= 3 && (_glued.StartsWith(name, StringComparison.Ordinal) || (name.Length >= 5 && _joined.Contains(name, StringComparison.Ordinal)));
+        }
+
+        public bool NamesAnArtist => Artists.Count == 0 || Artists.Any(Names) || Song.People.Any(p => Names(Words(Fold(p))));
+
+        /// <summary>The artist's own channel (the producer's, the label's) uploads the real video.</summary>
+        public bool IsTheirChannel(IEnumerable<List<string>> artists) =>
+            artists.Any(x => Glued(x) is { Length: >= 3 } name && _glued.StartsWith(name, StringComparison.Ordinal));
+
+        /// <summary>Why the video isn't of this song, or null, and what the title is worth. <c>IsOthers</c>: only the artist is missing.</summary>
+        public (string? Why, int Value, bool IsOthers, List<List<string>> Artists) Fit() => IsUpload(_song) ? FitUpload() : FitSong();
+
+        private (string? Why, int Value, bool IsOthers, List<List<string>> Artists) FitUpload()
+        {
+            (string?, int, bool, List<List<string>>) No(string why, bool others = false) => (why, 0, others, []);
+            var want = CoreWords(WithoutCredits(_songTitle)).Distinct(StringComparer.Ordinal).ToList();
+            if (want.Count == 0) return No("no words to match");
+            List<string> pool = [.. _title, .. _channel];
+            var misses = want.Count(w => !Found(w, pool));
+            // A Japanese name and its romaji often stand side by side; a video may have only one of them.
+            if (misses > (want.Count >= 3 ? 1 : 0)) return No($"title differs ({want.Count - misses} of {want.Count} words)");
+            // The word it lacks isn't the song's whole name.
+            var differs = Song.IsTranslated ? false
+                : Song.IsOpen ? !IsCjkPair(Song.Name, Song.Rest) && !(Keeps(Song.Name, _pool, true) && Keeps(Song.Rest, _pool, true))
+                : !Keeps(Song.Name, Words(Fold(Video.Own)), false) && !HasBoth;
+            if (differs) return No("title differs (another song's name)");
+            // Nobody but the uploader says whose song it is: another singer's "Night Sky" is another song.
+            if (NamesOnlyOneThing(_song.Title) && !NamesAnArtist)
+            {
+                var said = Words(Fold(_songTitle));
+                var together = string.Concat(said);
+                // (Or both titles name the same two: "Night Sky Ida Brook" and "Ida Brook - Night Sky".)
+                var isSame = Video.IsOpen && NameWords(Video.Name + " " + Video.Rest).All(w => Found(w, said));
+                if (!isSame && !_video.Artists.Select(a => a.Name).Concat(Video.People).Any(p => Words(Fold(p)) is { Count: > 0 } words && words.All(said.Contains)
+                        || Called(p).Any(n => n.Length >= 5 && together.Contains(n, StringComparison.Ordinal)))) return No("artist missing", others: true);
+            }
+            return (null, 60 - 10 * misses, false, []);
+        }
+
+        /// <summary>"Mira / Nova Hale - Paper Love" may name a guest first: a video that has both is of this song.</summary>
+        private bool HasBoth => NameWords(Song.Rest) is { Count: > 0 } rest && Words(Fold(Video.Own)) is var said && rest.All(w => Found(w, said))
+            && NameWords(Song.Name).All(w => Found(w, _pool));
+
+        private static bool IsCjkPair(string a, string b) => IsCjk(WithoutBrackets(a, Brackets)) != IsCjk(WithoutBrackets(b, Brackets));
+
+        private bool Keeps(string text, List<string> pool, bool mayBePeople)
+        {
+            var words = NameWords(text);
+            var misses = words.Count(w => !Found(w, pool));
+            if (misses == 0 || (mayBePeople && SongMatching.Upload.Split(Fold(text)).Any(p => Names(Words(p))))) return true;
+            if (words.Any(IsCjk) != words.All(IsCjk)) return misses < words.Count;
+            // "Lost in the Light" isn't "Lost in the Night": one word less, and another one more.
+            var all = Words(Fold(_songTitle));
+            return words.Count >= 3 && misses == 1 && NameWords(Video.Name).All(w => Found(w, all) || _channel.Contains(w) || UploadWords.Contains(w) || w.All(char.IsDigit));
+        }
+
+        private (string? Why, int Value, bool IsOthers, List<List<string>> Artists) FitSong()
+        {
+            List<List<string>> names = [NameWords(Song.Name)];
+            // "夜 - Yoru": a video may give the romaji name only.
+            if (Song.IsTranslated) names.Add(NameWords(Song.Rest));
+            names.RemoveAll(n => n.Count == 0);
+            // In an open title either part may be a person, also the video's.
+            var said = Song.IsOpen ? _pool[..^_channel.Count] : Words(Fold(Video.Own));
+            var isNamed = names.Any(n => n.All(w => Found(w, said))) || (!Song.IsOpen && HasBoth);
+            if (!Song.IsOpen) return !isNamed ? ("title differs", 0, false, Artists) : NamesAnArtist ? (null, 60, false, Artists) : ("artist missing", 0, true, Artists);
+            var hasRest = NameWords(Song.Rest).All(w => Found(w, said));
+            // "Song - Theme" by its artist: with both, or the song's name alone. More than that is the performer's other song.
+            if (isNamed && NamesAnArtist && !_isOther) return (null, 60, false, Artists);
+            // "Performer - Song" on somebody else's channel.
+            var performer = Words(Fold(Song.Name));
+            if (IsPerformers && hasRest && Names(performer)) return (null, 50, false, [.. Artists, performer]);
+            return isNamed && hasRest ? ("artist missing", 0, true, Artists) : ("title differs", 0, false, Artists);
+        }
+
+        /// <summary>For <see cref="OfficialFallback"/>: how many words of the song's name the video has, when it has more than
+        /// half of them, no other name's, and is by the main artist (or the performer an open title names).</summary>
+        public (int Hits, int Of)? Half()
+        {
+            if (Extras.Count > 0 || _isOther) return null;
+            List<(string Name, List<string> By)> readings = [(Song.Name, Words(Fold(Performer(_song, Song))))];
+            if (Song.IsOpen && IsPerformers) readings.Add((Song.Rest, Words(Fold(Song.Name))));
+            var said = Song.IsOpen ? _pool[..^_channel.Count] : Words(Fold(Video.Own));
+            foreach (var (name, by) in readings)
+            {
+                var words = NameWords(name);
+                if (words.Any(w => !UploadWords.Contains(w))) words.RemoveAll(UploadWords.Contains);
+                var hits = words.Count(w => Found(w, said));
+                if (hits * 2 > words.Count && Names(by)) return (hits, words.Count);
+            }
+            return null;
+        }
+    }
+
     /// <summary>How well <paramref name="video"/> stands for <paramref name="song"/> as its Canvas: a pick, or why not. With
     /// <paramref name="otherSpeed"/>, the original's official video stands for a sped up or slowed song: the Canvas is silent.</summary>
     public static (Pick? Pick, string Why) Score(Track video, Track song, bool otherSpeed = false)
@@ -251,9 +428,9 @@ public static partial class CanvasMatching
         if (kind == Podcast) return (null, "podcast");
         if (Unusable(video.Title, video.Duration) is { } unusable) return (null, unusable);
         if (video.Artists.Any(a => IsVisualizerChannel(a.Name, song))) return (null, "visualizer");
-        var channelLine = string.Join(' ', video.Artists.Select(a => a.Name));
-        if (Unusable(channelLine, null) == "game play") return (null, "game play");
-        IReadOnlySet<string> wanted = otherSpeed ? new HashSet<string>() : Versions(song.Title), have = Versions(video.Title);
+        if (Unusable(string.Join(' ', video.Artists.Select(a => a.Name)), null) == "game play") return (null, "game play");
+        var pair = new Pair(video, song);
+        IReadOnlySet<string> wanted = otherSpeed ? new HashSet<string>() : Versions(pair.Song.Own), have = Versions(pair.Video.Own);
         if (otherSpeed && kind != Official) return (null, "other version, not official");
         if (!wanted.SetEquals(have)) return (null, $"other version ({string.Join(", ", wanted.Except(have).Concat(have.Except(wanted)).Order(StringComparer.Ordinal))})");
         double? difference = null;
@@ -263,56 +440,18 @@ public static partial class CanvasMatching
             // Videos run longer than the song (intros, outros, a story before the music); a shorter one is another cut.
             if (a - b is < -20 or > 150) return (null, FormattableString.Invariant($"length {(a > b ? "+" : "")}{(int)(a - b)} s"));
         }
-        var title = CoreWords(video.Title);
-        var channel = Words(Fold(channelLine));
-        List<string> pool = [.. title, .. channel];
-        var value = 0;
-        HashSet<string> accounted;
-        List<List<string>> artists = [];
-        if (IsUpload(song))
-        {
-            var want = CoreWords(WithoutCredits(song.Title)).Distinct(StringComparer.Ordinal).ToList();
-            if (want.Count == 0) return (null, "no words to match");
-            var misses = want.Count(w => !Found(w, pool));
-            // A Japanese name and its romaji often stand side by side; a video may have only one of them.
-            if (misses > (want.Count >= 3 ? 1 : 0)) return (null, $"title differs ({want.Count - misses} of {want.Count} words)");
-            value += 60 - 10 * misses;
-            accounted = [.. want];
-        }
-        else
-        {
-            var (first, others) = Names(WithoutCredits(song.Title));
-            var clean = first.Where(w => !Junk.Contains(w)).ToList();
-            List<List<string>> names = [clean.Count == 0 ? first : clean];
-            // "踊 - Odo": a video may give the romaji name only.
-            if (IsCjk(string.Concat(first))) names.AddRange(others.Where(o => !IsCjk(string.Concat(o))).Select(o => o.Where(w => !Junk.Contains(w)).ToList()));
-            names.RemoveAll(n => n.Count == 0);
-            if (!names.Any(n => n.All(w => Found(w, title)))) return (null, "title differs");
-            artists = [.. song.Artists.Select(x => Words(Fold(x.Name))).Where(x => x.Count > 0)];
-            var ownChannel = Glued(channel);
-            var joined = string.Concat(title);
-            bool Named(List<string> artist)
-            {
-                if (artist.All(w => Found(w, pool))) return true;
-                var name = Glued(artist);
-                return name.Length >= 3 && (ownChannel.StartsWith(name, StringComparison.Ordinal) || (name.Length >= 5 && joined.Contains(name, StringComparison.Ordinal)));
-            }
-            if (artists.Count > 0 && !artists.Any(Named)) return (null, "artist missing");
-            value += 60;
-            accounted = [.. names.SelectMany(n => n), .. artists.SelectMany(n => n), .. others.SelectMany(n => n)];
-        }
-        // Words of the video's title the song doesn't account for: another song, or a lot of extras.
-        accounted.UnionWith(CoreWords(song.Title));
-        var strays = CoreWords(WithoutCredits(video.Title)).Where(w => !accounted.Any(x => Matches(x, w) || Matches(w, x)) && !channel.Contains(w)).ToList();
+        var (no, value, _, artists) = pair.Fit();
+        if (no is not null) return (null, no);
+        // Nor is it when the name goes on and the length says nothing for it.
+        if (pair.Extras.Count > 0 && (otherSpeed || difference is < -SameLength or > SameLength)) return (null, $"longer name ({string.Join(' ', pair.Extras.Take(5))})");
+        var strays = pair.Strays;
         value -= 4 * Math.Min(strays.Count, 5);
         value += difference is { } d ? Math.Abs(d) switch { <= 3 => 20, <= 10 => 15, <= 30 => 8, <= 60 => 3, _ => 0 } : 5;
         value += kind switch { Official => 15, "MUSIC_VIDEO_TYPE_OFFICIAL_SOURCE_MUSIC" => 5, _ => 0 };
-        var folded = Fold(video.Title);
+        var folded = Fold(Spelled(video.Title));
         var words = Words(folded);
         if (words.Any(w => w is "mv" or "pv" or "videoclip") || HasPhrase(words, ["music", "video"]) || HasPhrase(words, ["official", "video"])) value += 5;
-        // The artist's own channel (the producer's, the label's) uploads the real video.
-        var glued = Glued(channel);
-        if (artists.Any(x => Glued(x) is { Length: >= 3 } name && glued.StartsWith(name, StringComparison.Ordinal))) value += 10;
+        if (pair.IsTheirChannel(artists)) value += 10;
         if (words.Any(w => SubtitleWords.Contains(w) && w is not ("eng" or "english" or "indo" or "esp" or "espanol" or "rus"))
             || folded.Contains(Fold("字幕"), StringComparison.Ordinal) || folded.Contains(Fold("자막"), StringComparison.Ordinal)) value -= 20;
         // Fan edits move, but the artist's own video is better.
@@ -341,39 +480,66 @@ public static partial class CanvasMatching
     /// <summary>When none fits well enough: the first official video by the song's artist that YouTube gives, which is
     /// mostly the right one (the chooser shows it on top, marked Official). Its length may differ more (a story before the
     /// music, a radio edit) and its name may lack the song's own extras ("Remastered", a translation); it still has to name
-    /// the song with some of its words, and a live or remixed video for a studio song is still another version.</summary>
+    /// the song with most of its words and nothing else, and a live or remixed video for a studio song is still another
+    /// version.</summary>
     public static Pick? OfficialFallback(IEnumerable<Track> videos, Track song)
     {
         if (IsUpload(song) || song.Artists.Count == 0) return null;
-        var main = Words(Fold(song.Artists[0].Name));
-        if (main.Count == 0) return null;
-        var titleWords = Names(WithoutCredits(song.Title)).Base.Where(w => !Junk.Contains(w)).ToList();
-        if (titleWords.Count == 0) return null;
-        var wanted = Versions(song.Title);
         foreach (var video in videos)
         {
             if (video.ProviderID == song.ProviderID || Kind(video) != Official) continue;
             if (Unusable(video.Title, video.Duration) is not null || video.Artists.Any(a => IsVisualizerChannel(a.Name, song))) continue;
-            if (Versions(video.Title).Except(wanted).Any()) continue;
+            var pair = new Pair(video, song);
+            if (Versions(pair.Video.Own).Except(Versions(pair.Song.Own)).Any()) continue;
             if (video.Duration is > 0 and var a && song.Duration is > 0 and var b && (a - b < -45 || a - b > 300)) continue;
-            var title = CoreWords(video.Title);
-            var channel = Words(Fold(string.Join(' ', video.Artists.Select(x => x.Name))));
-            var named = main.All(w => Found(w, title.Concat(channel)))
-                || (Glued(main).Length >= 3 && Glued(channel).StartsWith(Glued(main), StringComparison.Ordinal));
-            if (!named) continue;
-            var hits = titleWords.Count(w => Found(w, title));
-            if (hits == 0 || hits * 2 < titleWords.Count) continue;
-            return new Pick(video, 59, $"first official video ({hits} of {titleWords.Count} words)");
+            if (pair.Half() is var (hits, of)) return new Pick(video, 59, $"first official video ({hits} of {of} words)");
         }
         return null;
     }
 
-    /// <summary>The chooser's list: the videos that fit the song first, best first, then the rest as YouTube gave them.</summary>
+    // MARK: The chooser
+
+    /// <summary>Where a video that is no pick stands in the chooser: the song at another length (1), as another recording or
+    /// with its lyrics (2), somebody else's song of that name (3), everything else (4).</summary>
+    private static int Place(Track video, Track song)
+    {
+        var pair = new Pair(video, song);
+        var isSameKind = Versions(pair.Song.Own).SetEquals(Versions(pair.Video.Own)) && Unusable(video.Title, null) is null;
+        var (why, _, isOthers, _) = pair.Fit();
+        var isLonger = isSameKind && pair.Extras.Count > 0 && Math.Abs((video.Duration ?? 0) - (song.Duration ?? 0)) > SameLength;
+        return isLonger ? 4 : why is null ? isSameKind ? 1 : 2 : isOthers ? 3 : 4;
+    }
+
+    /// <summary>The chooser's list: the videos that fit the song first, best first; then its other videos, and the artist's
+    /// other songs last, each as YouTube gave them.</summary>
     public static IReadOnlyList<Track> Sorted(IReadOnlyList<Track> videos, Track song)
     {
         var best = Rank(videos, song).Picks.Select(p => p.Video).ToList();
         var ids = best.Select(v => v.ProviderID).ToHashSet(StringComparer.Ordinal);
-        return [.. best, .. videos.Where(v => !ids.Contains(v.ProviderID))];
+        return [.. best, .. videos.Where(v => !ids.Contains(v.ProviderID)).OrderBy(v => Place(v, song))];
+    }
+
+    /// <summary>The chooser's search, sorted. Its own first words (<see cref="Query(Track)"/>) that give no video of the song
+    /// are followed by the second ones (<see cref="Queries"/>), when the budget for extras has room and
+    /// <paramref name="isWanted"/> still says so; what the listener typed is searched for as it is.</summary>
+    public static async Task<IReadOnlyList<Track>> SearchAsync(string wanted, Track song, Func<string, Task<IReadOnlyList<Track>>> search, Func<bool>? isWanted = null)
+    {
+        // (Back on the caller's thread after each search: isWanted reads its text box.)
+        var found = await search(wanted);
+        var queries = Queries(song);
+        if (queries.Count > 1 && wanted == queries[0] && Rank(found, song).Picks.Count == 0 && !found.Any(v => Place(v, song) <= 2)
+            && isWanted?.Invoke() != false && YouTubeRequests.TryExtra(YouTubeExtra.Canvas))
+        {
+            try
+            {
+                found = [.. found.Concat(await search(queries[1])).DistinctBy(v => v.ProviderID)];
+            }
+            catch (Exception e) when (e is ProviderException or HttpRequestException or OperationCanceledException)
+            {
+                // The first answer still shows.
+            }
+        }
+        return Sorted(found, song);
     }
 
     /// <summary>Whether the playing song is itself a video worth trying first (an official video, or an upload that isn't a

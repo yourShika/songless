@@ -194,9 +194,7 @@ public sealed partial class YouTubeMusicProvider
         }
         // A song found to have no Canvas isn't searched again for 3 days (as on the iPhone), and nothing is asked
         // while YouTube's bot-check pause runs.
-        // (A new file whenever the rules got wider, last with the first official video: what was missed before is looked
-        // for again. The old file stays where it is; it is small.)
-        var misses = new CanvasIndex(Path.Combine(folder, "misses-3.json"));
+        var misses = CanvasMisses(folder);
         if (misses.VideoId(key) is { } missed && DateTimeOffset.TryParse(missed, System.Globalization.CultureInfo.InvariantCulture,
                 System.Globalization.DateTimeStyles.RoundtripKind, out var at) && DateTimeOffset.UtcNow - at < TimeSpan.FromDays(3))
             return null;
@@ -221,7 +219,7 @@ public sealed partial class YouTubeMusicProvider
         }
         else if (problem is not ("not a video" or "song without video")) Diag($"{track.Title}: its own video is a {problem}, looking for another");
         if (!await MayAskForCanvasAsync(track, !asked, ct).ConfigureAwait(false)) return null;
-        if (await CanvasCandidatesAsync(track, new CanvasIndex(Path.Combine(folder, "searches.json")), ct).ConfigureAwait(false) is not { } candidates) return null;
+        if (await CanvasCandidatesAsync(track, new CanvasIndex(Path.Combine(folder, "searches-2.json")), ct).ConfigureAwait(false) is not { } candidates) return null;
         var untried = candidates.Where(c => checkedText.VideoId(c.Video.ProviderID) is null or "ok").ToList();
         // More than that are left: the next play goes on with them.
         var rests = untried.Count <= CanvasTries - tried;
@@ -240,6 +238,12 @@ public sealed partial class YouTubeMusicProvider
         misses.Remember(DateTimeOffset.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture), key);
         return null;
     }
+
+    /// <summary>Songs without a Canvas, and when that was found. (A new file whenever the rules got wider, last when titles
+    /// that begin with the artist were read right: what was missed before is looked for again, once and only when the song
+    /// plays, from the same budget. Which search is due (<c>searches-2.json</c>) starts anew with it. The old files stay where
+    /// they are; they are small.)</summary>
+    private static CanvasIndex CanvasMisses(string folder) => new(Path.Combine(folder, "misses-4.json"));
 
     private enum NoClip
     {

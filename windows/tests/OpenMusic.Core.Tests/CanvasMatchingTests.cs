@@ -32,6 +32,7 @@ public class CanvasMatchingTests
         var sorted = CanvasMatching.Sorted(videos, song);
         Assert.Equal(picks.Select(p => p.Video), sorted.Take(picks.Count));
         Assert.Equal(videos.Count, sorted.Count);
+        if (c["sorted"] is { } order) Assert.Equal(order.AsArray().Select(v => (string)v!), sorted.Select(v => v.ProviderID));
     }
 
     private static byte[] Frame(int seed, int size = CanvasStill.FrameWidth * CanvasStill.FrameHeight)
@@ -60,5 +61,62 @@ public class CanvasMatchingTests
         }
         Assert.Contains("still", CanvasStill.Storyboard(Sheet(_ => 7), 320, 135, 80, 45, 4, 3, 12));
         Assert.Null(CanvasStill.Storyboard(Sheet(i => i), 320, 135, 80, 45, 4, 3, 12));
+    }
+}
+
+/// <summary>Choose Canvas…'s search. (YouTube's budget and bot check are shared with other tests.)</summary>
+[Collection("YouTubeBotCheck")]
+public class CanvasSearchTests
+{
+    /// <summary>The chooser asks a second time only for its own first words, only when they gave no video of the song, and only
+    /// while the budget has room.</summary>
+    [Fact]
+    public async Task TheChooserAsksAgainOnlyWhenTheSongWasNotFound()
+    {
+        static Track Video(string id, string title, string artist, double duration = 200) => new()
+        {
+            ProviderID = id, Provider = ProviderId.YouTubeMusic, Title = title, Artists = [new ArtistRef(null, artist)], Duration = duration, IsPlayable = true,
+            Extra = new Dictionary<string, string> { ["musicVideoType"] = CanvasMatching.Official },
+        };
+        var song = Video("song", "Nova Hale - Midnight Train", "Big Harbor Records");
+        const string first = "Nova Hale Midnight Train Big Harbor Records", second = "Nova Hale Midnight Train";
+        var asked = new List<string>();
+        Task<IReadOnlyList<Track>> Ask(string query, params Track[] found)
+        {
+            asked.Add(query);
+            return Task.FromResult<IReadOnlyList<Track>>(found);
+        }
+        var other = Video("other", "Nova Hale - Paper Boats", "Nova Hale");
+        var live = Video("live", "Nova Hale - Midnight Train (Live)", "Nova Hale", 260);
+        var right = Video("right", "Midnight Train", "Nova Hale");
+        Task<IReadOnlyList<Track>> Search(string query) => query == first ? Ask(query, other) : Ask(query, other, right);
+
+        YouTubeBotCheck.Reset();
+        YouTubeRequests.Reset();
+        try
+        {
+            Assert.Equal(["right", "other"], (await CanvasMatching.SearchAsync(first, song, Search)).Select(v => v.ProviderID));
+            Assert.Equal([first, second], asked);
+            // Typed words, or a chip's, are searched for once.
+            asked.Clear();
+            Assert.Equal(["other"], (await CanvasMatching.SearchAsync(first + " AMV", song, q => Ask(q, other))).Select(v => v.ProviderID));
+            // A concert of the song is a video of it.
+            Assert.Equal(["live", "other"], (await CanvasMatching.SearchAsync(first, song, q => Ask(q, other, live))).Select(v => v.ProviderID));
+            // Closed meanwhile.
+            await CanvasMatching.SearchAsync(first, song, Search, () => false);
+            Assert.Equal([first + " AMV", first, first], asked);
+            // The second fails: the first answer shows.
+            Assert.Equal(["other"], (await CanvasMatching.SearchAsync(first, song, q => q == first ? Ask(q, other) : throw new HttpRequestException())).Select(v => v.ProviderID));
+            // Nothing extra after a bot check.
+            asked.Clear();
+            YouTubeBotCheck.Note("Sign in to confirm you’re not a bot");
+            await CanvasMatching.SearchAsync(first, song, Search);
+            Assert.Equal([first], asked);
+        }
+        finally
+        {
+            YouTubeBotCheck.Reset();
+            YouTubeRequests.Reset();
+        }
     }
 }

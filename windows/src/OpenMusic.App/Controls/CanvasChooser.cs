@@ -43,6 +43,7 @@ internal sealed class CanvasChooser
     private readonly ProgressRing _searching = new() { Width = 24, Height = 24, IsActive = false, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly ListView _results = new() { SelectionMode = ListViewSelectionMode.None, IsItemClickEnabled = true, MaxHeight = 420 };
     private string? _chip;
+    private bool _isClosed;
     private CancellationTokenSource? _work;
     private Editor? _editor;
 
@@ -88,6 +89,7 @@ internal sealed class CanvasChooser
         _dialog.PrimaryButtonClick += Primary_Click;
         _dialog.Closed += (_, _) =>
         {
+            _isClosed = true;
             _work?.Cancel();
             _editor?.Dispose();
         };
@@ -180,7 +182,7 @@ internal sealed class CanvasChooser
         try
         {
             // The ones that fit the song first.
-            var found = CanvasMatching.Sorted(await _videos.SearchAsync(wanted, CancellationToken.None), _song);
+            var found = await CanvasMatching.SearchAsync(wanted, _song, q => _videos.SearchAsync(q, CancellationToken.None), () => !_isClosed && wanted == FullQuery);
             _cache[wanted] = found;
             Log.Info($"canvas: chooser: \"{wanted}\" gave {found.Count} videos");
             if (wanted == FullQuery) ShowResults(found);
