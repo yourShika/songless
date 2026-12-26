@@ -175,9 +175,7 @@ internal sealed class FakeServer : IDisposable
                         Interlocked.Increment(ref Syncs);
                         if (HoldsSync) break;
                         var since = message.DataAs<LibrarySyncData>()!.Since;
-                        LibrarySyncResult page;
-                        lock (_gate) page = new() { Records = [.. Records.Where(r => r.Revision > since)], Revision = Math.Max(since, _revision), Library = "library-" + HubId };
-                        await SendAsync(socket, Envelope.Create(MessageTypes.Ok, page, re: message.Id));
+                        await SendAsync(socket, Envelope.Create(MessageTypes.Ok, Page(since), re: message.Id));
                         break;
                     case MessageTypes.LibraryPut:
                         Interlocked.Increment(ref Puts);
@@ -208,6 +206,23 @@ internal sealed class FakeServer : IDisposable
         finally
         {
             _sockets.TryRemove(id, out _);
+        }
+    }
+
+    /// <summary>In pages, as the hub does: a device closes the connection over a message of more than 1 MiB.</summary>
+    private LibrarySyncResult Page(long since)
+    {
+        lock (_gate)
+        {
+            // A record that is sent again goes to the end: they lie in the order of their revisions.
+            var (records, characters, more) = (new List<LibraryRecord>(), 0, false);
+            foreach (var record in Records.Where(r => r.Revision > since))
+            {
+                characters += record.Data is { } data ? data.GetRawText().Length : 0;
+                if (more = records.Count > 0 && (records.Count >= 500 || characters > 200_000)) break;
+                records.Add(record);
+            }
+            return new() { Records = records, Revision = more ? records[^1].Revision : Math.Max(since, _revision), More = more, Library = "library-" + HubId };
         }
     }
 
