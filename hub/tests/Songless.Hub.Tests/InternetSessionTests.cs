@@ -77,6 +77,30 @@ public class InternetSessionTests
         Assert.Null(hub.Engine.ActiveDeviceId);
     }
 
+    /// <summary>Whatever is missing in a message, it is answered: a closed connection with an error of the hub's own would write
+    /// a page into the log each time.</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task A_message_with_something_missing_is_answered(bool fromOutside, bool control)
+    {
+        using var hub = Hub(control);
+        var (id, token) = hub.Pair();
+        string[] datas = ["", ",\"data\":null", ",\"data\":{}", ",\"data\":[]", ",\"data\":\"x\"", ",\"data\":{\"records\":null}", ",\"data\":{\"records\":[null]}",
+            ",\"data\":{\"records\":[{}]}", ",\"data\":{\"command\":{},\"target\":\"x\",\"state\":{},\"tracks\":[null]}"];
+        foreach (var type in SentByDevices)
+            foreach (var data in datas)
+            {
+                var phone = await hub.ConnectExistingAsync(fromOutside ? HubDoor.Internet : HubDoor.Home, id, token);
+                hub.Engine.Handle(phone.Session, $$"""{"type":"{{type}}","id":"r"{{data}}}""");
+                Assert.True(phone.Peer.CloseCode is null, $"{type} {data} closed it with {phone.Peer.CloseCode}");
+                if (type == MessageTypes.SongPart) continue; // a part nobody waits for gets no answer
+                Assert.Contains((await phone.ReplyAsync("r")).Type, new[] { MessageTypes.Ok, MessageTypes.Error });
+            }
+        Assert.DoesNotContain(hub.Log.Lines, l => l.StartsWith("Handling a message", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task It_may_rename_and_remove_itself()
     {

@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Unicode;
 using Songless.Hub.Protocol;
 
 namespace Songless.Hub.Storage;
@@ -41,6 +42,24 @@ internal sealed record StoredRecord
         Revision = Revision,
         DeviceId = DeviceId,
     };
+
+    /// <summary>Whether this can go out to a device again. A text with half a character in it (<c>"\ud83d"</c> alone) can be
+    /// read but not written, and one such record would end every device's sync with an error.</summary>
+    public static bool CanBeSent(ReadOnlySpan<byte> data)
+    {
+        if (!Utf8.IsValid(data)) return false;
+        if (data.IndexOf("\\u"u8) < 0) return true; // only an escape stands for half a character
+        try
+        {
+            using var writer = new Utf8JsonWriter(Stream.Null);
+            JsonElement.Parse(data).WriteTo(writer);
+            return true;
+        }
+        catch (Exception e) when (e is InvalidOperationException or ArgumentException)
+        {
+            return false;
+        }
+    }
 
     /// <summary>What the record counts for in the library's size: its data, its id and the rest of it.</summary>
     [JsonIgnore]

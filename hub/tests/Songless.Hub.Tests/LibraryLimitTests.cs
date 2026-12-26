@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using Songless.Hub.Client;
+using Songless.Hub.Engine;
 using Songless.Hub.Protocol;
 using Songless.Hub.Storage;
 using Songless.Hub.Tests.Support;
@@ -53,6 +54,55 @@ public class LibraryLimitTests
         var change = Assert.Single(library.Apply([Record("p", Year3000 + 1000, $$"""{"title":"B","updated":{{Year3000 + 1000}}}""", "mix")], "d", Now));
         Assert.Equal((Year3000 + 1000, Year3000 + 1000), (change.UpdatedAt, change.Data!.Value.GetProperty("updated").GetInt64()));
         Assert.Equal(Year3000 + 2000, Assert.Single(library.Apply([Record("p", Year3000 * 2, null, "mix")], "d", Now)).UpdatedAt);
+    }
+
+    // ---- what can't be sent again
+
+    [Theory]
+    [InlineData("""{"t":"\ud83d"}""")]
+    [InlineData("""{"t":"\uDE00 x"}""")]
+    [InlineData("""{"\ud83d":1}""")]
+    [InlineData("""[{"a":["\ud83d\ud83d"]}]""")]
+    public async Task Half_a_character_is_refused(string data)
+    {
+        using var hub = new EngineHarness(o => o.InternetUrl = new Uri("https://songless.example.org"));
+        var (id, token) = hub.Pair();
+        var phone = await hub.ConnectExistingAsync(HubDoor.Internet, id, token);
+        async Task<Envelope> Put(string text)
+        {
+            hub.Engine.Handle(phone.Session, $$$"""{"type":"library.put","id":"p","data":{"records":[{"collection":"mix","id":"x","updatedAt":5,"data":{{{text}}}}]}}""");
+            return await phone.ReplyAsync("p");
+        }
+        Assert.Equal(ErrorCodes.BadRequest, (await Put(data)).Data<ErrorData>().Code);
+        // A whole one goes, escaped or not, and what is stored gets out again.
+        Assert.Equal(1, (await Put("""{"t":"\ud83d\ude00 😀 \u00e4","\u0061":"\\ud83d"}""")).Data<LibraryPutResult>().Applied);
+        phone.Send(MessageTypes.LibrarySync, new LibrarySyncData(), "s");
+        var record = Assert.Single((await phone.ReplyAsync("s")).Data<LibrarySyncResult>().Records);
+        Assert.Equal("😀 😀 ä", record.Data!.Value.GetProperty("t").GetString());
+        Assert.Equal("\\ud83d", record.Data!.Value.GetProperty("a").GetString());
+    }
+
+    /// <summary>A file that has one already doesn't end every device's sync.</summary>
+    [Fact]
+    public async Task A_stored_record_that_cant_be_sent_is_left_out()
+    {
+        using var hub = new EngineHarness();
+        hub.Engine.Shutdown();
+        LibraryStore.Write(Path.Combine(hub.Directory, LibraryStore.FileName), new LibraryFile
+        {
+            Id = "x", Revision = 3,
+            Records = [.. new[] { """{"a":1}""", """{"t":"\ud83d"}""", """{"b":2}""" }.Select((data, i) => StoredRecord.From(Record($"r{i}", Now, data) with { Revision = i + 1 }))],
+        });
+        hub.Restart();
+        var phone = await hub.ConnectAsync();
+        phone.Send(MessageTypes.LibrarySync, new LibrarySyncData(), "s");
+        var synced = (await phone.ReplyAsync("s")).Data<LibrarySyncResult>();
+        Assert.Equal((3, "x"), (synced.Revision, synced.Library));
+        Assert.Equal(["r0", "r2"], synced.Records.Select(r => r.Id));
+        Assert.Contains(hub.Log.Lines, l => l.StartsWith("Left 1 damaged record", StringComparison.Ordinal));
+        // Said once: the file is written without it.
+        hub.Engine.Shutdown();
+        Assert.Equal(0, LibraryStore.Read(Path.Combine(hub.Directory, LibraryStore.FileName)).Skipped);
     }
 
     // ---- size

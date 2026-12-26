@@ -180,15 +180,15 @@ journalctl --user -u songless-hub -f                # the pairing code is in her
 ## Backups
 
 With `--backup-dir` the hub writes `songless-hub-<date>-<time>.zip` once a day, and before the first start of another version,
-and keeps the newest 14. A backup holds `hub.json`, `hub.secret`, `library.json` and `tls.pfx`: whoever has it can pass as
-your hub, so keep it like a key.
+and keeps the newest 14 (one dated in the future, from a wrong clock, doesn't count until then). A backup holds `hub.json`,
+`hub.secret`, `library.json` and `tls.pfx`: whoever has it can pass as your hub, so keep it like a key.
 
 `restore FILE`, with the hub stopped, is for undoing and for a new machine. A damaged `library.json` doesn't need it: the
 devices fill a new one by themselves.
 - Over a hub that is there, only the library comes back, and it wins over what the devices have. Playlists added since stay;
   removed plays don't come back.
 - With `--all`, or into an empty folder, everything comes back except the devices: each signs in (or pairs) again, with the
-  password from the time of the backup.
+  password from the time of the backup. A folder in which a hub has started once isn't empty: on a new machine take `--all`.
 - What it replaces is kept in `before-restore-<time>/` in the data folder.
 
 ## Docker

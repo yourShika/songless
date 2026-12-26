@@ -16,10 +16,12 @@ public static class HubRestore
     /// <param name="Everything">Also the account, the hub's secret and its certificate, not only the library. Then every device
     /// signs in again.</param>
     /// <param name="Replaced">Where the files it replaced are now; null when there were none.</param>
-    public sealed record Result(bool Everything, string? Replaced);
+    /// <param name="Skipped">How many records of the backup's library were left out, because no device could get them.</param>
+    public sealed record Result(bool Everything, string? Replaced, int Skipped = 0);
 
     /// <param name="all">Everything, also where a hub is already.</param>
     /// <exception cref="HubDataException">It can't be done. Nothing was changed.</exception>
+    /// <exception cref="HubFolderInUseException">A hub runs on the folder. Nothing was changed.</exception>
     public static Result Run(string dataDirectory, string backup, bool all, TimeProvider? time = null)
     {
         var data = Path.GetFullPath(dataDirectory);
@@ -68,7 +70,7 @@ public static class HubRestore
                 stateFile.SavedBy = Engine.HubEngine.Version;
                 Stage(HubStore.StateFile, stream => JsonSerializer.Serialize(stream, stateFile, StoreJsonContext.Default.HubFile));
             }
-            return new Result(everything, Swap(data, staged, everything, now));
+            return new Result(everything, Swap(data, staged, everything, now), library?.Skipped ?? 0);
         }
         finally
         {
@@ -116,7 +118,6 @@ public static class HubRestore
             {
                 using var stream = libraryEntry.Open();
                 library = LibraryStore.Read(stream);
-                library.Records = [.. (library.Records ?? []).Where(r => r is { Collection.Length: > 0, Id.Length: > 0 })];
             }
             var secret = Bytes(HubStore.SecretFile);
             return (state, library, secret is not null && HubStore.ParseSecret(Encoding.UTF8.GetString(secret)) is not null ? secret : null, Bytes(Hosting.TlsCertificates.SelfSignedFile));
@@ -150,9 +151,9 @@ public static class HubRestore
         var latest = 0L;
         try
         {
-            foreach (var record in LibraryStore.Read(libraryPath).Records ?? [])
+            foreach (var record in LibraryStore.Read(libraryPath).Records)
             {
-                if (record is null || record.Collection == LibraryRecords.Plays) continue;
+                if (record.Collection == LibraryRecords.Plays) continue;
                 // One further ahead is from a hub before the limit (LibraryStore.Apply); nothing later than that gets in.
                 if (record.UpdatedAt <= now + LibraryStore.MaxAhead) latest = Math.Max(latest, record.UpdatedAt);
                 if (record is { Collection: LibraryRecords.Playlists, Data: { } data } && PlaylistDates.Read(JsonElement.Parse(data), PlaylistDates.Updated) is { } updated

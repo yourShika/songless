@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
@@ -64,6 +65,7 @@ internal sealed partial class HubEngine
         if (_library.SetAside is { } aside)
             _log.LogWarning("{File} couldn't be read and was kept as {Aside}. The library starts again; the devices send what they have once more.",
                 LibraryStore.FileName, Path.GetFileName(aside));
+        if (_library.Skipped > 0) _log.LogWarning("Left {Count} damaged record(s) out of {File}: no device could have got them.", _library.Skipped, LibraryStore.FileName);
         _lastLibrarySave = Now;
         _sync = new SyncRoom(() => Now, () => _online.Keys, (id, state) =>
         {
@@ -535,9 +537,11 @@ internal sealed partial class HubEngine
     private void LibraryPutLocked(HubSession session, Envelope envelope)
     {
         var data = envelope.DataAs<LibraryPutData>() ?? throw Validation.Bad("library.put needs data");
+        if (data.Records is null) throw Validation.Bad("records are required");
         if (data.Records.Count > LibraryStore.MaxPerPut) throw Validation.Bad($"at most {LibraryStore.MaxPerPut} records at once");
         foreach (var record in data.Records)
         {
+            if (record is null) throw Validation.Bad("a record is missing");
             if (string.IsNullOrEmpty(record.Collection) || record.Collection.Length > LibraryStore.MaxCollectionLength)
                 throw Validation.Bad($"collection must be 1–{LibraryStore.MaxCollectionLength} characters");
             if (string.IsNullOrEmpty(record.Id) || record.Id.Length > LibraryStore.MaxIdLength)
@@ -547,6 +551,8 @@ internal sealed partial class HubEngine
                 throw Validation.Bad("data is required unless deleted");
             if (record.Data is { } element && LibraryStore.DataBytes(element) > LibraryStore.MaxRecordBytes)
                 throw Validation.Bad("a record's data is too large");
+            if (record.Data is { } sent && !StoredRecord.CanBeSent(JsonMarshal.GetRawUtf8Value(sent)))
+                throw Validation.Bad("a record's data has a text with half a character in it");
         }
         var now = Now;
         if (!_library.HasRoomFor(data.Records, now))

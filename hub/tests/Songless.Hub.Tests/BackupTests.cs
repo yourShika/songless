@@ -143,6 +143,92 @@ public sealed class BackupTests : IDisposable
         Assert.Equal(2, hub.Devices.Count);
     }
 
+    /// <summary>Docker starts a hub that can't open its data over and over. The good backups have to be there when somebody looks.</summary>
+    [Fact]
+    public async Task A_hub_that_cant_open_its_data_pushes_no_backup_out()
+    {
+        Fill();
+        var maker = Maker(keep: 3);
+        var good = new List<string>();
+        for (var i = 0; i < 3; i++)
+        {
+            good.Add(maker.Make());
+            _time.Advance(TimeSpan.FromHours(24));
+        }
+        var options = Options();
+        options.BackupKeep = 3;
+        var state = Path.Combine(Data, HubStore.StateFile);
+        var secret = Path.Combine(Data, HubStore.SecretFile);
+        var whole = File.ReadAllText(secret);
+        File.WriteAllText(state, File.ReadAllText(state).Replace(HubEngine.Version, "0.0.1", StringComparison.Ordinal));
+        File.WriteAllText(secret, "damaged");
+        for (var i = 0; i < 5; i++)
+        {
+            await Assert.ThrowsAsync<HubDataException>(() => SonglessHub.StartAsync(options));
+            _time.Advance(TimeSpan.FromMinutes(1));
+        }
+        Assert.All(good, file => Assert.True(File.Exists(file)));
+        Assert.Equal(4, Directory.EnumerateFiles(Backups).Count());
+
+        // Repaired, it is another state and gets its own; the next daily one lets the oldest go.
+        File.WriteAllText(secret, whole);
+        await using var hub = await SonglessHub.StartAsync(options);
+        Assert.Equal(5, Directory.EnumerateFiles(Backups).Count());
+        _time.Advance(TimeSpan.FromHours(24));
+        hub.BackUpIfDue();
+        Assert.Equal(3, Directory.EnumerateFiles(Backups).Count());
+    }
+
+    [Fact]
+    public void A_date_in_the_future_pushes_nothing_out()
+    {
+        Fill();
+        var maker = Maker(keep: 3);
+        _time.Advance(TimeSpan.FromDays(60));
+        var ahead = maker.Make();
+        _time.Advance(TimeSpan.FromDays(-60));
+        Assert.Null(maker.Newest);
+        Assert.True(maker.IsDue);
+        var made = new List<string>();
+        for (var i = 0; i < 4; i++)
+        {
+            made.Add(maker.Make());
+            Assert.False(maker.IsDue);
+            _time.Advance(TimeSpan.FromHours(23));
+            Assert.False(maker.IsDue);
+            _time.Advance(TimeSpan.FromHours(1));
+            Assert.True(maker.IsDue);
+        }
+        Assert.Equal(made.Skip(1).Append(ahead).Order(), Directory.EnumerateFiles(Backups).Order());
+    }
+
+    [Fact]
+    public void One_that_breaks_off_leaves_nothing()
+    {
+        Fill();
+        Directory.CreateDirectory(Backups);
+        // Of a process that was killed while it wrote.
+        var left = Path.Combine(Backups, "songless-hub-20261209-120000.zip.tmp");
+        var other = Path.Combine(Backups, "notes.zip.tmp");
+        foreach (var path in new[] { left, other }) File.WriteAllText(path, "x");
+        // Somebody else holds the library, after others were written already.
+        var library = Path.Combine(Data, LibraryStore.FileName);
+        var whole = File.ReadAllBytes(library);
+        using (new FileStream(library, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            Assert.ThrowsAny<IOException>(() => Maker().Make());
+        Assert.Equal([other], Directory.EnumerateFiles(Backups));
+        Assert.Equal(whole, File.ReadAllBytes(library));
+
+        // The same for every file the hub writes.
+        Assert.Throws<IOException>(() => HubStore.WritePrivateFile(library, stream =>
+        {
+            stream.Write("half"u8);
+            throw new IOException("the disk is full");
+        }));
+        Assert.Equal(whole, File.ReadAllBytes(library));
+        Assert.False(File.Exists(library + ".tmp"));
+    }
+
     // ---- putting one back
 
     [Fact]
@@ -259,6 +345,16 @@ public sealed class BackupTests : IDisposable
     }
 
     [Fact]
+    public void A_record_that_cant_be_sent_stays_out_of_what_comes_back()
+    {
+        Fill(Record("folder", "a", 5_000, """{"name":"mine"}"""), Record("mix", "bad", 5_000, """{"title":"\ud83d","updated":5000}"""), Record("mix", "worse", 5_000, """{"\ud83d":1}"""));
+        var backup = Maker().Make();
+        var result = HubRestore.Run(Data, backup, all: false, _time);
+        Assert.Equal(2, result.Skipped);
+        Assert.Equal(["folder/a"], Records().Keys);
+    }
+
+    [Fact]
     public void What_isnt_a_backup_changes_nothing()
     {
         Fill(Record("folder", "a", 5_000, """{"name":"mine"}"""));
@@ -298,11 +394,30 @@ public sealed class BackupTests : IDisposable
         Fill(Record("folder", "a", 5_000, """{"name":"mine"}"""));
         var backup = Maker().Make();
         await using (await SonglessHub.StartAsync(Options()))
-            Assert.Contains("another hub uses this folder", Assert.Throws<HubDataException>(() => HubRestore.Run(Data, backup, all: true, _time)).Message);
+            Assert.Contains("another hub uses this folder", Assert.Throws<HubFolderInUseException>(() => HubRestore.Run(Data, backup, all: true, _time)).Message);
         File.WriteAllText(Path.Combine(Data, HubStore.StateFile), "{");
         Assert.Contains("--all", Assert.Throws<HubDataException>(() => HubRestore.Run(Data, backup, all: false, _time)).Message);
         Assert.True(HubRestore.Run(Data, backup, all: true, _time).Everything);
         await using var hub = await SonglessHub.StartAsync(Options());
         Assert.Empty(hub.Devices);
+    }
+
+    /// <summary>An app that shows a damaged file's name tells people to move the hub's files away.</summary>
+    [Fact]
+    public async Task A_folder_in_use_isnt_a_damaged_one()
+    {
+        await using (await SonglessHub.StartAsync(Options()))
+        {
+            var e = await Assert.ThrowsAsync<HubFolderInUseException>(() => SonglessHub.StartAsync(Options()));
+            Assert.Contains("another hub uses this folder", e.Message);
+            var (exit, said) = await HubProcess.RunAsync(null, "run", "--data", Data, "--port", "0", "--bind", "127.0.0.1", "--no-mdns", "--no-party");
+            Assert.Equal(1, exit);
+            Assert.StartsWith("another hub uses this folder", said);
+        }
+        // Another trouble with the file isn't another hub.
+        File.Delete(Path.Combine(Data, DataFolderLock.FileName));
+        Directory.CreateDirectory(Path.Combine(Data, DataFolderLock.FileName));
+        Assert.IsNotType<HubFolderInUseException>(Xunit.Record.Exception(() => DataFolderLock.Take(Data)));
+        Assert.Equal(1, (await HubProcess.RunAsync(null, "run", "--data", Data, "--port", "0", "--bind", "127.0.0.1", "--no-mdns", "--no-party")).Exit);
     }
 }

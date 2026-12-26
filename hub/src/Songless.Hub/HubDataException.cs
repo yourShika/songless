@@ -8,3 +8,8 @@ public sealed class HubDataException(string path, string message, Exception? inn
     /// <summary>The damaged file.</summary>
     public string FilePath { get; } = path;
 }
+
+/// <summary>Another hub (or a restore) works on the data directory. Nothing is damaged, so it is no
+/// <see cref="HubDataException"/>: that one tells people to put files back.</summary>
+public sealed class HubFolderInUseException(string directory, Exception? inner = null)
+    : IOException($"another hub uses this folder ({directory}). Stop it first.", inner);

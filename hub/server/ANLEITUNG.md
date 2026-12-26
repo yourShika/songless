@@ -67,7 +67,7 @@ Hast du Tailscale auf dem Server, trag seine Adresse (`tailscale ip -4`) bei `SO
 Ist die Adresse schon weg, melde alle Geräte ab: `docker compose exec hub songless user logout-all NAME`.
 
 ## 6. Sicherung
-Jeden Tag landet eine Datei in `backups`, die letzten 14 bleiben. Kopier ab und zu eine auf ein anderes Gerät. Behandle sie wie ein Passwort: Wer sie hat, kann sich als dein Server ausgeben.
+Jeden Tag landet eine Datei in `backups`, die letzten 14 bleiben. Kopier ab und zu eine auf ein anderes Gerät (der Ordner gehört dem Container, deshalb mit `sudo cp`). Behandle sie wie ein Passwort: Wer sie hat, kann sich als dein Server ausgeben.
 
 ```
 docker compose exec hub songless backup                                    # jetzt sichern
@@ -79,7 +79,15 @@ Zurück kommt die Bibliothek: Playlists, Ordner, Übergänge und Song-Einstellun
 
 Angemeldete und entfernte Geräte bleiben, wie sie sind, und dein Passwort auch.
 
-Auf einem neuen Rechner holt derselbe Befehl alles zurück. Danach meldest du jedes Gerät neu an, mit dem Passwort aus der Zeit der Sicherung.
+**Auf einem neuen Rechner** machst du Schritt 1, dann statt Schritt 2 und 3 das hier. Mit `--all` kommt auch das Konto zurück, nicht nur die Bibliothek:
+```
+sudo install -o 1654 -g 1654 -m 600 songless-hub-….zip backups/             # so darf der Container sie lesen
+docker compose build
+docker compose stop hub                                                    # falls er dort schon lief
+docker compose run --rm hub restore /backups/songless-hub-….zip --all
+docker compose up -d
+```
+Danach meldest du jedes Gerät neu an, mit dem Passwort aus der Zeit der Sicherung.
 
 ## 7. Aktualisieren
 ```

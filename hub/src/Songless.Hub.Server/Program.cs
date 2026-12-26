@@ -221,9 +221,14 @@ internal static class Cli
             Console.Error.WriteLine($"Port {options.Port}{(options.InternetUrl is null ? "" : $" or {options.InternetPort}")} is already in use. Is the hub already running? Pick another with --port{(options.InternetUrl is null ? "" : " or --internet-port")}.");
             return 1;
         }
-        catch (HubDataException e)
+        catch (Exception e) when (e is HubDataException or HubFolderInUseException)
         {
             Console.Error.WriteLine(e.Message);
+            return 1;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine("The hub couldn't start: " + e.Message);
             return 1;
         }
         await using var _ = hub;
@@ -389,7 +394,7 @@ internal static class Cli
         {
             result = HubRestore.Run(data, args[0], all);
         }
-        catch (HubDataException e)
+        catch (Exception e) when (e is HubDataException or HubFolderInUseException)
         {
             throw new CliError(e.Message);
         }
@@ -399,7 +404,8 @@ internal static class Cli
         }
         Console.WriteLine(result.Everything
             ? "Everything from the backup is back. Every device signs in again, with the password from the time of the backup."
-            : "The library from the backup is back. Devices, account and password are as they were.");
+            : "The library from the backup is back. Devices, account and password are as they were; with --all the account comes from the backup too.");
+        if (result.Skipped > 0) Console.WriteLine($"{result.Skipped} damaged record(s) in it were left out.");
         if (result.Replaced is not null) Console.WriteLine($"What it replaced is in {result.Replaced}");
         Console.WriteLine("Start the hub again now.");
         return 0;

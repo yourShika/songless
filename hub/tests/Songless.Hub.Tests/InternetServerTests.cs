@@ -297,7 +297,7 @@ public sealed class InternetServerTests : IDisposable
     {
         await using (var hub = await StartAsync())
         {
-            var refused = await Assert.ThrowsAsync<HubDataException>(() => StartAsync(account: false));
+            var refused = await Assert.ThrowsAsync<HubFolderInUseException>(() => StartAsync(account: false));
             Assert.Contains("another hub uses this folder", refused.Message);
             using var other = new TempFolder();
             await Assert.ThrowsAnyAsync<IOException>(() => StartAsync(o => (o.DataDirectory, o.InternetPort) = (other.Path, hub.InternetPort!.Value), account: false));

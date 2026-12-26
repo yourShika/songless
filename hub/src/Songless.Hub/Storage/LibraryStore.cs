@@ -12,6 +12,9 @@ internal sealed class LibraryFile
     public string? Id { get; set; }
     public long Revision { get; set; }
     public List<StoredRecord> Records { get; set; } = [];
+    /// <summary>How many records <see cref="LibraryStore.Read(Stream)"/> left out, because no device could get them.</summary>
+    [JsonIgnore]
+    public int Skipped { get; set; }
 }
 
 /// <summary>
@@ -55,6 +58,9 @@ internal sealed class LibraryStore
     /// there was none.</summary>
     public string? SetAside { get; private set; }
 
+    /// <summary>How many records of the file were left out (<see cref="LibraryFile.Skipped"/>).</summary>
+    public int Skipped { get; private set; }
+
     /// <param name="now">Unix ms.</param>
     public static LibraryStore Open(string directory, long now)
     {
@@ -79,8 +85,9 @@ internal sealed class LibraryStore
             store.Revision = file.Revision;
             if (file.Id is { Length: > 0 } id) store.Id = id;
             else store.Dirty = true;
-            foreach (var record in file.Records ?? [])
-                if (record is { Collection.Length: > 0, Id.Length: > 0 }) store.Keep(record);
+            store.Skipped = file.Skipped;
+            if (file.Skipped > 0) store.Dirty = true;
+            foreach (var record in file.Records) store.Keep(record);
             // A hub from before only stored the marker, as it came.
             if (store._records.TryGetValue((LibraryRecords.Plays, LibraryRecords.ClearedId), out var stored))
             {
@@ -106,7 +113,14 @@ internal sealed class LibraryStore
         return Read(stream);
     }
 
-    internal static LibraryFile Read(Stream stream) => JsonSerializer.Deserialize(stream, LibraryJsonContext.Default.LibraryFile) ?? new LibraryFile();
+    internal static LibraryFile Read(Stream stream)
+    {
+        var file = JsonSerializer.Deserialize(stream, LibraryJsonContext.Default.LibraryFile) ?? new LibraryFile();
+        var all = file.Records ?? [];
+        file.Records = [.. all.Where(r => r is { Collection.Length: > 0, Id.Length: > 0 } && (r.Data is null || StoredRecord.CanBeSent(r.Data)))];
+        file.Skipped = all.Count - file.Records.Count;
+        return file;
+    }
 
     internal static void Write(string path, LibraryFile file) =>
         HubStore.WritePrivateFile(path, stream => JsonSerializer.Serialize(stream, file, LibraryJsonContext.Default.LibraryFile));

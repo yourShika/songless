@@ -170,7 +170,8 @@ internal sealed class HubStore
         else System.IO.Directory.CreateDirectory(directory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
     }
 
-    /// <summary>Writes to a temporary file (owner-only on Unix) and renames it over the target.</summary>
+    /// <summary>Writes to a temporary file (owner-only on Unix) and renames it over the target. When that fails, the temporary
+    /// file goes again: on a full disk it would keep the last of the room.</summary>
     internal static void WritePrivateFile(string path, string contents) => WritePrivateFile(path, Encoding.UTF8.GetBytes(contents));
 
     internal static void WritePrivateFile(string path, byte[] contents) => WritePrivateFile(path, stream => stream.Write(contents));
@@ -180,12 +181,27 @@ internal sealed class HubStore
         var temp = path + ".tmp";
         var options = new FileStreamOptions { Mode = FileMode.Create, Access = FileAccess.Write, Share = FileShare.None };
         if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-        using (var stream = new FileStream(temp, options))
+        try
         {
-            write(stream);
-            stream.Flush(flushToDisk: true);
+            using (var stream = new FileStream(temp, options))
+            {
+                write(stream);
+                stream.Flush(flushToDisk: true);
+            }
+            File.Move(temp, path, overwrite: true);
         }
-        File.Move(temp, path, overwrite: true);
+        catch
+        {
+            try
+            {
+                File.Delete(temp);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // What went wrong first is what counts.
+            }
+            throw;
+        }
     }
 }
 

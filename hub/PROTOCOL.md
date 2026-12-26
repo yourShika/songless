@@ -495,6 +495,8 @@ LibraryRecord = { collection: string(1–32), id: string(1–256), updatedAt: un
 | `library.put` | `{ records: LibraryRecord[] (≤ 500) }` | `{ revision, applied }` |
 | `library.changed` (hub to client) | `{ records, revision }` | |
 
+- **Data has to be whole.** A record whose data has a text with half a character in it (an escaped surrogate without its other
+  half, `"\ud83d"`) couldn't go out again and ended every device's sync. The put is refused with `badRequest`.
 - **Newest wins.** A put record replaces the hub's only if its `updatedAt` is later (on a tie only a removal replaces
   it). Older and equal records are dropped silently (`applied` counts the rest), so sending a record again is harmless.
 - **Removals stay** as `deleted: true` without data, so devices that were away learn of them.
