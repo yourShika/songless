@@ -139,7 +139,7 @@ public sealed partial class SettingsSheet
     private string HubShown()
     {
         var hub = Model.Hub;
-        return $"{hub.IsPaired}|{hub.Account}|{hub.IsLibraryOnly}|{hub.IsOutside}|{hub.InternetAddress}|{hub.State}|{hub.IsReplaced}|{hub.HubName}|{hub.Address}|{hub.AwayAddress}|{hub.Me?.Name}|{hub.SharesLibrary}|{hub.EndedReason}|{string.Join(',', hub.TooLargeToShare)}|{DevicesShown()}|{TogetherShown()}";
+        return $"{hub.IsPaired}|{hub.Account}|{hub.IsLibraryOnly}|{hub.IsOutside}|{hub.InternetAddress}|{hub.State}|{hub.IsReplaced}|{hub.HubName}|{hub.Address}|{hub.AwayAddress}|{hub.Me?.Name}|{hub.SharesLibrary}|{hub.EndedReason}|{hub.IsSwitching}|{string.Join(',', hub.TooLargeToShare)}|{DevicesShown()}|{TogetherShown()}";
     }
 
     private void HubPage(Stack into)
@@ -170,9 +170,14 @@ public sealed partial class SettingsSheet
         name.IsEnabled = hub.IsConnected;
         name.LostFocus += (_, _) => Named();
         Submits(name, Unfocus);
-        var shared = L.T(hub.SharesLibrary
-            ? "Other devices see this phone while Songless is open or playing. Your Songless playlists with their folders and pins, your listening for Stats, your transitions and what else you set for your music stay the same on every device paired with this hub."
-            : "Other devices see this phone while Songless is open or playing. Your Songless playlists with their folders and pins, your listening for Stats, your transitions and what else you set for your music stay on this phone.");
+        // Only syncing, it isn't seen by the others.
+        var shared = L.T((hub.IsLibraryOnly, hub.SharesLibrary) switch
+        {
+            (false, true) => "Other devices see this phone while Songless is open or playing. Your Songless playlists with their folders and pins, your listening for Stats, your transitions and what else you set for your music stay the same on every device paired with this hub.",
+            (false, false) => "Other devices see this phone while Songless is open or playing. Your Songless playlists with their folders and pins, your listening for Stats, your transitions and what else you set for your music stay on this phone.",
+            (true, true) => "Your Songless playlists with their folders and pins, your listening for Stats, your transitions and what else you set for your music stay the same on every device paired with this hub.",
+            (true, false) => "Your Songless playlists with their folders and pins, your listening for Stats, your transitions and what else you set for your music stay on this phone.",
+        });
         if (hub.TooLargeToShare is { Count: > 0 } large) shared += "\n\n" + L.F("Too large for the hub, only on this phone: %@", string.Join(", ", large));
         Section(into, L.T("This phone"), shared, name, Switch(L.T("Share Playlists, Plays and More"), hub.SharesLibrary, on => hub.SharesLibrary = on));
 
@@ -196,10 +201,11 @@ public sealed partial class SettingsSheet
             Act(L.T("Pair a New Device"), "plus.circle.fill", () => Model.ShowSheet(Inviting()), hub.IsConnected),
         ]);
         Together(into);
-        if (!hub.IsSignedIn) Section(into, null, null, Link(L.T("Disconnect from Hub"), () => Ask.Show(L.T("Disconnect from Hub"), L.T("Your other devices stay paired. To use the hub here again, pair with a new code."),
+        // While a sign-in is on its way nothing else changes the pairing: it waits for that.
+        if (!hub.IsSignedIn) Section(into, null, null, Act(L.T("Disconnect from Hub"), null, () => Ask.Show(L.T("Disconnect from Hub"), L.T("Your other devices stay paired. To use the hub here again, pair with a new code."),
             (L.T("Remove This Phone from the Hub"), true, () => _ = hub.ForgetAsync(removeFromHub: true)),
             (L.T("Only Forget the Hub Here"), false, () => _ = hub.ForgetAsync(removeFromHub: false)),
-            (L.T("Cancel"), false, null)), Look.Red));
+            (L.T("Cancel"), false, null)), !hub.IsSwitching, hub.IsSwitching, Look.Red));
     }
 
     private static void Removes(H.DeviceView device) => Ask.Show(device.Name, L.T("It can't use the hub any more until it pairs again with a new code."),

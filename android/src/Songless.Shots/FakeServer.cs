@@ -14,7 +14,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Songless.Hub.Protocol;
 
-/// <summary>A Songless Server on loopback for the checks: the account's door and the library over real sockets, nothing else. It
+/// <summary>A Songless Server on loopback for the checks: the account's door, pairing and the library over real sockets, nothing else. It
 /// keeps one library in memory and what it was sent.</summary>
 internal sealed class FakeServer : IDisposable
 {
@@ -81,6 +81,13 @@ internal sealed class FakeServer : IDisposable
         var path = context.Request.Path.Value;
         if (path == HubProtocol.WebSocketPath && context.WebSockets.IsWebSocketRequest) await TalkAsync(context);
         else if (path == HubProtocol.InfoPath) await Results.Json(new HubInfoResponse { Id = HubId, Name = Info.Name, Version = "test", Tls = Url.Scheme == "https", SignIn = true }, HubProtocol.Json).ExecuteAsync(context);
+        else if (path == HubProtocol.PairPath)
+        {
+            // Any code is good here.
+            var token = $"{HubProtocol.TokenPrefix}{HubId}-paired";
+            lock (_gate) _tokens.Add(token);
+            await Results.Json(new PairResponse { DeviceId = "me", Token = token, Hub = Info }, HubProtocol.Json).ExecuteAsync(context);
+        }
         else if (path == HubProtocol.LoginPath && context.Request.Method == "POST")
         {
             var asked = (await JsonSerializer.DeserializeAsync<LoginRequest>(context.Request.Body, HubProtocol.Json))!;

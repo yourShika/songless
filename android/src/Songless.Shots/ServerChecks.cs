@@ -26,6 +26,7 @@ internal static class ServerChecks
         ("server-fingerprint", () => Guarded(model, shell, () => OwnCertificate(model, shell, Pump))),
         ("server-page-left", () => Guarded(model, shell, () => PageLeft(model, shell, Pump))),
         ("server-page-left-late", () => Guarded(model, shell, () => PageLeftLate(model, shell, Pump))),
+        ("server-disconnect-waits", () => Guarded(model, shell, () => DisconnectWaits(model, shell, Pump))),
         ("server-again", () => Guarded(model, shell, () => Again(model, Pump))),
         ("server-again-fails", () => Guarded(model, shell, () => AgainFails(model, Pump))),
         ("server-moves-mid-sync", () => Guarded(model, shell, () => MovesMidSync(model, Pump))),
@@ -247,6 +248,29 @@ internal static class ServerChecks
         finally { model.ToastShown -= Hear; }
     }
 
+    /// <summary>Paired with a hub, while a sign-in elsewhere is on its way: disconnecting waits for that, and shows it.</summary>
+    private static string? DisconnectWaits(AppModel model, Shell shell, Action<double> pump)
+    {
+        const string disconnect = "Disconnect from Hub";
+        using var before = new FakeServer("check-paired");
+        using var server = new FakeServer("check-waits") { RefusalTakes = TimeSpan.FromSeconds(4) };
+        var pairing = model.Hub.PairAsync(before.Url, "12345678", null, "My Phone", shareLibrary: false);
+        if (!Until(pump, () => pairing.IsCompleted && model.Hub.IsConnected)) return $"it isn't paired: {pairing.Exception?.InnerException?.Message}";
+        var form = Open(model, pump);
+        Fill(shell, pump, server.Url.ToString(), "not it");
+        if (!Tap(shell, "Sign In") || !Until(pump, () => server.Logins.Count > 0)) return "the password isn't sent";
+        shell.CloseOverlays();
+        pump(0.8);
+        model.ShowSheet(new SettingsSheet().ToHub());
+        pump(0.6);
+        if (!form.Busy) return "the sign-in ended too early for this check";
+        if (Find<RowPress>(shell, disconnect) is not { IsEnabled: false } waits || !waits.GetVisualDescendants().OfType<Songless.Mobile.Views.Spinner>().Any()) return "it offers to disconnect, which does nothing now";
+        if (!Until(pump, () => !form.Busy)) return "it doesn't end";
+        pump(0.6);
+        if (!model.Hub.IsPaired) return "the hub before is gone";
+        return Tap(shell, disconnect) ? null : "it can't be disconnected afterwards";
+    }
+
     /// <summary>A phone that is connected signs in once more: the server ends the old connection before it answers.</summary>
     private static string? Again(AppModel model, Action<double> pump)
     {
@@ -378,6 +402,9 @@ internal static class ServerChecks
         return hub.LastSynced == before ? null : "it counts as synced";
     }
 
+    private const string SyncedHere = "Your Songless playlists with their folders and pins, your listening for Stats, your transitions and what else you set for your music stay the same on every device paired with this hub.";
+    private const string KeptHere = "Your Songless playlists with their folders and pins, your listening for Stats, your transitions and what else you set for your music stay on this phone.";
+
     private static string? Away(AppModel model, Shell shell, Action<double> pump)
     {
         using var server = new FakeServer("check-away") { IsOutside = true };
@@ -390,9 +417,13 @@ internal static class ServerChecks
         pump(1);
         if (!Shows(shell, "Syncing only") || !Shows(shell, only)) return "the hub's page doesn't say so";
         if (Shows(shell, "Pair a New Device")) return "it offers to pair, which only works at home";
+        // Nothing of what it plays goes out: no page says that the others see it.
+        bool Seen() => shell.GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text?.StartsWith("Other devices see this phone", StringComparison.Ordinal) == true);
+        if (Seen() || !Shows(shell, SyncedHere)) return "the hub's page says that the other devices see this phone";
         shell.CloseOverlays(); pump(0.6);
         model.ShowSheet(SettingsSheet.Devices());
         pump(1);
+        if (Seen()) return "the devices' page says that the other devices see this phone";
         return Shows(shell, only) ? null : "the devices' page doesn't say so";
     }
 
@@ -427,7 +458,7 @@ internal static class ServerChecks
                     if (said != L.T(text)) return $"{code}: {said}";
                     if (language != "en" && said == text) return $"{code} isn't translated to {language}";
                 }
-                foreach (var text in new[] { "Songless Server", "Keeps your playlists the same on all devices, even with your PC off.", "Username", "Password", "Last Synced", "Not yet", "Fingerprint Matches, Sign In", "Syncing only",
+                foreach (var text in new[] { SyncedHere, KeptHere, "Songless Server", "Keeps your playlists the same on all devices, even with your PC off.", "Username", "Password", "Last Synced", "Not yet", "Fingerprint Matches, Sign In", "Syncing only",
                     "Playlists, folders, listening, transitions and song settings are synced. Song files and your other sign-ins stay on this device.", "Everything on this device stays here. It syncs again once you sign in.",
                     "Your server signed this device out. Sign in again to keep syncing.", "Away from Home", "Sign In", "Sign Out", "Address", "Status" })
                     if (language != "en" && text is not ("Songless Server" or "Status") && L.T(text) == text) return $"\"{text}\" isn't translated to {language}";
