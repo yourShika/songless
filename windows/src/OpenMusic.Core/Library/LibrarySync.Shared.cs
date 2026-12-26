@@ -153,6 +153,8 @@ public sealed partial class LibrarySync
             else _knownTransitions.Remove(id);
         }
         _plays.HubStartedOver(id => has.TryGetValue((SharedRecords.PlayCollection, id), out var at) ? at / 1000 : null);
+        // On disk before the library counts as known: closed in between, the next start would take them for sent.
+        _plays.Flush();
         _keptLibraryId = _libraryId;
         Save();
         KeepRevision();

@@ -53,12 +53,14 @@ public sealed class LibraryFirstSyncTests : IDisposable
     }
 
     /// <summary>A device: one library, and one sync state per hub, as HubService keeps them.</summary>
-    private sealed class Device(LibraryFirstSyncTests test, string name)
+    /// <param name="before">The same device in the run of the app before.</param>
+    /// <param name="saveDelay">How long the app waits before it writes the play log.</param>
+    private sealed class Device(LibraryFirstSyncTests test, string name, Device? before = null, TimeSpan saveDelay = default)
     {
-        private readonly Dictionary<Hub, string> _states = [];
+        private readonly Dictionary<Hub, string> _states = before?._states ?? [];
         private string Place(string file) => Path.Combine(test._folder, name, file);
         public MixStore Mixes { get; } = new(Path.Combine(test._folder, name, "mixes.json"), () => test._now);
-        public PlayLog Plays { get; } = new(Path.Combine(test._folder, name, "play-log.json"), clock: () => test._now);
+        public PlayLog Plays { get; } = new(Path.Combine(test._folder, name, "play-log.json"), saveDelay, clock: () => test._now);
 
         public LibrarySync Sync(Hub hub)
         {
@@ -235,6 +237,26 @@ public sealed class LibraryFirstSyncTests : IDisposable
         var sent = a.Meet(server);
         Assert.Equal(a.Play("a1").Id, Assert.Single(sent).Id);
         Assert.Equal("a1 b1 b2 b3 b4 b5", a.Heard);
+    }
+
+    [Fact]
+    public void ClosedRightAfterTheFirstCatchUpTheHubStillGetsThePlays()
+    {
+        var (home, server) = (new Hub(this, "home"), new Hub(this, "server"));
+        var a = new Device(this, "a");
+        a.Listen("1");
+        a.Listen("2");
+        a.Meet(home);
+
+        // As the app: the play log is written a moment later. It ends before that, and before anything was sent.
+        var open = new Device(this, "a", a, TimeSpan.FromHours(1));
+        var sync = open.Sync(server);
+        open.Read(sync, server);
+        Assert.Equal(2, open.Plays.Unsynced.Count);
+
+        var next = new Device(this, "a", a);
+        Assert.Equal(2, next.Plays.Unsynced.Count);
+        Assert.Equal(2, next.Meet(server).Count);
     }
 
     [Fact]
