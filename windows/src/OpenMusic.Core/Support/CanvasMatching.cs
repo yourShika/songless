@@ -251,16 +251,23 @@ public static partial class CanvasMatching
         public List<string> Strays { get; }
         /// <summary>Those that stand in the video's name for the song: "Stay With Me" for "Stay".</summary>
         public List<string> Extras { get; }
+        /// <summary>For a song called "One - Two": the video has "One" and, instead of "Two", something else.</summary>
+        private readonly bool _isOther;
         /// <summary>Who the song is by, as words.</summary>
         public List<List<string>> Artists { get; }
 
         public Pair(Track video, Track song)
         {
             (_song, _video) = (song, video);
-            _songTitle = Spelled(Uncensored(song.Title, video.Title));
+            // (A guest the video names too: "Paper Love w/ Mira" and "Nova Hale, Mira - Paper Love".)
+            var named = !song.Title.Contains('/') ? [] : SongMatching.Upload.Split(string.Join(" & ", video.Title.Split([" - ", "(", ")", "[", "]"], StringSplitOptions.None)).Replace("feat.", "&", StringComparison.OrdinalIgnoreCase));
+            _songTitle = Spelled(Uncensored(song.Title, video.Title), song.Artists.Concat(video.Artists).Select(a => a.Name).Concat(named));
             var videoTitle = Spelled(Uncensored(video.Title, _songTitle));
-            Song = Read(_songTitle, song.Artists);
+            Song = Read(_songTitle, song.Artists, atEnds: !IsUpload(song));
             Video = Read(videoTitle, [.. song.Artists, .. Song.People.Select(p => new ArtistRef(null, p)), .. video.Artists]);
+            // Somebody else's upload: the video says who in the song's title is the artist ("Nova Hale // Midnight Train").
+            if (Song.People.Count == 0 && IsUpload(song))
+                Song = Read(_songTitle, [.. song.Artists, .. video.Artists, .. Video.People.Select(p => new ArtistRef(null, p))], atEnds: true);
             _title = CoreWords(videoTitle);
             _channel = Words(Fold(string.Join(' ', video.Artists.Select(a => a.Name))));
             var all = Words(Fold(videoTitle));
@@ -271,7 +278,25 @@ public static partial class CanvasMatching
             if (!IsUpload(song)) accounted.UnionWith([.. NameWords(Song.Name), .. Artists.SelectMany(a => a), .. Words(Fold(Song.Rest))]);
             Strays = CoreWords(WithoutCredits(videoTitle)).Where(w => !accounted.Any(x => Matches(x, w) || Matches(w, x)) && !_channel.Contains(w)).ToList();
             Extras = InName();
+            _isOther = Song.IsOpen && IsOther(videoTitle);
         }
+
+        private bool IsOther(string videoTitle)
+        {
+            if (NameWords(Song.Rest).All(w => Found(w, _pool[..^_channel.Count]))) return false;
+            var name = NameWords(Song.Name);
+            var said = new[] { Video.Name, Video.Rest }.SelectMany(p => WithoutBrackets(UploadNote().Replace(Fold(p), " "), [('(', ')'), ('[', ']')]).Split('|', '/')).ToList();
+            if (said.Any(p => IsAfterGuests(p, name))) return false;
+            var parts = said.Select(Words).Select(words => (Words: words, HasName: name.All(w => Found(w, words)))).ToList();
+            // Beside its artist and the name, a part of its own is a note: "Nova Hale - Midnight Train - Harbor Sessions". But
+            // "Nova Hale - Paper Boats" isn't "Nova Hale - Midnight Train", also with the label behind it.
+            var hasArtist = Video.People.Count > 0 && (!IsOfficial(_song) || !videoTitle.TrimEnd().EndsWith(Video.People[^1], StringComparison.Ordinal));
+            if (hasArtist && parts.Any(p => p.HasName)) parts.RemoveAll(p => !p.HasName);
+            return parts.Any(p => Strays.Any(w => p.Words.Contains(w) && !(p.HasName && (UploadWords.Contains(w) || w.All(char.IsDigit)))));
+        }
+
+        /// <summary>"Performer - Song": what an official video is called whose "artist" is a label. The video names nobody else.</summary>
+        private bool IsPerformers => IsOfficial(_song) && Video.People.All(p => Called(p).Overlaps(Called(Song.Name)));
 
         private List<string> InName()
         {
@@ -369,10 +394,10 @@ public static partial class CanvasMatching
             if (!Song.IsOpen) return !isNamed ? ("title differs", 0, false, Artists) : NamesAnArtist ? (null, 60, false, Artists) : ("artist missing", 0, true, Artists);
             var hasRest = NameWords(Song.Rest).All(w => Found(w, said));
             // "Song - Theme" by its artist: with both, or the song's name alone. More than that is the performer's other song.
-            if (isNamed && NamesAnArtist && (hasRest || Strays.Count == 0)) return (null, 60, false, Artists);
+            if (isNamed && NamesAnArtist && !_isOther) return (null, 60, false, Artists);
             // "Performer - Song" on somebody else's channel.
             var performer = Words(Fold(Song.Name));
-            if (hasRest && Names(performer)) return (null, 50, false, [.. Artists, performer]);
+            if (IsPerformers && hasRest && Names(performer)) return (null, 50, false, [.. Artists, performer]);
             return isNamed && hasRest ? ("artist missing", 0, true, Artists) : ("title differs", 0, false, Artists);
         }
 
@@ -380,9 +405,9 @@ public static partial class CanvasMatching
         /// half of them, no other name's, and is by the main artist (or the performer an open title names).</summary>
         public (int Hits, int Of)? Half()
         {
-            if (Extras.Count > 0) return null;
+            if (Extras.Count > 0 || _isOther) return null;
             List<(string Name, List<string> By)> readings = [(Song.Name, Words(Fold(Performer(_song, Song))))];
-            if (Song.IsOpen) readings.Add((Song.Rest, Words(Fold(Song.Name))));
+            if (Song.IsOpen && IsPerformers) readings.Add((Song.Rest, Words(Fold(Song.Name))));
             var said = Song.IsOpen ? _pool[..^_channel.Count] : Words(Fold(Video.Own));
             foreach (var (name, by) in readings)
             {

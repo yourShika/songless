@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -27,8 +28,21 @@ public static partial class CanvasMatching
     [GeneratedRegex(@"(?<![\p{L}\p{N}])w/(?!o(?:ut)?\b)\s*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SlashedWith();
 
-    /// <summary>"M/V" is one word and "w/ Mira" a credit: their slashes part nothing.</summary>
-    private static string Spelled(string title) => SlashedWith().Replace(SlashedVideo().Replace(title, "$1$2"), "feat. ");
+    private static readonly HashSet<string> Pronouns = Set("me", "you", "u", "ya", "us", "him", "her", "them", "it", "my", "your");
+
+    /// <summary>"M/V" is one word and "w/ Mira" a credit, "w/ Me" none: their slashes part nothing. In a song's own title only
+    /// one of <paramref name="guests"/> is a credit, or what stands in brackets: "Dancing w/ Strangers" is its name.</summary>
+    private static string Spelled(string title, IEnumerable<string>? guests = null)
+    {
+        title = SlashedVideo().Replace(title, "$1$2");
+        return SlashedWith().Replace(title, m =>
+        {
+            var behind = Words(Fold(title[(m.Index + m.Length)..]));
+            var isCredit = guests is null || (m.Index > 0 && title[m.Index - 1] is '(' or '[') ? !Pronouns.Contains(behind.FirstOrDefault() ?? "")
+                : guests.Any(g => Words(Fold(g)) is { Count: > 0 } name && behind.Take(name.Count).SequenceEqual(name));
+            return isCredit ? "feat. " : "with ";
+        });
+    }
 
     private const string DashSigns = "-–—―";
 
@@ -93,13 +107,31 @@ public static partial class CanvasMatching
         return null;
     }
 
-    private static Reading Read(string title, IEnumerable<ArtistRef> artists)
+    private static string SpelledSong(Track song) => Spelled(song.Title, song.Artists.Select(a => a.Name));
+
+    private static Reading Read(Track song) => Read(SpelledSong(song), song.Artists);
+
+    /// <param name="title">As <see cref="Spelled"/> gives it.</param>
+    /// <param name="atEnds">Whether an artist also counts at an end of a title that nothing parts ("Nova Hale 'Midnight
+    /// Train'"): for comparing only, the search keeps such a title whole.</param>
+    private static Reading Read(string title, IReadOnlyList<ArtistRef> artists, bool atEnds = false)
     {
-        title = Spelled(title);
-        var known = artists.SelectMany(a => Called(a.Name)).ToHashSet(StringComparer.Ordinal);
-        bool IsArtist(string part) => Called(part).Overlaps(known);
+        var plain = artists.Select(a => PlainName(a.Name)).ToList();
+        var pieces = plain.SelectMany(SongMatching.Upload.Split).Select(OneName).Where(n => n.Length > 0).ToHashSet(StringComparer.Ordinal);
+        // One word of a name isn't the artist: "Wind - Reprise" by Earth, Wind & Water is the song "Wind". (An "x" joins people.)
+        var known = plain.SelectMany(a => SongMatching.Upload.Split(a).Where(p => Words(p).Count > 1).Concat(a.Split(" x ")).Append(a))
+            .Select(OneName).Where(n => n.Length > 0).ToHashSet(StringComparer.Ordinal);
         // Before the song one of them is enough ("Nova Hale x Mira - Song"); behind it "Salt & Smoke: The Film" is no artist.
-        bool IsOnlyArtists(string part) => IsArtist(part) && (known.Contains(OneName(PlainName(part))) || Everybody(part).All(known.Contains));
+        (bool One, bool Only) Who(string part)
+        {
+            var name = PlainName(part);
+            var all = SongMatching.Upload.Split(name).Select(OneName).Where(n => n.Length > 0).ToList();
+            var (isWhole, isPieces) = (known.Contains(OneName(name)), all.All(pieces.Contains));
+            var isOne = isWhole || all.Any(known.Contains) || (all.Count > 1 && isPieces);
+            return (isOne, isOne && (isWhole || isPieces));
+        }
+        bool IsArtist(string part) => Who(part).One;
+        bool IsOnlyArtists(string part) => Who(part).Only;
         bool Space(int i) => i >= 0 && i < title.Length && char.IsWhiteSpace(title[i]);
         bool Dash(int i) => DashSigns.Contains(title[i]);
 
@@ -107,8 +139,11 @@ public static partial class CanvasMatching
         if (parts.Count == 1)
         {
             // A bar or a slash belongs to many names ("AC/DC", "24/7"): it counts beside an artist or an "Official Video".
-            var bars = Split(title, i => IsBar(title[i]));
-            if (bars.Any(p => IsArtist(p) || (IsNothing(p) && Words(Fold(p)).Any(VideoMarks.Contains)))) parts = bars;
+            // One inside a word ("Love/Hate") only beside nothing but an artist.
+            bool IsMark(string p) => IsNothing(p) && Words(Fold(p)).Any(VideoMarks.Contains);
+            var bars = title.Any(IsBar) ? Split(title, i => IsBar(title[i])) : parts;
+            var apart = bars.Count == 1 ? bars : Split(title, i => IsBar(title[i]) && (title[i] != '/' || Space(i - 1) || Space(i + 1)));
+            parts = bars.Any(IsOnlyArtists) ? bars : apart.Any(p => IsArtist(p) || IsMark(p)) ? apart : bars.Any(IsMark) ? bars : parts;
         }
         else
         {
@@ -128,7 +163,19 @@ public static partial class CanvasMatching
                 break;
             }
         }
-        if (parts.Count == 1) return new Reading(WithoutCredits(title).Trim(), "", [], title);
+        // The longest end that is only artists, when what is left still names something ("Nova Hale (Live)" stays whole).
+        Reading? WithoutEnds(string text)
+        {
+            var glued = atEnds ? string.Concat(Words(Fold(text))) : "";
+            if (!known.Any(n => glued.Contains(n, StringComparison.Ordinal))) return null;
+            var inside = Bracketed(text);
+            bool IsOfWord(int i) => char.IsLetter(text[i]) || char.IsNumber(text[i]) || char.GetUnicodeCategory(text[i]) is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark;
+            Reading? Cut(string artist, string song) => Words(Fold(artist)).Count > 0 && IsOnlyArtists(artist) && CoreWords(song).Count > 0
+                ? new Reading(WithoutCredits(song).Trim(), "", [artist], song) : null;
+            var cuts = Enumerable.Range(1, Math.Max(text.Length - 1, 0)).Where(i => !(inside[i] && inside[i - 1]) && IsOfWord(i) != IsOfWord(i - 1)).ToList();
+            return Enumerable.Reverse(cuts).Select(i => Cut(text[..i], text[i..])).Concat(cuts.Select(i => Cut(text[i..], text[..i]))).FirstOrDefault(r => r is not null);
+        }
+        if (parts.Count == 1) return WithoutEnds(title) ?? new Reading(WithoutCredits(title).Trim(), "", [], title);
 
         // (By their places, not their words: "Nova Hale - Nova Hale" is the song called like its artist.)
         var names = Enumerable.Range(0, parts.Count).Where(i => !IsNothing(parts[i]) && (i == 0 || !SongMatching.IsNote(parts[i]))).ToList();
@@ -146,6 +193,9 @@ public static partial class CanvasMatching
             var inside = Bracketed(part);
             return string.Concat(part.Where((_, i) => inside[i]));
         }
+        // "Nova Hale「Midnight Train」 | Official Video"
+        if (people.Count == 0 && names.Count == 1 && WithoutEnds(parts[names[0]]) is { } cut)
+            return cut with { Own = string.Join(' ', parts.Select((p, i) => i == names[0] ? cut.Own : p)) };
         var own = parts.Select((p, i) => people.Contains(i) ? InBrackets(p) : p).Where(p => p.Length > 0);
         var bare = names.Select(i => WithoutCredits(parts[i]).Trim()).ToList();
         return new Reading(bare[0], string.Join(' ', bare.Skip(1)), [.. people.Select(i => parts[i])], string.Join(' ', own));
@@ -157,6 +207,8 @@ public static partial class CanvasMatching
     {
         var folded = Fold(name);
         var all = Words(WithoutBrackets(folded, Brackets));
+        // "「Midnight Train」MV": corner brackets hold the name.
+        if (all.All(Junk.Contains) && Words(WithoutBrackets(folded, [('(', ')'), ('[', ']')])) is var quoted && !quoted.All(Junk.Contains)) all = quoted;
         if (all.Count == 0) all = Words(folded);
         var isVersion = Versions(name).Count > 0;
         var kept = new List<string>();
@@ -242,12 +294,12 @@ public static partial class CanvasMatching
 
     private static string Query(Track song, bool versions)
     {
-        var title = Read(song.Title, song.Artists);
+        var title = Read(song);
         var artist = Performer(song, title);
         if (IsUpload(song))
         {
             var seen = new HashSet<string>(StringComparer.Ordinal);
-            var words = SearchWord().Matches(WithoutCredits(Spelled(song.Title)).Normalize(NormalizationForm.FormKC)).Select(m => m.Value).Where(w =>
+            var words = SearchWord().Matches(WithoutCredits(SpelledSong(song)).Normalize(NormalizationForm.FormKC)).Select(m => m.Value).Where(w =>
                 Fold(w) is var f && IsSearched(f) && (versions || !VersionWords.Contains(f)) && seen.Add(f)).ToList();
             var isNamed = Words(Fold(artist)).All(seen.Contains);
             return Spaced([.. words, NamesOnlyOneThing(song.Title) && !isNamed ? artist : ""]);
@@ -264,7 +316,7 @@ public static partial class CanvasMatching
     private static string SecondQuery(Track song)
     {
         if (IsOtherSpeed(song)) return Query(song, versions: false);
-        var title = Read(song.Title, song.Artists);
+        var title = Read(song);
         if (!IsUpload(song) && title.IsOpen)
             // An official video's "artist" is its channel, mostly a label here: its title says who it is. A song's artists are
             // the artists, so what follows the dash was no part of the name.

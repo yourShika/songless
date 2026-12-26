@@ -2047,7 +2047,8 @@
    "id": "s42",
    "title": "Paper Love w/ Mira Stone",
    "artists": [
-    "Nova Hale"
+    "Nova Hale",
+    "Mira Stone"
    ],
    "duration": 200,
    "provider": "youtubeMusic",
@@ -2414,6 +2415,1256 @@
    {
     "id": "ok",
     "title": "Nova Hale - Paper Love M/V",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 212,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "ok"
+  ]
+ },
+ {
+  "name": "\"Song - Interlude\": another singer's song of that name stays out, the artist's video with a note in brackets doesn't",
+  "song": {
+   "id": "s51",
+   "title": "Midnight Train - Interlude",
+   "artists": [
+    "Nova Hale"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "Midnight Train Interlude Nova Hale",
+   "Midnight Train Nova Hale"
+  ],
+  "videos": [
+   {
+    "id": "else",
+    "title": "Ida Brook - Midnight Train (Interlude)",
+    "artists": [
+     "Ida Brook"
+    ],
+    "duration": 201,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "same",
+    "title": "Midnight Train - Interlude",
+    "artists": [
+     "Ida Brook"
+    ],
+    "duration": 201,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "of",
+    "title": "Nova Hale - Midnight Train of Winter",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 201,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "sessions",
+    "title": "Nova Hale - Midnight Train [Harbor Sessions]",
+    "artists": [
+     "Harbor Records"
+    ],
+    "duration": 203,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_UGC"
+   },
+   {
+    "id": "fan",
+    "title": "Nova Hale - Midnight Train (Music Video) [Remastered in 4K]",
+    "artists": [
+     "Night Clips"
+    ],
+    "duration": 203,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_UGC"
+   },
+   {
+    "id": "oficial",
+    "title": "Nova Hale - Midnight Train (Video Oficial)",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 214,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "bar",
+    "title": "Nova Hale - Midnight Train | Harbor Sessions",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 214,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "oficial",
+   "bar",
+   "fan",
+   "sessions"
+  ]
+ },
+ {
+  "name": "the same from Spotify, with a film behind the dash",
+  "song": {
+   "id": "s52",
+   "title": "Midnight Train - From the Motion Picture Harbor Days",
+   "artists": [
+    "Nova Hale"
+   ],
+   "duration": 200,
+   "provider": "spotify"
+  },
+  "queries": [
+   "Midnight Train From the Motion Picture Harbor Days Nova Hale",
+   "Midnight Train Nova Hale"
+  ],
+  "videos": [
+   {
+    "id": "else",
+    "title": "Ida Brook - Midnight Train (From the Motion Picture Harbor Days)",
+    "artists": [
+     "Ida Brook"
+    ],
+    "duration": 201,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "fan",
+    "title": "Nova Hale - Midnight Train [Harbor Sessions]",
+    "artists": [
+     "Night Clips"
+    ],
+    "duration": 203,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_UGC"
+   }
+  ],
+  "picks": [
+   "fan"
+  ]
+ },
+ {
+  "name": "a label's channel: the performer's other song is no fallback either",
+  "song": {
+   "id": "s53",
+   "title": "Nova Hale - Midnight Train",
+   "artists": [
+    "Big Harbor Records"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_OMV"
+  },
+  "queries": [
+   "Nova Hale Midnight Train Big Harbor Records",
+   "Nova Hale Midnight Train"
+  ],
+  "videos": [
+   {
+    "id": "other",
+    "title": "Nova Hale - Paper Boats",
+    "artists": [
+     "Big Harbor Records"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "else",
+    "title": "Ida Brook - Midnight Train",
+    "artists": [
+     "Big Harbor Records"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": []
+ },
+ {
+  "name": "an official \"Song - Interlude\": another singer's stays out",
+  "song": {
+   "id": "s54",
+   "title": "Midnight Train - Interlude",
+   "artists": [
+    "Nova Hale"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_OMV"
+  },
+  "queries": [
+   "Midnight Train Interlude Nova Hale",
+   "Midnight Train Interlude"
+  ],
+  "videos": [
+   {
+    "id": "else",
+    "title": "Ida Brook - Midnight Train (Interlude)",
+    "artists": [
+     "Ida Brook"
+    ],
+    "duration": 201,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "ok",
+    "title": "Nova Hale - Midnight Train",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 214,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "ok"
+  ]
+ },
+ {
+  "name": "an upload with a double slash: the video says who the artist is",
+  "song": {
+   "id": "s55",
+   "title": "Nova Hale // Midnight Train",
+   "artists": [
+    "Night Clips"
+   ],
+   "duration": 200,
+   "provider": "soundcloud"
+  },
+  "queries": [
+   "Nova Hale Midnight Train",
+   "Night Clips Nova Hale // Midnight Train"
+  ],
+  "videos": [
+   {
+    "id": "other",
+    "title": "Nova Hale - Paper Boats",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "rain",
+    "title": "Nova Hale - Midnight Rain",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "else",
+    "title": "Ida Brook - Midnight Train",
+    "artists": [
+     "Ida Brook"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "again",
+    "title": "Nova Hale - Midnight Train Again",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 212,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "ok",
+    "title": "Nova Hale - Midnight Train (Official Video)",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 203,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "plain",
+    "title": "Midnight Train",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 203,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "ok",
+   "plain"
+  ]
+ },
+ {
+  "name": "an upload with a bar",
+  "song": {
+   "id": "s56",
+   "title": "Nova Hale | Midnight Train",
+   "artists": [
+    "Night Clips"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_UGC"
+  },
+  "queries": [
+   "Nova Hale Midnight Train",
+   "Night Clips Nova Hale | Midnight Train"
+  ],
+  "videos": [
+   {
+    "id": "other",
+    "title": "Nova Hale - Paper Boats",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "rain",
+    "title": "Nova Hale - Midnight Rain",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "else",
+    "title": "Ida Brook - Midnight Train",
+    "artists": [
+     "Ida Brook"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "again",
+    "title": "Nova Hale - Midnight Train Again",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 212,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "ok",
+    "title": "Nova Hale - Midnight Train (Official Video)",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 203,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "plain",
+    "title": "Midnight Train",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 203,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "ok",
+   "plain"
+  ]
+ },
+ {
+  "name": "an upload with the song in corner brackets",
+  "song": {
+   "id": "s57",
+   "title": "【MV】Nova Hale「Midnight Train」",
+   "artists": [
+    "Night Clips"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_UGC"
+  },
+  "queries": [
+   "Nova Hale Midnight Train",
+   "Night Clips 【MV】Nova Hale「Midnight Train」"
+  ],
+  "videos": [
+   {
+    "id": "other",
+    "title": "Nova Hale - Paper Boats",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "rain",
+    "title": "Nova Hale - Midnight Rain",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "else",
+    "title": "Ida Brook - Midnight Train",
+    "artists": [
+     "Ida Brook"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "again",
+    "title": "Nova Hale - Midnight Train Again",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 212,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "ok",
+    "title": "Nova Hale - Midnight Train (Official Video)",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 203,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "plain",
+    "title": "Midnight Train",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 203,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "ok",
+   "plain"
+  ]
+ },
+ {
+  "name": "an upload with the artist behind the bar",
+  "song": {
+   "id": "s58",
+   "title": "Midnight Train // Nova Hale",
+   "artists": [
+    "Night Clips"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_UGC"
+  },
+  "queries": [
+   "Midnight Train Nova Hale",
+   "Night Clips Midnight Train // Nova Hale"
+  ],
+  "videos": [
+   {
+    "id": "other",
+    "title": "Nova Hale - Paper Boats",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "rain",
+    "title": "Nova Hale - Midnight Rain",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "else",
+    "title": "Ida Brook - Midnight Train",
+    "artists": [
+     "Ida Brook"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "again",
+    "title": "Nova Hale - Midnight Train Again",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 212,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "ok",
+    "title": "Nova Hale - Midnight Train (Official Video)",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 203,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "plain",
+    "title": "Midnight Train",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 203,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "ok",
+   "plain"
+  ]
+ },
+ {
+  "name": "the artist before a dash without spaces",
+  "song": {
+   "id": "s59",
+   "title": "Nova Hale-Midnight Train",
+   "artists": [
+    "Nova Hale"
+   ],
+   "duration": 200,
+   "provider": "soundcloud"
+  },
+  "queries": [
+   "Nova Hale-Midnight Train Nova Hale",
+   "Nova Hale Nova Hale-Midnight Train"
+  ],
+  "videos": [
+   {
+    "id": "other",
+    "title": "Nova Hale - Paper Boats",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "rain",
+    "title": "Nova Hale - Midnight Rain",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "else",
+    "title": "Ida Brook - Midnight Train",
+    "artists": [
+     "Ida Brook"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "again",
+    "title": "Nova Hale - Midnight Train Again",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 212,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "ok",
+    "title": "Nova Hale - Midnight Train (Official Video)",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 203,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "plain",
+    "title": "Midnight Train",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 203,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "ok",
+   "plain"
+  ]
+ },
+ {
+  "name": "the artist before a name in quotes",
+  "song": {
+   "id": "s60",
+   "title": "Nova Hale 'Midnight Train'",
+   "artists": [
+    "Nova Hale"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "Nova Hale 'Midnight Train' Nova Hale",
+   "Nova Hale Nova Hale 'Midnight Train'"
+  ],
+  "videos": [
+   {
+    "id": "other",
+    "title": "Nova Hale - Paper Boats",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "rain",
+    "title": "Nova Hale - Midnight Rain",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "else",
+    "title": "Ida Brook - Midnight Train",
+    "artists": [
+     "Ida Brook"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "again",
+    "title": "Nova Hale - Midnight Train Again",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 212,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "ok",
+    "title": "Nova Hale - Midnight Train (Official Video)",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 203,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "plain",
+    "title": "Midnight Train",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 203,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "ok",
+   "plain"
+  ]
+ },
+ {
+  "name": "the artist behind a tilde",
+  "song": {
+   "id": "s61",
+   "title": "Midnight Train ~ Nova Hale",
+   "artists": [
+    "Nova Hale"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "Midnight Train ~ Nova Hale Nova Hale",
+   "Nova Hale Midnight Train ~ Nova Hale"
+  ],
+  "videos": [
+   {
+    "id": "other",
+    "title": "Nova Hale - Paper Boats",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "rain",
+    "title": "Nova Hale - Midnight Rain",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "else",
+    "title": "Ida Brook - Midnight Train",
+    "artists": [
+     "Ida Brook"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "again",
+    "title": "Nova Hale - Midnight Train Again",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 212,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "ok",
+    "title": "Nova Hale - Midnight Train (Official Video)",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 203,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "plain",
+    "title": "Midnight Train",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 203,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "ok",
+   "plain"
+  ]
+ },
+ {
+  "name": "a name that begins like its artist stays whole in the search",
+  "song": {
+   "id": "s62",
+   "title": "Nova Reborn",
+   "artists": [
+    "Nova"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "Nova Reborn Nova",
+   "Nova Nova Reborn"
+  ],
+  "videos": [
+   {
+    "id": "other",
+    "title": "Nova - Paper Boats",
+    "artists": [
+     "Nova"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "ok",
+    "title": "Nova - Nova Reborn",
+    "artists": [
+     "Nova"
+    ],
+    "duration": 212,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "ok"
+  ]
+ },
+ {
+  "name": "\"w/\" in a song's own name",
+  "song": {
+   "id": "s63",
+   "title": "Sail w/ Me",
+   "artists": [
+    "Nova Hale"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "Sail with Me Nova Hale",
+   "Nova Hale Sail w/ Me"
+  ],
+  "videos": [
+   {
+    "id": "short",
+    "title": "Nova Hale - Sail (Official Video)",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 201,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "ok",
+    "title": "Nova Hale - Sail w/ Me (Official Video)",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 212,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "with",
+    "title": "Nova Hale - Sail With Me",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 212,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "ok",
+   "with"
+  ]
+ },
+ {
+  "name": "\"w/ Me\" in a video's title is no credit",
+  "song": {
+   "id": "s64",
+   "title": "Stay",
+   "artists": [
+    "Nova Hale"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "Stay Nova Hale",
+   "Nova Hale Stay"
+  ],
+  "videos": [
+   {
+    "id": "longer",
+    "title": "Nova Hale - Stay w/ Me",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 212,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "ok",
+    "title": "Nova Hale - Stay",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 212,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "ok"
+  ]
+ },
+ {
+  "name": "a guest behind w/ whom only the video names as one",
+  "song": {
+   "id": "s65",
+   "title": "Paper Love w/ Mira Stone",
+   "artists": [
+    "Nova Hale"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "Paper Love with Mira Stone Nova Hale",
+   "Nova Hale Paper Love w/ Mira Stone"
+  ],
+  "videos": [
+   {
+    "id": "other",
+    "title": "Nova Hale, Mira Stone - Old Harbour",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "ok",
+    "title": "Nova Hale, Mira Stone - Paper Love",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 212,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "ok"
+  ]
+ },
+ {
+  "name": "a slash inside a name, by an artist with \"&\"",
+  "song": {
+   "id": "s66",
+   "title": "Either/Or",
+   "artists": [
+    "Salt & Smoke"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "Either/Or Salt & Smoke",
+   "Salt & Smoke Either/Or"
+  ],
+  "videos": [
+   {
+    "id": "other",
+    "title": "Salt & Smoke \"Neither\" (Official Music Video)",
+    "artists": [
+     "Salt & Smoke"
+    ],
+    "duration": 201,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "quoted",
+    "title": "Salt & Smoke \"Either/Or\" (Official Music Video)",
+    "artists": [
+     "Salt & Smoke"
+    ],
+    "duration": 212,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "colon",
+    "title": "Salt & Smoke: Either/Or",
+    "artists": [
+     "Salt & Smoke"
+    ],
+    "duration": 201,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "colon",
+   "quoted"
+  ]
+ },
+ {
+  "name": "a slash inside a name, by two artists",
+  "song": {
+   "id": "s67",
+   "title": "Love/Hate",
+   "artists": [
+    "Nova Hale",
+    "Mira Stone"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "Love/Hate Nova Hale",
+   "Nova Hale Love/Hate"
+  ],
+  "videos": [
+   {
+    "id": "other",
+    "title": "Nova Hale & Mira Stone - Love",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 212,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "ok",
+    "title": "Nova Hale & Mira Stone \"Love/Hate\" | Official Video",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 212,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "ok"
+  ]
+ },
+ {
+  "name": "a song called like a word of its artist",
+  "song": {
+   "id": "s68",
+   "title": "Wind - Reprise",
+   "artists": [
+    "Earth, Wind & Water"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "Wind Reprise Earth, Wind & Water",
+   "Wind Earth, Wind & Water"
+  ],
+  "videos": [
+   {
+    "id": "other",
+    "title": "Earth, Wind & Water - Fire",
+    "artists": [
+     "Earth, Wind & Water"
+    ],
+    "duration": 201,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "ok",
+    "title": "Earth, Wind & Water - Wind (Reprise)",
+    "artists": [
+     "Earth, Wind & Water"
+    ],
+    "duration": 201,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "ok"
+  ]
+ },
+ {
+  "name": "an upload by an artist called like a kind of recording",
+  "song": {
+   "id": "s69",
+   "title": "Live - Midnight Train",
+   "artists": [
+    "Night Clips"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_UGC"
+  },
+  "queries": [
+   "Live Midnight Train Night Clips",
+   "Live - Midnight Train"
+  ],
+  "videos": [
+   {
+    "id": "other",
+    "title": "Live - Paper Boats",
+    "artists": [
+     "Live"
+    ],
+    "duration": 201,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "acoustic",
+    "title": "Live - Midnight Train (Acoustic)",
+    "artists": [
+     "Live"
+    ],
+    "duration": 201,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "ok",
+    "title": "Live - Midnight Train (Official Video)",
+    "artists": [
+     "Live"
+    ],
+    "duration": 203,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "ok"
+  ]
+ },
+ {
+  "name": "a name in corner brackets beside MV isn't \"MV\"",
+  "song": {
+   "id": "s70",
+   "title": "Nova Hale「Midnight Train」MV",
+   "artists": [
+    "Nova Hale"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "Nova Hale「Midnight Train」MV Nova Hale",
+   "Nova Hale Nova Hale「Midnight Train」MV"
+  ],
+  "videos": [
+   {
+    "id": "other",
+    "title": "Nova Hale - Paper Boats MV",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 201,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "ok",
+    "title": "Nova Hale - Midnight Train MV",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 212,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "ok"
+  ]
+ },
+ {
+  "name": "the artist before a name in quotes, and Official Video behind a bar",
+  "song": {
+   "id": "s71",
+   "title": "Nova Hale「Midnight Train」 | Official Video",
+   "artists": [
+    "Nova Hale"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_OMV"
+  },
+  "queries": [
+   "Nova Hale「Midnight Train」 Nova Hale",
+   "Nova Hale Nova Hale「Midnight Train」 | Official Video"
+  ],
+  "videos": [
+   {
+    "id": "other",
+    "title": "Nova Hale「Paper Boats」",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 201,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "ok",
+    "title": "Nova Hale - Midnight Train",
     "artists": [
      "Nova Hale"
     ],

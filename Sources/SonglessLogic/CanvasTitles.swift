@@ -63,10 +63,24 @@ extension CanvasMatching {
     private static let slashedVideo = Pattern(#"(?<![\p{L}\p{N}])([MPＭＰ])[/／.]([VＶ])(?!\.?[\p{L}\p{N}])"#)
     private static let slashedWith = Pattern(#"(?<![\p{L}\p{N}])w/(?!o(?:ut)?\b)\s*"#)
 
-    /// "M/V" is one word and "w/ Mira" a credit: their slashes part nothing.
-    static func spelled(_ title: String) -> String {
+    private static let pronouns: Set<String> = ["me", "you", "u", "ya", "us", "him", "her", "them", "it", "my", "your"]
+
+    /// "M/V" is one word and "w/ Mira" a credit, "w/ Me" none: their slashes part nothing. In a song's own title only one of
+    /// `guests` is a credit, or what stands in brackets: "Dancing w/ Strangers" is its name.
+    static func spelled(_ title: String, guests: (() -> [String])? = nil) -> String {
         guard title.contains(where: { "/／.".contains($0) }) else { return title }
-        return slashedWith.replace(in: slashedVideo.replace(in: title, with: "$1$2"), with: "feat. ")
+        var out = slashedVideo.replace(in: title, with: "$1$2")
+        for range in slashedWith.ranges(in: out).reversed() {
+            let behind = words(fold(String(out[range.upperBound...])))
+            let isInBrackets = range.lowerBound > out.startIndex && "([".contains(out[out.index(before: range.lowerBound)])
+            let isCredit = if let guests, !isInBrackets {
+                guests().contains { let name = words(fold($0)); return !name.isEmpty && behind.starts(with: name) }
+            } else {
+                !pronouns.contains(behind.first ?? "")
+            }
+            out.replaceSubrange(range, with: isCredit ? "feat. " : "with ")
+        }
+        return out
     }
 
     private static func isBar(_ c: Character) -> Bool { "|｜/／".contains(c) }
@@ -107,19 +121,43 @@ extension CanvasMatching {
         return (String(all[..<bars[k]]).trimmingCharacters(in: .whitespaces), String(all[(bars[k] + 1)...]).trimmingCharacters(in: .whitespaces))
     }
 
-    static func read(_ written: String, artists: [String]) -> Reading {
-        let title = spelled(written)
-        let known = artists.reduce(into: Set<String>()) { $0.formUnion(called($1)) }
-        func isArtist(_ part: String) -> Bool { !called(part).isDisjoint(with: known) }
+    private static func spelledTitle(of song: Track) -> String { spelled(song.title, guests: { song.artists.map(\.name) }) }
+
+    private static func read(_ song: Track) -> Reading { read(spelledTitle(of: song), artists: song.artists.map(\.name)) }
+
+    /// `title` is as `spelled` gives it. `atEnds`: whether an artist also counts at an end of a title that nothing parts
+    /// ("Nova Hale 'Midnight Train'"): for comparing only, the search keeps such a title whole.
+    private static func read(_ title: String, artists: [String], atEnds: Bool = false) -> Reading {
+        let plain = artists.map(plainName)
+        let pieces = Set(plain.flatMap(SongMatching.Upload.split).map(oneName).filter { !$0.isEmpty })
+        // One word of a name isn't the artist: "Wind - Reprise" by Earth, Wind & Water is the song "Wind". (An "x" joins people.)
+        let known = Set(plain.flatMap { name in
+            SongMatching.Upload.split(name).filter { words($0).count > 1 } + name.components(separatedBy: " x ") + [name]
+        }.map(oneName).filter { !$0.isEmpty })
         // Before the song one of them is enough ("Nova Hale x Mira - Song"); behind it "Salt & Smoke: The Film" is no artist.
-        func isOnlyArtists(_ part: String) -> Bool {
-            isArtist(part) && (known.contains(oneName(plainName(part))) || everybody(part).allSatisfy(known.contains))
+        func who(_ part: String) -> (one: Bool, only: Bool) {
+            let name = plainName(part)
+            let all = SongMatching.Upload.split(name).map(oneName).filter { !$0.isEmpty }
+            let isWhole = known.contains(oneName(name)), isPieces = all.allSatisfy(pieces.contains)
+            let isOne = isWhole || all.contains(where: known.contains) || (all.count > 1 && isPieces)
+            return (isOne, isOne && (isWhole || isPieces))
         }
+        func isArtist(_ part: String) -> Bool { who(part).one }
+        func isOnlyArtists(_ part: String) -> Bool { who(part).only }
         var parts = split(title) { isDash($0[$1]) && isSpace($0, $1 - 1) && isSpace($0, $1 + 1) }
         if parts.count == 1 {
             // A bar or a slash belongs to many names ("AC/DC", "24/7"): it counts beside an artist or an "Official Video".
-            let bars = split(title) { isBar($0[$1]) }
-            if bars.contains(where: { isArtist($0) || (isNothing($0) && words(fold($0)).contains(where: videoMarks.contains)) }) { parts = bars }
+            // One inside a word ("Love/Hate") only beside nothing but an artist.
+            func isMark(_ part: String) -> Bool { isNothing(part) && words(fold(part)).contains(where: videoMarks.contains) }
+            let bars = title.contains(where: isBar) ? split(title) { isBar($0[$1]) } : parts
+            let apart = bars.count == 1 ? bars : split(title) { isBar($0[$1]) && ($0[$1] != "/" || isSpace($0, $1 - 1) || isSpace($0, $1 + 1)) }
+            if bars.contains(where: isOnlyArtists) {
+                parts = bars
+            } else if apart.contains(where: { isArtist($0) || isMark($0) }) {
+                parts = apart
+            } else if bars.contains(where: isMark) {
+                parts = bars
+            }
         } else if let (song, artist) = atBar(parts[0], before: isArtist) {
             // "Song / Artist - From the Album": the song stands before the bar. ("Artist / Guest - Song" stays the
             // artists', and "MV" is no song.)
@@ -136,7 +174,23 @@ extension CanvasMatching {
                 break
             }
         }
-        if parts.count == 1 { return Reading(name: withoutCredits(title).trimmingCharacters(in: .whitespaces), own: title) }
+        // The longest end that is only artists, when what is left still names something ("Nova Hale (Live)" stays whole).
+        func withoutEnds(_ text: String) -> Reading? {
+            guard atEnds else { return nil }
+            let glued = words(fold(text)).joined()
+            guard known.contains(where: { glued.contains($0) }) else { return nil }
+            let all = Array(text), inside = bracketed(all)
+            func isOfWord(_ c: Character) -> Bool { c.isLetter || c.isNumber }
+            func cut(_ artist: String, _ song: String) -> Reading? {
+                guard !words(fold(artist)).isEmpty, isOnlyArtists(artist), !coreWords(song).isEmpty else { return nil }
+                return Reading(name: withoutCredits(song).trimmingCharacters(in: .whitespaces), people: [artist], own: song)
+            }
+            let cuts = all.indices.dropFirst().filter { !(inside[$0] && inside[$0 - 1]) && isOfWord(all[$0]) != isOfWord(all[$0 - 1]) }
+            for i in cuts.reversed() { if let found = cut(String(all[..<i]), String(all[i...])) { return found } }
+            for i in cuts { if let found = cut(String(all[i...]), String(all[..<i])) { return found } }
+            return nil
+        }
+        if parts.count == 1 { return withoutEnds(title) ?? Reading(name: withoutCredits(title).trimmingCharacters(in: .whitespaces), own: title) }
 
         // (By their places, not their words: "Nova Hale - Nova Hale" is the song called like its artist.)
         var names = parts.indices.filter { !isNothing(parts[$0]) && ($0 == 0 || !SongMatching.isNote(parts[$0])) }
@@ -145,6 +199,11 @@ extension CanvasMatching {
         for i in names where names.count > 1 && (i == 0 ? isArtist(parts[i]) : isOnlyArtists(parts[i])) {
             people.append(i)
             names.removeAll { $0 == i }
+        }
+        // "Nova Hale「Midnight Train」 | Official Video"
+        if people.isEmpty, names.count == 1, var cut = withoutEnds(parts[names[0]]) {
+            cut.own = parts.indices.map { $0 == names[0] ? cut.own : parts[$0] }.joined(separator: " ")
+            return cut
         }
         // (What an artist's part has in brackets is about the song: "Nova Hale (Live) - Song".)
         let own = parts.indices.map { i in
@@ -161,6 +220,11 @@ extension CanvasMatching {
     static func nameWords(_ name: String) -> [String] {
         let folded = fold(name)
         var all = words(withoutBrackets(folded))
+        if all.allSatisfy(junk.contains) {
+            // "「Midnight Train」MV": corner brackets hold the name.
+            let quoted = words(withoutBrackets(folded, roundAndSquare))
+            if !quoted.allSatisfy(junk.contains) { all = quoted }
+        }
         if all.isEmpty { all = words(folded) }
         let isVersion = !versions(name).isEmpty
         let kept = all.compactMap { word -> String? in
@@ -243,11 +307,11 @@ extension CanvasMatching {
     }
 
     static func query(for song: Track, versions named: Bool) -> String {
-        let title = read(song.title, artists: song.artists.map(\.name))
+        let title = read(song)
         let artist = performer(song, title)
         if isUpload(song) {
             var seen = Set<String>()
-            let all = searchWords(withoutCredits(spelled(song.title)).precomposedStringWithCompatibilityMapping)
+            let all = searchWords(withoutCredits(spelledTitle(of: song)).precomposedStringWithCompatibilityMapping)
                 .filter { let f = fold($0); return isSearched(f) && (named || !versionWords.contains(f)) && seen.insert(f).inserted }
             let isNamed = words(fold(artist)).allSatisfy(seen.contains)
             return spaced(all + (namesOnlyOneThing(song.title) && !isNamed ? [artist] : []))
@@ -263,14 +327,16 @@ extension CanvasMatching {
         return spaced([name] + kinds + [artist])
     }
 
+    private static func isOfficial(_ song: Track) -> Bool { song.extra["musicVideoType"] == "MUSIC_VIDEO_TYPE_OMV" }
+
     /// The search after `query(for:)`, when that found nothing.
     static func secondQuery(for song: Track) -> String {
         if isOtherSpeed(song) { return query(for: song, versions: false) }
-        let title = read(song.title, artists: song.artists.map(\.name))
+        let title = read(song)
         if !isUpload(song), title.isOpen {
             // An official video's "artist" is its channel, mostly a label here: its title says who it is. A song's artists are
             // the artists, so what follows the dash was no part of the name.
-            return song.extra["musicVideoType"] == "MUSIC_VIDEO_TYPE_OMV" ? spaced([searched(title.name), searched(title.rest)])
+            return isOfficial(song) ? spaced([searched(title.name), searched(title.rest)])
                 : spaced([searched(title.name), performer(song, title)])
         }
         let isNamed = !title.people.isEmpty || (isUpload(song) && namesOnlyOneThing(song.title))
@@ -314,6 +380,8 @@ extension CanvasMatching {
         let strays: [String]
         /// Those that stand in the video's name for the song: "Stay With Me" for "Stay".
         let extras: [String]
+        /// For a song called "One - Two": the video has "One" and, instead of "Two", something else.
+        private let isOther: Bool
         private let track: Track, videoTrack: Track
         private let songTitle: String
         /// The video's title words that count, all of them, and its channel's.
@@ -324,10 +392,16 @@ extension CanvasMatching {
             self.track = track
             self.videoTrack = videoTrack
             let names = track.artists.map(\.name), channels = videoTrack.artists.map(\.name)
-            songTitle = spelled(uncensored(track.title, as: videoTrack.title))
+            // (A guest the video names too: "Paper Love w/ Mira" and "Nova Hale, Mira - Paper Love".)
+            songTitle = spelled(uncensored(track.title, as: videoTrack.title), guests: {
+                let named = [" - ", "(", ")", "[", "]"].reduce(videoTrack.title) { $0.replacingOccurrences(of: $1, with: " & ") }
+                return names + channels + SongMatching.Upload.split(named.replacingOccurrences(of: "feat.", with: "&", options: .caseInsensitive))
+            })
             let videoTitle = spelled(uncensored(videoTrack.title, as: songTitle))
-            let song = read(songTitle, artists: names)
+            var song = read(songTitle, artists: names, atEnds: !isUpload(track))
             let video = read(videoTitle, artists: names + song.people + channels)
+            // Somebody else's upload: the video says who in the song's title is the artist ("Nova Hale // Midnight Train").
+            if song.people.isEmpty, isUpload(track) { song = read(songTitle, artists: names + channels + video.people, atEnds: true) }
             let channel = words(fold(channels.joined(separator: " ")))
             let artists = names.map { words(fold($0)) }.filter { !$0.isEmpty }
             var accounted = Set(coreWords(songTitle))
@@ -347,7 +421,30 @@ extension CanvasMatching {
             }
             let own = coreWords(said.map { uploadNote.replace(in: $0, with: " ") }.first(where: hasName) ?? said.first(where: hasName) ?? said.joined(separator: " "))
             extras = own.contains(where: isCJK) || said.contains { Self.isAfterGuests($0, name, by: names) } ? [] : strays.filter { own.contains($0) && !uploadWords.contains($0) && !isNumber($0) }
+            isOther = song.isOpen && Self.isOther(videoTitle, video, of: song, strays, by: names, isOfficial: isOfficial(track))
         }
+
+        private static func isOther(_ videoTitle: String, _ video: Reading, of song: Reading, _ strays: [String], by names: [String], isOfficial: Bool) -> Bool {
+            let all = words(fold(videoTitle)), name = nameWords(song.name)
+            if nameWords(song.rest).allSatisfy({ found($0, in: all) }) { return false }
+            let said = [video.name, video.rest].flatMap { withoutBrackets(uploadNote.replace(in: fold($0), with: " "), roundAndSquare).split { "|/".contains($0) }.map(String.init) }
+            if said.contains(where: { isAfterGuests($0, name, by: names) }) { return false }
+            var parts = said.map { part in
+                let own = words(part)
+                return (words: own, hasName: name.allSatisfy { found($0, in: own) })
+            }
+            // Beside its artist and the name, a part of its own is a note: "Nova Hale - Midnight Train - Harbor Sessions". But
+            // "Nova Hale - Paper Boats" isn't "Nova Hale - Midnight Train", also with the label behind it.
+            if let last = video.people.last, !isOfficial || !videoTitle.trimmingCharacters(in: .whitespaces).hasSuffix(last), parts.contains(where: \.hasName) {
+                parts.removeAll { !$0.hasName }
+            }
+            return parts.contains { part in
+                strays.contains { part.words.contains($0) && !(part.hasName && (uploadWords.contains($0) || isNumber($0))) }
+            }
+        }
+
+        /// "Performer - Song": what an official video is called whose "artist" is a label. The video names nobody else.
+        private var isPerformers: Bool { isOfficial(track) && video.people.allSatisfy { !called($0).isDisjoint(with: called(song.name)) } }
 
         /// "Nova Hale x Mira Stone Paper Love": no dash, but the artist first, the song last, and only guests between. (Not for
         /// a name of one word: "Nova Hale & Mira Paper Love" isn't "Love".)
@@ -440,19 +537,19 @@ extension CanvasMatching {
             }
             let hasRest = nameWords(song.rest).allSatisfy { found($0, in: said) }
             // "Song - Theme" by its artist: with both, or the song's name alone. More than that is the performer's other song.
-            if isNamed, namesAnArtist, hasRest || strays.isEmpty { return Fit(value: 60, artists: artists) }
+            if isNamed, namesAnArtist, !isOther { return Fit(value: 60, artists: artists) }
             // "Performer - Song" on somebody else's channel.
             let performer = words(fold(song.name))
-            if hasRest, names(performer) { return Fit(value: 50, artists: artists + [performer]) }
+            if isPerformers, hasRest, names(performer) { return Fit(value: 50, artists: artists + [performer]) }
             return isNamed && hasRest ? Fit(why: "artist missing", isOthers: true) : Fit(why: "title differs")
         }
 
         /// For `officialFallback`: how many words of the song's name the video has, when it has more than half of them, no
         /// other name's, and is by the main artist (or the performer an open title names).
         func half() -> (hits: Int, of: Int)? {
-            guard extras.isEmpty else { return nil }
+            guard extras.isEmpty, !isOther else { return nil }
             var readings = [(name: song.name, by: words(fold(performer(track, song))))]
-            if song.isOpen { readings.append((name: song.rest, by: words(fold(song.name)))) }
+            if song.isOpen, isPerformers { readings.append((name: song.rest, by: words(fold(song.name)))) }
             let said = song.isOpen ? all : words(fold(video.own))
             for (name, by) in readings {
                 var own = nameWords(name)
