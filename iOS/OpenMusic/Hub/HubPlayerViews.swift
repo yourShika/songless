@@ -221,7 +221,7 @@ struct RemoteNowPlayingView: View {
         .animation(.easeInOut(duration: 0.3), value: remote.track.id)
         .animation(.easeInOut(duration: 0.4), value: mode)
         .task(id: remote.track.artworkUrl) {
-            if let sampled = await ArtworkPalette.load(artwork) {
+            if let sampled = await ArtworkPalette.load(artwork, patience: .view) {
                 withAnimation(.easeInOut(duration: 0.9)) { palette = sampled }
             }
         }

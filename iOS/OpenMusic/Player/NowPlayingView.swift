@@ -251,7 +251,7 @@ struct NowPlayingView: View {
             // Ready before Lyrics or Playing Next is tapped: the lyrics, and the small artwork the header flies to.
             async let lyrics: Void = model.prefetchLyrics(track)
             async let header: Void = CompactHeader.prepare(track, scale: displayScale)
-            if let sampled = await ArtworkPalette.load(track.artwork) {
+            if let sampled = await ArtworkPalette.load(track.artwork, patience: .view) {
                 if palette == nil, ArtworkPalette.cached(track.artwork) == sampled {
                     palette = sampled
                 } else {
@@ -832,7 +832,7 @@ private struct CompactHeader: View {
     static func prepare(_ track: Track, scale: CGFloat) async {
         let pixels = Int(artworkPoints * scale)
         guard let url = track.artwork?.shownURL(minPixels: pixels) else { return }
-        _ = await ArtworkPipeline.shared.load(url, pixels: pixels)
+        _ = await ArtworkPipeline.shared.load(url, pixels: pixels, of: track.artwork)
     }
 
     var body: some View {

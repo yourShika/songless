@@ -1053,6 +1053,7 @@ final class DownloadCenter {
             diag("downloads", "network: \(online ? (expensive ? "cellular" : "wi-fi") : "offline")")
         }
         let wasOnline = isOnline
+        if online, !networkOnline || expensive != isExpensive { ArtworkPipeline.shared.networkIsBack() }
         networkOnline = online
         isExpensive = expensive
         if constrained != isConstrained { isConstrained = constrained }

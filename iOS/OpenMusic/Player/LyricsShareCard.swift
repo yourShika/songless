@@ -85,11 +85,7 @@ struct LyricsCardSheet: View {
                 chosen = [start]
             }
             guard let url = track.artwork?.shownURL(minPixels: 600) else { render(); return }
-            if url.isFileURL {
-                cover = await ArtworkPipeline.shared.image(url, pixels: 600).map { UIImage(cgImage: $0.cgImage) }
-            } else if let (data, _) = try? await URLSession.shared.data(from: url) {
-                cover = UIImage(data: data)
-            }
+            cover = await ArtworkPipeline.shared.load(url, pixels: 600, of: track.artwork).map { UIImage(cgImage: $0.cgImage) }
             render()
         }
         .onChange(of: chosen) { render() }

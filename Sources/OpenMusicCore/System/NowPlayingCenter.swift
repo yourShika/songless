@@ -40,8 +40,8 @@ public final class NowPlayingCenter {
     /// The lyrics line sung now, shown in the artist's place (the artist moves to the album's): the lock screen, the
     /// Dynamic Island and a car's display then follow the song. Nil shows the artist.
     public var lyricLine: (@MainActor (Track, TimeInterval) -> String?)?
-    /// The cover as the app shows it, from its own store first (a downloaded song's saved cover, offline too). Nil, or
-    /// nothing found: it is fetched from the network (audit 2026-12-20, BUG-33).
+    /// The cover as the app shows it, from its own store first (a downloaded song's saved cover, offline too), then
+    /// from the network with its other sizes and new tries. Nil: it is fetched here (audit 2026-12-20, BUG-33).
     public var artworkLoader: (@MainActor (Track) async -> NowPlayingArtworkImage?)?
 
     /// The cover behind an address only this device knows (`OwnCover`): one of the listener's own files. Nil when there is none;
@@ -189,7 +189,9 @@ public final class NowPlayingCenter {
             } else if let loader, let image = await loader(track) {
                 box = ImageBox(Self.image(image.cgImage))
                 url = web ?? url
-            } else if let from = OwnCover.song(of: url) == nil ? url : web, let data = try? await HTTP.session.data(from: from).0 {
+            } else if loader == nil, let from = OwnCover.song(of: url) == nil ? url : web, let (data, response) = try? await HTTP.session.data(from: from),
+                      // (YouTube sends a gray picture along with its 404.)
+                      (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? true {
                 url = from
                 // Decode off the main actor; NSImage(data:) and UIImage(data:) are thread-safe for this.
                 box = await Task.detached(priority: .utility) { () -> ImageBox? in

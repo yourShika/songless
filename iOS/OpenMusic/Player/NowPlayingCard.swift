@@ -69,7 +69,7 @@ struct NowPlayingCardSheet: View {
     /// The large cover, or without a connection the largest one on this iPhone.
     private static func cover(of track: Track) async -> UIImage? {
         guard let url = track.artwork?.shownURL(minPixels: 900) else { return nil }
-        if let image = await ArtworkPipeline.shared.load(url, pixels: 900) { return UIImage(cgImage: image.cgImage) }
+        if let image = await ArtworkPipeline.shared.load(url, pixels: 900, of: track.artwork) { return UIImage(cgImage: image.cgImage) }
         return await ArtworkPipeline.shared.onPhone(track.artwork, pixels: 900).map { UIImage(cgImage: $0.cgImage) }
     }
 
