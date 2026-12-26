@@ -1059,7 +1059,7 @@ public sealed partial class TransitionEditor
                 // A little of the first song too: held up, it can be brought forward again (playback can't, there it plays already).
                 // No more than it has left after the transition: its player's end would cut it off.
                 controlA.HoldBack(Math.Clamp(a.PlaybackSession.NaturalDuration.TotalSeconds - plan.OutEnd - 0.05, 0, HeldBackA * rateA));
-                var (listener, limits) = (new FlowListener(plan, rateA), plan.Score is not null);
+                var (listener, limits) = (new FlowListener(plan, rateA, plan.Score is null ? 1 : songs.LevelB / songs.LevelA), plan.Score is not null);
                 controlA.Hearing = new FlowHearing(listener, false, limits);
                 controlB.Hearing = new FlowHearing(listener, true, limits);
                 if (FlowMender.OnBeat(plan, rateA, GridA, GridB)) run.Mender = new FlowMender(plan, rateA, controlA, controlB);

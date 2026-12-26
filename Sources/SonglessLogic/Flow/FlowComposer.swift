@@ -197,10 +197,8 @@ enum FlowComposer {
         }
         if !effects { s = s.volumeOnly }
         // The room dies away before the song is stopped.
-        var end = 1.0
-        if s.room > 0 {
-            if seconds >= 1.5 { end = 1 - min(0.4, 0.6 / seconds) } else { s.room = 0 }
-        }
+        if seconds < 1.5 { s.room = 0 }
+        let end = diesAway(s.room, seconds)
         s.bass = s.bass.within(gap: s.gap, end: end)
         s.lowMid = s.lowMid.within(gap: s.gap, end: end)
         s.mid = s.mid.within(gap: s.gap, end: end)
@@ -208,6 +206,9 @@ enum FlowComposer {
         s.air = s.air.within(gap: s.gap, end: end)
         return s
     }
+
+    /// Until when all of this song is gone (0...1), so that its room has died away by the end.
+    private static func diesAway(_ room: Double, _ seconds: Double) -> Double { room > 0 ? 1 - min(0.4, 0.6 / seconds) : 1 }
 
     // MARK: One pair of songs being looked at
 
@@ -697,10 +698,82 @@ enum FlowComposer {
             // (what the parts of the editor show for a way that isn't made of them: an even fade)
             var plan = FlowPlan(style: c.matched ? .blend : .fade, outStart: outStart, outEnd: min(outEnd, aEnd),
                                 inStart: max(0, inStart), rate: c.matched ? pace.match ?? 1 : 1, beat: gridA.period, beats: c.beats, mix: TransitionMix(volume: .even))
-            plan.score = c.score
+            plan.score = withBass(c)
             plan.why = explain(c)
             plan.reasons = reasons(c)
             return plan.at(pace)
+        }
+
+        /// The bass changes hands where the songs have it: a way's own place is kept unless one of them has none to give there.
+        /// This song keeps its bass until the next one carries it, or gives it up sooner when it has run out of it. Moved by
+        /// whole beats, and handed over quicker where the time is short; never by more than it is worth, nor to where a beat would
+        /// lose more of it than at the way's own place. Where someone put the songs themself, it stays as they heard it.
+        private func withBass(_ c: Candidate) -> FlowScore {
+            let score = c.score, n = c.beats
+            guard effects, knownA, songB != nil, taste.bassHandover, taste.intensity >= 20, leave == nil, !enters,
+                  choice.outShift == 0, choice.inShift == 0 else { return score }
+            let pace = beatsOfB(c.matched)
+            // What a song usually has around there. The quieter bass of the two is all there needs to be (3 dB under it is as
+            // good): between two basses the louder one isn't missed while the other plays.
+            func has(_ tone: (Int, Int) -> Double, _ from: Int, _ to: Int) -> Double { Self.usual({ $1 == 0 ? tone($0, 0) : 0 }, from, to) }
+            let usual = min(has(toneA, c.start - 32, c.start + n), has({ toneB($0, $1) }, c.entry, c.entry + Int((Double(n) * pace).rounded(.down)) + 32))
+            let full = max(FlowChooser.Side.typical(0) * 0.1, pow(10, usual / 10)) / 2
+            // How much of that both have around each beat (three beats: a kick isn't on every one), 0…1.
+            var a = [Double](repeating: 0, count: n), b = a
+            for i in 0..<n {
+                for near in (i - 1)...(i + 1) {
+                    a[i] += toneA(c.start + near, 0) / 3
+                    b[i] += toneB(c.entry + max(0, Int(((Double(near) + 0.5) * pace).rounded(.down))), 0) / 3
+                }
+                (a[i], b[i]) = (min(1, a[i] / full), min(1, b[i] / full))
+            }
+            // Both have it all along: nothing to go after.
+            if (0..<n).allSatisfy({ min(a[$0], b[$0]) >= 0.5 }) { return score }
+            // How loud the rest of both is meanwhile: a bass left alone loses some of itself to the shelf over it (`FlowShaper`).
+            var even = score
+            (even.ease, even.settle, even.rise) = (0, 1, 1)
+            let parts = 4
+            func at(_ k: Int) -> Double { (Double(k) + 0.5) / Double(parts) / Double(n) }
+            let restA = (0..<(n * parts)).map { even.levelA(1, at($0)) }, restB = (0..<(n * parts)).map { even.levelB(1, at($0)) }
+            func heard(_ bass: Double, _ rest: Double) -> Double {
+                if bass <= 0.01 { return 0 }
+                let gain = max(bass, rest), low = Float(bass / max(1e-3, gain)), high = Float(rest / max(1e-3, gain))
+                return gain * gain * FlowShaper.power(FlowTone(bass: low, lowMid: high, mid: high, presence: high, air: high), at: 80)
+            }
+            // How much of the bass that could be heard is missing (dB), past what an even handover costs: over all beats, and
+            // in the worst of them.
+            func missing(_ turn: FlowTurn) -> (all: Double, worst: Double) {
+                var moved = even
+                moved.bass = turn
+                var all = 0.0, worst = 0.0
+                for i in 0..<n {
+                    let had = max(a[i], b[i])
+                    if had < 0.2 { continue }
+                    var sum = 0.0
+                    for k in (i * parts)..<((i + 1) * parts) {
+                        let left = a[i] * heard(moved.levelA(0, at(k)), restA[k]) + b[i] * heard(moved.levelB(0, at(k)), restB[k])
+                        sum += max(0, min(12, Self.db(had) - Self.db(left) - 2)) / Double(parts)
+                    }
+                    all += sum
+                    worst = max(worst, sum)
+                }
+                return (all, worst)
+            }
+            let own = score.bass, kept = missing(own)
+            var best = own, least = kept.all - 2
+            let quick = min(own.width, 1 / Double(n)), end = FlowComposer.diesAway(score.room, Double(n) * gridA.period)
+            for hasty in 0..<(quick < own.width ? 2 : 1) {
+                for beat in stride(from: 1, to: n, by: 1) {
+                    let turn = FlowTurn(Double(beat) / Double(n), hasty == 0 ? own.width : quick).within(gap: score.gap, end: end)
+                    let lost = missing(turn)
+                    if lost.worst > kept.worst + 1 { continue }
+                    let cost = lost.all + abs(turn.at - own.at) * Double(n) * 0.5 + (n >= 8 && beat % 4 != 0 ? 1 : 0) + Double(hasty) * 0.5
+                    if cost < least - 1e-6 { (least, best) = (cost, turn) }
+                }
+            }
+            var moved = score
+            moved.bass = best
+            return moved
         }
 
         /// What the points were made of, for the log.

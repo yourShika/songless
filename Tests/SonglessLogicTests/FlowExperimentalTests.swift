@@ -201,6 +201,104 @@ struct FlowExperimentalTests {
         #expect(bass > 5 && alike > 5 && not > 5, "\(bass) \(alike) \(not)")
     }
 
+    // MARK: Where the songs have their bass
+
+    /// 120 beats a minute from `first` on, with bass where `bass` says so.
+    private static func withBass(_ first: Double, _ beats: Int, loud: Double = 0.3, _ bass: (Int) -> Bool) -> BeatGrid {
+        func level(_ rms: Double) -> UInt8 { UInt8((rms.squareRoot() * 255).rounded()) }
+        return BeatGrid(bpm: 120, firstBeat: first, barPhase: 0, confidence: 0.95, energy: (0..<beats).map { bass($0) ? 0.4 : 0.27 },
+                        bands: Data((0..<beats).flatMap { [level(bass($0) ? loud : 0.004), level(0.25), level(0.1)] }), barSure: 0.9)
+    }
+
+    private static func info(tail: BeatGrid? = nil, intro: BeatGrid? = nil, length: Double) -> FlowInfo {
+        var info = FlowPlanner.unmeasured
+        info.tail = tail
+        info.intro = intro
+        info.lead = 0
+        info.length = length
+        return info
+    }
+
+    /// In how many beats of the transition a song has bass and less than a quarter of it is heard.
+    private static func withoutBass(_ plan: FlowPlan, _ score: FlowScore, _ bassA: (Int) -> Bool, _ bassB: (Int) -> Bool) -> Int {
+        let start = Int(((plan.outStart - 120) * 2).rounded()), into = Int((plan.inStart * 2).rounded())
+        return (0..<plan.beats).filter { i in
+            let p = (Double(i) + 0.5) / Double(plan.beats), a = score.levelA(0, p), b = score.levelB(0, p)
+            let heard = (bassA(start + i) ? a * a : 0) + (bassB(into + i) ? b * b : 0)
+            return (bassA(start + i) || bassB(into + i)) && heard < 0.25
+        }.count
+    }
+
+    @Test func theBassIsHandedOverWhereTheSongsHaveIt() throws {
+        var ways = Set<FlowBlend>()
+        // This song loses its bass so many beats before its end, the next one has none for so many.
+        for early in [0, 4, 8, 16, 32] {
+            for late in [0, 4, 8, 16, 32] {
+                let bassA = { (i: Int) in i < 120 - early }, bassB = { (i: Int) in i >= late }
+                let a = Self.info(tail: Self.withBass(120, 120, bassA), length: 180), b = Self.info(intro: Self.withBass(0, 90, bassB), length: 200)
+                for plan in FlowComposer.ranked(a: a, b: b, aEnd: 180, choice: TransitionChoice(), effects: true, earliest: nil, taste: Self.taste).plans {
+                    let score = try #require(plan.score)
+                    // (one that leaves before the next one comes breathes, and a bridge turns the louder one down)
+                    if score.blend == .separation || score.blend == .bridge { continue }
+                    ways.insert(score.blend)
+                    // (a song with a room is gone a little before the end)
+                    #expect(Self.withoutBass(plan, score, bassA, bassB) <= (score.room > 0 ? 3 : 1), "\(early) \(late): \(plan.why ?? "") \(score.bass)")
+                    // Never both: as quickly as the way does it, or quicker.
+                    let own = FlowComposer.make(score.blend, beats: plan.beats, seconds: plan.length, pivot: 0.5, apart: 0, taste: Self.taste, effects: true).bass
+                    #expect(score.bass.width <= own.width + 1e-9, "\(score.blend)")
+                    // Both have it all the time: the way's own place.
+                    if early == 0, late == 0, score.blend != .vocal { #expect(score.bass == own) }
+                }
+            }
+        }
+        #expect(ways.count >= 6, "\(ways)")
+    }
+
+    @Test func aQuieterBassIsABassToo() throws {
+        // Both have theirs all the time, one of them so many dB louder: the way's own place, as with two alike.
+        for apart in [-12.0, -6, -3, 0, 3, 6, 12] {
+            let a = Self.info(tail: Self.withBass(120, 120, loud: 0.3 * pow(10, min(0, -apart) / 20)) { _ in true }, length: 180)
+            let b = Self.info(intro: Self.withBass(0, 90, loud: 0.3 * pow(10, min(0, apart) / 20)) { _ in true }, length: 200)
+            for beats in [8, 16, 32] {
+                for blend in [FlowBlend.bass, .silk, .floating] {
+                    let plan = try #require(FlowPlanner.plan(a: a, b: b, aEnd: 180, choice: TransitionChoice(beats: beats, blend: blend), effects: true, taste: Self.taste))
+                    let own = FlowComposer.make(blend, beats: beats, seconds: Double(beats) / 2, pivot: 0.5, apart: 0, taste: Self.taste, effects: true).bass
+                    #expect(plan.score?.bass == own, "\(apart) \(beats) \(blend)")
+                }
+            }
+        }
+    }
+
+    @Test func aBassThatRestsAgainIsNotCarriedYet() throws {
+        // The next song's bass is loud for six beats, then rests for four; this one's goes on, quieter.
+        let bassB = { (i: Int) in i < 6 || i >= 10 }
+        let a = Self.info(tail: Self.withBass(120, 120, loud: 0.12) { _ in true }, length: 180), b = Self.info(intro: Self.withBass(0, 90, loud: 0.4, bassB), length: 200)
+        for blend in [FlowBlend.bass, .silk] {
+            let plan = try #require(FlowPlanner.plan(a: a, b: b, aEnd: 180, choice: TransitionChoice(beats: 16, blend: blend), effects: true, taste: Self.taste))
+            let score = try #require(plan.score)
+            let own = FlowComposer.make(blend, beats: 16, seconds: 8, pivot: 0.5, apart: 0, taste: Self.taste, effects: true).bass
+            #expect(score.bass.at >= own.at, "\(blend) \(score.bass)")
+            #expect(Self.withoutBass(plan, score, { _ in true }, bassB) <= 1, "\(blend) \(score.bass)")
+        }
+    }
+
+    @Test func whereSomeonePutTheSongsTheBassStays() throws {
+        let a = Self.info(tail: Self.withBass(120, 120) { _ in true }, length: 180), b = Self.info(intro: Self.withBass(0, 90) { $0 >= 12 }, length: 200)
+        func bass(_ choice: TransitionChoice, _ taste: FlowTaste = Self.taste) throws -> FlowScore {
+            try #require(FlowPlanner.plan(a: a, b: b, aEnd: 180, choice: choice, effects: true, taste: taste)?.score)
+        }
+        var choice = TransitionChoice(beats: 16, blend: .bass)
+        let own = FlowComposer.make(.bass, beats: 16, seconds: 8, pivot: 0.5, apart: 0, taste: Self.taste, effects: true).bass
+        #expect(try bass(choice).bass.at > own.at)
+        // Nor where the listener wants the bass with the rest.
+        let off = try bass(choice, FlowTaste(bassHandover: false))
+        #expect(abs(off.mid.at - off.bass.at) < 1e-9)
+        choice.outShift = -4
+        #expect(try bass(choice).bass == own)
+        (choice.outShift, choice.inShift) = (0, 4)
+        #expect(try bass(choice).bass == own)
+    }
+
     @Test func itTakesAsLongAsTheSettingSays() throws {
         for c in try Self.cases() {
             func length(_ length: FlowLength) throws -> Double { try #require(Self.plan(c, FlowTaste(length: length))).length }

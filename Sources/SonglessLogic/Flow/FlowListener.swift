@@ -6,6 +6,10 @@ import Foundation
 /// level over two seconds after the transition. The players work on their sound ahead of time, each by itself: by the
 /// place, A's sound is there when B's is (or A's latest is taken). Port: windows/src/OpenMusic.Core/Playback/Flow/FlowListener.cs.
 ///
+/// In Flow Experimental the next song is turned up only by what its transition still holds it down; over its own level it
+/// goes only where the two fall more than 6 dB under. Once it plays alone it only goes back down: a song that begins quietly
+/// is quiet, that is no hole.
+///
 /// The taps call it once per piece of sound (a few ms), never per sample.
 public final class FlowListener: @unchecked Sendable {
     /// Seconds per measured piece.
@@ -14,11 +18,13 @@ public final class FlowListener: @unchecked Sendable {
     public static let mostLift: Float = 2
     /// How far under A's loudness the two may fall (power, −3 dB).
     private static let allowed = 0.5
+    /// Flow Experimental: how far they may fall before the next song goes over its own level (−6 dB).
+    private static let deep = 0.25
     // Up 0.5 dB, down 0.25 dB per piece at most; back to its own level 0.15 dB per piece after the end.
     private static let up = Float(pow(10, 0.5 / 20)), down = Float(pow(10, -0.25 / 20)), release = Float(pow(10, -0.15 / 20))
 
     private let plan: FlowPlan
-    private let rateA: Double
+    private let rateA: Double, balance: Double
     private let from: TimeInterval, begin: TimeInterval, end: TimeInterval
     private var a: [Double], b: [Double]
     private var aCount: [Int], bCount: [Int]
@@ -29,9 +35,12 @@ public final class FlowListener: @unchecked Sendable {
     private var weightA: Weighting?, weightB: Weighting?
 
     /// `rateA`: A's own tempo (`FlowPlan.atB`): the plan is in the songs' own time.
-    public init(plan: FlowPlan, rateA: Double = 1) {
+    /// `balance`: how much louder B's player is than A's (× the one volume over the other: Sound Check). The two are heard
+    /// here before their players' volumes: a loud song Sound Check turns down is no louder than a quiet one it leaves.
+    public init(plan: FlowPlan, rateA: Double = 1, balance: Double = 1) {
         self.plan = plan
         self.rateA = rateA
+        self.balance = balance > 0 && balance.isFinite ? balance * balance : 1
         // A's loudness before is taken from the 6 s before anything happens to it.
         begin = plan.leadStart
         from = begin - 6
@@ -119,8 +128,16 @@ public final class FlowListener: @unchecked Sendable {
         if k <= lastLift { return lift[k] }
         // Pieces not asked for (a jump): from the last one.
         var value: Float = lastLift >= 0 ? lift[lastLift] : 1
+        let alone = plan.score == nil ? Int.max : binOf(plan.outEnd)
         for i in (lastLift + 1)...k {
-            let want = wanted(i)
+            var want = wanted(i, Self.allowed)
+            if let score = plan.score {
+                // As much as the transition holds it down there; more only out of a hole.
+                let gain = score.fx((from + Double(i + 1) * Self.bin - plan.outStart) / max(0.01, plan.length)).b.gain
+                want = max(min(want, 1 / max(1 / Self.mostLift, min(1, gain))), wanted(i, Self.deep))
+                // The last song is gone: from where it is only down, faster where the song is loud enough by itself.
+                if i >= alone { want = max(1, min(want, value * Self.release)) }
+            }
             value = want > value ? min(want, value * Self.up) : max(want, value * Self.down)
             lift[i] = value
         }
@@ -128,8 +145,16 @@ public final class FlowListener: @unchecked Sendable {
         return value
     }
 
-    /// What B would have to be turned up by at piece `k` (its last 0.4 s and A's).
-    private func wanted(_ k: Int) -> Float {
+    /// Flow Experimental: B is past its transition at `seconds` of it and still listened to, so that it goes back faster
+    /// where it is loud enough by itself.
+    public func carries(_ seconds: TimeInterval) -> Bool {
+        let at = ofB(seconds)
+        return plan.score != nil && at >= plan.outEnd && at < end
+    }
+
+    /// What B would have to be turned up by at piece `k` (its last 0.4 s and A's), for the two to be at `allowed` of A's
+    /// loudness before.
+    private func wanted(_ k: Int, _ allowed: Double) -> Float {
         if reference.isNaN { reference = measuredReference() }
         guard reference > 0 else { return 1 }
         var sumA = 0.0, sumB = 0.0, na = 0, nb = 0
@@ -140,8 +165,8 @@ public final class FlowListener: @unchecked Sendable {
             if bCount[i] > 0 { sumB += b[i] / Double(bCount[i]); nb += 1 }
         }
         guard nb > 0 else { return 1 }
-        let heardA = na > 0 ? sumA / Double(na) : 0, heardB = sumB / Double(nb)
-        let target = reference * Self.allowed
+        let heardA = na > 0 ? sumA / Double(na) : 0, heardB = sumB / Double(nb) * balance
+        let target = reference * allowed
         // Nothing to turn up (B silent there), or loud enough together.
         if heardB < reference * 1e-4 || heardA + heardB >= target { return 1 }
         return Float(min(Double(Self.mostLift), max(1, ((target - heardA) / heardB).squareRoot())))

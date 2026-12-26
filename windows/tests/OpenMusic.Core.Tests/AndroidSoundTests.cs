@@ -176,6 +176,29 @@ public class AndroidSoundTests
         Assert.Equal(song, Run(sound, song));
     }
 
+    [Fact]
+    public void Played_again_from_its_start_a_song_is_not_turned_up_for_a_hole_of_back_then()
+    {
+        // Flow Experimental, eight seconds: the next song comes in at its first second, much quieter than the last one.
+        var plan = new FlowPlan(TransitionStyle.Fade, 100, 108, 1, 1, 0.5, 16) { Score = FlowComposer.Make(FlowBlend.Silk, 16, 8, 0.5, 0, new FlowTaste(), true) };
+        var listener = new FlowListener(plan);
+        SongSound a = Ready(92), b = Ready(1);
+        (a.Mix, a.Hearing) = (plan.AtA, new FlowHearing(listener, false));
+        (b.Mix, b.Hearing) = (at => plan.AtB(at), new FlowHearing(listener, true));
+        Run(a, Sine(16, level: 0.5));
+        var song = Sine(16, level: 0.1);
+        // The transition is over: its mix is gone, and what is left of the lift goes back.
+        var heard = Run(b, song, block => { if (block == 400) b.Mix = null; });
+        int Loudest(short[] all, double from) => all.Skip((int)(from * Rate) * 2).Take(Rate / 5).Max(s => Math.Abs((int)s));
+        Assert.True(Loudest(heard, 7.9) > 1.5 * song.Max());
+        Assert.InRange(Steepest(heard), 1, 2 * Steepest(song));
+        Assert.Equal(song[^(Rate * 2)..], heard[^(Rate * 2)..]);
+        // Back to its start, where it plays alone.
+        b.Continue(Rate, 2, 0);
+        Assert.Equal(song, Run(b, song));
+        Assert.True(b.IsPlain);
+    }
+
     [Theory]
     // Where the player goes on for a place at 90 s: at it, with the packet it lies in (AAC, AAC at half the rate, MP3), a
     // buffer later.
