@@ -24,7 +24,7 @@ extension HubSession {
 
     /// Over the local network and with TLS.
     private func isAtHome(_ client: HubClient) -> Bool {
-        client.address.scheme == "https" && client.address.host().map(HubAddress.isLocal(host:)) == true && model?.downloads.isExpensive == false
+        client.address.scheme == "https" && client.isOwnNetwork && model?.downloads.isExpensive == false
     }
 
     /// The devices that can give songs now, the PC first. Not in the background without music: iOS suspends Songless there, and

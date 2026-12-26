@@ -19,33 +19,22 @@ struct HubSettingsPage: View {
 
     var body: some View {
         Form {
-            if let hub = model.hub, let client = hub.client {
-                Section {
-                    HStack(spacing: 14) {
-                        HubTile(size: 48)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(client.hub?.name ?? client.credentials.hubName).font(.headline)
-                            HubConnectionLabel(state: client.connectionState, stopCode: client.stopCode)
-                                .font(.subheadline)
-                        }
-                    }
-                    .padding(.vertical, 4)
-                    LabeledContent("Address", value: client.address.absoluteString)
-                    if let pin = client.credentials.fingerprint {
-                        LabeledContent("Fingerprint") {
-                            Text(verbatim: HubFingerprint.short(pin)).monospaced()
-                        }
-                    }
-                    // I10: the hub from anywhere, through the owner's own Tailscale network.
-                    LabeledContent("Away from Home") {
-                        if let away = client.credentials.awayURL?.host { Text(verbatim: "Tailscale · \(away)") } else { Text("Not set up") }
-                    }
-                } footer: {
-                    if client.credentials.awayURL == nil {
-                        Text("Away from home Songless reaches the hub through Tailscale: install it on this device and on the hub's computer and sign in to the same account.")
-                            .foregroundStyle(.secondaryText)
+            // One link for both: signing in on its page would take another one away, and the page with it.
+            Section {
+                NavigationLink { HubServerPage() } label: {
+                    if let hub = model.hub, let client = hub.client, hub.isSignedIn {
+                        head(client)
+                    } else {
+                        SettingsTile(title: "Songless Server", symbol: "server.rack", color: .teal)
                     }
                 }
+            } footer: {
+                if model.hub?.wasSignedOut == true {
+                    Text("Your server signed this device out. Sign in again to keep syncing.").foregroundStyle(.secondaryText)
+                }
+            }
+            if let hub = model.hub, let client = hub.client {
+                if !hub.isSignedIn { pairedHub(client) }
                 Section {
                     TextField("Name", text: $myName)
                         .submitLabel(.done)
@@ -84,28 +73,34 @@ struct HubSettingsPage: View {
                     ForEach(hub.otherDevices) { device in
                         HubDeviceRow(device: device, state: hub.state(of: device.id), plays: hub.plays(device.id))
                             .swipeActions {
-                                Button("Remove", role: .destructive) { removing = device }
+                                if !client.isFromInternet { Button("Remove", role: .destructive) { removing = device } }
                             }
                             .contextMenu {
-                                Button("Remove from Hub", systemImage: "trash", role: .destructive) { removing = device }
+                                if !client.isFromInternet { Button("Remove from Hub", systemImage: "trash", role: .destructive) { removing = device } }
                             }
                     }
-                    Button("Pair a New Device", systemImage: "plus.circle.fill") { isInviting = true }
-                        .disabled(!hub.isConnected)
+                    // Only at home: with a lost phone nobody may let others in or throw the listener's devices out.
+                    if !client.isFromInternet {
+                        Button("Pair a New Device", systemImage: "plus.circle.fill") { isInviting = true }
+                            .disabled(!hub.isConnected)
+                    }
                 } header: {
                     Text("Devices").foregroundStyle(.secondaryText)
                 } footer: {
-                    if hub.otherDevices.isEmpty {
+                    if client.isLibraryOnly {
+                        Text("Away from home, your server only syncs. At home you can play on your other devices again.")
+                            .foregroundStyle(.secondaryText)
+                    } else if hub.otherDevices.isEmpty {
                         Text("No other devices yet. Pair one with a code from this iPhone or from the hub.")
                             .foregroundStyle(.secondaryText)
                     }
                 }
                 TogetherSection()
-                Section {
-                    Button("Disconnect from Hub", role: .destructive) { confirmDisconnect = true }
+                if !hub.isSignedIn {
+                    Section {
+                        Button("Disconnect from Hub", role: .destructive) { confirmDisconnect = true }
+                    }
                 }
-                .onAppear { myName = client.me?.name ?? myName }
-                .onChange(of: client.me?.name) { _, name in if let name { myName = name } }
             } else {
                 Section {
                     VStack(alignment: .leading, spacing: 10) {
@@ -127,6 +122,8 @@ struct HubSettingsPage: View {
                 }
             }
         }
+        .onAppear { myName = model.hub?.client?.me?.name ?? myName }
+        .onChange(of: model.hub?.client?.me?.name) { _, name in if let name { myName = name } }
         .navigationTitle("Devices & Hub")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $isPairing) {
@@ -157,6 +154,46 @@ struct HubSettingsPage: View {
             Text("It can't use the hub any more until it pairs again with a new code.")
         }
     }
+
+    /// The hub this iPhone is paired with. Signed in, the server's own page says this (`HubServerPage`).
+    private func pairedHub(_ client: HubClient) -> some View {
+        Section {
+            head(client)
+            LabeledContent("Address", value: client.address.absoluteString)
+            if let pin = client.credentials.fingerprint {
+                LabeledContent("Fingerprint") {
+                    Text(verbatim: HubFingerprint.short(pin)).monospaced()
+                }
+            }
+            // I10: the hub from anywhere, through the owner's own Tailscale network.
+            LabeledContent("Away from Home") {
+                if let away = client.credentials.awayURL?.host {
+                    Text(verbatim: "Tailscale · \(away)")
+                } else if let internet = client.credentials.internetURL?.host {
+                    Text(verbatim: internet)
+                } else {
+                    Text("Not set up")
+                }
+            }
+        } footer: {
+            if client.credentials.awayURL == nil, client.credentials.internetURL == nil {
+                Text("Away from home Songless reaches the hub through Tailscale: install it on this device and on the hub's computer and sign in to the same account.")
+                    .foregroundStyle(.secondaryText)
+            }
+        }
+    }
+
+    private func head(_ client: HubClient) -> some View {
+        HStack(spacing: 14) {
+            HubTile(size: 48)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: model.hub?.pairedHubName ?? "").font(.headline)
+                HubConnectionLabel(client: client)
+                    .font(.subheadline)
+            }
+        }
+        .padding(.vertical, 4)
+    }
 }
 
 /// The Devices & Hub symbol in its colored tile, as Settings shows its rows.
@@ -174,8 +211,7 @@ struct HubTile: View {
 }
 
 struct HubConnectionLabel: View {
-    let state: HubClient.ConnectionState
-    var stopCode: Int?
+    let client: HubClient
 
     var body: some View {
         HStack(spacing: 6) {
@@ -185,7 +221,7 @@ struct HubConnectionLabel: View {
     }
 
     private var color: Color {
-        switch state {
+        switch client.connectionState {
         case .connected: .green
         case .connecting: .orange
         case .disconnected, .stopped: .gray
@@ -193,12 +229,12 @@ struct HubConnectionLabel: View {
     }
 
     private var text: Text {
-        switch state {
-        case .connected: Text("Connected")
+        switch client.connectionState {
+        case .connected: client.isLibraryOnly ? Text("Syncing only") : Text("Connected")
         case .connecting: Text("Connecting…")
         case .disconnected: Text("Not connected")
         case .stopped:
-            stopCode == HubCloseCode.replaced ? Text("Connected somewhere else") : Text("Not connected")
+            client.stopCode == HubCloseCode.replaced ? Text("Connected somewhere else") : Text("Not connected")
         }
     }
 }
@@ -242,7 +278,7 @@ struct HubDeviceRow: View {
     }
 
     private var detail: Text {
-        guard device.online else { return Text("Offline") }
+        guard device.online else { return device.syncing == true ? Text("Away from Home") : Text("Offline") }
         guard let track = state?.track else { return Text("Online") }
         let line = track.artistLine.isEmpty ? track.displayTitle : "\(track.displayTitle) · \(track.artistLine)"
         return plays ? Text(verbatim: line) : Text("Paused: \(line)")
@@ -425,20 +461,8 @@ struct HubPairingSheet: View {
             Text("Pair only with a hub you run yourself. A paired hub sees what this iPhone plays and can control it.")
                 .foregroundStyle(.secondaryText)
         }
-        if let pin = link.fingerprint {
-            Section {
-                Text(verbatim: HubFingerprint.short(pin))
-                    .font(.title3.monospaced().weight(.semibold))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 4)
-            } header: {
-                Text("Fingerprint").foregroundStyle(.secondaryText)
-            } footer: {
-                Text("Check that the hub shows the same fingerprint. If it doesn't, don't pair: something else answered at this address.")
-                    .foregroundStyle(.secondaryText)
-            }
-        }
-        replaceWarning
+        if let pin = link.fingerprint { HubFingerprintSection(pin: pin) }
+        HubReplaceWarning()
         nameSection
         shareSection
         Section {
@@ -451,20 +475,6 @@ struct HubPairingSheet: View {
                 }
             }
             .disabled(busy)
-        }
-    }
-
-    /// The pairing a new one replaces, if this iPhone has one.
-    @ViewBuilder private var replaceWarning: some View {
-        if let current = model.hub?.pairedHubName {
-            Section {
-                Label {
-                    Text("This replaces the pairing with \(current).")
-                } icon: {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                }
-                .foregroundStyle(.orange)
-            }
         }
     }
 
@@ -495,19 +505,7 @@ struct HubPairingSheet: View {
                 }
             }
         }
-        if probe.pinNeedsComparing, let pin = probe.pin {
-            Section {
-                Text(verbatim: HubFingerprint.short(pin))
-                    .font(.title3.monospaced().weight(.semibold))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 4)
-            } header: {
-                Text("Fingerprint").foregroundStyle(.secondaryText)
-            } footer: {
-                Text("Check that the hub shows the same fingerprint. If it doesn't, don't pair: something else answered at this address.")
-                    .foregroundStyle(.secondaryText)
-            }
-        }
+        if probe.pinNeedsComparing, let pin = probe.pin { HubFingerprintSection(pin: pin) }
         Section {
             TextField("1234 5678", text: $code)
                 .keyboardType(.numberPad)
@@ -523,7 +521,7 @@ struct HubPairingSheet: View {
             Text("Make a code on the hub, or on a paired device with Pair a New Device. Each code works once.")
                 .foregroundStyle(.secondaryText)
         }
-        replaceWarning
+        HubReplaceWarning()
         nameSection
         shareSection
         Section {
@@ -610,6 +608,43 @@ struct HubPairingSheet: View {
     static var defaultName: String {
         let saved = UserDefaults.standard.string(forKey: HubSession.legacyDeviceNameKey)?.trimmingCharacters(in: .whitespaces)
         return saved?.isEmpty == false ? saved! : "iPhone"
+    }
+}
+
+/// The hub's fingerprint, large, to compare before anything is sent to it.
+struct HubFingerprintSection: View {
+    let pin: String
+
+    var body: some View {
+        Section {
+            Text(verbatim: HubFingerprint.short(pin))
+                .font(.title3.monospaced().weight(.semibold))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 4)
+        } header: {
+            Text("Fingerprint").foregroundStyle(.secondaryText)
+        } footer: {
+            Text("Check that the hub shows the same fingerprint. If it doesn't, don't pair: something else answered at this address.")
+                .foregroundStyle(.secondaryText)
+        }
+    }
+}
+
+/// The pairing a new one replaces, if this iPhone has one.
+struct HubReplaceWarning: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if let current = model.hub?.pairedHubName {
+            Section {
+                Label {
+                    Text("This replaces the pairing with \(current).")
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                }
+                .foregroundStyle(.orange)
+            }
+        }
     }
 }
 

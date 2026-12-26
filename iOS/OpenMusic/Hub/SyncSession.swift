@@ -190,7 +190,7 @@ final class SyncSession {
             own = room
             sync.follower.refused(room)
             tellPrivacy()
-        } catch let error as HubError where error.code == HubErrorCode.noSync {
+        } catch let error as HubError where error.code == HubErrorCode.noSync || error.code == HubErrorCode.libraryOnly {
             sync?.follower.lost()
         } catch {
             // After the next welcome.

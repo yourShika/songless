@@ -17,6 +17,7 @@ extension HubLibrarySync {
             }
         } catch {
             diag("hub", "library: reading the other collections: \(error.localizedDescription)")
+            isCaughtUp = false
         }
         // A new connection meanwhile: its own catch-up goes on from here.
         guard !catchingUp else { return }

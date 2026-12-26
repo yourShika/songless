@@ -48,19 +48,24 @@ struct HubDevicesSheet: View {
                     List {
                         Section {
                             Button { choose(client.deviceId) } label: { thisIPhone(remote: remote, busy: hub.busyDevice == client.deviceId) }
-                            ForEach(hub.otherDevices) { device in
-                                Button { choose(device.id) } label: {
-                                    HubDeviceRow(device: device, state: hub.state(of: device.id), plays: hub.plays(device.id), isBusy: hub.busyDevice == device.id,
-                                                 isActive: remote?.device.id == device.id)
+                            if client.isLibraryOnly {
+                                Text("Away from home, your server only syncs. At home you can play on your other devices again.")
+                                    .foregroundStyle(.secondaryText)
+                            } else {
+                                ForEach(hub.otherDevices) { device in
+                                    Button { choose(device.id) } label: {
+                                        HubDeviceRow(device: device, state: hub.state(of: device.id), plays: hub.plays(device.id), isBusy: hub.busyDevice == device.id,
+                                                     isActive: remote?.device.id == device.id)
+                                    }
+                                    .disabled(!device.online || !hub.isConnected)
                                 }
-                                .disabled(!device.online || !hub.isConnected)
                             }
                         } footer: {
                             VStack(alignment: .leading, spacing: 6) {
                                 if !hub.isConnected {
-                                    HubConnectionLabel(state: client.connectionState, stopCode: client.stopCode)
+                                    HubConnectionLabel(client: client)
                                 }
-                                Text("Other devices see this iPhone while Songless is open or playing.")
+                                if !client.isLibraryOnly { Text("Other devices see this iPhone while Songless is open or playing.") }
                             }
                             .foregroundStyle(.secondaryText)
                         }
