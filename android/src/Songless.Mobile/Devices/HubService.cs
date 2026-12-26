@@ -14,13 +14,18 @@ namespace Songless.Mobile.Devices;
 /// what they play, and moving playback between them.
 /// <para>The connection is up while Songless is on screen or plays. In the background without music it lets go after a few
 /// seconds, so an idle phone sends nothing; coming back, or a new network, connects at once. The device token is sealed
-/// with the other sign-ins; nothing talks to a hub until the listener paired one.</para>
+/// with the other sign-ins; nothing talks to a hub until the listener paired one or signed in to it
+/// (HubService.Server.cs).</para>
 /// Everything on the UI thread; <see cref="Changed"/> is raised there.
 /// </summary>
 public sealed partial class HubService
 {
     private const string SecretName = "hub";
     private static readonly TimeSpan Rest = TimeSpan.FromSeconds(8), LongRest = TimeSpan.FromMinutes(10);
+    /// <summary>What the library still sends or fetches after <see cref="Rest"/> may take so much longer: 25 s after leaving in
+    /// all. The checks don't wait that long.</summary>
+    internal TimeSpan RestAfter { get; set; } = Rest;
+    internal TimeSpan FinishWithin { get; set; } = TimeSpan.FromSeconds(17);
 
     private readonly AppModel _model;
     private readonly PlayerController _player;
@@ -29,7 +34,7 @@ public sealed partial class HubService
     private readonly DispatcherTimer _publishTimer, _restTimer;
     private HubClient? _client;
     private HubCredentials? _credentials;
-    private bool _visible = true, _wasPlaying, _changeQueued, _started;
+    private bool _visible = true, _wasPlaying, _changeQueued, _started, _finishing;
     /// <summary>What the hub said last, while no connection is up.</summary>
     private IReadOnlyList<H.DeviceView> _knownDevices = [];
     private IReadOnlyDictionary<string, H.PlaybackState> _knownStates = new Dictionary<string, H.PlaybackState>();
@@ -40,7 +45,7 @@ public sealed partial class HubService
         var platform = Platform.Current;
         if (!model.IsDemo && platform.Seal is { } seal && platform.Unseal is { } unseal) _secrets = new SecretStore(Path.Combine(data, "secrets"), seal, unseal);
         _publishTimer = Once(TimeSpan.FromMilliseconds(300), () => _ = PublishAsync());
-        _restTimer = Once(Rest, () => { if (!Needed) LetGo(); });
+        _restTimer = Once(Rest, Rested);
         _libraryTimer = Once(TimeSpan.FromSeconds(1.5), () => _ = PushLibraryAsync(afterCatchUp: false));
         _bulkTimer = Once(OpenMusic.Core.Library.SharedRecordStore.BulkPause, () => _ = SendBulkAsync());
         _session = new SessionKeeper(_player, Path.Combine(data, "session.txt"), t => HubTracks.Key(t), song => HubTracks.FromHub(song) is { } track && Unavailable(track) is null ? track : null);
@@ -100,7 +105,11 @@ public sealed partial class HubService
         FollowFailures();
         _model.LikeChanged += id => { if (_player.Current?.Id == id) SchedulePublish(); };
         FollowLibrary();
-        Platform.Current.NetworkCame += () => Dispatcher.UIThread.Post(() => { if (_visible) _ = WakeAsync(); });
+        Platform.Current.NetworkCame += () => Dispatcher.UIThread.Post(() =>
+        {
+            if (_visible) _ = WakeAsync();
+            else _client?.LookForHome();
+        });
         if (_model.IsDemo) return;
         _credentials = Load();
         if (_credentials is not null) Connect(_credentials);
@@ -129,14 +138,29 @@ public sealed partial class HubService
         if (Needed)
         {
             _restTimer.Stop();
+            _finishing = false;
             if (_client is null) Connect(credentials);
         }
         else if (_client is not null && !_restTimer.IsEnabled)
         {
             // A party or a group of devices waits a while for the music to go on.
-            _restTimer.Interval = Party.State is not null || Sync.IsActive ? LongRest : Rest;
+            _restTimer.Interval = Party.State is not null || Sync.IsActive ? LongRest : RestAfter;
             _restTimer.Start();
         }
+    }
+
+    /// <summary>Lets go, but not in the middle of a sync: then once that is done (<see cref="SyncEnded"/>), at the latest after
+    /// <see cref="FinishWithin"/>.</summary>
+    private void Rested()
+    {
+        if (Needed) return;
+        if (!_finishing && IsUnfinished)
+        {
+            _finishing = true;
+            _restTimer.Interval = FinishWithin;
+            _restTimer.Start();
+        }
+        else LetGo();
     }
 
     /// <summary>A phone that slept can have a dead connection nobody noticed: asks, and connects anew at once.</summary>
@@ -147,6 +171,8 @@ public sealed partial class HubService
         {
             using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
             await client.EnsureConnectedAsync(TimeSpan.FromSeconds(3), limit.Token);
+            // Through the internet it only syncs: at home again, it connects there.
+            client.LookForHome();
         }
         catch (Exception e) when (e is HubException or OperationCanceledException or ObjectDisposedException)
         {
@@ -160,6 +186,8 @@ public sealed partial class HubService
         if (_client is not { } client) return;
         if (client.Devices.Count > 0) (_knownDevices, _knownStates) = (client.Devices, new Dictionary<string, H.PlaybackState>());
         _client = null;
+        _restTimer.Stop();
+        _finishing = false;
         Starts.Forget();
         _library?.Close();
         _library = null;
@@ -167,6 +195,8 @@ public sealed partial class HubService
         _publishTimer.Stop();
         Party.Detach();
         Sync.Detach();
+        // Last: what waited goes on at once, and finds no connection.
+        _sync.LetGo.Cancel();
         End(client);
         RaiseChanged();
     }
@@ -176,8 +206,9 @@ public sealed partial class HubService
         try { await client.DisposeAsync(); } catch (Exception e) { Log.Error("hub: disconnect", e); }
     }
 
-    private static H.DeviceInfo ThisDevice(string? name = null) => new()
+    private H.DeviceInfo ThisDevice(string? name = null) => new()
     {
+        InstallId = InstallId,
         Name = Shortened(name is { Length: > 0 } ? name : Platform.Current.DeviceName),
         Kind = H.DeviceKinds.Android,
         Model = Platform.Current.DeviceName,
@@ -209,20 +240,29 @@ public sealed partial class HubService
             Save(changed);
             RaiseChanged();
         });
+        var sync = _sync = new();
         client.ConnectionStateChanged += state =>
         {
             Log.Info($"hub: {state.ToString().ToLowerInvariant()}");
-            On(RaiseChanged);
+            On(() =>
+            {
+                if (state != HubConnectionState.Connected) sync.CaughtUp = false;
+                RaiseChanged();
+            });
         };
         var library = _library = OpenLibrary(credentials);
         client.Welcomed += welcome => On(() =>
         {
             _published = null;
+            (IsLibraryOnly, IsOutside) = (welcome.Access == H.HubAccess.Library, welcome.Internet == true);
             _ = PublishAsync();
             TakeOver();
             _ = CatchUpAsync(client, library);
-            Party.Connected();
-            Sync.Connected();
+            // From the internet there is no party, and mostly no playing in sync either: this phone goes on alone.
+            if (IsOutside && !client.HasParty) Party.Away();
+            else Party.Connected();
+            if (IsOutside && !client.HasSync) Sync.Away();
+            else Sync.Connected();
             RaiseChanged();
         });
         client.LibraryChanged += change => On(() => LibraryChanged(client, library, change));
@@ -249,7 +289,7 @@ public sealed partial class HubService
     public string? DeviceId => IsPretending ? PretendedId : _credentials?.DeviceId;
     public string? Fingerprint => _credentials?.Fingerprint;
     public Uri? Address => _client?.Address ?? _credentials?.FoundUrl ?? _credentials?.HubUrl;
-    /// <summary>Where the hub answers away from home (its Tailscale address), when it said so.</summary>
+    /// <summary>Where the hub answers away from home over Tailscale, when it said so.</summary>
     public Uri? AwayAddress => _credentials?.AwayUrl;
     /// <summary>Why the hub let this phone go, for Settings.</summary>
     public string? EndedReason { get; private set; }
@@ -354,15 +394,23 @@ public sealed partial class HubService
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop);
         limit.CancelAfter(TimeSpan.FromSeconds(20));
         var credentials = await Task.Run(() => HubPairing.PairAsync(url, code, device, pin, limit.Token), limit.Token);
+        Log.Info($"hub: paired, library {(shareLibrary ? "shared" : "not shared")}");
+        Use(credentials, shareLibrary);
+    }
+
+    /// <summary>From now on this hub, in place of the one before.</summary>
+    private void Use(HubCredentials credentials, bool shareLibrary)
+    {
         _model.Settings.HubShareLibrary[credentials.HubId] = shareLibrary;
         _model.Settings.Save();
         LetGo();
         (_knownDevices, _knownStates) = ([], new Dictionary<string, H.PlaybackState>());
-        (_credentials, EndedReason, SelectedRemote) = (credentials, null, null);
+        (_credentials, EndedReason, WasSignedIn, SelectedRemote, IsLibraryOnly, IsOutside) = (credentials, null, false, null, false, false);
         // Without a key store the pairing lasts as long as the app runs, like the sign-ins.
         Save(credentials);
-        Log.Info($"hub: paired, library {(shareLibrary ? "shared" : "not shared")}");
         Connect(credentials);
+        // The listener may have left the app meanwhile.
+        KeepUp();
     }
 
     private void Save(HubCredentials? credentials)
@@ -385,28 +433,42 @@ public sealed partial class HubService
     /// <summary>Forgets the hub here; with <paramref name="removeFromHub"/> asks it to forget this phone first.</summary>
     public async Task ForgetAsync(bool removeFromHub)
     {
-        if (removeFromHub && _client is { State: HubConnectionState.Connected } client)
+        if (IsSwitching) return;
+        IsSwitching = true;
+        try
         {
-            try { await client.RemoveDeviceAsync(client.DeviceId).WaitAsync(TimeSpan.FromSeconds(8)); }
-            catch (Exception e) when (e is HubException or TimeoutException or OperationCanceledException) { Log.Error("hub: leave", e); }
+            if (removeFromHub && _client is { State: HubConnectionState.Connected } client)
+            {
+                try { await client.RemoveDeviceAsync(client.DeviceId).WaitAsync(TimeSpan.FromSeconds(8)); }
+                catch (Exception e) when (e is HubException or TimeoutException or OperationCanceledException) { Log.Error("hub: leave", e); }
+            }
+            Unpair();
         }
-        Unpair();
+        finally { IsSwitching = false; }
     }
 
     private void Unpair()
     {
         LetGo();
         (_credentials, SelectedRemote, _knownDevices, _knownStates) = (null, null, [], new Dictionary<string, H.PlaybackState>());
+        (IsLibraryOnly, IsOutside) = (false, false);
         Save(null);
         RaiseChanged();
     }
 
     private void Revoked()
     {
-        // Its own "remove me" comes back this way too.
-        if (_credentials is null) return;
+        // Its own "remove me" comes back this way too, and so does the token a new sign-in replaced.
+        if (_credentials is null || IsSwitching) return;
         var name = HubName;
+        WasSignedIn = IsSignedIn;
         Unpair();
+        if (WasSignedIn)
+        {
+            EndedReason = L.T("Your server signed this device out. Sign in again to keep syncing.");
+            _model.Show(EndedReason, "exclamationmark.triangle");
+            return;
+        }
         EndedReason = L.F("%@ removed this phone. Pair again to use it.", name);
         _model.Show(L.F("Removed from %@", name), "hifispeaker.2");
     }
@@ -501,6 +563,12 @@ public sealed partial class HubService
             },
             HubException.Disconnected => L.T("Not connected to your hub."),
             InsecureAddress => L.T("Outside your local network the hub needs https."),
+            H.ErrorCodes.InvalidCredentials => L.T("Wrong username or password."),
+            HubSignIn.Unreachable or HubSignIn.BadAddress => L.T("No Songless Server answers at this address."),
+            HubSignIn.UntrustedCertificate => L.T("This address has no valid certificate. Your password wasn't sent."),
+            HubSignIn.NoAccount => L.T("This server has no account yet. Create one on the server first."),
+            HubSignIn.Unsupported => L.T("This hub can't do it yet. Update it to the latest version."),
+            H.ErrorCodes.LibraryOnly or H.ErrorCodes.HomeOnly => L.T("Away from home, your server only syncs. At home you can play on your other devices again."),
             H.ErrorCodes.InvalidCode => L.T("That code is wrong or has expired."),
             H.ErrorCodes.RateLimited => L.T("Too many tries. Wait a moment and try again."),
             H.ErrorCodes.TooManyDevices => L.T("The hub has as many devices as it takes. Remove one first."),

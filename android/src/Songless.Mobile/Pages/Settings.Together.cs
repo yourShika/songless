@@ -71,7 +71,7 @@ public sealed partial class SettingsSheet
     private static Control Alert(string text) =>
         Ui.Row(12, Ui.Icon("exclamationmark.triangle.fill", 20, Look.Solid(Look.Tint("orange"))), Ui.Text(text, Style.Subheadline, Look.Solid(Look.Tint("orange")), lines: 5).Grow()).Pad(16, 14, 16, 14);
 
-    private static Control Empty(string text) => Ui.Text(text, Style.Body, Look.Secondary, lines: 3).Pad(16, 14, 16, 14);
+    private static Control Empty(string text) => Ui.Text(text, Style.Body, Look.Secondary, lines: 8).Pad(16, 14, 16, 14);
 
     // MARK: The party
 

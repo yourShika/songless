@@ -210,6 +210,9 @@ public sealed class SyncService : ISyncLink
         _sync?.Disconnected();
     }
 
+    /// <summary>Connected from where the hub lets nobody play along: this phone plays on by itself.</summary>
+    internal void Away() => _sync?.Disconnected();
+
     /// <summary>Connected again: the hub may have started anew meanwhile, or the group went on.</summary>
     internal void Connected()
     {

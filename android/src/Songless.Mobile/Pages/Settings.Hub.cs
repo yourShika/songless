@@ -12,8 +12,8 @@ using H = Songless.Hub.Protocol;
 
 namespace Songless.Mobile.Pages;
 
-/// <summary>Settings › Devices &amp; Hub (HubSettingsViews.swift): pairing with the listener's own Songless Hub, this phone's
-/// name on it, the other devices, and pairing more. The same little stack of pages is also the Devices sheet, the pairing
+/// <summary>Settings › Devices &amp; Hub (HubSettingsViews.swift): the listener's own Songless Server (Settings.Server.cs),
+/// pairing with their Songless Hub, this phone's name on it, the other devices, and pairing more. The same little stack of pages is also the Devices sheet, the pairing
 /// sheet and the code for another device.</summary>
 public sealed partial class SettingsSheet
 {
@@ -117,7 +117,7 @@ public sealed partial class SettingsSheet
         var hub = Model.Hub;
         var (color, text) = hub.State switch
         {
-            HubConnectionState.Connected => ("green", "Connected"),
+            HubConnectionState.Connected => ("green", hub.IsLibraryOnly ? "Syncing only" : "Connected"),
             HubConnectionState.Connecting => ("orange", "Connecting…"),
             _ => ("gray", hub.IsReplaced ? "Connected somewhere else" : "Not connected"),
         };
@@ -133,32 +133,33 @@ public sealed partial class SettingsSheet
     private static string DevicesShown() => string.Join('|', Model.Hub.OtherDevices.Select(d =>
     {
         var state = Model.Hub.StateOf(d.Id);
-        return $"{d.Id},{d.Name},{Model.Hub.IsOnline(d)},{state?.Track?.Id},{state is not null && Model.Hub.Plays(d.Id, state)}";
+        return $"{d.Id},{d.Name},{Model.Hub.IsOnline(d)},{d.Syncing},{state?.Track?.Id},{state is not null && Model.Hub.Plays(d.Id, state)}";
     }));
 
     private string HubShown()
     {
         var hub = Model.Hub;
-        return $"{hub.IsPaired}|{hub.State}|{hub.IsReplaced}|{hub.HubName}|{hub.Address}|{hub.AwayAddress}|{hub.Me?.Name}|{hub.SharesLibrary}|{hub.EndedReason}|{string.Join(',', hub.TooLargeToShare)}|{DevicesShown()}|{TogetherShown()}";
+        return $"{hub.IsPaired}|{hub.Account}|{hub.IsLibraryOnly}|{hub.IsOutside}|{hub.InternetAddress}|{hub.State}|{hub.IsReplaced}|{hub.HubName}|{hub.Address}|{hub.AwayAddress}|{hub.Me?.Name}|{hub.SharesLibrary}|{hub.EndedReason}|{hub.IsSwitching}|{string.Join(',', hub.TooLargeToShare)}|{DevicesShown()}|{TogetherShown()}";
     }
 
     private void HubPage(Stack into)
     {
         Follow(into, HubShown);
         var hub = Model.Hub;
+        ServerRow(into);
         if (!hub.IsPaired)
         {
-            Section(into, null, hub.EndedReason ?? L.T("Nothing leaves this phone for a hub until you pair one."),
+            Section(into, null, !hub.WasSignedIn && hub.EndedReason is { } reason ? reason : L.T("Nothing leaves this phone for a hub until you pair one."),
                 Ui.Column(10, HubTile(48).Leading(), Ui.Text("Songless Hub", Style.Title3, weight: FontWeight.SemiBold),
                     Ui.Text(L.T("Run Songless Hub on a computer at home to see your devices and what they play, control them from here and move playback between them."), Style.Subheadline, Look.Secondary, lines: 8)).Pad(16, 18, 16, 16),
                 Act(L.T("Pair with a Hub"), "link", () => Model.ShowSheet(Pairing(null))));
             return;
         }
-        // I10: the hub from anywhere, through the owner's own Tailscale network.
-        Section(into, null, hub.AwayAddress is null ? L.T("Away from home Songless reaches the hub through Tailscale: install it on this device and on the hub's computer and sign in to the same account.") : null,
+        // I10: the hub from anywhere, through the owner's own Tailscale network. A server signed in to has it all on its page.
+        if (!hub.IsSignedIn) Section(into, null, hub.AwayAddress is null && hub.InternetAddress is null ? L.T("Away from home Songless reaches the hub through Tailscale: install it on this device and on the hub's computer and sign in to the same account.") : null,
             Ui.Row(14, HubTile(48), Ui.Column(3, Ui.Text(hub.HubName, Style.Headline), ConnectionLine()).Grow()).Pad(16, 14, 16, 14),
             hub.Address is { } address ? Value(L.T("Address"), address.AbsoluteUri.TrimEnd('/')) : null,
-            Value(L.T("Away from Home"), hub.AwayAddress is { } away ? "Tailscale · " + away.Host : L.T("Not set up")),
+            Value(L.T("Away from Home"), hub.AwayAddress is { } away ? "Tailscale · " + away.Host : hub.InternetAddress?.Host ?? L.T("Not set up")),
             hub.Fingerprint is { } pin ? Value(L.T("Fingerprint"), H.Fingerprints.Short(pin), mono: true) : null);
 
         var name = Line(L.T("Name"), hub.Me?.Name ?? Platform.Current.DeviceName);
@@ -169,9 +170,14 @@ public sealed partial class SettingsSheet
         name.IsEnabled = hub.IsConnected;
         name.LostFocus += (_, _) => Named();
         Submits(name, Unfocus);
-        var shared = L.T(hub.SharesLibrary
-            ? "Other devices see this phone while Songless is open or playing. Your Songless playlists with their folders and pins, your listening for Stats, your transitions and what else you set for your music stay the same on every device paired with this hub."
-            : "Other devices see this phone while Songless is open or playing. Your Songless playlists with their folders and pins, your listening for Stats, your transitions and what else you set for your music stay on this phone.");
+        // Only syncing, it isn't seen by the others.
+        var shared = L.T((hub.IsLibraryOnly, hub.SharesLibrary) switch
+        {
+            (false, true) => "Other devices see this phone while Songless is open or playing. Your Songless playlists with their folders and pins, your listening for Stats, your transitions and what else you set for your music stay the same on every device paired with this hub.",
+            (false, false) => "Other devices see this phone while Songless is open or playing. Your Songless playlists with their folders and pins, your listening for Stats, your transitions and what else you set for your music stay on this phone.",
+            (true, true) => "Your Songless playlists with their folders and pins, your listening for Stats, your transitions and what else you set for your music stay the same on every device paired with this hub.",
+            (true, false) => "Your Songless playlists with their folders and pins, your listening for Stats, your transitions and what else you set for your music stay on this phone.",
+        });
         if (hub.TooLargeToShare is { Count: > 0 } large) shared += "\n\n" + L.F("Too large for the hub, only on this phone: %@", string.Join(", ", large));
         Section(into, L.T("This phone"), shared, name, Switch(L.T("Share Playlists, Plays and More"), hub.SharesLibrary, on => hub.SharesLibrary = on));
 
@@ -183,16 +189,23 @@ public sealed partial class SettingsSheet
                 Switch(L.T("Get What’s Saved From Your Devices"), Model.Settings.SongsFromDevices, on => { Model.Settings.SongsFromDevices = on; Keep(); }));
 
         var others = hub.OtherDevices;
-        Section(into, L.T("Devices"), others.Count == 0 ? L.T("No other devices yet. Pair one with a code from this phone or from the hub.") : null,
+        if (hub.IsLibraryOnly) Section(into, L.T("Devices"), null, Empty(L.T(OnlySyncs)));
+        // Through the internet nobody is let in or thrown out.
+        else if (hub.IsOutside)
+        {
+            if (others.Count > 0) Section(into, L.T("Devices"), null, [.. others.Select(device => DeviceRow(device, null))]);
+        }
+        else Section(into, L.T("Devices"), others.Count == 0 ? L.T("No other devices yet. Pair one with a code from this phone or from the hub.") : null,
         [
             .. others.Select(device => DeviceRow(device, null, held: from => Menus.Show(from, [new MenuLine(L.T("Remove from Hub"), "trash", () => Removes(device), Destructive: true)]))),
             Act(L.T("Pair a New Device"), "plus.circle.fill", () => Model.ShowSheet(Inviting()), hub.IsConnected),
         ]);
         Together(into);
-        Section(into, null, null, Link(L.T("Disconnect from Hub"), () => Ask.Show(L.T("Disconnect from Hub"), L.T("Your other devices stay paired. To use the hub here again, pair with a new code."),
+        // While a sign-in is on its way nothing else changes the pairing: it waits for that.
+        if (!hub.IsSignedIn) Section(into, null, null, Act(L.T("Disconnect from Hub"), null, () => Ask.Show(L.T("Disconnect from Hub"), L.T("Your other devices stay paired. To use the hub here again, pair with a new code."),
             (L.T("Remove This Phone from the Hub"), true, () => _ = hub.ForgetAsync(removeFromHub: true)),
             (L.T("Only Forget the Hub Here"), false, () => _ = hub.ForgetAsync(removeFromHub: false)),
-            (L.T("Cancel"), false, null)), Look.Red));
+            (L.T("Cancel"), false, null)), !hub.IsSwitching, hub.IsSwitching, Look.Red));
     }
 
     private static void Removes(H.DeviceView device) => Ask.Show(device.Name, L.T("It can't use the hub any more until it pairs again with a new code."),
@@ -212,7 +225,7 @@ public sealed partial class SettingsSheet
         var state = online ? Model.Hub.StateOf(device.Id) : null;
         // Loading its next song it plays.
         var plays = state is not null && Model.Hub.Plays(device.Id, state);
-        var line = state?.Track is not { } track ? L.T(online ? "Online" : "Offline") : Playing(HubTracks.DisplayTitle(track), HubTracks.ArtistLine(track), plays);
+        var line = state?.Track is not { } track ? L.T(online ? "Online" : device.Syncing == true && Model.Hub.IsConnected ? "Away from Home" : "Offline") : Playing(HubTracks.DisplayTitle(track), HubTracks.ArtistLine(track), plays);
         return Row(DeviceSymbol(device.Kind), device.Name, line, active, busy, plays, tapped, held, online);
     }
 
@@ -254,11 +267,12 @@ public sealed partial class SettingsSheet
             Sheet.CloseFrom(this);
         });
         var here = player.Current is { } now ? Playing(now.DisplayTitle, now.ArtistLine, player.IsPlaying) : L.T("Not playing");
-        Section(into, null, L.T("Other devices see this phone while Songless is open or playing."),
+        Section(into, null, hub.IsLibraryOnly ? null : L.T("Other devices see this phone while Songless is open or playing."),
         [
             hub.IsConnected ? null : new Panel { Height = 46, Children = { ConnectionLine().PadX(16) } },
             Row("iphone", L.T("This phone"), here, remote is null, hub.BusyDevice == me, remote is null && player.IsPlaying, () => Choose(me), null),
-            .. hub.OtherDevices.Select(device => DeviceRow(device, hub.IsOnline(device) ? () => Choose(device.Id) : null, active: remote?.Device.Id == device.Id, busy: hub.BusyDevice == device.Id)),
+            .. hub.IsLibraryOnly ? [Empty(L.T(OnlySyncs))]
+                : hub.OtherDevices.Select(device => DeviceRow(device, hub.IsOnline(device) ? () => Choose(device.Id) : null, active: remote?.Device.Id == device.Id, busy: hub.BusyDevice == device.Id)),
         ]);
         Together(into);
     }

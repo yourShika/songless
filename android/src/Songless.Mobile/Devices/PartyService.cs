@@ -133,6 +133,9 @@ public sealed class PartyService
         Over();
     }
 
+    /// <summary>Connected from where the hub has no party for this phone. One that goes on is told again at home.</summary>
+    internal void Away() => Over();
+
     /// <summary>Connected again. A hub that still has this phone's party says so itself; one that was started anew has none.</summary>
     internal async void Connected()
     {
