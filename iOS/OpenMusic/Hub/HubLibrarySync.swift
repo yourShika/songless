@@ -248,7 +248,6 @@ final class HubLibrarySync {
     private func caughtUp() {
         if transitions != nil, places.caughtUp() { shared.whenSaved { [weak self] in self?.keepPlaces() } }
         guard let restart else { return }
-        self.restart = nil
         diag("hub", "library: the hub started over; sending what it doesn't have")
         let before = memory
         let mixes = restart.stillKnown(known, in: HubMixRecords.collection, unit: 1000)
@@ -256,7 +255,10 @@ final class HubLibrarySync {
         known = mixes
         saveMemory(since: before)
         knownTransitions = restart.stillKnown(knownTransitions, in: TransitionLedger.collection)
-        model?.playLog.hubStartedOver { restart.has("play", id: $0) }
+        // The plays couldn't be written: `restart` stays, and with it the revision and library kept from before, so the next
+        // connection or start finds out once more.
+        guard model?.playLog.hubStartedOver(has: { restart.time("play", id: $0).map { $0 / 1000 } }) == true else { return }
+        self.restart = nil
         library = seenLibrary
         revision = seen ?? 0
     }
@@ -422,7 +424,7 @@ final class HubLibrarySync {
             }
             if let failure { throw failure }
         } while pushAgain
-        if isCaughtUp, !sharedWaits { synced() }
+        if isCaughtUp, !sharedWaits, restart == nil { synced() }
         sendBulkLater(client)
     }
 
