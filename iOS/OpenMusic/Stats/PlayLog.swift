@@ -18,6 +18,8 @@ final class PlayLog {
     private(set) var plays: [Play] = []
     @ObservationIgnored private let file: URL?
     @ObservationIgnored private var saveTask: Task<Void, Never>?
+    /// Held while play-log.json is written: a save under way never lands on a newer one (`saveNow`).
+    @ObservationIgnored private let writing = NSLock()
     /// What went wrong reading play-log.json at launch (damaged and set aside, partly read, taken from the .bak), for
     /// the notice. Nil when it read fine or there was none.
     @ObservationIgnored private(set) var loadProblem: SafeJSONFile.Problem? = nil
@@ -97,17 +99,14 @@ final class PlayLog {
     }
 
     /// The hub's library was started again: plays, removals and a clear it hasn't got wait to be sent once more.
-    /// - Parameter has: whether the hub has the record with this id.
-    func hubStartedOver(has: (String) -> Bool) {
-        var changed = false
-        for i in plays.indices where plays[i].synced == true && !has(plays[i].id) {
-            plays[i].synced = nil
-            changed = true
-        }
-        if changed { save() }
-        let before = removals
+    /// - Parameter has: the time (Unix seconds) of the hub's record with this id, nil when it has none (`PlayRemovals`).
+    /// - Returns: whether that is on disk. Before it is, the hub may not count as known: closed in between, the next start
+    ///   would take the plays for sent.
+    func hubStartedOver(has: (String) -> Int64?) -> Bool {
+        for i in plays.indices where plays[i].synced == true && has(plays[i].id) ?? .min < plays[i].version { plays[i].synced = nil }
         removals.hubStartedOver(has: has)
-        if removals != before { saveRemovals() }
+        let isKept = saveRemovals()
+        return saveNow() && isKept
     }
 
     /// Plays from another device (already on the hub). One that was taken out here stays out, unless it was put back
@@ -156,12 +155,17 @@ final class PlayLog {
         saveRemovals()
     }
 
-    private func saveRemovals() {
-        guard let file, !removalsBlocked, let data = try? JSONEncoder().encode(removals) else { return }
+    /// False: not on disk.
+    @discardableResult
+    private func saveRemovals() -> Bool {
+        guard let file else { return true }
+        guard !removalsBlocked, let data = try? JSONEncoder().encode(removals) else { return false }
         do {
             try SafeJSONFile.write(data, to: Self.removalsURL(for: file), options: [.completeFileProtectionUntilFirstUserAuthentication])
+            return true
         } catch {
             NSLog("OpenMusic: couldn't save the removed plays: \(error.localizedDescription)")
+            return false
         }
     }
 
@@ -249,13 +253,28 @@ final class PlayLog {
         saveTask?.cancel()
         let snapshot = plays
         let alsoAsBackup = backUpNextSave
-        saveTask = Task.detached(priority: .background) { [weak self] in
+        saveTask = Task.detached(priority: .background) { [weak self, writing] in
             try? await Task.sleep(for: .seconds(2))
             guard !Task.isCancelled, let data = try? JSONEncoder().encode(snapshot) else { return }
             // Atomic, keeping the version it replaces as play-log.json.bak (or, after plays were taken out, this one).
-            guard (try? SafeJSONFile.write(data, to: file, alsoAsBackup: alsoAsBackup)) != nil, alsoAsBackup else { return }
+            let isWritten = writing.withLock { !Task.isCancelled && (try? SafeJSONFile.write(data, to: file, alsoAsBackup: alsoAsBackup)) != nil }
+            guard isWritten, alsoAsBackup else { return }
             await self?.backedUp()
         }
+    }
+
+    /// Writes the log at once instead of a moment later. False: it isn't on disk.
+    private func saveNow() -> Bool {
+        guard let file else { return true }
+        guard loadProblem?.savesBlocked != true, let data = try? JSONEncoder().encode(plays) else { return false }
+        saveTask?.cancel()
+        let alsoAsBackup = backUpNextSave
+        guard writing.withLock({ (try? SafeJSONFile.write(data, to: file, alsoAsBackup: alsoAsBackup)) != nil }) else {
+            save()
+            return false
+        }
+        backedUp()
+        return true
     }
 }
 

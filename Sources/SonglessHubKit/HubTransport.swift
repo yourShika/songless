@@ -50,17 +50,21 @@ enum HubTrust {
 }
 #endif
 
-/// A URLSession delegate that applies the pin (or reads it, for `HubPairing.fetchPin`).
+/// A URLSession delegate that applies the pin (or reads it, for `HubPairing.fetchPin`; `judge` also remembers a refusal, to
+/// tell a certificate nobody trusts from a hub that doesn't answer).
 class HubSessionDelegate: NSObject, URLSessionDelegate, @unchecked Sendable {
-    enum Mode { case enforce(String?), capture }
+    enum Mode { case enforce(String?), judge(String?), capture }
     let mode: Mode
     private let lock = NSLock()
     private var captured: (pin: String?, systemTrusted: Bool)?
+    private var hasRefused = false
 
     init(_ mode: Mode) { self.mode = mode }
 
     /// What a capture saw: the pin and whether the system would trust the certificate on its own.
     var capture: (pin: String?, systemTrusted: Bool)? { lock.withLock { captured } }
+    /// `judge` didn't accept a certificate.
+    var refused: Bool { lock.withLock { hasRefused } }
 
     #if canImport(Security)
     func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge,
@@ -68,6 +72,14 @@ class HubSessionDelegate: NSObject, URLSessionDelegate, @unchecked Sendable {
         switch mode {
         case .enforce(let pin):
             let (disposition, credential) = HubTrust.decide(challenge, pin: pin)
+            completionHandler(disposition, credential)
+        case .judge(let pin):
+            var (disposition, credential) = HubTrust.decide(challenge, pin: pin)
+            if pin == nil, challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
+               let trust = challenge.protectionSpace.serverTrust, !SecTrustEvaluateWithError(trust, nil) {
+                (disposition, credential) = (.cancelAuthenticationChallenge, nil)
+            }
+            if disposition == .cancelAuthenticationChallenge { lock.withLock { hasRefused = true } }
             completionHandler(disposition, credential)
         case .capture:
             guard challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,

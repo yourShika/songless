@@ -8,11 +8,16 @@ public struct HubRestart: Sendable, Equatable {
 
     public init() {}
 
+    /// Whether this device never synced with a hub: no revision of it was seen, and no library id. Its library then counts as
+    /// started again, because plays carry one mark for all hubs: the ones another hub has would never go to this one.
+    public static func begins(revision: Int64, library: String?) -> Bool { revision == 0 && library == nil }
+
     public mutating func took(_ collection: String, id: String, at time: Int64) {
         times["\(collection)/\(id)"] = time
     }
 
-    public func has(_ collection: String, id: String) -> Bool { times["\(collection)/\(id)"] != nil }
+    /// The time (unix ms) of the hub's record; nil: it didn't come, so the hub has none.
+    public func time(_ collection: String, id: String) -> Int64? { times["\(collection)/\(id)"] }
 
     /// What the hub is known to have of a collection after all: the time (or version) of each record that came, when it is
     /// earlier than the one known before. One that didn't come isn't there.

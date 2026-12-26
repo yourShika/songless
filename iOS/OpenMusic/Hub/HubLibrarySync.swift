@@ -32,6 +32,12 @@ final class HubLibrarySync {
     private var memory = Memory()
     /// The names of playlists that are too large for the hub, whenever they were looked at.
     var onLeftOut: (([String]) -> Void)?
+    /// Everything went both ways (`syncedAt`).
+    var onSynced: ((Date) -> Void)?
+    /// The last catch-up came through to its end, the new collections' part included.
+    var isCaughtUp = false
+    /// A change here waits for its moment to be sent (`localChange`).
+    private var pushDue = false
 
     private struct Memory: Codable, Equatable {
         /// Each playlist as it was in the version this iPhone and the hub last had in common.
@@ -94,6 +100,18 @@ final class HubLibrarySync {
     /// Saves the answer for a hub before its first connection (pairing).
     static func setSharing(_ on: Bool, hubID: String) {
         UserDefaults.standard.set(on, forKey: "hub.library.\(hubID).share")
+    }
+
+    /// When the last catch-up and everything sent after it came through without an error ("Last Synced"). Never fresh by
+    /// mistake: people go by it when they move to another hub.
+    static func syncedAt(hubID: String) -> Date? {
+        (UserDefaults.standard.object(forKey: "hub.library.\(hubID).syncedAt") as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue / 1000) }
+    }
+
+    private func synced() {
+        let now = Date()
+        UserDefaults.standard.set(NSNumber(value: Int64(now.timeIntervalSince1970 * 1000)), forKey: defaultsPrefix + "syncedAt")
+        onSynced?(now)
     }
 
     /// The hub revision this iPhone has seen. Kept once the shared records that came with it are on disk, so closing
@@ -167,6 +185,9 @@ final class HubLibrarySync {
             return
         }
         catchingUp = true
+        isCaughtUp = false
+        // Never synced with this hub: its library counts as started again (`HubRestart.begins`).
+        if restart == nil, HubRestart.begins(revision: revision, library: library) { restart = HubRestart() }
         sharedWaits = shared.adopt(hub: hubID, seen: revision)
         Task {
             do {
@@ -208,6 +229,7 @@ final class HubLibrarySync {
                     inbox.giveUp()
                 }
                 caughtUp()
+                isCaughtUp = true
                 try await push(client)
             } catch {
                 diag("hub", "library sync: \(error.localizedDescription)")
@@ -226,7 +248,6 @@ final class HubLibrarySync {
     private func caughtUp() {
         if transitions != nil, places.caughtUp() { shared.whenSaved { [weak self] in self?.keepPlaces() } }
         guard let restart else { return }
-        self.restart = nil
         diag("hub", "library: the hub started over; sending what it doesn't have")
         let before = memory
         let mixes = restart.stillKnown(known, in: HubMixRecords.collection, unit: 1000)
@@ -234,7 +255,10 @@ final class HubLibrarySync {
         known = mixes
         saveMemory(since: before)
         knownTransitions = restart.stillKnown(knownTransitions, in: TransitionLedger.collection)
-        model?.playLog.hubStartedOver { restart.has("play", id: $0) }
+        // The plays couldn't be written: `restart` stays, and with it the revision and library kept from before, so the next
+        // connection or start finds out once more.
+        guard model?.playLog.hubStartedOver(has: { restart.time("play", id: $0).map { $0 / 1000 } }) == true else { return }
+        self.restart = nil
         library = seenLibrary
         revision = seen ?? 0
     }
@@ -252,19 +276,35 @@ final class HubLibrarySync {
 
     /// The hub is reached over the local network (not from elsewhere, not over a mobile connection).
     func reachesAtHome(_ client: HubClient) -> Bool {
-        client.address.host().map(HubAddress.isLocal(host:)) == true && model?.downloads.isExpensive == false
+        client.isOwnNetwork && model?.downloads.isExpensive == false
     }
 
     /// A playlist, a play or a transition changed here: sent a moment later (changes in a row go together).
     func localChange(_ client: HubClient?) {
         guard isSharing, let client, client.hasLibrary, client.connectionState == .connected else { return }
         pushTask?.cancel()
+        pushDue = true
         pushTask = Task { [weak self] in
+            defer { if !Task.isCancelled { self?.pushDue = false } }
             // The catch-up sends what changed here when it's done; after it, in case this came too late for that.
             repeat { try? await Task.sleep(for: .seconds(1.5)) } while !Task.isCancelled && self?.catchingUp == true
             guard !Task.isCancelled, let self, self.isSharing, client.connectionState == .connected else { return }
             do { try await self.push(client) } catch { diag("hub", "library send: \(error.localizedDescription)") }
         }
+    }
+
+    /// A catch-up or a send runs, or is about to. Measurements don't count: they go a few at a time, at home.
+    var isSyncing: Bool { catchingUp || sharedWaits || pushing || pushDue }
+
+    /// Something changed here that the hub hasn't got.
+    var hasUnsent: Bool {
+        guard isSharing, let model else { return false }
+        let known = self.known, log = model.playLog
+        return model.mixes.mixes.contains { $0.version > known[$0.id.uuidString] ?? 0 }
+            || model.mixes.removed.contains { id, date in model.mixes.mix(id) == nil && Int64(date.timeIntervalSince1970) > known[id.uuidString] ?? 0 }
+            || log.removals.unsyncedClear != nil || !log.removals.unsynced.isEmpty || !log.unsynced.isEmpty
+            || (try? transitions?.pending(known: knownTransitions).isEmpty) == false
+            || shared.hasUnsent
     }
 
     // MARK: Records
@@ -384,6 +424,7 @@ final class HubLibrarySync {
             }
             if let failure { throw failure }
         } while pushAgain
+        if isCaughtUp, !sharedWaits, restart == nil { synced() }
         sendBulkLater(client)
     }
 

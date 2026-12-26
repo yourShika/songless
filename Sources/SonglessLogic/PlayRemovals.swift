@@ -137,10 +137,11 @@ public struct PlayRemovals: Codable, Hashable, Sendable {
     }
 
     /// The hub's library was started again: what it hasn't got waits to be sent once more.
-    /// - Parameter has: whether the hub has the play record with this id.
-    public mutating func hubStartedOver(has: (String) -> Bool) {
-        for i in removed.indices where removed[i].synced == true && !has(removed[i].id) { removed[i].synced = nil }
-        if clearedSynced == true, !has(Self.clearedID) { clearedSynced = nil }
+    /// - Parameter has: the time (Unix seconds) of the hub's play record with this id, nil when it has none. An older one
+    ///   doesn't count: it is the play that was taken out here, or a clear from before the one here.
+    public mutating func hubStartedOver(has: (String) -> Int64?) {
+        for i in removed.indices where removed[i].synced == true && has(removed[i].id) ?? .min < removed[i].removed { removed[i].synced = nil }
+        if clearedSynced == true, let cleared, has(Self.clearedID) ?? .min < cleared { clearedSynced = nil }
     }
 
     /// The record among the plays that clears the statistics.

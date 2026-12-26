@@ -180,6 +180,15 @@ public final class SharedRecordStore {
         }
     }
 
+    /// Whether anything else (not measurements) waits to be sent.
+    public var hasUnsent: Bool {
+        collections.contains { collection in
+            guard !collection.isBulk else { return false }
+            collection.load()
+            return !collection.ledger.pending.isEmpty
+        }
+    }
+
     /// Sends the next few measurements the hub doesn't have. True when more wait: call it again after `bulkPause`. Ones the
     /// hub refuses wait for the next connection.
     public func sendBulk(hubNow: @MainActor () -> Int64, put: @MainActor ([HubLibraryRecord]) async throws -> [HubLibraryRecord]) async throws -> Bool {

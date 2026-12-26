@@ -112,6 +112,8 @@ struct MeasurementsTests {
         // They don't go with the rest, which is sent at once and everywhere.
         #expect(pc.store.pending(hubNow: Self.now).isEmpty)
         #expect(pc.store.hasBulk)
+        // Nor does anything wait for them.
+        #expect(!pc.store.hasUnsent)
         let records = pc.store.pending(hubNow: Self.now, limit: .max, bulk: true)
         #expect(records.count == 5)
         phone.store.apply(records)

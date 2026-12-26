@@ -34,10 +34,19 @@ public final class HubClient {
         /// this many more. Sooner when an address didn't answer at all within `connectTimeout`: after the first one.
         public var locateAfter = 3
         public var locateEvery = 5
+        /// While the hub's internet address is known, how long the others may take to connect: away from home nobody answers
+        /// there, and the internet address shouldn't wait for that.
+        var nearConnectTimeout: TimeInterval = 3
+        /// Through the internet address: the first look for the hub at home, and the ones after it (`lookForHome`).
+        var homeLookAfter: TimeInterval = 10
+        var homeLookEvery: TimeInterval = 300
+        /// Asks a hub for its info, without a token; nil when it doesn't answer in time.
+        var askInfo: @Sendable (URL, String?) async -> HubInfoResponse? = { await HubSignIn.info($0, pin: $1, limit: 2) }
         public init() {}
     }
 
-    /// `foundURL` changes when the hub was found at a new address (`onAddressChanged`).
+    /// The addresses change with every welcome that says something new, and when the hub was found somewhere else
+    /// (`onAddressChanged`).
     public private(set) var credentials: HubCredentials
     /// The address the last connection used (or the next one will).
     public private(set) var address: URL
@@ -55,6 +64,11 @@ public final class HubClient {
     public private(set) var states: [String: HubPlaybackState] = [:]
     /// Where playback "is" (section 9). May be this device.
     public private(set) var activeDeviceId: String?
+    /// This connection only syncs the shared records (`HubAccess.library` in the last welcome): the hub shows no other device
+    /// online, takes no playback and passes nothing on. False before the first welcome.
+    public private(set) var isLibraryOnly = false
+    /// The last welcome came through the hub's internet port, also when it allows more than syncing.
+    public private(set) var isFromInternet = false
     /// Moves when the hub clock estimate changes, so views showing live positions refresh.
     public private(set) var clockRevision = 0
 
@@ -76,7 +90,7 @@ public final class HubClient {
     /// pinned key (`HubLocator.find`). Asked after several failed connections, only for a hub with a pinned key: anyone
     /// can announce any hub id, and the token must not go to a stranger.
     @ObservationIgnored public var locate: (@MainActor (HubCredentials) async -> URL?)?
-    /// The hub was found at another address: save the credentials.
+    /// The hub's addresses changed: save the credentials.
     @ObservationIgnored public var onAddressChanged: (@MainActor (HubCredentials) -> Void)?
     /// Another device changed shared records (section 7a).
     @ObservationIgnored public var onLibraryChanged: (@MainActor (HubLibraryChanged) -> Void)?
@@ -124,11 +138,20 @@ public final class HubClient {
     /// `reconnectNow()` came while the hub was looked for: no pause after it.
     @ObservationIgnored private var skipPause = false
     @ObservationIgnored private var checking = false
+    /// Failed connections since the hub's addresses were last tried from the start.
+    @ObservationIgnored private var tried = 0
+    @ObservationIgnored private var homeward: Task<Void, Never>?
+    /// Where the hub answered at home; the connection loop goes there next.
+    @ObservationIgnored private var home: URL?
+    /// The last way home answered, but the connection there may not have worked: no hurry with the next look.
+    @ObservationIgnored private var wentHome = false
+    @ObservationIgnored private var looking = false
+    @ObservationIgnored private var lookAgain = false
 
     public init(credentials: HubCredentials, device: HubDeviceInfo, transport: any HubTransport = URLSessionHubTransport(),
                 options: Options = Options()) {
         self.credentials = credentials
-        address = credentials.foundURL ?? credentials.hubURL
+        address = credentials.addresses[0]
         self.device = device
         self.transport = transport
         self.options = options
@@ -159,6 +182,10 @@ public final class HubClient {
     public var otherDevices: [HubDeviceView] { devices.filter { $0.id != deviceId } }
     public func device(_ id: String) -> HubDeviceView? { devices.first { $0.id == id } }
 
+    /// The hub is reached over the own network, Tailscale included: what is too much for somebody else's line may go. Says
+    /// nothing about encryption; song files ask for https besides.
+    public var isOwnNetwork: Bool { credentials.isOwnNetwork(address, internet: isFromInternet) }
+
     // MARK: Running
 
     /// Connects and keeps the connection (reconnecting with backoff) until `stop()`, `suspend()` or a terminal close.
@@ -169,6 +196,7 @@ public final class HubClient {
         lookedAt = nil
         locating = false
         skipPause = false
+        tried = 0
         loop = Task { [weak self] in await self?.run() }
     }
 
@@ -183,6 +211,8 @@ public final class HubClient {
         socket = nil
         connection += 1
         heartbeat?.cancel()
+        homeward?.cancel()
+        home = nil
         failPending(.disconnected)
         connectionState = .disconnected
     }
@@ -193,6 +223,7 @@ public final class HubClient {
         if loop == nil { start() } else {
             // Perhaps on another network now.
             lookedAt = nil
+            tried = 0
             wake()
         }
     }
@@ -217,6 +248,60 @@ public final class HubClient {
         }
     }
 
+    /// While connected through the internet address: looks whether the hub answers at home (or over Tailscale) again, and
+    /// connects there if so. Call it when the network changed and when the app comes to the front; the client does it by
+    /// itself 10 s after such a connection and every 5 minutes. Does nothing in any other state.
+    public func lookForHome() {
+        guard connectionState == .connected, isThroughInternet else { return }
+        // The network may have changed since the running look asked.
+        lookAgain = looking
+        guard !looking else { return }
+        looking = true
+        Task { [weak self] in
+            var again = true
+            while again {
+                await self?.lookOnce()
+                guard let self else { return }
+                again = self.lookAgain
+                self.lookAgain = false
+                self.looking = again
+            }
+        }
+    }
+
+    /// The address counts too: a hub behind a proxy of its owner's doesn't know the way in.
+    private var isThroughInternet: Bool { isFromInternet || credentials.isInternet(address) }
+
+    private func lookOnce() async {
+        guard connectionState == .connected, isThroughInternet, let socket, !credentials.hubId.isEmpty else { return }
+        let current = connection, hub = credentials.hubId, ask = options.askInfo
+        // All at once, so one that doesn't answer costs no time; the first in order wins.
+        let asked = credentials.addresses.filter { !credentials.isInternet($0) && !HubAddress.same($0, address) }.map { url in
+            (url: url, answer: Task { [pin = credentials.pin(for: url)] in await ask(url, pin) })
+        }
+        defer { for one in asked { one.answer.cancel() } }
+        for one in asked where await one.answer.value?.id == hub {
+            guard connection == current, connectionState == .connected, !suspended else { return }
+            home = one.url
+            diagnostic("the hub answers at \(one.url.host ?? "?") again; connecting there")
+            socket.close(code: HubCloseCode.goingAway)
+            return
+        }
+    }
+
+    /// No network event follows when the hub restarted or the Wi-Fi was gone for a moment, and then the internet address may
+    /// answer first: so the client looks by itself.
+    private func homeLoop(connection current: Int) async {
+        var wait = wentHome ? options.homeLookEvery : options.homeLookAfter
+        wentHome = false
+        while true {
+            try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
+            guard !Task.isCancelled, connection == current else { return }
+            lookForHome()
+            wait = options.homeLookEvery
+        }
+    }
+
     /// Stops for good.
     public func stop() {
         suspend()
@@ -231,9 +316,11 @@ public final class HubClient {
     /// Whether it is time to look for the hub on the local network, after a connection that failed.
     private var shouldLocate: Bool {
         if let lookedAt { return failures - lookedAt >= options.locateEvery }
-        // An address that doesn't answer: the others first, when there are more.
-        let addresses = allAddresses.count
-        return failures >= options.locateAfter || (silentConnection == connection && failures >= addresses)
+        // An address that doesn't answer: the others first, when there are more. With an internet address known they always
+        // come first: away from home it is the last one that answers.
+        let addresses = credentials.addresses.count
+        return failures >= max(options.locateAfter, credentials.internetURL == nil ? 0 : addresses)
+            || (silentConnection == connection && failures >= addresses)
     }
 
     private func run() async {
@@ -255,9 +342,19 @@ public final class HubClient {
                 return
             }
             connectionState = .disconnected
+            if let home {
+                self.home = nil
+                wentHome = true
+                address = home
+                (failures, tried) = (0, 0)
+                continue
+            }
             if welcomedConnection != connection {
                 failures += 1
+                tried += 1
                 nextAddress()
+                // With an internet address known every address gets its turn first, without a pause.
+                if credentials.internetURL != nil, tried < credentials.addresses.count { continue }
                 if shouldLocate {
                     lookedAt = failures
                     locating = true
@@ -286,28 +383,28 @@ public final class HubClient {
         }
     }
 
-    /// Where the hub may answer: where it was found, what it was paired with, and where it said it answers away from home.
-    private var allAddresses: [URL] {
-        var all: [URL] = []
-        for url in [credentials.foundURL, credentials.hubURL, credentials.awayURL].compactMap({ $0 }) where !all.contains(url) { all.append(url) }
-        return all
-    }
-
     /// The hub didn't answer: its addresses take turns (at home it answers at its local address, away from home only
-    /// through Tailscale).
+    /// through Tailscale or the internet).
     private func nextAddress() {
-        let all = allAddresses
-        guard all.count > 1 else { return }
-        address = all[((all.firstIndex(of: address) ?? -1) + 1) % all.count]
+        let all = credentials.addresses
+        address = all[((all.firstIndex { HubAddress.same($0, address) } ?? -1) + 1) % all.count]
     }
 
-    /// Keeps where the hub said it answers away from home.
-    private func keepAwayURL(_ welcome: HubWelcome) {
-        let away = (welcome.awayUrls ?? []).lazy.compactMap { URL(string: $0) }.first(where: HubAddress.isAllowed)
-        guard credentials.awayURL != away else { return }
-        credentials.awayURL = away
-        diagnostic(away.map { "away from home the hub is at \($0.host ?? "?")" } ?? "the hub has no address away from home")
-        onAddressChanged?(credentials)
+    /// Keeps where the hub said it answers.
+    private func keepAddresses(_ welcome: HubWelcome) {
+        let before = credentials, now = before.applying(welcome, from: address)
+        guard now != before else { return }
+        credentials = now
+        if now.awayURL != before.awayURL {
+            diagnostic(now.awayURL.map { "away from home the hub is at \($0.host ?? "?")" } ?? "the hub has no address away from home")
+        }
+        if now.internetURL != before.internetURL {
+            diagnostic(now.internetURL.map { "on the internet the hub is at \($0.host ?? "?")" } ?? "the hub has no address on the internet")
+        }
+        if now.hubURL != before.hubURL || now.foundURL != before.foundURL {
+            diagnostic("at home the hub is at \((now.foundURL ?? now.hubURL).host ?? "?")")
+        }
+        onAddressChanged?(now)
     }
 
     /// Looks for the hub on the local network. True when it answers at another address than the last one tried.
@@ -315,7 +412,7 @@ public final class HubClient {
         guard let locate, credentials.fingerprint != nil, let url = await locate(credentials), HubAddress.isAllowed(url),
               // Disconnected or suspended meanwhile: the pairing may be forgotten.
               !Task.isCancelled, !suspended else { return false }
-        let found = url == credentials.hubURL ? nil : url
+        let found = HubAddress.same(url, credentials.hubURL) ? nil : url
         if credentials.foundURL != found {
             credentials.foundURL = found
             diagnostic("the hub is at \(url.host ?? "?") now")
@@ -338,17 +435,23 @@ public final class HubClient {
         }
         connection += 1
         let current = connection
-        let (socket, events) = transport.connect(to: url, pin: credentials.fingerprint)
+        let (socket, events) = transport.connect(to: url, pin: credentials.pin(for: address))
         self.socket = socket
         var welcomed = false
+        let near = credentials.internetURL != nil && !credentials.isInternet(address)
+        let opens = near ? min(options.nearConnectTimeout, options.connectTimeout) : options.connectTimeout
         let watchdog = Task { [weak self, options] in
-            try? await Task.sleep(nanoseconds: UInt64(options.connectTimeout * 1_000_000_000))
+            try? await Task.sleep(nanoseconds: UInt64(opens * 1_000_000_000))
+            // Connected in time: the welcome has the rest.
+            if !Task.isCancelled, self?.openedConnection == current, opens < options.connectTimeout {
+                try? await Task.sleep(nanoseconds: UInt64((options.connectTimeout - opens) * 1_000_000_000))
+            }
             guard !Task.isCancelled, let self, self.connection == current, self.connectionState != .connected else { return }
             if self.openedConnection != current { self.silentConnection = current }
             // Not even connected: the hub is off or out of reach (another network). Connected: it didn't answer.
             self.diagnostic(self.openedConnection == current
                 ? "connected, but no welcome in time"
-                : "hub not reachable at \(url.host ?? "?") (no connection within \(Int(options.connectTimeout)) s)")
+                : "hub not reachable at \(url.host ?? "?") (no connection within \(Int(opens)) s)")
             socket.close(code: HubCloseCode.goingAway)
         }
         defer {
@@ -356,11 +459,13 @@ public final class HubClient {
             if connection == current {
                 heartbeat?.cancel()
                 heartbeat = nil
+                homeward?.cancel()
+                homeward = nil
                 self.socket = nil
             }
         }
         var result: (Int?, String?) = (nil, "connection ended")
-        for await event in events {
+        events: for await event in events {
             switch event {
             case .opened:
                 openedConnection = current
@@ -371,6 +476,12 @@ public final class HubClient {
                     continue
                 }
                 if !welcomed, envelope.type == HubMessageType.welcome, let welcome = envelope.data(as: HubWelcome.self) {
+                    if credentials.isForeign(welcome, from: address) {
+                        diagnostic("another hub answers at \(address.host ?? "?"); nothing was taken from it or sent to it")
+                        socket.close(code: HubCloseCode.goingAway)
+                        result = (nil, "another hub")
+                        break events
+                    }
                     welcomed = true
                     welcomedConnection = current
                     watchdog.cancel()
@@ -378,7 +489,8 @@ public final class HubClient {
                 } else if !welcomed, envelope.type == HubMessageType.error, envelope.re == "hello" {
                     let error = envelope.data(as: ErrorData.self)
                     diagnostic("the hub refused the hello: \(error?.code ?? "?") \(error?.message ?? "")")
-                } else {
+                } else if welcomed {
+                    // Before its welcome nobody knows whose hub it is.
                     dispatch(envelope, connection: current)
                 }
             case .closed(let code, let reason):
@@ -400,7 +512,10 @@ public final class HubClient {
     }
 
     private func takeWelcome(_ welcome: HubWelcome, socket: any HubSocket) {
-        keepAwayURL(welcome)
+        // First, so whoever hears of the welcome already sees whether this is the own network.
+        keepAddresses(welcome)
+        isFromInternet = welcome.internet == true
+        isLibraryOnly = welcome.access == HubAccess.library
         clockOffsetMs = welcome.serverTime - Self.localNow()
         bestRttMs = .max
         clockRevision += 1
@@ -418,9 +533,12 @@ public final class HubClient {
         sync = nil
         connectionState = .connected
         failures = 0
+        tried = 0
         lookedAt = nil
         // After every welcome the client publishes its full state again (or clears it).
-        if var state = ownState {
+        if isLibraryOnly {
+            // It would be thrown away; it waits for the next welcome that takes it.
+        } else if var state = ownState {
             let now = hubNow()
             if state.positionAt != nil { state.positionMs = state.livePositionMs(at: now) }
             state.positionAt = now
@@ -433,6 +551,13 @@ public final class HubClient {
         let current = connection
         heartbeat?.cancel()
         heartbeat = Task { [weak self] in await self?.heartbeatLoop(interval: interval, connection: current, socket: socket) }
+        homeward?.cancel()
+        homeward = nil
+        if isThroughInternet {
+            homeward = Task { [weak self] in await self?.homeLoop(connection: current) }
+        } else {
+            wentHome = false
+        }
         onWelcome?(welcome)
     }
 
@@ -530,14 +655,15 @@ public final class HubClient {
 
     // MARK: Requests
 
-    /// Publishes this device's playback; remembered and sent again after every reconnect. Returns at once.
+    /// Publishes this device's playback; remembered and sent again after every reconnect. On a connection that only syncs
+    /// (`isLibraryOnly`) it goes out with the next welcome that takes it. Returns at once.
     public func publish(_ state: HubPlaybackState) {
         var state = state
         if state.positionAt == nil { state.positionAt = hubNow() }
         state.updatedAt = nil
         ownState = state
         ownStateCleared = false
-        guard connectionState == .connected else { return }
+        guard connectionState == .connected, !isLibraryOnly else { return }
         send((try? HubEnvelope.encode(HubMessageType.statePublish, data: StatePublishData(state: state))) ?? "")
     }
 
@@ -546,7 +672,7 @@ public final class HubClient {
         guard ownState != nil || !ownStateCleared else { return }
         ownState = nil
         ownStateCleared = true
-        guard connectionState == .connected else { return }
+        guard connectionState == .connected, !isLibraryOnly else { return }
         send(HubEnvelope.encode(HubMessageType.stateClear))
     }
 

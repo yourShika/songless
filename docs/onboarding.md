@@ -1,8 +1,9 @@
 # First run
 
 The first-run flow the iPhone and Windows apps show once, on a fresh install: Welcome, Your music, Your other devices
-(the Songless Hub, optional), then Home. There is no Songless account and no sync step: sign-ins go to the services
-themselves, and devices meet only through the listener's own Songless Hub. The steps and words are the same on both;
+(the Songless Hub, optional), then Home. There is no account with Songless and no sync step: sign-ins go to the services
+themselves, and devices meet only through the listener's own Songless Hub. A hub that runs all the time can have an account
+of its own; signing in to it is in Settings › Devices & Hub › Songless Server, not here. The steps and words are the same on both;
 the look is each platform's own. The macOS app's older flow, with the hosted sync's account and approval steps, is in
 [upstream/mac-app.md](upstream/mac-app.md#first-run-on-the-mac).
 

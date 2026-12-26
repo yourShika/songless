@@ -31,6 +31,11 @@ final class HubSession {
     private(set) var client: HubClient?
     /// Why the hub let this iPhone go, for Settings (it was removed, or the hub didn't know its token any more).
     private(set) var endedReason: String?
+    /// The same for a server this iPhone was signed in to: its page asks to sign in again.
+    private(set) var wasSignedOut = false
+    /// A password is on its way, and why the last one led nowhere: the page may have been left and opened again meanwhile.
+    private(set) var isSigningIn = false
+    var signInFailure: String?
     /// The device whose playback the listener moved to, picked in Devices or controlled last: shown as the remote even
     /// while paused, for a while (HubSession+Follow.swift).
     var selectedRemote: String? { didSet { remoteSince = hubNow } }
@@ -49,6 +54,8 @@ final class HubSession {
     var pendingLink: PendingLink?
     /// This iPhone shares its Songless playlists, plays and transitions with the hub (Settings › Devices & Hub).
     private(set) var sharesLibrary = false
+    /// When everything last went both ways with this hub ("Last Synced").
+    private(set) var syncedAt: Date?
     /// The names of Songless playlists that are too large for the hub, for a note there.
     private(set) var tooLargeToShare: [String] = []
 
@@ -112,6 +119,9 @@ final class HubSession {
     @ObservationIgnored private var networks: [NWInterface.InterfaceType] = []
     /// Songless playlists, plays and transitions shared with the other devices.
     @ObservationIgnored private var library: HubLibrarySync?
+    /// Signing in or out is under way: the hub ending the old connection is part of it, not news (`wasRevoked`).
+    @ObservationIgnored private var isChangingHub = false
+    @ObservationIgnored private var wasRevoked = false
     /// When each of Flow's transitions changed here, watched from launch on (paired or not), for `library`.
     @ObservationIgnored private var transitions: HubTransitions?
 
@@ -173,16 +183,21 @@ final class HubSession {
         if active {
             // iOS may have put the app to sleep with the connection up: it looks fine, and the hub gave it up long ago.
             client?.checkNow()
+            // Away it only syncs: home may be back.
+            client?.lookForHome()
             followSession()
         }
     }
 
     private func pathChanged(_ satisfied: Bool, _ networks: [NWInterface.InterfaceType]) {
         defer { (pathSatisfied, self.networks) = (satisfied, networks) }
-        if satisfied, !pathSatisfied || networks != self.networks { client?.checkNow() }
+        if satisfied, !pathSatisfied || networks != self.networks {
+            client?.checkNow()
+            client?.lookForHome()
+        }
     }
 
-    /// Up while in the foreground or playing; otherwise let go after a moment.
+    /// Up while in the foreground or playing; otherwise let go after a moment, a running sync first (`HubLeaving`).
     private func updateConnection() {
         guard let client, client.connectionState != .stopped, let model else { return }
         if isForeground || model.player.isPlaying {
@@ -196,8 +211,14 @@ final class HubSession {
         if suspendTask == nil {
             // Until the connection is closed: the other devices then know at once.
             stayAwake(true)
+            let left = ContinuousClock.now
             suspendTask = Task { [weak self] in
-                try? await Task.sleep(for: .seconds(8))
+                try? await Task.sleep(for: .seconds(HubLeaving.moment))
+                while !Task.isCancelled, let self, let client = self.client,
+                      HubLeaving.staysConnected(after: Double((ContinuousClock.now - left).components.seconds), client.connectionState,
+                                                isSyncing: self.library?.isSyncing == true, hasUnsent: self.library?.hasUnsent == true) {
+                    try? await Task.sleep(for: .milliseconds(500))
+                }
                 guard !Task.isCancelled, let self else { return }
                 self.suspendTask = nil
                 guard !self.isForeground, !(self.model?.player.isPlaying ?? false) else { return }
@@ -225,20 +246,29 @@ final class HubSession {
         // The hub keeps the name; hello only tells it what this device is.
         let client = HubClient(credentials: credentials,
                                device: HubDeviceInfo(kind: HubDeviceKind.iPhone, model: ThisDevice.model, appVersion: ThisDevice.appVersion,
-                                                     commands: HubCommandKind.announced + [SongFiles.gives, SongPack.gives]))
+                                                     commands: HubCommandKind.announced + [SongFiles.gives, SongPack.gives],
+                                                     installId: Self.installId))
         giveSongs(client)
         model?.downloads.hub = self
         client.commandHandler = { [weak self] incoming in
             guard let self else { return .failure(HubCommandFailure.failed) }
             return await self.run(incoming)
         }
-        client.onRevoked = { [weak self] reason in self?.revoked(reason) }
+        client.onRevoked = { [weak self, weak client] _ in
+            // Not from a connection that was replaced.
+            guard let self, let client, self.client === client else { return }
+            if isChangingHub { wasRevoked = true } else { revoked() }
+        }
         // A mixes.json that couldn't be opened at launch is left alone this run, and so is the hub's library.
         let library: HubLibrarySync? = model.flatMap { model in
             model.mixes.loadProblem?.savesBlocked == true ? nil : HubLibrarySync(model: model, hubID: credentials.hubId, transitions: transitions)
         }
         self.library = library
         sharesLibrary = library?.isSharing ?? false
+        syncedAt = HubLibrarySync.syncedAt(hubID: credentials.hubId)
+        library?.onSynced = { [weak self, weak library] at in
+            if let self, self.library === library { syncedAt = at }
+        }
         client.onWelcome = { [weak self, weak client] _ in
             self?.seeStates()
             self?.publishNow()
@@ -277,6 +307,7 @@ final class HubSession {
             sync.attach(client, model: model)
         }
         endedReason = nil
+        wasSignedOut = false
         publishNow()
         updateConnection()
     }
@@ -300,6 +331,43 @@ final class HubSession {
         attach(credentials)
     }
 
+    // MARK: Songless Server
+
+    /// This iPhone signed in to its hub with an account, instead of pairing with a code.
+    var isSignedIn: Bool { account != nil }
+    var account: String? { client?.credentials.account }
+
+    /// Made once per device. Signing in again then finds this iPhone's entry on the hub instead of adding another.
+    private static let installId: String = {
+        if let saved = Keychain.data(for: Keychain.hubInstallAccount).map({ String(decoding: $0, as: UTF8.self) }), saved.count == 32 { return saved }
+        let new = HubSignIn.newInstallId()
+        Keychain.set(Data(new.utf8), for: Keychain.hubInstallAccount)
+        return new
+    }()
+
+    /// Signs in at a place `HubSignIn.find` found, shares the library with that hub and connects. A pairing there was stays
+    /// until the hub took the password. Runs to its end even when the caller is gone: the hub has this iPhone by then.
+    func signIn(at place: HubSignIn.Place, name: String, password: String) async throws {
+        guard !isChangingHub else { throw CancellationError() }
+        (isChangingHub, isSigningIn, wasRevoked, signInFailure) = (true, true, false, nil)
+        defer { (isChangingHub, isSigningIn) = (false, false) }
+        let device = HubDeviceInfo(name: HubPairingSheet.defaultName, kind: HubDeviceKind.iPhone, model: ThisDevice.model,
+                                   appVersion: ThisDevice.appVersion, installId: Self.installId)
+        do {
+            try await Task {
+                let credentials = try await HubSignIn.signIn(place, name: name, password: password, device: device)
+                try paired(credentials, sharesLibrary: true)
+            }.value
+        } catch {
+            // The hub ended the old connection meanwhile, and nothing came in its place.
+            if wasRevoked { revoked() }
+            signInFailure = Self.message(for: error)
+            throw error
+        }
+    }
+
+    // MARK: Sharing and leaving
+
     /// Turns sharing the playlists, plays and transitions with the paired hub on or off. On catches up at once when
     /// connected.
     func setSharesLibrary(_ on: Bool) {
@@ -310,8 +378,12 @@ final class HubSession {
         if on, let client, client.connectionState == .connected { library.connected(client) }
     }
 
-    /// Disconnect: forgets the hub on this iPhone. With `removeFromHub`, asks the hub to forget this iPhone first.
+    /// Disconnect or Sign Out: forgets the hub on this iPhone; everything else here stays. With `removeFromHub`, asks the hub
+    /// to forget this iPhone first.
     func forget(removeFromHub: Bool) async {
+        guard !isChangingHub else { return }
+        isChangingHub = true
+        defer { isChangingHub = false }
         if removeFromHub, let client, client.connectionState == .connected {
             try? await client.remove(client.deviceId)
         }
@@ -324,17 +396,22 @@ final class HubSession {
         Keychain.set(nil, for: Self.credentialsKey)
     }
 
-    private func revoked(_ reason: String) {
-        let name = client?.credentials.hubName ?? ""
+    private func revoked() {
+        let name = client?.credentials.hubName ?? "", signedIn = isSignedIn
         client = nil
         starts.forget()
         party.detach()
         sync.detach()
         selectedRemote = nil
         Keychain.set(nil, for: Self.credentialsKey)
+        if signedIn {
+            wasSignedOut = true
+            model?.show(AppModel.Toast(text: String(localized: "Your server signed this device out. Sign in again to keep syncing.", bundle: .app),
+                                       symbol: "server.rack"), seconds: 5)
+            return
+        }
         endedReason = String(localized: "\(name) removed this iPhone. Pair again to use it.", bundle: .app)
         model?.show(AppModel.Toast(text: String(localized: "Removed from \(name)", bundle: .app), symbol: "hifispeaker.2"), seconds: 3)
-        _ = reason
     }
 
     /// `songless://pair?…` (and `openmusic://pair?…`): opens Settings › Devices & Hub with it, where the listener sees
@@ -553,9 +630,19 @@ final class HubSession {
             return String(localized: "This hub isn't the one this iPhone was paired with. If you set the hub up again, pair again.", bundle: .app)
         case HubErrorCode.insecureAddress: return String(localized: "Outside your local network the hub needs https.", bundle: .app)
         case HubErrorCode.invalidCode: return String(localized: "That code is wrong or has expired.", bundle: .app)
+        case HubErrorCode.rateLimited where (error.retryAfterMs ?? 0) >= 10_000:
+            return String(localized: "Too many wrong tries. Try again in a few minutes.", bundle: .app)
         case HubErrorCode.rateLimited: return String(localized: "Too many tries. Wait a moment and try again.", bundle: .app)
         case HubErrorCode.tooManyDevices: return String(localized: "The hub has as many devices as it takes. Remove one first.", bundle: .app)
         case HubErrorCode.nothingPlaying: return String(localized: "Nothing is playing there.", bundle: .app)
+        case HubErrorCode.invalidCredentials: return String(localized: "Wrong username or password.", bundle: .app)
+        case HubErrorCode.unreachable, HubErrorCode.badAddress: return String(localized: "No Songless Server answers at this address.", bundle: .app)
+        case HubErrorCode.untrustedCertificate:
+            return String(localized: "This address has no valid certificate. Your password wasn't sent.", bundle: .app)
+        case HubErrorCode.noAccount: return String(localized: "This server has no account yet. Create one on the server first.", bundle: .app)
+        case HubErrorCode.signInUnsupported: return String(localized: "This hub can't do it yet. Update it to the latest version.", bundle: .app)
+        case HubErrorCode.libraryOnly, HubErrorCode.homeOnly:
+            return String(localized: "Away from home, your server only syncs. At home you can play on your other devices again.", bundle: .app)
         case HubErrorCode.notFound: return String(localized: "The hub doesn't know that device any more.", bundle: .app)
         default: return error.message.flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "The hub couldn't do that.", bundle: .app)
         }

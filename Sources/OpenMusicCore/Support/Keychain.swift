@@ -24,6 +24,11 @@ public enum Keychain {
     ]
     /// Families of accounts: `KeychainCredentialStore`'s state blobs (`sync.credentials.state.<name>`).
     public static let accountPrefixes = ["sync.credentials.state."]
+    /// The iPhone's `HubDeviceInfo.installId`, in the family above.
+    public static let hubInstallAccount = "sync.credentials.state.hub.install"
+    /// Accounts that name this one device: they stay out of a transfer to a new iPhone and of backups restored on another
+    /// one. With the same install id, two devices would sign each other out of the hub.
+    static let deviceOnlyAccounts: Set<String> = [hubInstallAccount]
     /// The debug Keychain probe's throwaway account. Served only to debug builds.
     public static let probeAccount = "keychain-probe"
 
@@ -161,11 +166,17 @@ struct DirectKeychain: KeychainBackend {
         let status = SecItemUpdate(base(key) as CFDictionary, [kSecValueData as String: data] as CFDictionary)
         if status == errSecSuccess { return }
         guard status == errSecItemNotFound else { throw Keychain.Failure(status: status) }
+        let added = SecItemAdd(newItem(data, for: key) as CFDictionary, nil)
+        if added != errSecSuccess { throw Keychain.Failure(status: added) }
+    }
+
+    /// What `set` adds for a key that has nothing saved.
+    func newItem(_ data: Data, for key: String) -> [String: Any] {
         var add = base(key)
         add[kSecValueData as String] = data
-        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
-        let added = SecItemAdd(add as CFDictionary, nil)
-        if added != errSecSuccess { throw Keychain.Failure(status: added) }
+        add[kSecAttrAccessible as String] = Keychain.deviceOnlyAccounts.contains(key)
+            ? kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly : kSecAttrAccessibleAfterFirstUnlock
+        return add
     }
 
     func data(for key: String) -> Data? {

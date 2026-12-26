@@ -63,9 +63,10 @@ Open the project as above, pick an iPhone simulator and press Run. Launch argume
 
 ## Devices: the Songless Hub
 
-There is no Songless account and no hosted server. Devices meet through the listener's own Songless Hub
+There is no account with Songless and no server of the project's. Devices meet through the listener's own Songless Hub
 (`hub/`, wire format in `hub/PROTOCOL.md`): `OpenMusic/Hub/HubSession.swift` pairs with it (Settings › Devices & Hub,
-or a pairing link), shows the other devices, controls them and moves playback between them.
+or a pairing link) or signs in to it with the hub's own account (`HubServerPage.swift`), shows the other devices, controls
+them and moves playback between them.
 
 The hooks it plugs into, without editing the core screens:
 

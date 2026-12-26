@@ -255,15 +255,23 @@ private func date(_ seconds: Int64) -> Date { Date(timeIntervalSince1970: TimeIn
         removals.markSynced(removals.unsynced)
         #expect(removals.unsynced.isEmpty)
         let there = log[0].id
-        removals.hubStartedOver { $0 == there }
+        removals.hubStartedOver { $0 == there ? 5000 : nil }
         #expect(removals.unsynced.map(\.id) == [log[1].id])
+        // It still has the play itself, from before the removal: that is no removal.
+        removals.markSynced(removals.unsynced)
+        removals.hubStartedOver { $0 == there ? 1000 : 5000 }
+        #expect(removals.unsynced.map(\.id) == [there])
         #expect(removals.unsyncedClear == nil)
 
         removals.clear([], now: date(6000))
         removals.markClearSynced(6000)
-        removals.hubStartedOver { _ in true }
+        removals.hubStartedOver { _ in 6000 }
         #expect(removals.unsyncedClear == nil)
-        removals.hubStartedOver { _ in false }
+        removals.hubStartedOver { _ in nil }
+        #expect(removals.unsyncedClear == 6000)
+        // An earlier clear there isn't this one.
+        removals.markClearSynced(6000)
+        removals.hubStartedOver { _ in 5999 }
         #expect(removals.unsyncedClear == 6000)
     }
 
@@ -273,8 +281,8 @@ private func date(_ seconds: Int64) -> Date { Date(timeIntervalSince1970: TimeIn
         restart.took("mix", id: "B", at: 4_000)
         restart.took("play", id: "C", at: 4_000)
         #expect(restart.stillKnown(["A": 5, "B": 9, "C": 7], in: "mix", unit: 1000) == ["A": 5, "B": 4])
-        #expect(restart.has("play", id: "C"))
-        #expect(!restart.has("mix", id: "C"))
+        #expect(restart.time("play", id: "C") == 4_000)
+        #expect(restart.time("mix", id: "C") == nil)
     }
 
     @Test func removalsAsTheSharedCasesSay() throws {

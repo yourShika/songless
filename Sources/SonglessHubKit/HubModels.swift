@@ -182,9 +182,11 @@ public struct HubDeviceView: Codable, Sendable, Hashable, Identifiable {
     /// The announced commands (`HubCommandKind.announced`) the device runs, while it's online. Nil for a device or a hub
     /// that doesn't know them.
     public var commands: [String]?
+    /// The device is connected only to sync (`HubAccess.library`); `online` stays false, so nobody offers it for playback.
+    public var syncing: Bool?
 
     public init(id: String, name: String, kind: String, model: String? = nil, appVersion: String? = nil, online: Bool,
-                lastSeenAt: Int64, pairedAt: Int64, commands: [String]? = nil) {
+                lastSeenAt: Int64, pairedAt: Int64, commands: [String]? = nil, syncing: Bool? = nil) {
         self.id = id
         self.name = name
         self.kind = kind
@@ -194,6 +196,7 @@ public struct HubDeviceView: Codable, Sendable, Hashable, Identifiable {
         self.lastSeenAt = lastSeenAt
         self.pairedAt = pairedAt
         self.commands = commands
+        self.syncing = syncing
     }
 
     /// Whether the device runs `kind`: everyone runs the first seven, the others only when it said so.
@@ -212,6 +215,7 @@ public struct HubDeviceView: Codable, Sendable, Hashable, Identifiable {
         lastSeenAt = try c.decodeIfPresent(Int64.self, forKey: .lastSeenAt) ?? 0
         pairedAt = try c.decodeIfPresent(Int64.self, forKey: .pairedAt) ?? 0
         commands = try c.decodeIfPresent([String].self, forKey: .commands)
+        syncing = try c.decodeIfPresent(Bool.self, forKey: .syncing)
     }
 }
 
@@ -223,14 +227,18 @@ public struct HubDeviceInfo: Codable, Sendable, Hashable {
     public var appVersion: String?
     /// In `hello`: the commands beyond the first seven this device runs.
     public var commands: [String]?
+    /// Made once per installation (`HubSignIn.newInstallId`): signing in again reuses the device's entry on the hub instead
+    /// of adding another.
+    public var installId: String?
 
     public init(name: String? = nil, kind: String? = nil, model: String? = nil, appVersion: String? = nil,
-                commands: [String]? = nil) {
+                commands: [String]? = nil, installId: String? = nil) {
         self.name = name
         self.kind = kind
         self.model = model
         self.appVersion = appVersion
         self.commands = commands
+        self.installId = installId
     }
 }
 
@@ -410,6 +418,27 @@ public struct HubWelcome: Decodable, Sendable, Hashable {
     /// Where the hub answers away from home, such as its Tailscale address (`HubAddress.isTailnet`). Older hubs and hubs
     /// outside a tailnet send none.
     public var awayUrls: [String]?
+    /// True when this connection came in through the hub's internet port.
+    public var internet: Bool?
+    /// What this connection may do (`HubAccess`). Nil: everything.
+    public var access: String?
+    /// Where the hub answers at home; only told through the internet port.
+    public var home: HubHomeAddress?
+    /// The hub's https address on the internet, with a certificate the system trusts. Never one of `awayUrls`: older apps
+    /// would pin it and take it for the own network. Nil when it has none (any more).
+    public var internetUrl: String?
+}
+
+/// The hub's address at home. It counts only with https and the certificate's pin (`trusted`): without them this device
+/// would hand its token to whatever has that private address in somebody else's network.
+public struct HubHomeAddress: Codable, Sendable, Hashable {
+    public var url: String?
+    public var fingerprint: String?
+
+    var trusted: (url: URL, pin: String)? {
+        guard let pin = fingerprint, !pin.isEmpty, let url = HubAddress.https(url) else { return nil }
+        return (url, pin)
+    }
 }
 
 // MARK: Library (section 7a)
@@ -588,8 +617,10 @@ public struct HubInfoResponse: Decodable, Sendable, Hashable {
     public var tls: Bool
     /// The pin of the hub's own certificate.
     public var fingerprint: String?
+    /// Whether the hub has an account to sign in with. Nil: a hub from before accounts.
+    public var signIn: Bool?
 
-    enum CodingKeys: String, CodingKey { case id, name, version, protocols, tls, fingerprint }
+    enum CodingKeys: String, CodingKey { case id, name, version, protocols, tls, fingerprint, signIn }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -599,7 +630,34 @@ public struct HubInfoResponse: Decodable, Sendable, Hashable {
         protocols = try c.decodeIfPresent([Int].self, forKey: .protocols) ?? [HubProtocol.version]
         tls = try c.decodeIfPresent(Bool.self, forKey: .tls) ?? false
         fingerprint = try c.decodeIfPresent(String.self, forKey: .fingerprint)
+        signIn = try c.decodeIfPresent(Bool.self, forKey: .signIn)
     }
+}
+
+/// `POST /v1/login`.
+struct LoginRequest: Encodable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+    var name: String
+    var password: String
+    var device: HubDeviceInfo
+
+    // Neither one: a password also ends up in the name field.
+    var description: String { "LoginRequest(<redacted>)" }
+    var debugDescription: String { description }
+    var customMirror: Mirror { Mirror(self, children: []) }
+}
+
+/// What the hub answers to a right password. The fields after `hub` are as in `HubWelcome`.
+public struct HubLoginResponse: Decodable, Sendable, Hashable, CustomStringConvertible {
+    public var deviceId: String
+    public var token: String
+    public var hub: HubInfo
+    public var internet: Bool?
+    public var access: String?
+    public var home: HubHomeAddress?
+    public var awayUrls: [String]?
+    public var internetUrl: String?
+
+    public var description: String { "HubLoginResponse(device \(deviceId), token <redacted>)" }
 }
 
 struct PairRequest: Encodable {

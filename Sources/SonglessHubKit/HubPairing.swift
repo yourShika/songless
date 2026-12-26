@@ -3,8 +3,8 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// What a paired device keeps: where the hub is, its own id and token, and the certificate pin when the hub uses its
-/// own certificate. The token is a secret (iOS: the Keychain).
+/// What a paired or signed-in device keeps: where the hub is, its own id and token, and the certificate pin when the hub uses
+/// its own certificate. The token is a secret (iOS: the Keychain).
 public struct HubCredentials: Codable, Sendable, Hashable, CustomStringConvertible {
     public var hubURL: URL
     public var deviceId: String
@@ -19,6 +19,11 @@ public struct HubCredentials: Codable, Sendable, Hashable, CustomStringConvertib
     /// Where the hub answers away from home (`HubWelcome.awayUrls`), such as its Tailscale address, as it said when this
     /// device last connected. Tried after the others.
     public var awayURL: URL?
+    /// The hub's address on the internet (`HubWelcome.internetUrl`), tried last. The system checks its certificate, never the
+    /// pin, and it never counts as the own network, whatever its name.
+    public var internetURL: URL?
+    /// The name this device signed in with (`HubSignIn`); nil: paired with a code.
+    public var account: String?
 
     public init(hubURL: URL, deviceId: String, token: String, fingerprint: String?, hubId: String, hubName: String) {
         self.hubURL = hubURL
@@ -30,6 +35,54 @@ public struct HubCredentials: Codable, Sendable, Hashable, CustomStringConvertib
     }
 
     public var description: String { "HubCredentials(\(hubURL.absoluteString), device \(deviceId), token <redacted>)" }
+}
+
+/// Where the hub is and whom to trust there. The same rules as `HubCredentials` in Songless.Hub.Client; the cases are shared
+/// (server-sign-in.json).
+extension HubCredentials {
+    public func isInternet(_ address: URL) -> Bool { internetURL.map { HubAddress.same($0, address) } ?? false }
+
+    /// The pin the certificate at `address` must have; nil: the system's verdict counts.
+    public func pin(for address: URL) -> String? { isInternet(address) ? nil : fingerprint }
+
+    /// Where to try the hub, in this order, each once: where it was found, where it was paired, away from home, the internet.
+    public var addresses: [URL] {
+        var all: [URL] = []
+        for url in [foundURL, hubURL, awayURL, internetURL].compactMap({ $0 }) where !all.contains(where: { HubAddress.same($0, url) }) {
+            all.append(url)
+        }
+        return all
+    }
+
+    /// What a welcome that came over `address` says about the hub's addresses. The hub repeats them all in every welcome, so
+    /// one it no longer names is gone.
+    public func applying(_ welcome: HubWelcome, from address: URL) -> HubCredentials {
+        var next = self
+        next.awayURL = HubAddress.away(welcome.awayUrls)
+        // Signed in from outside, with no address at home known: the only one there is stays.
+        next.internetURL = HubAddress.https(welcome.internetUrl) ?? (isInternet(hubURL) ? internetURL : nil)
+        guard welcome.internet == true, isInternet(address) || next.isInternet(address), let home = welcome.home?.trusted else { return next }
+        next.fingerprint = home.pin
+        if isInternet(hubURL) || next.isInternet(hubURL) {
+            next.hubURL = home.url
+        } else {
+            // An address that was typed (Tailscale's, say) stays; the one at home is tried before it.
+            next.foundURL = HubAddress.same(home.url, hubURL) ? nil : home.url
+        }
+        return next
+    }
+
+    /// Another hub answers at the internet address, which can pass to somebody else (it belongs to the tunnel's provider).
+    /// Nothing may be taken from it or sent to it.
+    public func isForeign(_ welcome: HubWelcome, from address: URL) -> Bool {
+        isInternet(address) && !hubId.isEmpty && welcome.hub.id != hubId
+    }
+
+    /// Whether `address` is the own network. Tailscale's names are, but not when one leads in from the internet (Funnel); a hub
+    /// that saw this device come in from there (`internet`) knows best.
+    func isOwnNetwork(_ address: URL, internet: Bool) -> Bool {
+        !internet && !isInternet(address) && address.host.map(HubAddress.isLocal(host:)) == true
+    }
 }
 
 /// Pairing (section 4) and the hub's info, over HTTP(S) with the pin applied.
