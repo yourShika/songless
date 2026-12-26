@@ -181,14 +181,13 @@ internal static class FlowComposer
         }
         if (!effects) s = s.VolumeOnly;
         // The room dies away before the song is stopped.
-        var end = 1.0;
-        if (s.Room > 0)
-        {
-            if (seconds >= 1.5) end = 1 - Math.Min(0.4, 0.6 / seconds);
-            else s = s with { Room = 0 };
-        }
+        if (seconds < 1.5) s = s with { Room = 0 };
+        var end = DiesAway(s.Room, seconds);
         return s with { Bass = s.Bass.Within(s.Gap, end), LowMid = s.LowMid.Within(s.Gap, end), Mid = s.Mid.Within(s.Gap, end), Presence = s.Presence.Within(s.Gap, end), Air = s.Air.Within(s.Gap, end) };
     }
+
+    /// <summary>Until when all of this song is gone (0…1), so that its room has died away by the end.</summary>
+    private static double DiesAway(double room, double seconds) => room > 0 ? 1 - Math.Min(0.4, 0.6 / seconds) : 1;
 
     /// <summary>One pair of songs being looked at.</summary>
     private sealed class Work
@@ -564,6 +563,50 @@ internal static class FlowComposer
                 $"{blend.RawValue()} {n} ({seconds:0.0} s){(matched ? $" on beat x{_rate:0.000}" : "")} at beat {start}, in at {entry}: way {way:+0;-0;0}, together {together:+0;-0;0}, voices {singing:+0;-0;0}, loudness {loudness:+0;-0;0}, length {length:+0;-0;0}, leaving {leaving:+0;-0;0}, entry {coming:+0;-0;0}, sure {trust:+0;-0;0} = {points}"));
         }
 
+        /// <summary>The bass changes hands where the songs have it: a way's own place is kept unless one of them has none to give
+        /// there. This song keeps its bass until the next one carries it, or gives it up sooner when it has run out of it.
+        /// Moved by whole beats, and handed over quicker where the time is short; never by more than it is worth. Where someone
+        /// put the songs themself, it stays as they heard it.</summary>
+        private FlowScore WithBass(Candidate c)
+        {
+            var (score, n) = (c.Score, c.Beats);
+            if (!_effects || !_knownA || _songB is null || _taste is not { BassHandover: true, Intensity: >= 20 }) return score;
+            if (_leave is not null || _enters || _choice.OutShift != 0 || _choice.InShift != 0) return score;
+            // The bass of both around each beat (three beats: a kick isn't on every one).
+            double[] a = new double[n], b = new double[n];
+            for (var i = 0; i < n; i++)
+                for (var near = i - 1; near <= i + 1; near++)
+                {
+                    a[i] += ToneA(c.Start + near, 0) / 3;
+                    b[i] += ToneB(Math.Max(c.Entry, InB(c.Entry, near + 0.5, c.Matched)), 0) / 3;
+                }
+            var silent = FlowChooser.Side.Typical(0) * 0.1;
+            // How much of the bass that could be heard is missing (dB over all beats), past what an even handover costs.
+            double Missing(FlowTurn turn)
+            {
+                var sum = 0.0;
+                for (var k = 0; k < n * 4; k++)
+                {
+                    var (p, had) = ((k + 0.5) / 4 / n, Math.Max(a[k / 4], b[k / 4]));
+                    if (had < silent) continue;
+                    double outA = Math.Cos((turn with { At = turn.At + score.Gap / 2 }).Done(p) * Math.PI / 2), inB = Math.Sin((turn with { At = turn.At - score.Gap / 2 }).Done(p) * Math.PI / 2);
+                    sum += Math.Clamp(Db(had) - Db(a[k / 4] * outA * outA + b[k / 4] * inB * inB) - 2, 0, 12);
+                }
+                return sum / 4;
+            }
+            var (own, best) = (score.Bass, score.Bass);
+            var least = Missing(own) - 2;
+            var quick = Math.Min(own.Width, 1.0 / n);
+            for (var hasty = 0; hasty < (quick < own.Width ? 2 : 1); hasty++)
+                for (var beat = 1; beat < n; beat++)
+                {
+                    var turn = new FlowTurn((double)beat / n, hasty == 0 ? own.Width : quick).Within(score.Gap, DiesAway(score.Room, n * _gridA.Period));
+                    var cost = Missing(turn) + Math.Abs(turn.At - own.At) * n * 0.5 + (n >= 8 && beat % 4 != 0 ? 1 : 0) + hasty * 0.5;
+                    if (cost < least - 1e-6) (least, best) = (cost, turn);
+                }
+            return best == own ? score : score with { Bass = best };
+        }
+
         private static int R(double x) => (int)Math.Round(x, MidpointRounding.AwayFromZero);
 
         /// <summary>How much two songs get in each other's way in a band, 0…1: both there, about as loud.</summary>
@@ -617,7 +660,7 @@ internal static class FlowComposer
             double outStart = _pin?.Out ?? _gridA.TimeOfBeat(start), outEnd = Math.Min(_leave is null ? _gridA.TimeOfBeat(start + c.Beats) : outStart + c.Beats * _gridA.Period, _aEnd);
             return new FlowPlan(c.Matched ? TransitionStyle.Blend : TransitionStyle.Fade, outStart, outEnd, Math.Max(0, inStart), c.Matched ? _rate ?? 1 : 1, _gridA.Period, c.Beats)
             {
-                Mix = Drawn, Score = c.Score, Why = c.Why.Length > 0 ? c.Why : null, Reasons = Reasons(c),
+                Mix = Drawn, Score = WithBass(c), Why = c.Why.Length > 0 ? c.Why : null, Reasons = Reasons(c),
             }.At(_pace);
         }
 
