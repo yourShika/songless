@@ -124,6 +124,42 @@ public sealed class CanvasLookupTests : IDisposable
         Assert.Empty(Asked(server, "player", "videoId"));
     }
 
+    /// <summary>"ARTIST - SONG" is searched by the song's name, and another song of the artist isn't taken.</summary>
+    [Fact]
+    public async Task ATitleThatBeginsWithTheArtistIsSearchedByTheSong()
+    {
+        var song = Song with { Title = "NOVA HALE - Midnight Train (feat. Mira Stone)", Artists = [new ArtistRef(null, "Nova Hale")] };
+        var (provider, server, _) = Make(q => q == "Midnight Train Nova Hale"
+            ? Videos(("paper000001", "NOVA HALE - Paper Boats", "Nova Hale", "2:54", "MUSIC_VIDEO_TYPE_OMV"), ("right000001", "NOVA HALE - Midnight Train (Official Video)", "Nova Hale", "2:59", "MUSIC_VIDEO_TYPE_OMV"))
+            : Videos(("paper000001", "NOVA HALE - Paper Boats", "Nova Hale", "2:54", "MUSIC_VIDEO_TYPE_OMV")));
+        Assert.Equal("right000001", VideoOf(await provider.CanvasClipAsync(song, _folder)));
+        Assert.Equal(["Midnight Train Nova Hale"], Asked(server, "search", "query"));
+        Assert.Equal(["right000001"], Asked(server, "player", "videoId"));
+        // Only the artist's other song is there: no Canvas, two searches in two plays, then the song rests.
+        var none = song with { ProviderID = "song0000002", Title = "NOVA HALE - Glass Heart" };
+        for (var play = 0; play < 4; play++) Assert.Null(await provider.CanvasClipAsync(none, _folder));
+        Assert.Equal(["Midnight Train Nova Hale", "Glass Heart Nova Hale", "NOVA HALE - Glass Heart"], Asked(server, "search", "query"));
+        Assert.Single(Asked(server, "player", "videoId"));
+    }
+
+    /// <summary>What the rules before this one didn't find is looked for once more, from the first search on; what they found stays.</summary>
+    [Fact]
+    public async Task SongsMissedByTheRulesBeforeGetOneNewChance()
+    {
+        var lost = Song with { Title = "Nova Hale - Glass Heart", Artists = [new ArtistRef(null, "Nova Hale")] };
+        var kept = Song with { ProviderID = "song0000002" };
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(Path.Combine(_folder, "misses-3.json"), new JsonObject { [lost.Id] = DateTimeOffset.UtcNow.ToString("O") }.ToJsonString());
+        File.WriteAllText(Path.Combine(_folder, "searches.json"), new JsonObject { [lost.Id] = "1" }.ToJsonString());
+        File.WriteAllText(Path.Combine(_folder, "index.json"), new JsonObject { [kept.Id] = "found000001" }.ToJsonString());
+        File.WriteAllText(Path.Combine(_folder, "found000001.mp4"), "clip");
+        var (provider, server, _) = Make(_ => Videos());
+        for (var play = 0; play < 4; play++) Assert.Null(await provider.CanvasClipAsync(lost, _folder));
+        Assert.Equal(["Glass Heart Nova Hale", "Nova Hale - Glass Heart"], Asked(server, "search", "query"));
+        Assert.Equal(new CanvasClip.File(Path.Combine(_folder, "found000001.mp4")), await provider.CanvasClipAsync(kept, _folder));
+        Assert.Equal(2, Asked(server, "search", "query").Count);
+    }
+
     /// <summary>Clicking through songs: none of them stays on long enough to be looked up.</summary>
     [Fact]
     public async Task SongsClickedThroughAskNothing()
@@ -177,7 +213,7 @@ public sealed class CanvasLookupTests : IDisposable
         };
         Assert.Null(await provider.CanvasClipAsync(song, _folder));
         Assert.Equal((elsewhere, searches, players, thumbnails), (there, Asked(server, "search", "query").Count, Asked(server, "player", "videoId").Count, looked));
-        Assert.False(File.Exists(Path.Combine(_folder, "misses-3.json")));
+        Assert.False(File.Exists(Path.Combine(_folder, "misses-4.json")));
         provider.CanvasMayAsk = _ => Task.FromResult(true);
         Assert.Equal("moving00001", VideoOf(await provider.CanvasClipAsync(song, _folder)));
     }

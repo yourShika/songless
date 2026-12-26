@@ -44,7 +44,7 @@ public sealed partial class YouTubeMusicProvider
     public static void ForgetCanvas(string song, string folder)
     {
         new CanvasIndex(Path.Combine(folder, "index.json")).Forget(song);
-        new CanvasIndex(Path.Combine(folder, "misses-3.json")).Forget(song);
+        CanvasMisses(folder).Forget(song);
     }
 
     private static bool IsVideoId(string id) => VideoIdPattern().IsMatch(id);

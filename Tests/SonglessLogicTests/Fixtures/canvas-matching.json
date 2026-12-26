@@ -437,5 +437,1993 @@
    }
   ],
   "picks": []
+ },
+ {
+  "name": "the title begins with the artist: the song is what follows",
+  "song": {
+   "id": "s10",
+   "title": "NOVA HALE - Midnight Train (feat. Mira Stone)",
+   "artists": [
+    "Nova Hale"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "Midnight Train Nova Hale",
+   "NOVA HALE - Midnight Train (feat. Mira Stone)"
+  ],
+  "videos": [
+   {
+    "id": "paper",
+    "title": "NOVA HALE - Paper Boats (Official Video)",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 201,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "lyrics",
+    "title": "NOVA HALE - Midnight Train (Lyrics)",
+    "artists": [
+     "Songwords"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_UGC"
+   },
+   {
+    "id": "cover",
+    "title": "Midnight Train (Nova Hale Cover)",
+    "artists": [
+     "Ida Brook"
+    ],
+    "duration": 204,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_UGC"
+   },
+   {
+    "id": "else",
+    "title": "Midnight Train",
+    "artists": [
+     "Harbor Kids"
+    ],
+    "duration": 190,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "bass",
+    "title": "NOVA HALE - Midnight Train (Bass Boosted)",
+    "artists": [
+     "Deep Fan"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_UGC"
+   },
+   {
+    "id": "long",
+    "title": "NOVA HALE - Midnight Train",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 480,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_UGC"
+   },
+   {
+    "id": "omv",
+    "title": "NOVA HALE - Midnight Train (feat. Mira Stone) [Official Video]",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 215,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "stone",
+    "title": "NOVA HALE - Midnight Stone",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 199,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "omv",
+   "bass"
+  ],
+  "sorted": [
+   "omv",
+   "bass",
+   "long",
+   "lyrics",
+   "cover",
+   "else",
+   "paper",
+   "stone"
+  ]
+ },
+ {
+  "name": "several artists before an en dash, one of them the song's",
+  "song": {
+   "id": "s11",
+   "title": "Nova Hale x Mira Stone – Glass Heart",
+   "artists": [
+    "Mira Stone"
+   ],
+   "duration": 180,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "Glass Heart Mira Stone",
+   "Nova Hale x Mira Stone – Glass Heart"
+  ],
+  "videos": [
+   {
+    "id": "duo",
+    "title": "Nova Hale & Mira Stone – Old Harbour",
+    "artists": [
+     "Nova Hale",
+     "Mira Stone"
+    ],
+    "duration": 181,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "ok",
+    "title": "Nova Hale ft. Mira Stone — Glass Heart (Official Music Video)",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 190,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "ok"
+  ],
+  "sorted": [
+   "ok",
+   "duo"
+  ]
+ },
+ {
+  "name": "an em dash, accents and a channel called …VEVO",
+  "song": {
+   "id": "s12",
+   "title": "Zoé Marin — Été Rouge",
+   "artists": [
+    "ZoeMarinVEVO"
+   ],
+   "duration": 210,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_OMV"
+  },
+  "queries": [
+   "Été Rouge Zoé Marin",
+   "Zoé Marin — Été Rouge"
+  ],
+  "videos": [
+   {
+    "id": "other",
+    "title": "Zoé Marin — Hiver Bleu",
+    "artists": [
+     "ZoeMarinVEVO"
+    ],
+    "duration": 211,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "ok",
+    "title": "Zoe Marin - Ete Rouge",
+    "artists": [
+     "Zoé Marin"
+    ],
+    "duration": 212,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_UGC"
+   }
+  ],
+  "picks": [
+   "ok"
+  ]
+ },
+ {
+  "name": "a channel called … - Topic",
+  "song": {
+   "id": "s13",
+   "title": "Midnight Train",
+   "artists": [
+    "Nova Hale - Topic"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "Midnight Train Nova Hale",
+   "Nova Hale Midnight Train"
+  ],
+  "videos": [
+   {
+    "id": "ok",
+    "title": "Midnight Train (Official Video)",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "ok"
+  ]
+ },
+ {
+  "name": "a dash without a space and a colon, behind the artist only",
+  "song": {
+   "id": "s14",
+   "title": "NOVA HALE: Midnight Train",
+   "artists": [
+    "Nova Hale"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "Midnight Train Nova Hale",
+   "NOVA HALE: Midnight Train"
+  ],
+  "videos": [
+   {
+    "id": "other",
+    "title": "Nova Hale- Paper Boats",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "ok",
+    "title": "Nova Hale- Midnight Train",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "ok"
+  ]
+ },
+ {
+  "name": "the artist stands behind the song",
+  "song": {
+   "id": "s15",
+   "title": "Midnight Train - Nova Hale",
+   "artists": [
+    "Nova Hale"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "Midnight Train Nova Hale"
+  ],
+  "videos": [
+   {
+    "id": "other",
+    "title": "Paper Boats - Nova Hale",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "ok",
+    "title": "Midnight Train",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "ok"
+  ]
+ },
+ {
+  "name": "what follows is only which recording it is: live",
+  "song": {
+   "id": "s16",
+   "title": "Glass Heart - Live at Harbor Hall",
+   "artists": [
+    "The Lanterns"
+   ],
+   "duration": 260,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "Glass Heart live The Lanterns",
+   "The Lanterns Glass Heart - Live at Harbor Hall"
+  ],
+  "videos": [
+   {
+    "id": "studio",
+    "title": "The Lanterns - Glass Heart (Official Video)",
+    "artists": [
+     "The Lanterns"
+    ],
+    "duration": 240,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "live",
+    "title": "The Lanterns - Glass Heart (Live at Harbor Hall)",
+    "artists": [
+     "The Lanterns"
+    ],
+    "duration": 262,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "live"
+  ],
+  "sorted": [
+   "live",
+   "studio"
+  ]
+ },
+ {
+  "name": "artist, song and recording",
+  "song": {
+   "id": "s17",
+   "title": "The Lanterns - Glass Heart - Remastered 2011",
+   "artists": [
+    "The Lanterns"
+   ],
+   "duration": 240,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "Glass Heart The Lanterns",
+   "The Lanterns - Glass Heart - Remastered 2011"
+  ],
+  "videos": [
+   {
+    "id": "other",
+    "title": "The Lanterns - Paper Sun",
+    "artists": [
+     "The Lanterns"
+    ],
+    "duration": 240,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "ok",
+    "title": "Lanterns - Glass Heart (Official Video)",
+    "artists": [
+     "lanternsfan"
+    ],
+    "duration": 243,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_UGC"
+   }
+  ],
+  "picks": [
+   "ok"
+  ]
+ },
+ {
+  "name": "one name in two scripts stays one name",
+  "song": {
+   "id": "s18",
+   "title": "夜の港 - Yoru no Minato",
+   "artists": [
+    "Hoshi P"
+   ],
+   "duration": 220,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "夜の港 Hoshi P",
+   "Hoshi P 夜の港 - Yoru no Minato"
+  ],
+  "videos": [
+   {
+    "id": "kana",
+    "title": "【MV】夜の港 / 夜野ミオ",
+    "artists": [
+     "Hoshi P"
+    ],
+    "duration": 221,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_UGC"
+   },
+   {
+    "id": "romaji",
+    "title": "Hoshi P - Yoru no Minato",
+    "artists": [
+     "Hoshi P"
+    ],
+    "duration": 222,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "other",
+    "title": "夜光バス / 夜野ミオ",
+    "artists": [
+     "Hoshi P"
+    ],
+    "duration": 220,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_UGC"
+   }
+  ],
+  "picks": [
+   "romaji",
+   "kana"
+  ]
+ },
+ {
+  "name": "a label's channel: performer and song are both searched, and its other songs stay out",
+  "song": {
+   "id": "s19",
+   "title": "Nova Hale - Midnight Train",
+   "artists": [
+    "Big Harbor Records"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_OMV"
+  },
+  "queries": [
+   "Nova Hale Midnight Train Big Harbor Records",
+   "Nova Hale Midnight Train"
+  ],
+  "videos": [
+   {
+    "id": "other",
+    "title": "Nova Hale - Paper Boats",
+    "artists": [
+     "Big Harbor Records"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "else",
+    "title": "Ida Brook - Midnight Train",
+    "artists": [
+     "Big Harbor Records"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "fan",
+    "title": "Nova Hale - Midnight Train",
+    "artists": [
+     "Night Clips"
+    ],
+    "duration": 201,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_UGC"
+   },
+   {
+    "id": "ok",
+    "title": "Midnight Train (Official Video)",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 205,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "ok",
+   "fan"
+  ],
+  "sorted": [
+   "ok",
+   "fan",
+   "other",
+   "else"
+  ]
+ },
+ {
+  "name": "a second name behind the dash: the song's own is enough",
+  "song": {
+   "id": "s20",
+   "title": "Glass Heart - Harbor Theme",
+   "artists": [
+    "The Lanterns"
+   ],
+   "duration": 240,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "Glass Heart Harbor Theme The Lanterns",
+   "Glass Heart The Lanterns"
+  ],
+  "videos": [
+   {
+    "id": "other",
+    "title": "The Lanterns - Glass Heart of Winter",
+    "artists": [
+     "The Lanterns"
+    ],
+    "duration": 241,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "ok",
+    "title": "The Lanterns - Glass Heart (Official Video)",
+    "artists": [
+     "The Lanterns"
+    ],
+    "duration": 240,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "ok"
+  ]
+ },
+ {
+  "name": "censored words",
+  "song": {
+   "id": "s21",
+   "title": "F*ck the Rain",
+   "artists": [
+    "Nova Hale"
+   ],
+   "duration": 190,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "F*ck the Rain Nova Hale",
+   "Nova Hale F*ck the Rain"
+  ],
+  "videos": [
+   {
+    "id": "full",
+    "title": "Nova Hale - Fuck the Rain (Official Video)",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 192,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "stars",
+    "title": "Nova Hale - F**k The Rain",
+    "artists": [
+     "Fan"
+    ],
+    "duration": 190,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_UGC"
+   },
+   {
+    "id": "other",
+    "title": "Nova Hale - Folk the Rain",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 190,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "full",
+   "stars"
+  ]
+ },
+ {
+  "name": "an upload's words stay as they are written",
+  "song": {
+   "id": "s22",
+   "title": "Nova Hale - Don't F*ck It Up (Official Video)",
+   "artists": [
+    "Night Clips"
+   ],
+   "duration": 190,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_UGC"
+  },
+  "queries": [
+   "Nova Hale Don't F*ck It Up",
+   "Night Clips Nova Hale - Don't F*ck It Up (Official Video)"
+  ],
+  "videos": [
+   {
+    "id": "ok",
+    "title": "Don't Fuck It Up",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 190,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "off",
+    "title": "Nova Hale - Don't Fuck It Off",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 190,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "ok"
+  ]
+ },
+ {
+  "name": "an upload's video must have the song's name, not only the artist's",
+  "song": {
+   "id": "s23",
+   "title": "Nova Hale - Midnight",
+   "artists": [
+    "Nova Hale"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_UGC"
+  },
+  "queries": [
+   "Nova Hale Midnight"
+  ],
+  "videos": [
+   {
+    "id": "other",
+    "title": "Nova Hale - Paper",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "ok",
+    "title": "Nova Hale - Midnight [Official Video]",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 204,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "ok"
+  ]
+ },
+ {
+  "name": "an upload that names only the song: another singer's doesn't count",
+  "song": {
+   "id": "s24",
+   "title": "【MV】Night Sky",
+   "artists": [
+    "Hoshi P"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_UGC"
+  },
+  "queries": [
+   "Night Sky Hoshi P",
+   "【MV】Night Sky"
+  ],
+  "videos": [
+   {
+    "id": "else",
+    "title": "Ida Brook - Night Sky (Official Video)",
+    "artists": [
+     "Ida Brook"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "ok",
+    "title": "Night Sky / Hoshi P",
+    "artists": [
+     "Hoshi P"
+    ],
+    "duration": 201,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_UGC"
+   }
+  ],
+  "picks": [
+   "ok"
+  ]
+ },
+ {
+  "name": "a longer name is another song, unless the length says otherwise",
+  "song": {
+   "id": "s25",
+   "title": "Stay",
+   "artists": [
+    "Nova Hale"
+   ],
+   "duration": 180,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "Stay Nova Hale",
+   "Nova Hale Stay"
+  ],
+  "videos": [
+   {
+    "id": "longer",
+    "title": "Nova Hale - Stay With Me (Official Video)",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 215,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "film",
+    "title": "Nova Hale - Stay (Official Video)",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 250,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "extra",
+    "title": "Nova Hale - Stay Night Session",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 181,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_UGC"
+   }
+  ],
+  "picks": [
+   "film",
+   "extra"
+  ],
+  "sorted": [
+   "film",
+   "extra",
+   "longer"
+  ]
+ },
+ {
+  "name": "the fallback takes no other name either",
+  "song": {
+   "id": "s26",
+   "title": "Midnight Train",
+   "artists": [
+    "Nova Hale"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "Midnight Train Nova Hale",
+   "Nova Hale Midnight Train"
+  ],
+  "videos": [
+   {
+    "id": "rain",
+    "title": "Nova Hale - Midnight Rain (Official Video)",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 190,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "half",
+    "title": "Nova Hale - Midnight",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 190,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": []
+ },
+ {
+  "name": "a name all in brackets",
+  "song": {
+   "id": "s27",
+   "title": "(Intro)",
+   "artists": [
+    "Nova Hale"
+   ],
+   "duration": 60,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "Intro Nova Hale",
+   "Nova Hale (Intro)"
+  ],
+  "videos": [
+   {
+    "id": "other",
+    "title": "Nova Hale - Paper Boats",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 60,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "ok",
+    "title": "Nova Hale - (Intro)",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 61,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "ok"
+  ]
+ },
+ {
+  "name": "a word like \"off\" belongs to the name, and \"The\" to the artist",
+  "song": {
+   "id": "s28",
+   "title": "Turn It Off",
+   "artists": [
+    "The Lanterns"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "Turn It Off The Lanterns",
+   "The Lanterns Turn It Off"
+  ],
+  "videos": [
+   {
+    "id": "on",
+    "title": "The Lanterns - Turn It On",
+    "artists": [
+     "The Lanterns"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "ok",
+    "title": "The Lanterns - Turn It Off",
+    "artists": [
+     "Night Clips"
+    ],
+    "duration": 201,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_UGC"
+   },
+   {
+    "id": "longer",
+    "title": "The Lanterns - Turn It Off Again",
+    "artists": [
+     "The Lanterns"
+    ],
+    "duration": 212,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "dir",
+    "title": "The Lanterns - Turn It Off Dir. by Ida Brook",
+    "artists": [
+     "The Lanterns"
+    ],
+    "duration": 212,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "dir",
+   "ok"
+  ]
+ },
+ {
+  "name": "a song called like part of its artist",
+  "song": {
+   "id": "s29",
+   "title": "Nova",
+   "artists": [
+    "Nova Hale"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "Nova Nova Hale",
+   "Nova Hale Nova"
+  ],
+  "videos": [
+   {
+    "id": "other",
+    "title": "Nova Hale - Paper Boats",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "ok",
+    "title": "Nova Hale - Nova",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 202,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "ok"
+  ]
+ },
+ {
+  "name": "a dash inside brackets parts nothing",
+  "song": {
+   "id": "s30",
+   "title": "Midnight Train (Ida Brook - Harbor Remix)",
+   "artists": [
+    "Nova Hale"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "Midnight Train remix Nova Hale",
+   "Nova Hale Midnight Train (Ida Brook - Harbor Remix)"
+  ],
+  "videos": [
+   {
+    "id": "orig",
+    "title": "Nova Hale - Midnight Train",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "ok",
+    "title": "Nova Hale - Midnight Train (Ida Brook Remix)",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "ok"
+  ]
+ },
+ {
+  "name": "an artist called like a kind of recording",
+  "song": {
+   "id": "s31",
+   "title": "The Piano Kids - Paper Boats",
+   "artists": [
+    "The Piano Kids"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "Paper Boats The Piano Kids",
+   "The Piano Kids - Paper Boats"
+  ],
+  "videos": [
+   {
+    "id": "ok",
+    "title": "Paper Boats",
+    "artists": [
+     "The Piano Kids"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "ok"
+  ]
+ },
+ {
+  "name": "Cyrillic names",
+  "song": {
+   "id": "s32",
+   "title": "ТИХИЙ ПОРТ - Белый дым",
+   "artists": [
+    "Тихий Порт"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "Белый дым Тихий Порт",
+   "ТИХИЙ ПОРТ - Белый дым"
+  ],
+  "videos": [
+   {
+    "id": "other",
+    "title": "Тихий Порт - Чёрный лёд",
+    "artists": [
+     "Тихий Порт"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "ok",
+    "title": "Тихий порт - Белый дым (Премьера клипа)",
+    "artists": [
+     "Тихий Порт"
+    ],
+    "duration": 204,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "ok"
+  ]
+ },
+ {
+  "name": "marks above and below the letters stay in the search",
+  "song": {
+   "id": "s33",
+   "title": "แมวส้ม - ฝนที่ท่าเรือ",
+   "artists": [
+    "Night Clips"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_UGC"
+  },
+  "queries": [
+   "แมวส้ม ฝนที่ท่าเรือ",
+   "Night Clips แมวส้ม - ฝนที่ท่าเรือ"
+  ],
+  "videos": [],
+  "picks": []
+ },
+ {
+  "name": "a small word stays in an upload's search, and \"(Lyrics)\" goes",
+  "song": {
+   "id": "s34",
+   "title": "Ida Brook - Get By the Harbor (Lyrics)",
+   "artists": [
+    "Night Clips"
+   ],
+   "duration": 180,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_UGC"
+  },
+  "queries": [
+   "Ida Brook Get By the Harbor",
+   "Night Clips Ida Brook - Get By the Harbor (Lyrics)"
+  ],
+  "videos": [
+   {
+    "id": "lyrics",
+    "title": "Ida Brook - Get By the Harbor (Lyrics)",
+    "artists": [
+     "Songwords"
+    ],
+    "duration": 180,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_UGC"
+   },
+   {
+    "id": "ok",
+    "title": "Get By the Harbor",
+    "artists": [
+     "Ida Brook"
+    ],
+    "duration": 181,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "ok"
+  ]
+ },
+ {
+  "name": "an artist's name that shares a word with what follows the song",
+  "song": {
+   "id": "s35",
+   "title": "Paper Boats - Salt & Smoke: The Film",
+   "artists": [
+    "Ida Brook",
+    "Salt & Smoke"
+   ],
+   "duration": 180,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "Paper Boats Salt & Smoke: The Film Ida Brook",
+   "Paper Boats Ida Brook"
+  ],
+  "videos": [
+   {
+    "id": "ok",
+    "title": "Ida Brook - Paper Boats",
+    "artists": [
+     "Ida Brook"
+    ],
+    "duration": 180,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "ok"
+  ]
+ },
+ {
+  "name": "both titles name the same two, on other channels",
+  "song": {
+   "id": "s36",
+   "title": "【MAD】Ida Brook Night Sky",
+   "artists": [
+    "Night Clips"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_UGC"
+  },
+  "queries": [
+   "Ida Brook Night Sky Night Clips",
+   "【MAD】Ida Brook Night Sky"
+  ],
+  "videos": [
+   {
+    "id": "else",
+    "title": "Mira Stone - Night Sky",
+    "artists": [
+     "Harbor TV"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_UGC"
+   },
+   {
+    "id": "ok",
+    "title": "Night Sky - Ida Brook",
+    "artists": [
+     "Harbor TV"
+    ],
+    "duration": 201,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_UGC"
+   }
+  ],
+  "picks": [
+   "ok"
+  ]
+ },
+ {
+  "name": "a second script in brackets makes no translated name",
+  "song": {
+   "id": "s37",
+   "title": "Harbor Kids (港の子) Low Tide - Driftwood",
+   "artists": [
+    "Night Clips"
+   ],
+   "duration": 211,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_UGC"
+  },
+  "queries": [
+   "Harbor Kids 港の子 Low Tide Driftwood",
+   "Night Clips Harbor Kids (港の子) Low Tide - Driftwood"
+  ],
+  "videos": [
+   {
+    "id": "other",
+    "title": "Harbor Kids (港の子) Low Tide - 白い舟",
+    "artists": [
+     "Night Clips"
+    ],
+    "duration": 222,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "ok",
+    "title": "Harbor Kids (港の子) Low Tide - Driftwood",
+    "artists": [
+     "Harbor TV"
+    ],
+    "duration": 212,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_UGC"
+   }
+  ],
+  "picks": [
+   "ok"
+  ]
+ },
+ {
+  "name": "M/V is MV, also on a longer video",
+  "song": {
+   "id": "s38",
+   "title": "Paper Love",
+   "artists": [
+    "NOVA"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "Paper Love NOVA",
+   "NOVA Paper Love"
+  ],
+  "videos": [
+   {
+    "id": "other",
+    "title": "NOVA - Old Harbour M/V",
+    "artists": [
+     "NOVA"
+    ],
+    "duration": 205,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "longer",
+    "title": "NOVA - Paper Love Letters M/V",
+    "artists": [
+     "NOVA"
+    ],
+    "duration": 214,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "live",
+    "title": "NOVA - Paper Love (Live)",
+    "artists": [
+     "Harbor TV"
+    ],
+    "duration": 230,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_UGC"
+   },
+   {
+    "id": "label",
+    "title": "NOVA (노바) 'Paper Love' M/V",
+    "artists": [
+     "Harbor Entertainment"
+    ],
+    "duration": 214,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "ok",
+    "title": "NOVA - Paper Love M/V",
+    "artists": [
+     "NOVA"
+    ],
+    "duration": 214,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "dot",
+    "title": "NOVA - Paper Love Official M.V.",
+    "artists": [
+     "NOVA"
+    ],
+    "duration": 250,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "ok",
+   "dot",
+   "label"
+  ],
+  "sorted": [
+   "ok",
+   "dot",
+   "label",
+   "live",
+   "other",
+   "longer"
+  ]
+ },
+ {
+  "name": "the fallback takes an M/V with a story before the music",
+  "song": {
+   "id": "s39",
+   "title": "Paper Love",
+   "artists": [
+    "NOVA"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "Paper Love NOVA",
+   "NOVA Paper Love"
+  ],
+  "videos": [
+   {
+    "id": "longer",
+    "title": "NOVA - Paper Love Letters M/V",
+    "artists": [
+     "NOVA"
+    ],
+    "duration": 400,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "ok",
+    "title": "NOVA - Paper Love M/V",
+    "artists": [
+     "NOVA"
+    ],
+    "duration": 400,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "ok"
+  ]
+ },
+ {
+  "name": "what an official video's title adds is no longer name",
+  "song": {
+   "id": "s40",
+   "title": "Paper Love",
+   "artists": [
+    "Nova Hale"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "Paper Love Nova Hale",
+   "Nova Hale Paper Love"
+  ],
+  "videos": [
+   {
+    "id": "longer",
+    "title": "Nova Hale - Paper Love Letters (Official Video)",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 212,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "with",
+    "title": "Nova Hale - Paper Love w/ Mira Stone",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 212,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "vertical",
+    "title": "Nova Hale - \"Paper Love\" Official Vertical Video",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 212,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "word",
+    "title": "Nova Hale - Paper Love Official Lantern Video",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 212,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "film",
+    "title": "Nova Hale - Paper Love Short Film",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 212,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "hd",
+    "title": "Nova Hale - Paper Love (Official Video) HD Upgrade",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 212,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "stars",
+    "title": "Nova Hale - Paper Love (Official Video) *OFFICIAL HARBOR ANTHEM*",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 212,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "dir",
+    "title": "Nova Hale - Paper Love Dir. by Ida Brook",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 212,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "album",
+    "title": "Nova Hale - Paper Love From the Album Boats",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 212,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "guests",
+    "title": "Nova Hale x Mira Stone Paper Love",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 212,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "without",
+    "title": "Nova Hale - Paper Love w/o You",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 212,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "hd",
+   "with",
+   "stars",
+   "vertical",
+   "word",
+   "film",
+   "guests",
+   "dir",
+   "album"
+  ],
+  "sorted": [
+   "hd",
+   "with",
+   "stars",
+   "vertical",
+   "word",
+   "film",
+   "guests",
+   "dir",
+   "album",
+   "longer",
+   "without"
+  ]
+ },
+ {
+  "name": "guests without a dash: a name of one word may be the end of another",
+  "song": {
+   "id": "s41",
+   "title": "Love",
+   "artists": [
+    "Nova Hale"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "Love Nova Hale",
+   "Nova Hale Love"
+  ],
+  "videos": [
+   {
+    "id": "other",
+    "title": "Nova Hale x Mira Stone Paper Love",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 212,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": []
+ },
+ {
+  "name": "a song's own guest behind w/",
+  "song": {
+   "id": "s42",
+   "title": "Paper Love w/ Mira Stone",
+   "artists": [
+    "Nova Hale"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "Paper Love Nova Hale",
+   "Nova Hale Paper Love w/ Mira Stone"
+  ],
+  "videos": [
+   {
+    "id": "other",
+    "title": "Nova Hale - Old Harbour w/ Mira Stone",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "ok",
+    "title": "Nova Hale - Paper Love",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 212,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "ok"
+  ]
+ },
+ {
+  "name": "song / artist - the song in Latin letters",
+  "song": {
+   "id": "s43",
+   "title": "夜の港 / 夜野ミオ - Yoru no Minato",
+   "artists": [
+    "夜野ミオ"
+   ],
+   "duration": 220,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_OMV"
+  },
+  "queries": [
+   "夜の港 夜野ミオ",
+   "夜の港 / 夜野ミオ - Yoru no Minato"
+  ],
+  "videos": [
+   {
+    "id": "other",
+    "title": "【MV】白い舟 / 夜野ミオ",
+    "artists": [
+     "夜野ミオ"
+    ],
+    "duration": 221,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "ok",
+    "title": "【MV】夜の港 / 夜野ミオ",
+    "artists": [
+     "夜野ミオ"
+    ],
+    "duration": 222,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "ok"
+  ]
+ },
+ {
+  "name": "song / artist - what it is from",
+  "song": {
+   "id": "s44",
+   "title": "Night Sky / Nova Hale - From the album Boats",
+   "artists": [
+    "Nova Hale"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_OMV"
+  },
+  "queries": [
+   "Night Sky From the album Boats Nova Hale",
+   "Night Sky / Nova Hale - From the album Boats"
+  ],
+  "videos": [
+   {
+    "id": "other",
+    "title": "Paper Boats / Nova Hale - From the album Boats",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 201,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "ok",
+    "title": "Nova Hale - Night Sky",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 202,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "ok"
+  ],
+  "sorted": [
+   "ok",
+   "other"
+  ]
+ },
+ {
+  "name": "a video called song / artist - series",
+  "song": {
+   "id": "s45",
+   "title": "Night Sky",
+   "artists": [
+    "Nova Hale"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "Night Sky Nova Hale",
+   "Nova Hale Night Sky"
+  ],
+  "videos": [
+   {
+    "id": "other",
+    "title": "Paper Boats / Nova Hale - Harbor Sessions",
+    "artists": [
+     "Harbor Records"
+    ],
+    "duration": 201,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "ok",
+    "title": "Night Sky / Nova Hale - Harbor Sessions",
+    "artists": [
+     "Harbor Records"
+    ],
+    "duration": 212,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "ok"
+  ]
+ },
+ {
+  "name": "a guest before the bar: the video has both",
+  "song": {
+   "id": "s46",
+   "title": "Mira Stone / Nova Hale - Paper Love",
+   "artists": [
+    "Nova Hale"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "Mira Stone Paper Love Nova Hale",
+   "Mira Stone / Nova Hale - Paper Love"
+  ],
+  "videos": [
+   {
+    "id": "other",
+    "title": "Nova Hale, Mira Stone - Old Harbour",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "ok",
+    "title": "Nova Hale, Mira Stone - Paper Love (Official Video)",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 212,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "ok"
+  ]
+ },
+ {
+  "name": "a guest behind the bar stays with the artist",
+  "song": {
+   "id": "s47",
+   "title": "Nova Hale / Mira Stone - Paper Love",
+   "artists": [
+    "Nova Hale"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "Paper Love Nova Hale",
+   "Nova Hale / Mira Stone - Paper Love"
+  ],
+  "videos": [
+   {
+    "id": "other",
+    "title": "Nova Hale / Mira Stone - Old Harbour",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "ok",
+    "title": "Nova Hale - Paper Love",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 212,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "ok"
+  ]
+ },
+ {
+  "name": "a song called like its artist",
+  "song": {
+   "id": "s48",
+   "title": "Nova Hale",
+   "artists": [
+    "Nova Hale"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "Nova Hale Nova Hale"
+  ],
+  "videos": [
+   {
+    "id": "other",
+    "title": "Nova Hale - Paper Boats",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "ok",
+    "title": "Nova Hale - Nova Hale",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 202,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "ok"
+  ],
+  "sorted": [
+   "ok",
+   "other"
+  ]
+ },
+ {
+  "name": "an upload's M/V stays out of its search",
+  "song": {
+   "id": "s49",
+   "title": "NOVA 'Paper Love' M/V",
+   "artists": [
+    "Night Clips"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_UGC"
+  },
+  "queries": [
+   "NOVA Paper Love Night Clips",
+   "NOVA 'Paper Love' M/V"
+  ],
+  "videos": [
+   {
+    "id": "other",
+    "title": "NOVA - Old Harbour M/V",
+    "artists": [
+     "NOVA"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "ok",
+    "title": "NOVA - Paper Love",
+    "artists": [
+     "NOVA"
+    ],
+    "duration": 201,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "ok"
+  ]
+ },
+ {
+  "name": "\"Official Video\" before the bar is no song",
+  "song": {
+   "id": "s50",
+   "title": "Official Video | Nova Hale x Mira Stone - Paper Love",
+   "artists": [
+    "Nova Hale"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_OMV"
+  },
+  "queries": [
+   "Paper Love Nova Hale",
+   "Official Video | Nova Hale x Mira Stone - Paper Love"
+  ],
+  "videos": [
+   {
+    "id": "other",
+    "title": "Nova Hale x Mira Stone - Old Harbour",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "ok",
+    "title": "Nova Hale - Paper Love M/V",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 212,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "ok"
+  ]
  }
 ]

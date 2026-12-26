@@ -24,7 +24,7 @@ public sealed class CanvasChooser : FormSheet
     private readonly Dictionary<string, IReadOnlyList<Track>> _asked = [];
     private IReadOnlyList<Track>? _found;
     private string? _word, _problem;
-    private bool _busy;
+    private bool _busy, _isShown;
     private CanvasEditor? _editor;
 
     public CanvasChooser(Track song)
@@ -39,14 +39,16 @@ public sealed class CanvasChooser : FormSheet
             TopLevel.GetTopLevel(this)?.FocusManager?.Focus(null);
             Search();
         };
-        this.While(() => { if (_found is null && !_busy) Search(); }, () => { _editor?.Close(); _editor = null; });
+        this.While(() => { _isShown = true; if (_found is null && !_busy) Search(); }, () => { _isShown = false; _editor?.Close(); _editor = null; });
     }
 
     protected override string Title => L.T("Choose Canvas");
 
+    private string Wanted => string.Join(' ', new[] { _query.Text?.Trim(), _word }.Where(w => !string.IsNullOrEmpty(w)));
+
     private async void Search()
     {
-        var wanted = string.Join(' ', new[] { _query.Text?.Trim(), _word }.Where(w => !string.IsNullOrEmpty(w)));
+        var wanted = Wanted;
         if (wanted.Length == 0) return;
         _problem = null;
         if (!_asked.TryGetValue(wanted, out var known))
@@ -56,7 +58,7 @@ public sealed class CanvasChooser : FormSheet
             try
             {
                 // The ones that fit the song first.
-                known = _asked[wanted] = CanvasMatching.Sorted(await Model.Canvases.SearchAsync(wanted), _song);
+                known = _asked[wanted] = await CanvasMatching.SearchAsync(wanted, _song, Model.Canvases.SearchAsync, () => _isShown && wanted == Wanted);
             }
             catch (Exception e)
             {

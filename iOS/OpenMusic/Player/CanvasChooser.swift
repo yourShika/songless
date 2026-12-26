@@ -17,6 +17,7 @@ struct CanvasChooser: View {
     @State private var results: [Track] = []
     @State private var state: LoadState = .idle
     @State private var cache: [String: [Track]] = [:]
+    @State private var isClosed = false
 
     enum LoadState: Equatable { case idle, loading, empty, failed(String), blocked }
 
@@ -88,6 +89,8 @@ struct CanvasChooser: View {
             query = CanvasMatching.query(for: song)
             search()
         }
+        .onAppear { isClosed = false }
+        .onDisappear { isClosed = true }
     }
 
     private var fullQuery: String {
@@ -115,7 +118,9 @@ struct CanvasChooser: View {
         Task {
             do {
                 // The ones that fit the song first.
-                let found = CanvasMatching.sorted(try await youtube.searchCanvasVideos(wanted), for: song)
+                let found = try await CanvasMatching.search(wanted, for: song, isWanted: { !isClosed && wanted == fullQuery }) {
+                    try await youtube.searchCanvasVideos($0)
+                }
                 cache[wanted] = found
                 guard wanted == fullQuery else { return }
                 results = found
