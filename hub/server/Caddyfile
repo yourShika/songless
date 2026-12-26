@@ -1,0 +1,25 @@
+{
+	admin off
+	auto_https disable_redirects
+	servers {
+		protocols h1
+		max_header_size 16KB
+		timeouts {
+			read_header 10s
+			read_body 10s
+			idle 30s
+		}
+	}
+}
+
+{$SONGLESS_INTERNET_HOST} {
+	tls {
+		issuer acme {
+			disable_http_challenge
+		}
+	}
+	header -Server
+	reverse_proxy hub:7844 {
+		request_buffers 8KB
+	}
+}

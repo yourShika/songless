@@ -6,7 +6,8 @@ from this page. Where this page and the code disagree, the code is wrong; the me
 `hub/src/Songless.Hub.Protocol/HubProtocol.cs` and `Messages.cs`.
 
 The hub is a relay. It knows which devices are paired, which are online, what each one says it is playing, and it routes
-remote commands between them. It has no accounts and talks to no third party.
+remote commands between them. It talks to no third party. Devices are paired with a code, or sign in to an account that
+exists only on this hub ("Songless Server", section 4a).
 
 ## 1. Conventions
 
@@ -21,16 +22,26 @@ remote commands between them. It has no accounts and talks to no third party.
 
 ## 2. Transport and endpoints
 
-One TCP port, default **7843**, plain HTTP or HTTPS (see 3).
+One TCP port at home, default **7843**, plain HTTP or HTTPS (see 3).
 
 | Method | Path | Auth | Purpose |
 | --- | --- | --- | --- |
 | `GET` | `/v1/info` | none | Hub id, name, version, protocols, TLS pin |
 | `POST` | `/v1/pair` | pairing code | Exchange a one-time code for a device token |
+| `GET` | `/v1/login` | none | `204`: a hub that knows signing in (4a) |
+| `POST` | `/v1/login` | name and password | Exchange them for a device token (4a) |
 | `GET` (upgrade) | `/v1/ws` | device token in `hello` | The WebSocket session (everything else) |
 | `GET` | `/healthz` | none | `ok` |
 | `POST` | `/v1/admin/pairing-code` | admin key, loopback only | Make a pairing code (the CLI) |
 | `GET` / `DELETE` | `/v1/admin/devices[/{id}]` | admin key, loopback only | List / remove devices (the CLI) |
+| `GET` / `POST` / `PUT` / `DELETE` | `/v1/admin/accounts[/{name}[/password\|logout\|unlock]]` | admin key, loopback only | The account (the CLI) |
+| `POST` | `/v1/admin/backup` | admin key, loopback only | Back up now (the CLI) |
+| `GET` | `/v1/admin/status` | admin key, loopback only | What `info` shows (the CLI) |
+
+**The internet port** (default 7844) is a second one, open only when the hub has an internet address (`--internet-url`). It
+speaks plain HTTP for a proxy beside the hub that ends TLS, and knows two paths: `/v1/login` and `/v1/ws`. Everything else,
+`/v1/info` and `/v1/pair` too, and every request without `X-Forwarded-Proto: https`, gets the same empty `404`. It believes no
+`X-Forwarded-For`. Which port a connection came through decides what it may do (section 5), never a header.
 
 The WebSocket URL is the hub URL with `ws`/`wss` instead of `http`/`https` and the path `/v1/ws`, for example
 `wss://hub.tailnet.ts.net/v1/ws` or `ws://192.168.1.20:7843/v1/ws`. A plain `GET /v1/ws` answers `426`.
@@ -44,6 +55,8 @@ serve several. `GET /v1/info` lists them in `protocols`.
 {"id":"0123456789abcdef0123456789abcdef","name":"Songless Hub (living-room)","version":"0.1.0","protocols":[1],"tls":true,"fingerprint":"TqPXI0V6+Umw+12BEk3eGBbYpbu0WNtEFSWYl1aBSqo="}
 ```
 
+`signIn` (optional) says whether the hub has an account; missing, it is an older hub that can't sign anyone in.
+
 `tls` and `fingerprint` describe the hub's **own** TLS. Behind a reverse proxy the hub itself speaks plain HTTP, so `tls`
 is `false` there even though the client uses `https`.
 
@@ -56,6 +69,9 @@ The hub can run three ways. All three use the same protocol; only the URL scheme
 | **Behind Tailscale Serve or a reverse proxy** (recommended) | `https://name.tailnet.ts.net` | Normal system trust. The proxy's certificate is publicly trusted (Let's Encrypt via Tailscale or Caddy). No pin. |
 | **Self-signed** (`--tls self-signed`) | `https://192.168.1.5:7843` | **Pin**: the hub made an ECDSA P-256 certificate on first run; the client accepts exactly that public key and nothing else (no chain, no host-name check). |
 | **Plain HTTP on the LAN** (`--tls none`, the default) | `http://192.168.1.5:7843` | Nothing: anyone on the network can read the token. Only on a network you trust. |
+
+A hub with an internet address (`--internet-url`) has that one besides: always `https`, always normal system trust, **never
+the pin**, also when the name is a Tailscale Funnel one (`*.ts.net`).
 
 **The pin** is `base64(SHA-256(SubjectPublicKeyInfo DER))` of the hub's certificate, as in HPKP's `pin-sha256`. The
 self-signed key never changes: the certificate is renewed with the same key 30 days before it expires (validity 825
@@ -92,8 +108,8 @@ App Transport Security on the iPhone:
 
 ## 4. Pairing
 
-There are no accounts. A device becomes a member of the hub by redeeming a **pairing code** once and receives its own
-**device token**, which it presents on every connection.
+A device becomes a member of the hub by redeeming a **pairing code** once and receives its own **device token**, which it
+presents on every connection. No account is needed. A hub that has one also takes a sign-in (4a), with the same result.
 
 1. Someone makes a code: the hub's log shows one whenever no device is paired yet (a fresh one every 5 minutes); the CLI
    `Songless.Hub.Server pair` makes one; any paired device can ask with `pairing.create` (and show it, ideally as a QR
@@ -167,6 +183,63 @@ Limits on guessing (all in the hub's memory):
 Behind a reverse proxy the source address is taken from `X-Forwarded-For`, trusted only from loopback and from proxies
 given with `--trusted-proxy`.
 
+## 4a. Signing in (Songless Server)
+
+A hub may have **one account**: a name and a password that its owner made with `user add` on the hub's machine. It exists
+only on that hub. Signing in is a second way to become a device and ends with the same `slh1_…` token as pairing; nothing
+after that differs, except the wording in the apps. A hub without an account refuses every sign-in.
+
+### `GET /v1/login`
+
+`204` without a body, on both ports. A client asks before it sends a password, so a mistyped address never gets one.
+
+### `POST /v1/login`
+
+At most 4 KiB. The answer carries `Cache-Control: no-store`.
+
+```json
+{"name":"anna","password":"…","device":{"name":"Phone","kind":"iphone","model":"iPhone17,1","appVersion":"1.4.0","installId":"0123456789abcdef0123456789abcdef"}}
+```
+
+`name` is trimmed and lowercased by the hub. `device` is as in `POST /v1/pair`, with `installId` (optional, 16–64 characters
+`[0-9a-zA-Z-]`): a random id the app makes once per installation and also sends in every `hello`. A device with the same
+`installId` is the same device: it keeps its id and name and gets a new token, the old one is void. A connection it still has
+open stays open until its new `hello` replaces it with `4409`.
+
+```json
+{"deviceId":"d1e1…","token":"slh1_…","hub":{"id":"0123…","name":"Songless Server","version":"0.2.0"},
+ "internet":true,"access":"library","home":{"url":"https://192.168.1.10:7843","fingerprint":"TqPX…"},
+ "awayUrls":["https://100.101.102.103:7843"],"internetUrl":"https://songless.example.org"}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `internet` | `true` when the request came through the internet port, else left out |
+| `access` | `library`: a connection through this port only syncs (section 5). Left out: everything |
+| `home` | Only through the internet port: the hub's address at home and its pin. Sent only when both are there and the address is `https`; clients ignore any other. Otherwise an app that signed in over a valid certificate would send its token in plain text to whatever has that private address in a foreign Wi-Fi |
+| `awayUrls`, `internetUrl` | As in `welcome` |
+
+| Status | `error.code` | When |
+| --- | --- | --- |
+| `400` | `badRequest` | Not JSON, a field is missing or outside its limits, a password over 128 characters |
+| `403` | `invalidCredentials` | Wrong name or password, **also when there is no account at all**: always the same message, after the same time |
+| `403` | `insecureAddress` | Home port only: plain `http` from anywhere but loopback |
+| `409` | `tooManyDevices` | The password was right, but this would be the 65th device |
+| `413` | none | The body is too large |
+| `429` | `rateLimited` | With `retryAfterMs` and `Retry-After` |
+
+A client sends a password only over `https` (or to loopback), and to a pinned hub only after the listener confirmed the
+fingerprint. It keeps the password nowhere.
+
+Limits on guessing, in the hub's memory and **counted apart for home and the internet**, so an attack from outside never
+blocks signing in at home, and never a device that has its token:
+- per name (known or not, alike): 5 wrong ones are free, then the next has to wait 30 s, 1, 2, 4, 8 and from then on 15
+  minutes. A try during the wait isn't looked at and doesn't lengthen it. Forgotten after 24 h or by a right password.
+- from the internet, together: 60 wrong ones in 10 minutes refuse every sign-in from there until they are fewer.
+- at home, per address: 20 in 10 minutes.
+- one password is checked at a time for each door, and only a few wait (4 at home, 8 from the internet); more get `429` with
+  one second, which doesn't count.
+
 ## 5. The WebSocket session
 
 ### Envelope
@@ -195,7 +268,7 @@ Rules:
 ### Opening
 
 1. Connect to `/v1/ws`.
-2. Send `hello` within **10 seconds**, before anything else.
+2. Send `hello` within **10 seconds** (5 through the internet port, at most 16 KiB there), before anything else.
 3. The hub answers `welcome` (with `re` = the hello's `id`) carrying a full **snapshot**, or an `error` and a close.
 4. After every `welcome`, the client **replaces** everything it knew about the hub with the snapshot and then publishes
    its own state again (`state.publish`, or `state.clear` if nothing is loaded). The hub keeps playback in memory only, so
@@ -213,7 +286,8 @@ Rules:
 ```
 
 `hello.device` is optional; when present, its `kind`, `model` and `appVersion` update the stored device (the name changes
-only with `device.rename`). If the same device is already connected, the older connection is closed with `4409`.
+only with `device.rename`), and its `installId` is kept, so signing in later from a paired device reuses its entry (4a; an
+invalid one is ignored here). If the same device is already connected, the older connection is closed with `4409`.
 
 `hello.device.commands` announces the commands beyond the first seven (section 8) this app runs. The hub keeps it with the
 connection and shows it to the others as `DeviceView.commands`; a hello without it announces none. A hub that is older
@@ -230,6 +304,37 @@ whether it is the right hub, so any address is safe to try.
 
 Tailscale's addresses and its MagicDNS names (`*.ts.net`) count as the own network, like the LAN: plain `http` is
 allowed there, and what waits for the own network (song files, the whole library at once) goes through it.
+
+### From the internet (`welcome.internetUrl`, `access`, `home`)
+
+Four optional fields, with the meaning of section 4a: `internetUrl`, `internet`, `access`, `home`. `internetUrl` and
+`awayUrls` go out through both ports, so a device learns the internet address at home.
+
+A connection with `access: "library"` **only syncs**:
+- `features` is exactly `["library"]`. The snapshot lists every device with `online: false` and without `commands`, no states
+  and no active device.
+- It may send `ping`, `library.sync`, `library.put`, and `device.rename` and `device.remove` **of itself**. `state.publish` and
+  `state.clear` are answered `ok` and thrown away. Everything else gets `libraryOnly`; the connection stays open.
+- It receives only replies, `library.changed` and `revoked`.
+- For the others the device stays `online: false`, with `syncing: true` in its `DeviceView`, so nobody offers it for playback.
+  A device that played at home and comes back through the internet counts as gone there.
+
+The hub's owner can allow more with `--internet-control`: then `access` is left out and `features` is `["library","sync"]`.
+What stays at home anyway gets `homeOnly`: `pairing.create`, `party.*`, `song.*`, and renaming or removing any device but
+itself. A `song.ask` for such a device gets `targetOffline`, and its `songFile` and `pack` commands aren't shown.
+
+What a client does with the addresses (`HubCredentials`; shared cases in
+`Tests/SonglessLogicTests/Fixtures/server-sign-in.json`):
+- It keeps `internetUrl` when it is `https`, apart from `awayUrls`, and tries it **last**: found, paired, away, internet. While
+  it has one, the others get 3 s to connect.
+- The pin is for the hub's own certificate only. The internet address is always checked by the system's trust, never by the pin.
+- From a `welcome` over the internet address with a valid `home` it takes the pin and the address at home.
+- A `welcome` over the internet address from a hub with another `id` is dropped before anything is taken or sent: the name on
+  the internet belongs to the tunnel's operator, not to the hub's owner.
+- Over the internet address nothing counts as the own network, whatever its name says (a `*.ts.net` name may be Tailscale
+  Funnel): song files and the whole library's measurements wait for home.
+- It goes back by itself: 10 s after such a `welcome`, then every 5 minutes, and when the network changes, it asks the
+  other addresses for `/v1/info` (no token) and moves to the one that answers with the hub's `id`.
 
 ### Clock
 
@@ -302,7 +407,9 @@ when songs of the window change, also while paused.
 
 ### `DeviceView`
 
-`{ "id", "name", "kind", "model"?, "appVersion"?, "online": bool, "lastSeenAt": int, "pairedAt": int, "commands"?: [string] }`
+`{ "id", "name", "kind", "model"?, "appVersion"?, "online": bool, "syncing"?: bool, "lastSeenAt": int, "pairedAt": int, "commands"?: [string] }`
+
+`syncing`: `true` while the device is connected from the internet and only syncs (section 5); `online` is `false` then.
 
 `commands`: the announced commands (section 8) the device runs; only while it is online. Missing: the device or the hub
 doesn't know them. Accept names you don't know. `songFile` in it says that the device gives its downloaded songs (7d).
@@ -333,7 +440,7 @@ doesn't know them. Accept names you don't know. `songFile` in it says that the d
 | `song.ask`, `song.part` | see 7d | | |
 
 Send `command.send` and `transfer` **with** an `id`: their outcome arrives only as the reply, so without one a failure
-goes unreported. `commandId` in `command.send` is the client's idempotency key: send the same one again (after a reconnect) within 60
+goes unreported. Over a connection that only syncs (section 5) all but a few of these get `libraryOnly`. `commandId` in `command.send` is the client's idempotency key: send the same one again (after a reconnect) within 60
 seconds and the hub doesn't run the command twice; it answers with the first command's outcome. Every paired device may
 rename or remove any device, and make pairing codes: all devices are equal.
 
@@ -388,6 +495,8 @@ LibraryRecord = { collection: string(1–32), id: string(1–256), updatedAt: un
 | `library.put` | `{ records: LibraryRecord[] (≤ 500) }` | `{ revision, applied }` |
 | `library.changed` (hub to client) | `{ records, revision }` | |
 
+- **Data has to be whole.** A record whose data has a text with half a character in it (an escaped surrogate without its other
+  half, `"\ud83d"`) couldn't go out again and ended every device's sync. The put is refused with `badRequest`.
 - **Newest wins.** A put record replaces the hub's only if its `updatedAt` is later (on a tie only a removal replaces
   it). Older and equal records are dropped silently (`applied` counts the rest), so sending a record again is harmless.
 - **Removals stay** as `deleted: true` without data, so devices that were away learn of them.
@@ -398,8 +507,11 @@ LibraryRecord = { collection: string(1–32), id: string(1–256), updatedAt: un
   library. A device that sees another id than before, or a `revision` lower than the `since` it asked for (hubs from before
   send no id), reads everything from 0 and then puts the playlists, removals, plays and transitions that didn't come. Until
   that is done it keeps the old `revision` and id, so one that was closed in between finds out again.
+- **The first sync with a hub** (no `revision` and no library id kept for its hub id) counts as such a new library too: marks
+  like "this play was sent" may come from another hub.
 - **Live.** Every applied put goes to the other online devices as `library.changed` (not back to the sender), in
-  pieces under the message limit. Its `revision` is the hub's counter after the put.
+  pieces under the message limit. Its `revision` is the one of its last record, so a device that loses the connection
+  between two pieces asks for the rest.
 - Collections used by Songless: `mix` (id: the playlist's UUID; data `{ title, tracks: Track[], created, updated,
   about?, cover?, pinned?, gone? }`, dates as Unix ms; the optional fields are left out when unset: `about` the playlist's
   description (string), `cover` the listener's own cover as a square JPEG of at most 600 px in base64 (as Swift's
@@ -423,7 +535,15 @@ LibraryRecord = { collection: string(1–32), id: string(1–256), updatedAt: un
 - **Dates.** A change is dated at least a second after the version before it, also when the device's clock is behind. A
   change dated more than five minutes ahead of the hub's clock (`serverTime`) gets the hub's time before it is sent, but
   still later than the version the hub has: a date days ahead would win over everyone's later changes for as long. The hub
-  doesn't limit it, because the device that sent it would keep its own date and refuse the later changes.
+  limits what comes in all the same: a record dated more than 10 minutes ahead of its clock gets its time plus 10 minutes (a
+  `mix` in `data.updated` too), or, when the version it has is itself further ahead, that one's time plus a second. Apps that
+  do the above never get there. A device that doesn't keeps its own later date and refuses others' changes to that record
+  until then. `play` is left out: there the time is part of the play.
+- **Size.** The whole library has at most 64 MiB. A put that would make it larger is refused as a whole with `libraryFull`;
+  one that only removes or shrinks always goes. A larger library from before still opens, it only can't grow.
+- **A restored backup** is a library with a new id (above), so every device reads it all and sends what is missing. Restored
+  over a library that is still there, its records (not plays, not removals) are dated anew so that they win, a `mix` with its
+  former `updated` as `base`. What the devices added since stays; a restore deletes nothing on a device.
 - **Playlists too large for one record** (512 KiB). Parts go first, as `mix.part` records with the same `updatedAt` as
   their `mix`, which goes last:
   - Too large only with its cover: part `<playlist>/cover` with `{ cover }`, and the `mix` without `cover` but with
@@ -948,15 +1068,15 @@ rules are the clients' (`SessionFollow` and `SessionClock`, `HubSessionFollow` a
 | Code | Meaning | Client |
 | --- | --- | --- |
 | 1000/1001/1006 | Normal, hub stopping, connection lost | Reconnect with backoff |
-| 1009 | A message over 1 MiB | Reconnect with backoff; send smaller queue windows |
+| 1009 | A message over 1 MiB (16 KiB before `hello` through the internet port) | Reconnect with backoff; send smaller queue windows |
 | 4000 | Protocol error (bad JSON, no hello first, binary frame) | Reconnect with backoff; fix the bug |
-| 4001 | No hello within 10 s | Reconnect with backoff |
+| 4001 | No hello within 10 s (5 s through the internet port) | Reconnect with backoff |
 | 4401 | Unknown token | **Stop.** Forget the credentials; the user pairs again. |
 | 4403 | This device was removed (after a `revoked` message) | **Stop.** Same. |
 | 4408 | Presence timeout | Reconnect at once |
 | 4409 | Replaced by a newer connection of this device | **Stop** this connection (another one is live) |
 | 4426 | Unsupported protocol version | **Stop.** Tell the user to update the app or the hub. |
-| 4429 | Too many messages (more than 50/s sustained, 200 burst) or not reading fast enough | Reconnect with backoff |
+| 4429 | Too many messages (more than 50/s sustained, 200 burst) or not reading fast enough; with much still waiting to be sent the connection ends without a code | Reconnect with backoff |
 
 Backoff: start at 0.5 s, double each failed attempt up to 30 s, multiply by a random 0.5–1.0; reset after a connection
 that stayed up 30 s. On iOS, also reconnect at once when the app comes to the foreground or the network path changes,
@@ -988,9 +1108,15 @@ the truth.
 | `nothingPlaying` | transfer | The source has no track |
 | `commandFailed` | commands, transfer, `song.ask` | The target said no; `reason` is its reason |
 | `timeout` | commands, transfer, `song.ask` | The target didn't answer in 20 s |
-| `rateLimited` | pairing, flood | `retryAfterMs` says when to try again |
+| `rateLimited` | pairing, login, flood | `retryAfterMs` says when to try again |
 | `invalidCode` | pairing | Wrong, used or expired code |
-| `tooManyDevices` | pairing | |
+| `tooManyDevices` | pairing, login | |
+| `invalidCredentials` | login | Wrong name or password, or no account |
+| `insecureAddress` | login | A password over plain http from anywhere but loopback |
+| `libraryOnly` | from the internet | This connection only syncs (section 5) |
+| `homeOnly` | from the internet | This stays at home, also with remote control allowed |
+| `libraryFull` | `library.put` | The library would be over 64 MiB |
+| `accountExists` | admin | There is an account already |
 | `partyBusy`, `noParty`, `partyUnavailable` | party | Another device has a party here / this device has none / none can open |
 | `syncBusy`, `noSync`, `syncStale` | sync | Others already play together / nobody does, or not this device / the group has moved on |
 | `internal` | any | A bug in the hub |
@@ -1007,8 +1133,14 @@ the truth.
 | A song file's part / a song file | 384 KiB / 120 MiB |
 | Open `song.ask` per connection | 4 |
 | Messages per connection | 50/s sustained, bursts of 200 |
+| Waiting to be sent to a connection | 1024 messages, 8 Mi characters together |
 | Devices per hub | 64 |
 | Valid pairing codes at once | 5 |
+| The shared library | 64 MiB |
+| Accounts per hub | 1 |
+| Account name / password | 1–32 of `a-z 0-9 . _ -` / 12–128 printable ASCII characters |
+| Internet port: connections / WebSockets / those before `hello` | 256 / 128 / 64 (then the oldest is dropped, not the new one) |
+| Internet port: request body / headers | 4 KiB / 16 KiB |
 
 ## 14. Discovery (mDNS / DNS-SD)
 
@@ -1029,13 +1161,22 @@ with its new addresses, and new pairing links use the new address.
 
 ## 15. Security model (summary)
 
-- No accounts, no third parties, no telemetry. The hub keeps `hub.secret` (32 random bytes), `hub.json` (hub id, name,
-  devices with **hashed** tokens) and, for self-signed TLS, `tls.pfx` in its data directory, owner-readable only on Unix.
+- No third parties, no telemetry; an account is optional and only on this hub. The hub keeps `hub.secret` (32 random bytes),
+  `hub.json` (hub id, name, devices with **hashed** tokens, the account with its password as PBKDF2-SHA256 with 600,000
+  rounds and a salt of its own) and, for self-signed TLS, `tls.pfx` in its data directory, owner-readable only on Unix.
 - A device token is 256 random bits, sent only in `hello` over the WebSocket (never in a URL), stored on the hub as
   `HMAC-SHA256(hub secret, token)`. Removing a device deletes its hash, revokes it at once and closes its connection.
 - Pairing codes are short-lived, single-use and rate-limited (section 4). Pair from a link/QR to get the pin without
   trust-on-first-use.
-- All paired devices are equal: each can control, rename and remove the others and invite new ones.
+- All paired devices are equal: each can control, rename and remove the others and invite new ones. From the internet they
+  aren't: such a connection only syncs, and with remote control allowed it still can't invite, rename or remove others, open a
+  party or fetch song files. The engine decides that by the port the connection came through.
+- From the internet there are two paths, `/v1/login` and `/v1/ws`, and nothing says there is a hub before a right password or
+  token. TLS ends in the proxy beside the hub; a tunnel in front of it sees only encrypted bytes, addresses and times.
+- Neither a typed name nor a password is ever in the log. Changing the password signs nobody out; `user logout-all` does.
+- Someone with a device's token can change and delete what is shared. Remove the device, then restore a backup.
+- Whoever has a backup file has `hub.secret` and `tls.pfx` and can pass as this hub. It holds no password in plain text and no
+  token. Restoring one never brings a device back, so a removed one stays removed.
 - The hub sees what every device plays (titles, positions). Unlike the old Convex sync, nothing is end-to-end encrypted
   between devices: the hub is yours, on your machine.
 - A party's guests (section 7b) are not devices: they get no token, and their page runs on a port of its own that closes

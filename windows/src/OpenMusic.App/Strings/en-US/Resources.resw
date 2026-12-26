@@ -64,6 +64,10 @@
     <value>Spotify sent no sign-in code.</value>
     <comment>Spotify sent no sign-in code.</comment>
   </data>
+  <data name="T_0204DCA2" xml:space="preserve">
+    <value>Everything on this device stays here. It syncs again once you sign in.</value>
+    <comment>Everything on this device stays here. It syncs again once you sign in.</comment>
+  </data>
   <data name="T_0209C5B1" xml:space="preserve">
     <value>Your liked songs on {0} are still being read. More may show up in a moment.</value>
     <comment>Your liked songs on {0} are still being read. More may show up in a moment.</comment>
@@ -231,6 +235,10 @@
   <data name="T_06EF6E6B" xml:space="preserve">
     <value>In the Last</value>
     <comment>In the Last</comment>
+  </data>
+  <data name="T_06F84D71" xml:space="preserve">
+    <value>No Songless Server answers at this address.</value>
+    <comment>No Songless Server answers at this address.</comment>
   </data>
   <data name="T_07079825" xml:space="preserve">
     <value>From your iPhone</value>
@@ -896,6 +904,10 @@
     <value>Start Here</value>
     <comment>Start Here</comment>
   </data>
+  <data name="T_1817F31F" xml:space="preserve">
+    <value>This server has no account yet. Create one on the server first.</value>
+    <comment>This server has no account yet. Create one on the server first.</comment>
+  </data>
   <data name="T_18296D6C" xml:space="preserve">
     <value>Add this Redirect URI exactly, then save:</value>
     <comment>Add this Redirect URI exactly, then save:</comment>
@@ -947,6 +959,10 @@
   <data name="T_1A791094" xml:space="preserve">
     <value>{0} of about {1} on this iPhone</value>
     <comment>{0} of about {1} on this iPhone</comment>
+  </data>
+  <data name="T_1AAC553D" xml:space="preserve">
+    <value>Last Synced</value>
+    <comment>Last Synced</comment>
   </data>
   <data name="T_1AC6489B" xml:space="preserve">
     <value>For You</value>
@@ -1004,6 +1020,10 @@
     <value>Converted from {0} with Songless.</value>
     <comment>Converted from {0} with Songless.</comment>
   </data>
+  <data name="T_1C08D4D9" xml:space="preserve">
+    <value>Username</value>
+    <comment>Username</comment>
+  </data>
   <data name="T_1C3AB782" xml:space="preserve">
     <value>Acoustic</value>
     <comment>Acoustic</comment>
@@ -1047,6 +1067,10 @@
   <data name="T_1D86F838" xml:space="preserve">
     <value>Cancel Downloads Only</value>
     <comment>Cancel Downloads Only</comment>
+  </data>
+  <data name="T_1D8FE68A" xml:space="preserve">
+    <value>Wrong username or password.</value>
+    <comment>Wrong username or password.</comment>
   </data>
   <data name="T_1DF4441B" xml:space="preserve">
     <value>Fingerprint</value>
@@ -1552,6 +1576,10 @@
     <value>Wave</value>
     <comment>Wave</comment>
   </data>
+  <data name="T_2CC30838" xml:space="preserve">
+    <value>Password</value>
+    <comment>Password</comment>
+  </data>
   <data name="T_2CCFA4F8" xml:space="preserve">
     <value>Block {0}</value>
     <comment>Block {0}</comment>
@@ -1667,6 +1695,10 @@
   <data name="T_2F70CB4D" xml:space="preserve">
     <value>Edit Details…</value>
     <comment>Edit Details…</comment>
+  </data>
+  <data name="T_2F8833D8" xml:space="preserve">
+    <value>Away from home, your server only syncs. At home you can play on your other devices again.</value>
+    <comment>Away from home, your server only syncs. At home you can play on your other devices again.</comment>
   </data>
   <data name="T_2F9533E2" xml:space="preserve">
     <value>{0} plays Spotify through Spotify Connect: it needs Premium and Spotify open on a device, such as this iPhone or a speaker.</value>
@@ -2380,6 +2412,10 @@
     <value>Play Here</value>
     <comment>Play Here</comment>
   </data>
+  <data name="T_458DD27C" xml:space="preserve">
+    <value>Not yet</value>
+    <comment>Not yet</comment>
+  </data>
   <data name="T_45A3AD20" xml:space="preserve">
     <value>For other players: names and links.</value>
     <comment>For other players: names and links.</comment>
@@ -2503,6 +2539,10 @@
   <data name="T_4A4DF136" xml:space="preserve">
     <value>by {0}</value>
     <comment>by {0}</comment>
+  </data>
+  <data name="T_4A4FA694" xml:space="preserve">
+    <value>Syncing only</value>
+    <comment>Syncing only</comment>
   </data>
   <data name="T_4A63356C" xml:space="preserve">
     <value>Queue replaced</value>
@@ -2935,6 +2975,10 @@
   <data name="T_5797EA6A" xml:space="preserve">
     <value>Delete</value>
     <comment>Delete</comment>
+  </data>
+  <data name="T_57CF76E9" xml:space="preserve">
+    <value>Playlists, folders, listening, transitions and song settings are synced. Song files and your other sign-ins stay on this device.</value>
+    <comment>Playlists, folders, listening, transitions and song settings are synced. Song files and your other sign-ins stay on this device.</comment>
   </data>
   <data name="T_57CFDAF1" xml:space="preserve">
     <value>Love</value>
@@ -3468,6 +3512,10 @@
     <value>{0} s</value>
     <comment>{0} s</comment>
   </data>
+  <data name="T_67C3F5EC" xml:space="preserve">
+    <value>Songless Server</value>
+    <comment>Songless Server</comment>
+  </data>
   <data name="T_67D07DCA" xml:space="preserve">
     <value>Your</value>
     <comment>Your</comment>
@@ -3860,6 +3908,10 @@
     <value>Shown</value>
     <comment>Shown</comment>
   </data>
+  <data name="T_73E5B164" xml:space="preserve">
+    <value>Too many wrong tries. Try again in a few minutes.</value>
+    <comment>Too many wrong tries. Try again in a few minutes.</comment>
+  </data>
   <data name="T_73F6351A" xml:space="preserve">
     <value>All Songs</value>
     <comment>All Songs</comment>
@@ -4031,6 +4083,10 @@
   <data name="T_7934BED3" xml:space="preserve">
     <value>Playlists you make or save show up here.</value>
     <comment>Playlists you make or save show up here.</comment>
+  </data>
+  <data name="T_795E49D9" xml:space="preserve">
+    <value>This address has no valid certificate. Your password wasn't sent.</value>
+    <comment>This address has no valid certificate. Your password wasn't sent.</comment>
   </data>
   <data name="T_79759D1E" xml:space="preserve">
     <value>What you change here also changes on your other devices that have this switched on, and the other way round. Leave it off if you listen with different headphones or speakers.</value>
@@ -5152,6 +5208,10 @@
     <value>Looking on your services…</value>
     <comment>Looking on your services…</comment>
   </data>
+  <data name="T_9F428DEA" xml:space="preserve">
+    <value>Fingerprint Matches, Sign In</value>
+    <comment>Fingerprint Matches, Sign In</comment>
+  </data>
   <data name="T_9F51D33D" xml:space="preserve">
     <value>This file isn't a Songless playlist.</value>
     <comment>This file isn't a Songless playlist.</comment>
@@ -5287,6 +5347,10 @@
   <data name="T_A35586B0" xml:space="preserve">
     <value>No Finds Yet</value>
     <comment>No Finds Yet</comment>
+  </data>
+  <data name="T_A3708E7C" xml:space="preserve">
+    <value>Your server signed this device out. Sign in again to keep syncing.</value>
+    <comment>Your server signed this device out. Sign in again to keep syncing.</comment>
   </data>
   <data name="T_A37F187C" xml:space="preserve">
     <value>Red</value>
@@ -7843,6 +7907,10 @@
   <data name="T_ECC08160" xml:space="preserve">
     <value>Import…</value>
     <comment>Import…</comment>
+  </data>
+  <data name="T_ED20BAA2" xml:space="preserve">
+    <value>Keeps your playlists the same on all devices, even with your PC off.</value>
+    <comment>Keeps your playlists the same on all devices, even with your PC off.</comment>
   </data>
   <data name="T_ED506056" xml:space="preserve">
     <value>Play Along</value>

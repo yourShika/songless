@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net.Security;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
@@ -44,6 +45,17 @@ public sealed class HubClientOptions
     /// <summary>Failed connections in a row before <see cref="Locate"/> is asked, and again after this many more.</summary>
     public int LocateAfter { get; set; } = 3;
     public int LocateEvery { get; set; } = 5;
+
+    /// <summary>While the hub's internet address is known, how long the others may take to connect: away from home nobody
+    /// answers there, and the internet address shouldn't wait for that.</summary>
+    internal TimeSpan NearConnectTimeout { get; set; } = TimeSpan.FromSeconds(3);
+    /// <summary>Through the internet address: the first look for the hub at home, the ones after it, and how long it may take
+    /// to answer (<see cref="HubClient.LookForHome"/>).</summary>
+    internal TimeSpan HomeLookAfter { get; set; } = TimeSpan.FromSeconds(10);
+    internal TimeSpan HomeLookEvery { get; set; } = TimeSpan.FromMinutes(5);
+    internal TimeSpan HomeAnswerTimeout { get; set; } = TimeSpan.FromSeconds(2);
+    /// <summary>Tests: what stands in for the system's check of a certificate.</summary>
+    internal RemoteCertificateValidationCallback? SystemCheck { get; set; }
 }
 
 /// <summary>
@@ -63,6 +75,7 @@ public sealed partial class HubClient : IAsyncDisposable
     private readonly Dictionary<string, DeviceView> _devices = new(StringComparer.Ordinal);
     private readonly Dictionary<string, PlaybackState> _states = new(StringComparer.Ordinal);
     private readonly CancellationTokenSource _stop = new();
+    private readonly CancellationToken _stopping;
     private TaskCompletionSource _connected = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private Channel<string>? _outbox;
     private ClientWebSocket? _socket;
@@ -76,12 +89,20 @@ public sealed partial class HubClient : IAsyncDisposable
     private long _nextRequestId;
     private Task? _loop;
     private HubConnectionState _state;
+    /// <summary>The last welcome came through the hub's internet port.</summary>
+    private bool _internet;
+    /// <summary>Where the hub answered at home; the connection loop goes there next.</summary>
+    private Uri? _home;
+    /// <summary>The last way home answered, but the connection there may not have worked: no hurry with the next look.</summary>
+    private bool _wentHome;
+    private bool _looking, _lookAgain;
 
     public HubClient(HubCredentials credentials, HubClientOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(credentials);
         _credentials = credentials;
-        _address = credentials.FoundUrl ?? credentials.HubUrl;
+        _stopping = _stop.Token;
+        _address = credentials.Addresses[0];
         _options = options ?? new HubClientOptions();
     }
 
@@ -96,6 +117,20 @@ public sealed partial class HubClient : IAsyncDisposable
 
     /// <summary>The hub passes song files on (<see cref="HubFeatures.SongFiles"/>).</summary>
     public bool HasSongFiles { get; private set; }
+
+    /// <summary>This connection only syncs the shared records (<see cref="HubAccess.Library"/> in the last welcome): the hub
+    /// shows no other device online, takes no playback and passes nothing on. False before the first welcome.</summary>
+    public bool IsLibraryOnly { get; private set; }
+
+    /// <summary>The hub is reached over the own network, Tailscale included: what is too much for somebody else's line may go.
+    /// Says nothing about encryption; song files ask for https besides.</summary>
+    public bool IsOwnNetwork
+    {
+        get
+        {
+            lock (_gate) return _credentials.IsOwnNetwork(_address, _internet);
+        }
+    }
 
     public HubConnectionState State
     {
@@ -241,6 +276,18 @@ public sealed partial class HubClient : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// While connected through the internet address: looks whether the hub answers at home (or over Tailscale) again, and
+    /// connects there if so. Call it when the network changed and when the app comes to the front; the client does it by itself
+    /// 10 s after such a connection and every 5 minutes. Returns at once, and does nothing in any other state.
+    /// </summary>
+    public void LookForHome()
+    {
+        lock (_gate)
+            if (_state != HubConnectionState.Connected || !IsThroughInternet) return;
+        _ = Task.Run(() => LookForHomeAsync(_stopping));
+    }
+
     public async Task StopAsync()
     {
         await _stop.CancelAsync().ConfigureAwait(false);
@@ -268,8 +315,9 @@ public sealed partial class HubClient : IAsyncDisposable
     // -----------------------------------------------------------------------------------------------------------
     // Requests
 
-    /// <summary>Publishes this device's playback. Remembered and sent again after every reconnect. When disconnected it
-    /// returns at once (the state goes out with the next connection).</summary>
+    /// <summary>Publishes this device's playback. Remembered and sent again after every reconnect. When disconnected, or on a
+    /// connection that only syncs (<see cref="IsLibraryOnly"/>), it returns at once: the state goes out with the next welcome
+    /// that takes it.</summary>
     public async Task PublishStateAsync(PlaybackState state, CancellationToken cancellationToken = default)
     {
         state = state with { PositionAt = state.PositionAt ?? ServerNow, UpdatedAt = null };
@@ -277,7 +325,7 @@ public sealed partial class HubClient : IAsyncDisposable
         {
             _ownState = state;
             _ownStateCleared = false;
-            if (_state != HubConnectionState.Connected) return;
+            if (_state != HubConnectionState.Connected || IsLibraryOnly) return;
         }
         await RequestAsync(MessageTypes.StatePublish, new StatePublishData { State = state }, _options.RequestTimeout, cancellationToken).ConfigureAwait(false);
     }
@@ -289,7 +337,7 @@ public sealed partial class HubClient : IAsyncDisposable
         {
             _ownState = null;
             _ownStateCleared = true;
-            if (_state != HubConnectionState.Connected) return;
+            if (_state != HubConnectionState.Connected || IsLibraryOnly) return;
         }
         await RequestAsync<object?>(MessageTypes.StateClear, null, _options.RequestTimeout, cancellationToken).ConfigureAwait(false);
     }
@@ -438,7 +486,6 @@ public sealed partial class HubClient : IAsyncDisposable
             {
                 Diagnostic?.Invoke($"connection failed: {e.Message}");
             }
-            FailRequests(new HubException(HubException.Disconnected, "the connection to the hub closed"));
 
             if (closeCode is { } code && CloseCodes.IsTerminal(code))
             {
@@ -451,6 +498,12 @@ public sealed partial class HubClient : IAsyncDisposable
                 return;
             }
             SetState(HubConnectionState.Disconnected);
+            if (TakeHome() is { } home)
+            {
+                SetAddress(home);
+                failures = 0;
+                continue;
+            }
             if (_wasWelcomed)
             {
                 failures = 0;
@@ -459,7 +512,12 @@ public sealed partial class HubClient : IAsyncDisposable
             {
                 failures++;
                 NextAddress();
-                if (failures >= _options.LocateAfter && (failures - _options.LocateAfter) % Math.Max(1, _options.LocateEvery) == 0
+                // With an internet address known every address gets its turn first, without a pause and without a search that
+                // takes seconds: away from home it is the last one that answers.
+                var round = _credentials.InternetUrl is null ? 0 : _credentials.Addresses.Count;
+                if (failures < round) continue;
+                var locateAfter = Math.Max(_options.LocateAfter, round);
+                if (failures >= locateAfter && (failures - locateAfter) % Math.Max(1, _options.LocateEvery) == 0
                     && await FindHubAsync(stop).ConfigureAwait(false)) continue;
                 if (stop.IsCancellationRequested) break;
             }
@@ -476,28 +534,126 @@ public sealed partial class HubClient : IAsyncDisposable
         }
     }
 
-    /// <summary>The hub didn't answer: the address it was found at, the one it was paired with and the one it named for away
-    /// from home take turns (at home it answers at its local address, away from home only through Tailscale).</summary>
-    private void NextAddress()
+    private void SetAddress(Uri address)
     {
-        Uri[] all = [.. new[] { _credentials.FoundUrl, _credentials.HubUrl, _credentials.AwayUrl }.OfType<Uri>().Distinct()];
-        if (all.Length > 1) _address = all[(Array.IndexOf(all, _address) + 1) % all.Length];
+        lock (_gate) _address = address;
     }
 
-    /// <summary>Keeps where the hub said it answers away from home.</summary>
-    private void KeepAwayUrl(WelcomeData welcome)
+    /// <summary>The hub didn't answer: the address it was found at, the one it was paired with, the one it named for away from
+    /// home and the one on the internet take turns (at home it answers at its local address, away from home only through
+    /// Tailscale or the internet).</summary>
+    private void NextAddress()
     {
-        var away = welcome.AwayUrls?.Select(text => Uri.TryCreate(text, UriKind.Absolute, out var url) ? url : null)
-            .FirstOrDefault(url => url is not null && (url.Scheme == Uri.UriSchemeHttps || url.Scheme == Uri.UriSchemeHttp && LocalNetwork.IsLocal(url)));
-        HubCredentials changed;
+        var all = _credentials.Addresses;
+        var at = 0;
+        while (at < all.Count && !HubCredentials.SameAddress(all[at], _address)) at++;
+        SetAddress(all[at + 1 < all.Count ? at + 1 : 0]);
+    }
+
+    /// <summary>Keeps where the hub said it answers. True when something is new.</summary>
+    private bool KeepAddresses(WelcomeData welcome, Uri address)
+    {
+        HubCredentials before, now;
         lock (_gate)
         {
-            if (_credentials.AwayUrl == away) return;
-            _credentials = _credentials with { AwayUrl = away };
-            changed = _credentials;
+            before = _credentials;
+            now = before.With(welcome, address);
+            if (now == before) return false;
+            _credentials = now;
         }
-        Diagnostic?.Invoke(away is null ? "the hub has no address away from home" : $"away from home the hub is at {away.Host}");
-        AddressChanged?.Invoke(changed);
+        if (now.AwayUrl != before.AwayUrl)
+            Diagnostic?.Invoke(now.AwayUrl is null ? "the hub has no address away from home" : $"away from home the hub is at {now.AwayUrl.Host}");
+        if (now.InternetUrl != before.InternetUrl)
+            Diagnostic?.Invoke(now.InternetUrl is null ? "the hub has no address on the internet" : $"on the internet the hub is at {now.InternetUrl.Host}");
+        if (now.HubUrl != before.HubUrl || now.FoundUrl != before.FoundUrl) Diagnostic?.Invoke($"at home the hub is at {(now.FoundUrl ?? now.HubUrl).Host}");
+        return true;
+    }
+
+    // -----------------------------------------------------------------------------------------------------------
+    // From the internet address back to the full way
+
+    /// <summary>Under the lock. The address counts too: a hub behind a proxy of its owner's doesn't know the way in.</summary>
+    private bool IsThroughInternet => _internet || _credentials.IsInternet(_address);
+
+    /// <summary>No network event follows when the hub restarted, the PC woke up or the Wi-Fi was gone for a moment, and then the
+    /// internet address may answer first: so the client looks by itself.</summary>
+    private async Task HomeLoopAsync(CancellationToken connection)
+    {
+        var wait = _wentHome ? _options.HomeLookEvery : _options.HomeLookAfter;
+        _wentHome = false;
+        while (true)
+        {
+            await Task.Delay(wait, connection).ConfigureAwait(false);
+            await LookForHomeAsync(connection).ConfigureAwait(false);
+            wait = _options.HomeLookEvery;
+        }
+    }
+
+    private async Task LookForHomeAsync(CancellationToken stop)
+    {
+        lock (_gate)
+        {
+            // The network may have changed since the running look asked.
+            _lookAgain = _looking;
+            if (_looking) return;
+            _looking = true;
+        }
+        for (var again = true; again;)
+        {
+            try
+            {
+                await LookOnceAsync(stop).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            lock (_gate)
+            {
+                again = _lookAgain && !stop.IsCancellationRequested;
+                _lookAgain = false;
+                if (!again) _looking = false;
+            }
+        }
+    }
+
+    private async Task LookOnceAsync(CancellationToken stop)
+    {
+        ClientWebSocket? socket;
+        HubCredentials credentials;
+        List<Uri> near;
+        lock (_gate)
+        {
+            if (_state != HubConnectionState.Connected || !IsThroughInternet || _socket is null) return;
+            socket = _socket;
+            credentials = _credentials;
+            near = [.. credentials.Addresses.Where(url => !credentials.IsInternet(url) && !HubCredentials.SameAddress(url, _address))];
+        }
+        if (credentials.HubId.Length == 0) return;
+        // All at once, so one that doesn't answer costs no time; the first in order wins.
+        var asked = near.Select(url => HubSignIn.InfoAsync(url, credentials.PinFor(url), _options.SystemCheck, _options.HomeAnswerTimeout, stop)).ToList();
+        for (var i = 0; i < near.Count; i++)
+        {
+            if ((await asked[i].ConfigureAwait(false))?.Id != credentials.HubId) continue;
+            lock (_gate)
+            {
+                if (_socket != socket || _state != HubConnectionState.Connected) return;
+                _home = near[i];
+            }
+            Diagnostic?.Invoke($"the hub answers at {near[i].Host} again; connecting there");
+            socket.Abort();
+            return;
+        }
+    }
+
+    private Uri? TakeHome()
+    {
+        lock (_gate)
+        {
+            var home = _home;
+            _home = null;
+            if (home is not null) _wentHome = true;
+            return home;
+        }
     }
 
     /// <summary>Looks for the hub on the local network. True when it answers somewhere.</summary>
@@ -517,11 +673,11 @@ public sealed partial class HubClient : IAsyncDisposable
         var found = url == _credentials.HubUrl ? null : url;
         if (_credentials.FoundUrl != found)
         {
-            _credentials = _credentials with { FoundUrl = found };
+            lock (_gate) _credentials = _credentials with { FoundUrl = found };
             Diagnostic?.Invoke($"the hub is at {url.Host} now");
             AddressChanged?.Invoke(_credentials);
         }
-        _address = url;
+        SetAddress(url);
         return true;
     }
 
@@ -538,14 +694,15 @@ public sealed partial class HubClient : IAsyncDisposable
         socket.Options.KeepAliveInterval = TimeSpan.FromSeconds(15);
         var address = _address;
         if (address.Scheme == Uri.UriSchemeHttps)
-            socket.Options.RemoteCertificateValidationCallback = HubPairing.Validator(_credentials.Fingerprint);
+            socket.Options.RemoteCertificateValidationCallback = HubPairing.Validator(_credentials.PinFor(address), _options.SystemCheck);
         var builder = new UriBuilder(new Uri(address, HubProtocol.WebSocketPath))
         {
             Scheme = address.Scheme == Uri.UriSchemeHttps ? "wss" : "ws",
         };
         using (var connectTimeout = CancellationTokenSource.CreateLinkedTokenSource(stop))
         {
-            connectTimeout.CancelAfter(_options.ConnectTimeout);
+            var near = _credentials.InternetUrl is not null && !_credentials.IsInternet(address);
+            connectTimeout.CancelAfter(near && _options.NearConnectTimeout < _options.ConnectTimeout ? _options.NearConnectTimeout : _options.ConnectTimeout);
             await socket.ConnectAsync(builder.Uri, connectTimeout.Token).ConfigureAwait(false);
         }
 
@@ -564,7 +721,7 @@ public sealed partial class HubClient : IAsyncDisposable
             Device = _options.Device,
         }, id: "hello").ToJson());
 
-        Task? heartbeat = null;
+        Task? heartbeat = null, homeward = null;
         var welcomed = false;
         using var welcomeTimeout = new CancellationTokenSource(_options.ConnectTimeout);
         await using var _ = welcomeTimeout.Token.Register(() => { if (!welcomed) socket.Abort(); });
@@ -584,10 +741,18 @@ public sealed partial class HubClient : IAsyncDisposable
                 var envelope = Envelope.Parse(text);
                 if (envelope.Type == MessageTypes.Welcome && envelope.DataAs<WelcomeData>() is { } welcome)
                 {
+                    if (_credentials.IsForeign(welcome, address))
+                        throw new HubException(HubException.Disconnected, $"another hub answers at {address.Host}; nothing was taken from it or sent to it");
                     welcomed = true;
                     _wasWelcomed = true;
+                    // First, so whoever hears of the welcome already sees whether this is the own network.
+                    var changed = KeepAddresses(welcome, address);
                     OnWelcome(welcome);
-                    KeepAwayUrl(welcome);
+                    if (changed) AddressChanged?.Invoke(_credentials);
+                    bool outside;
+                    lock (_gate) outside = IsThroughInternet;
+                    if (outside) homeward ??= HomeLoopAsync(connection.Token);
+                    else _wentHome = false;
                     heartbeat = HeartbeatLoopAsync(socket, TimeSpan.FromSeconds(Math.Max(1, welcome.HeartbeatSeconds)), connection.Token);
                     continue;
                 }
@@ -607,8 +772,11 @@ public sealed partial class HubClient : IAsyncDisposable
             }
             outbox.Writer.TryComplete();
             await connection.CancelAsync().ConfigureAwait(false);
+            // Here, so it also holds for a client that is stopped: nobody waits for an answer that can't come any more.
+            FailRequests(new HubException(HubException.Disconnected, "the connection to the hub closed"));
             await IgnoreAsync(writer).ConfigureAwait(false);
             if (heartbeat is not null) await IgnoreAsync(heartbeat).ConfigureAwait(false);
+            if (homeward is not null) await IgnoreAsync(homeward).ConfigureAwait(false);
             if (stop.IsCancellationRequested && socket.State == WebSocketState.Open)
             {
                 using var closeTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
@@ -677,6 +845,8 @@ public sealed partial class HubClient : IAsyncDisposable
             // When somebody plays together, the hub says so next.
             _sync = null;
             HasSongFiles = welcome.Features.Contains(HubFeatures.SongFiles);
+            IsLibraryOnly = welcome.Access == HubAccess.Library;
+            _internet = welcome.Internet == true;
             _devices.Clear();
             foreach (var device in welcome.Snapshot.Devices) _devices[device.Id] = device;
             _states.Clear();
@@ -685,8 +855,9 @@ public sealed partial class HubClient : IAsyncDisposable
             _activeDeviceId = welcome.Snapshot.ActiveDeviceId;
             _state = HubConnectionState.Connected;
             // Rule: after every welcome the client publishes its full state again (or clears it).
-            republish = _ownState;
-            clear = _ownStateCleared;
+            // One that only syncs would throw it away; it waits for the next that doesn't.
+            republish = IsLibraryOnly ? null : _ownState;
+            clear = _ownStateCleared && !IsLibraryOnly;
             if (republish is { PositionAt: { } at })
             {
                 var now = ServerNow;

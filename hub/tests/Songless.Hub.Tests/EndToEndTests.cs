@@ -217,6 +217,32 @@ public sealed class EndToEndTests : IDisposable
     }
 
     [Fact]
+    public async Task Stopping_ends_what_still_waits_for_an_answer()
+    {
+        await using var hub = await SonglessHub.StartAsync(Options(TempDirectory()));
+        using var cable = new Cable(hub.Port);
+        var pc = await PairAsync(hub, cable.Url, "PC", DeviceKinds.Pc);
+        cable.GoSilent();
+        Task[] open =
+        [
+            pc.Client.LibrarySyncAsync(0),
+            pc.Client.PublishStateAsync(Samples.Playing(position: 1_000)),
+            pc.Client.PauseAsync("another"),
+        ];
+        await Task.Delay(100);
+        Assert.All(open, request => Assert.False(request.IsCompleted));
+
+        await pc.Client.DisposeAsync();
+        foreach (var request in open)
+        {
+            // At once, not after the 30 s an answer may take, and as for any connection that ended.
+            var error = await Assert.ThrowsAsync<HubException>(() => request.WaitAsync(TimeSpan.FromSeconds(5)));
+            Assert.Equal(HubException.Disconnected, error.Code);
+        }
+        Assert.Equal(HubException.Disconnected, (await Assert.ThrowsAsync<HubException>(() => pc.Client.LibrarySyncAsync(0))).Code);
+    }
+
+    [Fact]
     public async Task A_device_that_vanished_while_playing_may_come_back()
     {
         await using var hub = await SonglessHub.StartAsync(Options(TempDirectory()));

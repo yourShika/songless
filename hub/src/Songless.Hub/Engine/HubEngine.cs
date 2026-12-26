@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
@@ -28,6 +29,9 @@ internal sealed partial class HubEngine
     private readonly Dictionary<string, DeviceRecord> _devices = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DeviceRecord> _byTokenHash = new(StringComparer.Ordinal);
     private readonly Dictionary<string, HubSession> _online = new(StringComparer.Ordinal);
+    /// <summary>The connections that only sync (<see cref="HubSession.LibraryOnly"/>). Never in <see cref="_online"/>, so whatever
+    /// looks for a target or tells everybody leaves them out by itself. A device has one connection in both together.</summary>
+    private readonly Dictionary<string, HubSession> _syncing = new(StringComparer.Ordinal);
     private readonly HashSet<HubSession> _sessions = [];
     private readonly Dictionary<string, PlaybackState> _states = new(StringComparer.Ordinal);
     private readonly Dictionary<string, PendingCommand> _pending = new(StringComparer.Ordinal);
@@ -38,10 +42,16 @@ internal sealed partial class HubEngine
     private readonly Dictionary<string, OpenTransfer> _transfers = new(StringComparer.Ordinal);
     private string? _activeDeviceId;
     private bool _dirty;
+    private bool _saidLibraryIsLarge;
     private long _lastSave;
 
     public static readonly string Version =
         typeof(HubEngine).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0.0.0";
+
+    /// <summary>The version and the code it was built from, which changes far more often than the number. The compiler makes both ids
+    /// from the sources, so the same code built again has the same.</summary>
+    internal static readonly string Build =
+        $"{Version}+{typeof(HubEngine).Module.ModuleVersionId.ToString("N")[..8]}.{typeof(HubProtocol).Module.ModuleVersionId.ToString("N")[..8]}";
 
     public HubEngine(HubStore store, HubOptions options, ILogger log)
     {
@@ -60,6 +70,7 @@ internal sealed partial class HubEngine
         if (_library.SetAside is { } aside)
             _log.LogWarning("{File} couldn't be read and was kept as {Aside}. The library starts again; the devices send what they have once more.",
                 LibraryStore.FileName, Path.GetFileName(aside));
+        if (_library.Skipped > 0) _log.LogWarning("Left {Count} damaged record(s) out of {File}: no device could have got them.", _library.Skipped, LibraryStore.FileName);
         _lastLibrarySave = Now;
         _sync = new SyncRoom(() => Now, () => _online.Keys, (id, state) =>
         {
@@ -82,11 +93,11 @@ internal sealed partial class HubEngine
     /// <summary>The party a device has open here. Null when this hub can't serve one; then nobody is told of the feature.</summary>
     public Party.PartyRelay? Party { get; set; }
 
-    /// <summary>Sends something to one device, if it is connected.</summary>
+    /// <summary>Sends a party's host something, if it is connected at home.</summary>
     public void SendTo(string deviceId, Envelope envelope)
     {
         lock (_gate)
-            if (_online.TryGetValue(deviceId, out var session)) SendLocked(session, envelope);
+            if (_online.TryGetValue(deviceId, out var session) && session.Door == HubDoor.Home) SendLocked(session, envelope);
     }
 
     public long Now => _options.TimeProvider.GetUtcNow().ToUnixTimeMilliseconds();
@@ -186,11 +197,25 @@ internal sealed partial class HubEngine
     // -----------------------------------------------------------------------------------------------------------
     // Sessions
 
-    public HubSession Open(IHubPeer peer, string source)
+    /// <summary>Connections from the internet that may be without a hello at a time. The hub's owner says it at once and gets
+    /// in even while somebody holds the others open: the oldest makes room, not the newest.</summary>
+    internal const int MaxWaitingFromInternet = 64;
+
+    public HubSession Open(IHubPeer peer, string source, HubDoor door = HubDoor.Home)
     {
         lock (_gate)
         {
-            var session = new HubSession(peer, source, Now);
+            if (door == HubDoor.Internet)
+            {
+                var waiting = _sessions.Where(s => s is { Door: HubDoor.Internet, DeviceId: null, Aborted: false }).ToList();
+                if (waiting.Count >= MaxWaitingFromInternet)
+                {
+                    var gone = waiting.Where(s => s.Closing).DefaultIfEmpty(null).MinBy(s => s?.OpenedAt) ?? waiting.MinBy(s => s.OpenedAt)!;
+                    gone.Closing = gone.Aborted = true;
+                    gone.Peer.Abort();
+                }
+            }
+            var session = new HubSession(peer, source, Now, door, IsLibraryOnly(door));
             _sessions.Add(session);
             return session;
         }
@@ -202,13 +227,26 @@ internal sealed partial class HubEngine
         {
             _sessions.Remove(session);
             session.Closing = true;
-            if (session.DeviceId is { } id && _online.TryGetValue(id, out var current) && current == session)
-            {
-                _online.Remove(id);
-                MarkOfflineLocked(id, Now);
-                _log.LogInformation("{Name} disconnected", Name(id));
-            }
+            if (session.DeviceId is { } id && GoneLocked(session, id, Now)) _log.LogInformation("{Name} disconnected", Name(id));
         }
+    }
+
+    /// <summary>Takes a device's connection out. False when it wasn't its current one.</summary>
+    private bool GoneLocked(HubSession session, string id, long lastSeen)
+    {
+        if (_online.GetValueOrDefault(id) == session)
+        {
+            _online.Remove(id);
+            MarkOfflineLocked(id, lastSeen);
+            return true;
+        }
+        if (_syncing.GetValueOrDefault(id) != session) return false;
+        _syncing.Remove(id);
+        if (!_devices.TryGetValue(id, out var device)) return true;
+        device.LastSeenAt = Math.Max(device.LastSeenAt, lastSeen);
+        _dirty = true;
+        BroadcastLocked(Envelope.Create(MessageTypes.DeviceUpdated, new DeviceUpdatedData { Device = ViewLocked(device) }), except: id);
+        return true;
     }
 
     /// <summary>Handles one message. Work under the lock happens before it returns; replies to commands and transfers
@@ -276,6 +314,7 @@ internal sealed partial class HubEngine
                 }
                 if (_devices.TryGetValue(session.DeviceId, out var device)) device.LastSeenAt = now;
                 _dirty = true;
+                if (session.Door == HubDoor.Internet && !AllowedFromInternetLocked(session, envelope)) return Task.CompletedTask;
 
                 switch (envelope.Type)
                 {
@@ -350,6 +389,39 @@ internal sealed partial class HubEngine
         }
     }
 
+    /// <summary>What a connection from the internet may send. When it only syncs, a type nobody thought of here is refused.
+    /// With control allowed it may do everything but what belongs to the home.</summary>
+    /// <returns>False when the message was answered here.</returns>
+    private bool AllowedFromInternetLocked(HubSession session, Envelope envelope)
+    {
+        bool Itself(string? id) => id == session.DeviceId;
+        if (!session.LibraryOnly)
+            return envelope.Type switch
+            {
+                MessageTypes.PairingCreate or MessageTypes.PartyOpen or MessageTypes.PartyUpdate or MessageTypes.PartyAct or MessageTypes.PartyResult
+                    or MessageTypes.PartyClose or MessageTypes.SongAsk or MessageTypes.SongPart => throw HomeOnly(),
+                // A lost phone mustn't throw out the others.
+                MessageTypes.DeviceRename when !Itself(envelope.DataAs<DeviceRenameData>()?.DeviceId) => throw HomeOnly(),
+                MessageTypes.DeviceRemove when !Itself(envelope.DataAs<DeviceRemoveData>()?.DeviceId) => throw HomeOnly(),
+                _ => true,
+            };
+        switch (envelope.Type)
+        {
+            case MessageTypes.Ping or MessageTypes.LibrarySync or MessageTypes.LibraryPut:
+            case MessageTypes.DeviceRename when Itself(envelope.DataAs<DeviceRenameData>()?.DeviceId):
+            case MessageTypes.DeviceRemove when Itself(envelope.DataAs<DeviceRemoveData>()?.DeviceId):
+                return true;
+            // Apps from before send it all the time: thrown away, not refused.
+            case MessageTypes.StatePublish or MessageTypes.StateClear:
+                ReplyOkLocked(session, envelope.Id);
+                return false;
+            default:
+                throw new HubRequestException(ErrorCodes.LibraryOnly, "this connection only syncs the library");
+        }
+
+        static HubRequestException HomeOnly() => new(ErrorCodes.HomeOnly, "only at home");
+    }
+
     private async Task PartyAsync(HubSession session, string deviceId, Envelope envelope)
     {
         try
@@ -382,7 +454,8 @@ internal sealed partial class HubEngine
         }
         if (string.IsNullOrEmpty(hello.Token) || hello.Token.Length > 200 || !_byTokenHash.TryGetValue(_store.HashToken(hello.Token), out var device))
         {
-            _log.LogWarning("Refused a connection from {Source}: unknown token", session.Source);
+            if (session.Door == HubDoor.Internet) HoldLocked(_refusedTokens);
+            else _log.LogWarning("Refused a connection from {Source}: unknown token", session.Source);
             SendErrorLocked(session, envelope.Id, ErrorCodes.Unauthorized, "unknown device token; pair again");
             CloseLocked(session, CloseCodes.Unauthorized, "unauthorized");
             return;
@@ -394,10 +467,12 @@ internal sealed partial class HubEngine
             device.Model = Validation.Optional(update.Model, Validation.MaxShortLength, "model") ?? device.Model;
             device.AppVersion = Validation.Optional(update.AppVersion, Validation.MaxShortLength, "appVersion") ?? device.AppVersion;
             session.Commands = Validation.Commands(update.Commands);
+            if (session.Door == HubDoor.Internet) session.Commands?.RemoveAll(c => c is SongFiles.Gives or SongPack.Gives);
+            if (Validation.IsInstallId(update.InstallId)) device.InstallId = update.InstallId;
         }
 
         var now = Now;
-        if (_online.TryGetValue(device.Id, out var previous) && previous != session)
+        if ((_online.GetValueOrDefault(device.Id) ?? _syncing.GetValueOrDefault(device.Id)) is { } previous && previous != session)
         {
             SendLocked(previous, Envelope.Create(MessageTypes.Error, new ErrorData { Code = "replaced", Message = "a newer connection of this device took over" }));
             CloseLocked(previous, CloseCodes.Replaced, "replaced");
@@ -406,10 +481,22 @@ internal sealed partial class HubEngine
             FailPendingForLocked(device.Id, ErrorCodes.TargetOffline, $"{device.Name} reconnected");
         }
         session.DeviceId = device.Id;
-        _online[device.Id] = session;
+        if (session.LibraryOnly)
+        {
+            _syncing[device.Id] = session;
+            // It left home: what played there counts as paused, and nobody waits for it.
+            if (_online.Remove(device.Id)) MarkOfflineLocked(device.Id, now);
+        }
+        else
+        {
+            _syncing.Remove(device.Id);
+            _online[device.Id] = session;
+        }
         device.LastSeenAt = now;
         _dirty = true;
 
+        // A connection that only syncs learns nothing of what the others do.
+        var devices = _devices.Values.OrderBy(d => d.PairedAt).Select(ViewLocked);
         var welcome = new WelcomeData
         {
             Protocol = HubProtocol.Version,
@@ -420,18 +507,26 @@ internal sealed partial class HubEngine
             PresenceTimeoutSeconds = (int)_options.PresenceTimeout.TotalSeconds,
             Snapshot = new Snapshot
             {
-                Devices = _devices.Values.OrderBy(d => d.PairedAt).Select(ViewLocked).ToList(),
-                States = WelcomeStates.Fit([.. _states.Select(kv => (kv.Key, kv.Value, _online.ContainsKey(kv.Key)))]),
-                ActiveDeviceId = _activeDeviceId,
+                Devices = [.. session.LibraryOnly ? devices.Select(d => d with { Online = false, Commands = null }) : devices],
+                States = session.LibraryOnly ? [] : WelcomeStates.Fit([.. _states.Select(kv => (kv.Key, kv.Value, _online.ContainsKey(kv.Key)))]),
+                ActiveDeviceId = session.LibraryOnly ? null : _activeDeviceId,
             },
-            Features = [HubFeatures.Library, HubFeatures.SongFiles, HubFeatures.Sync, .. Party is { IsPossible: true } ? new[] { HubFeatures.Party } : []],
-            AwayUrls = AwayUrls is { Count: > 0 } away ? [.. away.Select(u => u.ToString().TrimEnd('/'))] : null,
+            Features = session.LibraryOnly ? [HubFeatures.Library]
+                : session.Door == HubDoor.Internet ? [HubFeatures.Library, HubFeatures.Sync]
+                : [HubFeatures.Library, HubFeatures.SongFiles, HubFeatures.Sync, .. Party is { IsPossible: true } ? new[] { HubFeatures.Party } : []],
+            AwayUrls = AwayUrlTexts,
+            Internet = session.Door == HubDoor.Internet ? true : null,
+            Access = AccessOf(session.LibraryOnly),
+            Home = HomeFor(session.Door),
+            InternetUrl = InternetUrlText,
         };
         SendLocked(session, Envelope.Create(MessageTypes.Welcome, welcome, re: envelope.Id));
-        Party?.CameBack(device.Id);
-        _sync.CameBack(device.Id);
+        // A party needs its host at home.
+        if (session.Door == HubDoor.Home) Party?.CameBack(device.Id);
+        else Party?.WentAway(device.Id);
+        if (!session.LibraryOnly) _sync.CameBack(device.Id);
         BroadcastLocked(Envelope.Create(MessageTypes.DeviceUpdated, new DeviceUpdatedData { Device = ViewLocked(device) }), except: device.Id);
-        _log.LogInformation("{Name} connected from {Source}", device.Name, session.Source);
+        _log.LogInformation("{Name} connected from {Source}{Only}", device.Name, session.Door == HubDoor.Internet ? DoorName(session.Door) : session.Source, session.LibraryOnly ? " (sync only)" : "");
     }
 
     // -----------------------------------------------------------------------------------------------------------
@@ -447,9 +542,11 @@ internal sealed partial class HubEngine
     private void LibraryPutLocked(HubSession session, Envelope envelope)
     {
         var data = envelope.DataAs<LibraryPutData>() ?? throw Validation.Bad("library.put needs data");
+        if (data.Records is null) throw Validation.Bad("records are required");
         if (data.Records.Count > LibraryStore.MaxPerPut) throw Validation.Bad($"at most {LibraryStore.MaxPerPut} records at once");
         foreach (var record in data.Records)
         {
+            if (record is null) throw Validation.Bad("a record is missing");
             if (string.IsNullOrEmpty(record.Collection) || record.Collection.Length > LibraryStore.MaxCollectionLength)
                 throw Validation.Bad($"collection must be 1–{LibraryStore.MaxCollectionLength} characters");
             if (string.IsNullOrEmpty(record.Id) || record.Id.Length > LibraryStore.MaxIdLength)
@@ -459,16 +556,33 @@ internal sealed partial class HubEngine
                 throw Validation.Bad("data is required unless deleted");
             if (record.Data is { } element && LibraryStore.DataBytes(element) > LibraryStore.MaxRecordBytes)
                 throw Validation.Bad("a record's data is too large");
+            if (record.Data is { } sent && !StoredRecord.CanBeSent(JsonMarshal.GetRawUtf8Value(sent)))
+                throw Validation.Bad("a record's data has a text with half a character in it");
         }
-        var applied = _library.Apply(data.Records, session.DeviceId!, Now);
+        var now = Now;
+        if (!_library.HasRoomFor(data.Records, now))
+            throw new HubRequestException(ErrorCodes.LibraryFull, $"the library would get larger than {LibraryStore.MaxBytes / (1024 * 1024)} MiB");
+        var applied = _library.Apply(data.Records, session.DeviceId!, now);
+        SayWhenLargeLocked();
         ReplyOkLocked(session, envelope.Id, new LibraryPutResult { Revision = _library.Revision, Applied = applied.Count });
         if (applied.Count == 0) return;
-        // Changes go out in pieces that stay under the message limit.
+        // Changes go out in pieces that stay under the message limit. Each says how far it goes, not how far the put did: a device
+        // that loses the connection between two asks for the rest.
         foreach (var page in LibraryStore.Pages(applied, 100))
         {
-            BroadcastLocked(Envelope.Create(MessageTypes.LibraryChanged, new LibraryChangedData { Records = page, Revision = _library.Revision }),
-                except: session.DeviceId);
+            var changed = Envelope.Create(MessageTypes.LibraryChanged, new LibraryChangedData { Records = page, Revision = page[^1].Revision });
+            BroadcastLocked(changed, except: session.DeviceId);
+            BroadcastLocked(changed, except: session.DeviceId, _syncing);
         }
+    }
+
+    /// <summary>Once per start, from four fifths of what the library may have.</summary>
+    private void SayWhenLargeLocked()
+    {
+        if (_saidLibraryIsLarge || _library.Bytes < LibraryStore.MaxBytes / 5 * 4) return;
+        _saidLibraryIsLarge = true;
+        _log.LogWarning("The library has {Size} MiB of at most {Limit} MiB. Past that, devices can only remove from it.",
+            _library.Bytes / (1024 * 1024), LibraryStore.MaxBytes / (1024 * 1024));
     }
 
     private void SaveLibraryLocked()
@@ -479,7 +593,7 @@ internal sealed partial class HubEngine
             _library.Save();
             _lastLibrarySave = Now;
         }
-        catch (IOException e)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             _log.LogError(e, "Couldn't save {File}", LibraryStore.FileName);
         }
@@ -783,7 +897,7 @@ internal sealed partial class HubEngine
         if (_activeDeviceId == id) SetActiveLocked(null);
         FailPendingForLocked(id, ErrorCodes.NotFound, "the device was removed");
         Party?.Removed(id);
-        if (_online.Remove(id, out var session))
+        if (_online.Remove(id, out var session) || _syncing.Remove(id, out session))
         {
             SendLocked(session, Envelope.Create(MessageTypes.Revoked, new RevokedData { Reason = reason }));
             CloseLocked(session, CloseCodes.Revoked, "revoked");
@@ -839,7 +953,7 @@ internal sealed partial class HubEngine
                 if (session.Closing) continue;
                 if (session.DeviceId is null)
                 {
-                    if (now - session.OpenedAt > _options.HelloTimeout.TotalMilliseconds)
+                    if (now - session.OpenedAt > (session.Door == HubDoor.Internet ? _options.InternetHelloTimeout : _options.HelloTimeout).TotalMilliseconds)
                     {
                         SendErrorLocked(session, null, ErrorCodes.NotAuthenticated, "no hello in time");
                         CloseLocked(session, CloseCodes.HelloTimeout, "hello timeout");
@@ -848,12 +962,7 @@ internal sealed partial class HubEngine
                 else if (now - session.LastMessageAt > _options.PresenceTimeout.TotalMilliseconds)
                 {
                     var id = session.DeviceId;
-                    if (_online.TryGetValue(id, out var current) && current == session)
-                    {
-                        _online.Remove(id);
-                        MarkOfflineLocked(id, session.LastMessageAt);
-                        _log.LogInformation("{Name} timed out", Name(id));
-                    }
+                    if (GoneLocked(session, id, session.LastMessageAt)) _log.LogInformation("{Name} timed out", Name(id));
                     CloseLocked(session, CloseCodes.PresenceTimeout, "presence timeout");
                 }
             }
@@ -866,6 +975,8 @@ internal sealed partial class HubEngine
             foreach (var (key, entry) in _dedupe.Where(kv => kv.Value.ExpiresAt <= now).ToList()) _dedupe.Remove(key);
             foreach (var (key, transfer) in _transfers.Where(kv => kv.Value.Failed && kv.Value.ExpiresAt < now).ToList()) _transfers.Remove(key);
             _pairing.Sweep(now);
+            _limiter.Sweep(now);
+            WriteHeldLocked();
             _sync.Sweep();
             if (_options.PairingCodeWhenEmpty && _devices.Count == 0 && !_pairing.HasActiveCode(now))
             {
@@ -887,6 +998,7 @@ internal sealed partial class HubEngine
             foreach (var session in _sessions.ToList()) CloseLocked(session, CloseCodes.GoingAway, "hub stopping");
             foreach (var pending in _pending.Values) pending.Completion.TrySetResult(new CommandOutcome(false, ErrorCodes.Timeout, null, "the hub is stopping"));
             _pending.Clear();
+            WriteHeldLocked(now: true);
             SaveLocked();
             SaveLibraryLocked();
         }
@@ -903,6 +1015,7 @@ internal sealed partial class HubEngine
         Model = device.Model,
         AppVersion = device.AppVersion,
         Online = _online.ContainsKey(device.Id),
+        Syncing = _syncing.ContainsKey(device.Id) ? true : null,
         LastSeenAt = device.LastSeenAt,
         PairedAt = device.PairedAt,
         Commands = _online.TryGetValue(device.Id, out var session) ? session.Commands : null,
@@ -910,18 +1023,25 @@ internal sealed partial class HubEngine
 
     private string Name(string id) => _devices.TryGetValue(id, out var device) ? device.Name : id;
 
-    private void SaveLocked()
+    /// <returns>False when it isn't on disk; then the sweep tries again.</returns>
+    private bool SaveLocked()
     {
         _store.Data.Devices = _devices.Values.OrderBy(d => d.PairedAt).ToList();
         try
         {
             _store.Save();
             _dirty = false;
-            _lastSave = Now;
+            return true;
         }
-        catch (IOException e)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             _log.LogError(e, "Couldn't save {File}", HubStore.StateFile);
+            _dirty = true;
+            return false;
+        }
+        finally
+        {
+            _lastSave = Now;
         }
     }
 
@@ -933,10 +1053,13 @@ internal sealed partial class HubEngine
         CloseLocked(session, CloseCodes.RateLimited, "send queue full");
     }
 
-    private void BroadcastLocked(Envelope envelope, string? except)
+    /// <param name="to">Everybody online when left out. A connection that only syncs hears of changed records and nothing else.</param>
+    private void BroadcastLocked(Envelope envelope, string? except, Dictionary<string, HubSession>? to = null)
     {
+        to ??= _online;
+        if (to.Count == 0) return;
         var json = envelope.ToJson();
-        foreach (var (id, session) in _online.ToList())
+        foreach (var (id, session) in to.ToList())
         {
             if (id == except || session.Closing) continue;
             if (!session.Peer.TrySend(json)) CloseLocked(session, CloseCodes.RateLimited, "send queue full");

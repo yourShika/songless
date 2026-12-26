@@ -80,6 +80,10 @@
     <value>Spotify hat keinen Anmeldecode geschickt.</value>
     <comment>Spotify sent no sign-in code.</comment>
   </data>
+  <data name="T_0204DCA2" xml:space="preserve">
+    <value>Alles auf diesem Gerät bleibt hier. Es wird wieder synchronisiert, sobald du dich anmeldest.</value>
+    <comment>Everything on this device stays here. It syncs again once you sign in.</comment>
+  </data>
   <data name="T_0209C5B1" xml:space="preserve">
     <value>Deine Lieblingssongs bei {0} werden noch gelesen. Gleich kann mehr auftauchen.</value>
     <comment>Your liked songs on {0} are still being read. More may show up in a moment.</comment>
@@ -279,6 +283,10 @@
   <data name="T_06F527B2" xml:space="preserve">
     <value>Farbe {0}</value>
     <comment>Color {0}</comment>
+  </data>
+  <data name="T_06F84D71" xml:space="preserve">
+    <value>Unter dieser Adresse antwortet kein Songless Server.</value>
+    <comment>No Songless Server answers at this address.</comment>
   </data>
   <data name="T_07079825" xml:space="preserve">
     <value>Von deinem iPhone</value>
@@ -900,6 +908,10 @@
     <value>Zur Warteschlange hinzugefügt</value>
     <comment>Added to Queue</comment>
   </data>
+  <data name="T_142322E4" xml:space="preserve">
+    <value>Kopple deine Geräte mit einem Songless Hub, um zu sehen, was jedes spielt, es von hier zu steuern und die Wiedergabe zwischen ihnen zu verschieben. Der Hub läuft auf einem deiner Computer.</value>
+    <comment>Pair your devices with a Songless Hub to see what each one plays, control it from here, and move playback between them. The hub runs on a computer of yours.</comment>
+  </data>
   <data name="T_143D387F" xml:space="preserve">
     <value>Manche Songs gibt es auf SoundCloud nur als Vorschau, manche sind dort geschützt oder gesperrt.</value>
     <comment>SoundCloud has only a preview of some songs, and some are protected or blocked there.</comment>
@@ -1128,6 +1140,10 @@
     <value>Hier anfangen</value>
     <comment>Start Here</comment>
   </data>
+  <data name="T_1817F31F" xml:space="preserve">
+    <value>Dieser Server hat noch kein Konto. Leg zuerst auf dem Server eins an.</value>
+    <comment>This server has no account yet. Create one on the server first.</comment>
+  </data>
   <data name="T_18296D6C" xml:space="preserve">
     <value>Füge genau diese Weiterleitungs-URI hinzu und sichere:</value>
     <comment>Add this Redirect URI exactly, then save:</comment>
@@ -1208,6 +1224,10 @@
     <value>Vietnamesisch</value>
     <comment>Vietnamese</comment>
   </data>
+  <data name="T_1AAC553D" xml:space="preserve">
+    <value>Zuletzt synchronisiert</value>
+    <comment>Last Synced</comment>
+  </data>
   <data name="T_1AC6489B" xml:space="preserve">
     <value>Für dich</value>
     <comment>For You</comment>
@@ -1272,6 +1292,10 @@
     <value>Mit Songless aus {0} übertragen.</value>
     <comment>Converted from {0} with Songless.</comment>
   </data>
+  <data name="T_1C08D4D9" xml:space="preserve">
+    <value>Benutzername</value>
+    <comment>Username</comment>
+  </data>
   <data name="T_1C3AB782" xml:space="preserve">
     <value>Akustisch</value>
     <comment>Acoustic</comment>
@@ -1327,6 +1351,10 @@
   <data name="T_1D86F838" xml:space="preserve">
     <value>Nur Downloads abbrechen</value>
     <comment>Cancel Downloads Only</comment>
+  </data>
+  <data name="T_1D8FE68A" xml:space="preserve">
+    <value>Benutzername oder Passwort ist falsch.</value>
+    <comment>Wrong username or password.</comment>
   </data>
   <data name="T_1DAF415D" xml:space="preserve">
     <value>Läuft nicht</value>
@@ -2032,6 +2060,10 @@
     <value>Welle</value>
     <comment>Wave</comment>
   </data>
+  <data name="T_2CC30838" xml:space="preserve">
+    <value>Passwort</value>
+    <comment>Password</comment>
+  </data>
   <data name="T_2CCFA4F8" xml:space="preserve">
     <value>{0} sperren</value>
     <comment>Block {0}</comment>
@@ -2183,6 +2215,10 @@
   <data name="T_2F70CB4D" xml:space="preserve">
     <value>Details bearbeiten …</value>
     <comment>Edit Details…</comment>
+  </data>
+  <data name="T_2F8833D8" xml:space="preserve">
+    <value>Unterwegs synchronisiert dein Server nur. Zu Hause kannst du wieder auf deinen anderen Geräten abspielen.</value>
+    <comment>Away from home, your server only syncs. At home you can play on your other devices again.</comment>
   </data>
   <data name="T_2F9533E2" xml:space="preserve">
     <value>{0} spielt Spotify über Spotify Connect ab: Dafür brauchst du Premium und Spotify muss auf einem Gerät geöffnet sein, etwa auf diesem iPhone oder einem Lautsprecher.</value>
@@ -3144,6 +3180,10 @@
     <value>Hier abspielen</value>
     <comment>Play Here</comment>
   </data>
+  <data name="T_458DD27C" xml:space="preserve">
+    <value>Noch nicht</value>
+    <comment>Not yet</comment>
+  </data>
   <data name="T_45A3AD20" xml:space="preserve">
     <value>Für andere Player: Namen und Links.</value>
     <comment>For other players: names and links.</comment>
@@ -3335,6 +3375,10 @@
   <data name="T_4A4DF136" xml:space="preserve">
     <value>von {0}</value>
     <comment>by {0}</comment>
+  </data>
+  <data name="T_4A4FA694" xml:space="preserve">
+    <value>Nur Synchronisierung</value>
+    <comment>Syncing only</comment>
   </data>
   <data name="T_4A63356C" xml:space="preserve">
     <value>Warteschlange ersetzt</value>
@@ -3931,6 +3975,10 @@
   <data name="T_5797EA6A" xml:space="preserve">
     <value>Löschen</value>
     <comment>Delete</comment>
+  </data>
+  <data name="T_57CF76E9" xml:space="preserve">
+    <value>Abgeglichen werden Playlists, Ordner, Hörverlauf, Übergänge und Song-Einstellungen. Songdateien und deine anderen Anmeldungen bleiben auf diesem Gerät.</value>
+    <comment>Playlists, folders, listening, transitions and song settings are synced. Song files and your other sign-ins stay on this device.</comment>
   </data>
   <data name="T_57CFDAF1" xml:space="preserve">
     <value>Lieben</value>
@@ -4660,6 +4708,10 @@
     <value>{0} s</value>
     <comment>{0} s</comment>
   </data>
+  <data name="T_67C3F5EC" xml:space="preserve">
+    <value>Songless Server</value>
+    <comment>Songless Server</comment>
+  </data>
   <data name="T_67D07DCA" xml:space="preserve">
     <value>Dein</value>
     <comment>Your</comment>
@@ -5168,6 +5220,10 @@
     <value>Eingeblendet</value>
     <comment>Shown</comment>
   </data>
+  <data name="T_73E5B164" xml:space="preserve">
+    <value>Zu viele falsche Versuche. Versuch es in ein paar Minuten noch mal.</value>
+    <comment>Too many wrong tries. Try again in a few minutes.</comment>
+  </data>
   <data name="T_73F6351A" xml:space="preserve">
     <value>Alle Songs</value>
     <comment>All Songs</comment>
@@ -5399,6 +5455,10 @@
   <data name="T_793A2F98" xml:space="preserve">
     <value>SoundCloud ist in dieser Version nicht enthalten.</value>
     <comment>SoundCloud isn't part of this build.</comment>
+  </data>
+  <data name="T_795E49D9" xml:space="preserve">
+    <value>Diese Adresse hat kein gültiges Zertifikat. Dein Passwort wurde nicht gesendet.</value>
+    <comment>This address has no valid certificate. Your password wasn't sent.</comment>
   </data>
   <data name="T_79759D1E" xml:space="preserve">
     <value>Was du hier änderst, ändert sich auch auf deinen anderen Geräten, auf denen das eingeschaltet ist, und umgekehrt. Lass es aus, wenn du mit verschiedenen Kopfhörern oder Lautsprechern hörst.</value>
@@ -6952,6 +7012,10 @@
     <value>Im Menü einer Version kannst du sie statt dieses Songs in „{0}“ einsetzen.</value>
     <comment>A version's menu can put it in this song's place in “{0}”.</comment>
   </data>
+  <data name="T_9F428DEA" xml:space="preserve">
+    <value>Fingerabdruck stimmt, anmelden</value>
+    <comment>Fingerprint Matches, Sign In</comment>
+  </data>
   <data name="T_9F51D33D" xml:space="preserve">
     <value>Diese Datei ist keine Songless-Playlist.</value>
     <comment>This file isn't a Songless playlist.</comment>
@@ -7035,6 +7099,10 @@
   <data name="T_A133D3E6" xml:space="preserve">
     <value>Maus-Seitentasten</value>
     <comment>Mouse Side Buttons</comment>
+  </data>
+  <data name="T_A17155CF" xml:space="preserve">
+    <value>Dieser PC führt den Hub dann nicht mehr aus. Melde dich auch auf deinen anderen Geräten an. Dort geht nichts verloren.</value>
+    <comment>This PC stops running the hub. Sign in on your other devices too. Nothing on them is lost.</comment>
   </data>
   <data name="T_A17577C3" xml:space="preserve">
     <value>Während Songless spielt, zeigt dein Discord-Profil den Song, Künstler, Cover und die Restzeit. Du meldest dich über die Discord-App an; Songless darf dort nur deinen Status setzen. Ist Songless pausiert, bekommt Discord nichts.</value>
@@ -7147,6 +7215,10 @@
   <data name="T_A35586B0" xml:space="preserve">
     <value>Noch keine Fundstücke</value>
     <comment>No Finds Yet</comment>
+  </data>
+  <data name="T_A3708E7C" xml:space="preserve">
+    <value>Dein Server hat dieses Gerät abgemeldet. Melde dich wieder an, um weiter zu synchronisieren.</value>
+    <comment>Your server signed this device out. Sign in again to keep syncing.</comment>
   </data>
   <data name="T_A37F187C" xml:space="preserve">
     <value>Rot</value>
@@ -7355,6 +7427,10 @@
   <data name="T_A7BA4D94" xml:space="preserve">
     <value>Aus: Jeder Wunsch kommt gleich in die Warteschlange. An: Du sagst zu jedem Ja oder Nein.</value>
     <comment>Off: every wish goes straight into the queue. On: you say yes or no to each one.</comment>
+  </data>
+  <data name="T_A7E88354" xml:space="preserve">
+    <value>Melde dich vom Songless Server ab, um den Hub auf diesem PC auszuführen.</value>
+    <comment>Sign out of Songless Server to run the hub on this PC.</comment>
   </data>
   <data name="T_A8186BCB" xml:space="preserve">
     <value>{0}: nicht angemeldet</value>
@@ -10531,6 +10607,10 @@
   <data name="T_ECDF7D3F" xml:space="preserve">
     <value>Speichert Songs, die du wahrscheinlich hören willst, alle paar Minuten einen und nur über eine Verbindung, die nicht getaktet ist. Ist das Limit erreicht, machen so gespeicherte Songs Platz für andere. Songs, die du selbst lädst, bleiben immer.</value>
     <comment>Saves songs you'll probably want to hear, one every few minutes, and only on a connection that isn't metered. When the limit is reached, songs saved this way make room for others. Songs you download yourself always stay.</comment>
+  </data>
+  <data name="T_ED20BAA2" xml:space="preserve">
+    <value>Hält deine Playlists auf allen Geräten gleich, auch wenn dein PC aus ist.</value>
+    <comment>Keeps your playlists the same on all devices, even with your PC off.</comment>
   </data>
   <data name="T_ED34A1D1" xml:space="preserve">
     <value>Dieser Song kommt nur in Stücken (HLS) und kann nicht geladen werden.</value>

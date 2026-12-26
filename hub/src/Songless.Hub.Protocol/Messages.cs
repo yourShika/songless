@@ -143,13 +143,16 @@ public sealed record DeviceView
     /// <summary>The announced commands (<see cref="CommandKinds.Announced"/>) the device runs, while it's online. Missing
     /// for a device or a hub that doesn't know them.</summary>
     public List<string>? Commands { get; init; }
+    /// <summary>The device is connected only to sync (<see cref="HubAccess.Library"/>); <see cref="Online"/> stays false,
+    /// so nobody offers it for playback. Missing otherwise.</summary>
+    public bool? Syncing { get; init; }
 
     /// <summary>Whether the device runs <paramref name="kind"/>: everyone runs the first seven, the others only when it
     /// said so.</summary>
     public bool Runs(string kind) => CommandKinds.All.Contains(kind) || Commands?.Contains(kind) == true;
 }
 
-/// <summary>What a device says about itself when pairing.</summary>
+/// <summary>What a device says about itself when pairing, when signing in and in hello.</summary>
 public sealed record DeviceInfo
 {
     public string Name { get; init; } = "";
@@ -158,6 +161,9 @@ public sealed record DeviceInfo
     public string? AppVersion { get; init; }
     /// <summary>In hello: the commands beyond the first seven this device runs.</summary>
     public List<string>? Commands { get; init; }
+    /// <summary>Made once per installation (16–64 letters, digits and dashes): signing in again reuses the device's entry
+    /// instead of adding another.</summary>
+    public string? InstallId { get; init; }
 }
 
 public sealed record HubInfo
@@ -286,6 +292,23 @@ public sealed record WelcomeData
     /// scheme and port, or what its owner named (<c>--away-url</c>). Devices keep the first and try it when the others don't
     /// answer. Null when there is none.</summary>
     public List<string>? AwayUrls { get; init; }
+    /// <summary>True when this connection came in through the internet port, else missing.</summary>
+    public bool? Internet { get; init; }
+    /// <summary>What this connection may do (<see cref="HubAccess"/>). Missing: everything.</summary>
+    public string? Access { get; init; }
+    /// <summary>Where the hub answers at home; only told through the internet port.</summary>
+    public HomeAddress? Home { get; init; }
+    /// <summary>The hub's https address on the internet, with a certificate the system trusts. Never one of
+    /// <see cref="AwayUrls"/>: older apps would pin it and take it for the own network. Null when it has none (any more).</summary>
+    public string? InternetUrl { get; init; }
+}
+
+/// <summary>The hub's address at home. It counts only with https and the certificate's pin: without them an app would hand its
+/// token to whatever has that private address in somebody else's network.</summary>
+public sealed record HomeAddress
+{
+    public string Url { get; init; } = "";
+    public string? Fingerprint { get; init; }
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -434,6 +457,8 @@ public sealed record HubInfoResponse
     public List<int> Protocols { get; init; } = [HubProtocol.Version];
     public bool Tls { get; init; }
     public string? Fingerprint { get; init; }
+    /// <summary>Whether the hub has an account to sign in with. Missing: a hub from before accounts.</summary>
+    public bool? SignIn { get; init; }
 }
 
 public sealed record PairRequest
@@ -447,6 +472,72 @@ public sealed record PairResponse
     public string DeviceId { get; init; } = "";
     public string Token { get; init; } = "";
     public HubInfo Hub { get; init; } = new();
+}
+
+/// <summary>POST <see cref="HubProtocol.LoginPath"/>.</summary>
+public sealed record LoginRequest
+{
+    public string Name { get; init; } = "";
+    public string Password { get; init; } = "";
+    public DeviceInfo? Device { get; init; }
+
+    // Neither one: a password also ends up in the name field.
+    public override string ToString() => "LoginRequest { Name = <redacted>, Password = <redacted> }";
+}
+
+public sealed record LoginResponse
+{
+    public string DeviceId { get; init; } = "";
+    public string Token { get; init; } = "";
+    public HubInfo Hub { get; init; } = new();
+    /// <summary>As in <see cref="WelcomeData"/>, like the fields below.</summary>
+    public bool? Internet { get; init; }
+    public string? Access { get; init; }
+    public HomeAddress? Home { get; init; }
+    public List<string>? AwayUrls { get; init; }
+    public string? InternetUrl { get; init; }
+
+    public override string ToString() => $"LoginResponse {{ DeviceId = {DeviceId}, Token = <redacted> }}";
+}
+
+/// <summary>Admin: a new account, or (without the name) a new password for one.</summary>
+public sealed record AccountRequest
+{
+    public string? Name { get; init; }
+    public string Password { get; init; } = "";
+
+    public override string ToString() => "AccountRequest { Password = <redacted> }";
+}
+
+public sealed record AccountView
+{
+    public string Name { get; init; } = "";
+    /// <summary>Unix ms.</summary>
+    public long CreatedAt { get; init; }
+    /// <summary>How many devices are signed in with it.</summary>
+    public int Devices { get; init; }
+}
+
+public sealed record BackupResult
+{
+    public string File { get; init; } = "";
+}
+
+/// <summary>What <c>info</c> shows of a running hub.</summary>
+public sealed record AdminStatus
+{
+    /// <summary>The account's name; null when there is none.</summary>
+    public string? Account { get; init; }
+    public string? InternetUrl { get; init; }
+    /// <summary>Unix ms, like the other times here.</summary>
+    public long? LastBackupAt { get; init; }
+    public long LibraryBytes { get; init; }
+    /// <summary>Sign-ins refused since the start, per door.</summary>
+    public int RefusedHome { get; init; }
+    public int RefusedInternet { get; init; }
+    public long? LastRefusedAt { get; init; }
+    public string? LastSignInDevice { get; init; }
+    public long? LastSignInAt { get; init; }
 }
 
 public sealed record HttpError
@@ -480,6 +571,15 @@ public sealed record HttpError
 [JsonSerializable(typeof(PairRequest))]
 [JsonSerializable(typeof(PairResponse))]
 [JsonSerializable(typeof(HttpError))]
+[JsonSerializable(typeof(HomeAddress))]
+[JsonSerializable(typeof(LoginRequest))]
+[JsonSerializable(typeof(LoginResponse))]
+[JsonSerializable(typeof(AccountRequest))]
+[JsonSerializable(typeof(AccountView))]
+[JsonSerializable(typeof(List<AccountView>))]
+[JsonSerializable(typeof(IReadOnlyList<AccountView>))]
+[JsonSerializable(typeof(BackupResult))]
+[JsonSerializable(typeof(AdminStatus))]
 [JsonSerializable(typeof(List<DeviceView>))]
 [JsonSerializable(typeof(IReadOnlyList<DeviceView>))]
 [JsonSerializable(typeof(PlaybackState))]

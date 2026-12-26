@@ -17,6 +17,22 @@ internal sealed class DeviceRecord
     public string TokenHash { get; set; } = "";
     public long PairedAt { get; set; }
     public long LastSeenAt { get; set; }
+    /// <summary>The account it signed in with; null for a device paired by code.</summary>
+    public string? AccountId { get; set; }
+    /// <summary>Its installation (<see cref="DeviceInfo.InstallId"/>): signing in again takes this entry.</summary>
+    public string? InstallId { get; set; }
+}
+
+/// <summary>The hub's account. The password is kept as a hash only (<see cref="Accounts.PasswordHash"/>).</summary>
+internal sealed class AccountRecord
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Salt { get; set; } = "";
+    public int Iterations { get; set; }
+    public string Hash { get; set; } = "";
+    public long CreatedAt { get; set; }
+    public long PasswordChangedAt { get; set; }
 }
 
 internal sealed class HubFile
@@ -24,7 +40,11 @@ internal sealed class HubFile
     public int Version { get; set; } = 1;
     public string HubId { get; set; } = "";
     public string Name { get; set; } = "";
+    /// <summary>The hub that wrote the file (<see cref="Engine.HubEngine.Build"/>): another one backs it up before it writes it again.</summary>
+    public string? SavedBy { get; set; }
     public List<DeviceRecord> Devices { get; set; } = [];
+    /// <summary>One at most for now; null when there is none.</summary>
+    public List<AccountRecord>? Accounts { get; set; }
 }
 
 /// <summary>
@@ -97,8 +117,10 @@ internal sealed class HubStore
     public string AdminKey => DeriveAdminKey(_secret);
 
     /// <summary>A password for the self-signed certificate's PKCS#12 file.</summary>
-    public string CertificatePassword =>
-        Convert.ToBase64String(HMACSHA256.HashData(_secret, "songless.tls.v1"u8));
+    public string CertificatePassword => DeriveCertificatePassword(_secret);
+
+    public static string DeriveCertificatePassword(byte[] secret) =>
+        Convert.ToBase64String(HMACSHA256.HashData(secret, "songless.tls.v1"u8));
 
     public static string DeriveAdminKey(byte[] secret) =>
         Base64Url(HMACSHA256.HashData(secret, "songless.admin.v1"u8));
@@ -106,26 +128,34 @@ internal sealed class HubStore
     public static byte[] ReadSecret(string directory) =>
         Convert.FromBase64String(File.ReadAllText(Path.Combine(Path.GetFullPath(directory), SecretFile)).Trim());
 
-    public void Save() => WritePrivateFile(Path.Combine(Directory, StateFile), JsonSerializer.Serialize(Data, StoreJsonContext.Default.HubFile));
+    public void Save()
+    {
+        Data.SavedBy = Engine.HubEngine.Build;
+        WritePrivateFile(Path.Combine(Directory, StateFile), JsonSerializer.Serialize(Data, StoreJsonContext.Default.HubFile));
+    }
 
     public static string Base64Url(ReadOnlySpan<byte> bytes) =>
         Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+
+    /// <summary>The bytes in a <c>hub.secret</c>; null when it is damaged.</summary>
+    internal static byte[]? ParseSecret(string text)
+    {
+        try
+        {
+            return Convert.FromBase64String(text.Trim()) is { Length: >= 32 } secret ? secret : null;
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
+    }
 
     private static byte[] LoadOrCreateSecret(string directory)
     {
         var path = Path.Combine(directory, SecretFile);
         if (File.Exists(path))
         {
-            byte[] secret;
-            try
-            {
-                secret = Convert.FromBase64String(File.ReadAllText(path).Trim());
-            }
-            catch (FormatException)
-            {
-                secret = [];
-            }
-            if (secret.Length < 32)
+            if (ParseSecret(File.ReadAllText(path)) is not { } secret)
                 throw new HubDataException(path, $"{path} is damaged and can't be read. The hub doesn't start and leaves the file as it is: put back a copy "
                     + "from a backup, or move the whole data directory away to start a new hub, with which every device then pairs again.");
             return secret;
@@ -142,20 +172,38 @@ internal sealed class HubStore
         else System.IO.Directory.CreateDirectory(directory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
     }
 
-    /// <summary>Writes to a temporary file (owner-only on Unix) and renames it over the target.</summary>
+    /// <summary>Writes to a temporary file (owner-only on Unix) and renames it over the target. When that fails, the temporary
+    /// file goes again: on a full disk it would keep the last of the room.</summary>
     internal static void WritePrivateFile(string path, string contents) => WritePrivateFile(path, Encoding.UTF8.GetBytes(contents));
 
-    internal static void WritePrivateFile(string path, byte[] contents)
+    internal static void WritePrivateFile(string path, byte[] contents) => WritePrivateFile(path, stream => stream.Write(contents));
+
+    internal static void WritePrivateFile(string path, Action<Stream> write)
     {
         var temp = path + ".tmp";
         var options = new FileStreamOptions { Mode = FileMode.Create, Access = FileAccess.Write, Share = FileShare.None };
         if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-        using (var stream = new FileStream(temp, options))
+        try
         {
-            stream.Write(contents);
-            stream.Flush(flushToDisk: true);
+            using (var stream = new FileStream(temp, options))
+            {
+                write(stream);
+                stream.Flush(flushToDisk: true);
+            }
+            File.Move(temp, path, overwrite: true);
         }
-        File.Move(temp, path, overwrite: true);
+        catch
+        {
+            try
+            {
+                File.Delete(temp);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // What went wrong first is what counts.
+            }
+            throw;
+        }
     }
 }
 

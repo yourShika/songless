@@ -1,4 +1,15 @@
+using Songless.Hub.Protocol;
+
 namespace Songless.Hub.Engine;
+
+/// <summary>Which way a connection came in. It follows from the port alone, never from what the other side says.</summary>
+internal enum HubDoor
+{
+    /// <summary>The hub's own port: the home network, Tailscale, this machine.</summary>
+    Home,
+    /// <summary>The port behind the proxy or tunnel (<see cref="Hosting.InternetServer"/>).</summary>
+    Internet,
+}
 
 /// <summary>The transport under a session: a WebSocket in the host, a fake in tests.</summary>
 internal interface IHubPeer
@@ -8,10 +19,13 @@ internal interface IHubPeer
 
     /// <summary>Sends what is queued, then closes with <paramref name="code"/>. Safe to call more than once.</summary>
     void Close(int code, string reason);
+
+    /// <summary>Drops the connection at once, without a close frame and without waiting for an answer.</summary>
+    void Abort();
 }
 
 /// <summary>One connection. Guarded by the engine's lock.</summary>
-internal sealed class HubSession(IHubPeer peer, string source, long openedAt)
+internal sealed class HubSession(IHubPeer peer, string source, long openedAt, HubDoor door = HubDoor.Home, bool libraryOnly = false)
 {
     private const double BucketSize = 200;
     private const double RefillPerMs = 50 / 1000.0;   // 50 messages per second sustained
@@ -23,6 +37,9 @@ internal sealed class HubSession(IHubPeer peer, string source, long openedAt)
     /// <summary>Remote address (for logs and rate limits).</summary>
     public string Source { get; } = source;
     public long OpenedAt { get; } = openedAt;
+    public HubDoor Door { get; } = door;
+    /// <summary>It only syncs the shared records (<see cref="HubAccess.Library"/>): from the internet, unless the owner allows more.</summary>
+    public bool LibraryOnly { get; } = libraryOnly;
     public long LastMessageAt { get; set; } = openedAt;
     /// <summary>Set once hello succeeded.</summary>
     public string? DeviceId { get; set; }
@@ -31,6 +48,8 @@ internal sealed class HubSession(IHubPeer peer, string source, long openedAt)
     public List<string>? Commands { get; set; }
     /// <summary>The hub asked the peer to close; nothing more is sent.</summary>
     public bool Closing { get; set; }
+    /// <summary>Dropped to make room for another (<see cref="HubEngine.MaxWaitingFromInternet"/>).</summary>
+    public bool Aborted { get; set; }
 
     public bool TryConsume(long now)
     {

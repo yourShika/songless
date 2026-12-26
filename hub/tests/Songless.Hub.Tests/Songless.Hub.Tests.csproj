@@ -14,10 +14,14 @@
     <Content Include="..\..\..\Tests\SonglessLogicTests\Fixtures\sync.json" Link="sync.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- The same cases as SonglessHubKit's (HubTrackLimitsTests.swift). -->
     <Content Include="..\..\..\Tests\SonglessLogicTests\Fixtures\hub-track-limits.json" Link="hub-track-limits.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The same cases as SonglessHubKit's (HubSignInTests.swift). -->
+    <Content Include="..\..\..\Tests\SonglessLogicTests\Fixtures\server-sign-in.json" Link="server-sign-in.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
     <ProjectReference Include="..\..\src\Songless.Hub\Songless.Hub.csproj" />
     <ProjectReference Include="..\..\src\Songless.Hub.Client\Songless.Hub.Client.csproj" />
+    <!-- Run as a process of its own (Support/HubProcess.cs). -->
+    <ProjectReference Include="..\..\src\Songless.Hub.Server\Songless.Hub.Server.csproj" />
   </ItemGroup>
 </Project>

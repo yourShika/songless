@@ -64,10 +64,23 @@ public static class TlsCertificates
         return certificate;
     }
 
-    internal static X509Certificate2 Load(string path, string? password)
+    private static X509KeyStorageFlags KeyStorage =>
+        OperatingSystem.IsWindows() ? X509KeyStorageFlags.UserKeySet | X509KeyStorageFlags.Exportable : X509KeyStorageFlags.Exportable;
+
+    internal static X509Certificate2 Load(string path, string? password) => X509CertificateLoader.LoadPkcs12FromFile(path, password, KeyStorage);
+
+    /// <summary>Whether this is a <c>tls.pfx</c> that opens with the password.</summary>
+    internal static bool CanLoad(byte[] pfx, string password)
     {
-        var flags = OperatingSystem.IsWindows() ? X509KeyStorageFlags.UserKeySet | X509KeyStorageFlags.Exportable : X509KeyStorageFlags.Exportable;
-        return X509CertificateLoader.LoadPkcs12FromFile(path, password, flags);
+        try
+        {
+            using var certificate = X509CertificateLoader.LoadPkcs12(pfx, password, KeyStorage);
+            return certificate.HasPrivateKey;
+        }
+        catch (CryptographicException)
+        {
+            return false;
+        }
     }
 
     internal static string MdnsHostLabel(string hubId) => "songless-" + hubId[..Math.Min(8, hubId.Length)];

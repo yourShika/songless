@@ -1,6 +1,6 @@
 # Privacy
 
-There is no Songless account, no Songless server, no telemetry and no ads. This page lists what the apps keep and whom they talk to.
+We run no accounts and no servers, and there is no telemetry and no ads. This page lists what the apps keep and whom they talk to.
 
 ## What stays on your devices
 
@@ -46,7 +46,13 @@ Each of them sees your network address, as any web service does.
 
 ## The hub
 
-The [Songless Hub](../hub/README.md) runs on a computer of yours, or inside Songless for Windows. It passes state and commands between your paired devices. It stores its devices' names and models and a hash of each device's token, all in its own data folder. It never gets a sign-in.
+The [Songless Hub](../hub/README.md) runs on a computer of yours, or inside Songless for Windows. It passes state and commands between your paired devices. It stores its devices' names and models and a hash of each device's token, all in its own data folder. It never gets a sign-in to a service.
+
+A hub can have an account of its own ("Songless Server"): you make its name and password on the hub's computer, and it exists nowhere else. The hub stores the name, a salted hash of the password that can't be turned back, and per device a random number that names the installation. Its log says which device signed in and when; refused tries are counted without the name that was typed. The apps don't keep the password.
+
+If you give the hub an address on the internet, your devices also sync from other networks. The connection is encrypted between the app and your computer. A tunnel service in between, such as playit, passes on the encrypted bytes; it sees the addresses, the times and how much goes through, not what is in it. The certificate's name is public, as with every website. From outside, devices only exchange what is listed below, unless the hub's owner allows remote control there too.
+
+Backups, when turned on, are files on the hub's computer with everything the hub stores.
 
 Devices with Share Playlists, Plays and More on (Settings › Devices & Hub) have these in common, and the hub stores them too:
 

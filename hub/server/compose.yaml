@@ -1,0 +1,79 @@
+# Songless Server. ANLEITUNG.md beside this file explains it step by step.
+name: songless-server
+
+services:
+  hub:
+    build: ..
+    image: songless-hub:local
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    pids_limit: 256
+    networks: [home, front]
+    ports:
+      # Every IPv4 address of the machine, so home and Tailscale; the router keeps it inside. No fixed address here: one
+      # that isn't there yet after a reboot (Tailscale's comes late) would keep the container from starting.
+      # The internet port (7844) is never published.
+      - "0.0.0.0:7843:7843"
+      - "0.0.0.0:7847:7847"
+    volumes:
+      - hub-data:/data
+      - ./backups:/backups
+    environment:
+      SONGLESS_HUB_NAME: Songless Server
+      SONGLESS_HUB_TLS: self-signed
+      SONGLESS_HUB_PUBLIC_URL: https://${SONGLESS_LAN_IP:?set SONGLESS_LAN_IP in .env}:7843
+      SONGLESS_HUB_AWAY_URL: ${SONGLESS_TAILSCALE_IP:+https://${SONGLESS_TAILSCALE_IP}:7843}
+      SONGLESS_HUB_MDNS: "0"
+      SONGLESS_HUB_PARTY: "1"
+      SONGLESS_HUB_INTERNET_URL: ${SONGLESS_INTERNET_HOST:+https://${SONGLESS_INTERNET_HOST}}
+      SONGLESS_HUB_INTERNET_CONTROL: ${SONGLESS_INTERNET_CONTROL:-0}
+      SONGLESS_HUB_BACKUP_DIR: /backups
+      SONGLESS_HUB_BACKUP_KEEP: "14"
+      DOTNET_EnableDiagnostics: "0"
+    healthcheck:
+      test: ["CMD", "songless", "health"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    logging: &logs
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+
+  caddy:
+    image: caddy:2-alpine
+    profiles: [internet]
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    networks: [front]
+    ports:
+      # playit's tunnel leads here (SONGLESS_LAN_IP, port 8443). The agent reaches it from the host and from a container of its own.
+      - "0.0.0.0:8443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    environment:
+      SONGLESS_INTERNET_HOST: ${SONGLESS_INTERNET_HOST:-}
+    depends_on:
+      hub: { condition: service_healthy }
+    logging: *logs
+
+networks:
+  home:
+  front:
+
+volumes:
+  hub-data:
+  caddy-data:
+  caddy-config:

@@ -33,6 +33,10 @@ public sealed class SonglessHub : IAsyncDisposable
     private readonly HubEngine _engine;
     private readonly HubStore _store;
     private readonly ILogger _log;
+    private readonly DataFolderLock _folder;
+    private readonly HubBackups? _backups;
+    private InternetServer? _internet;
+    private Task? _backing;
     private readonly CancellationTokenSource _stop = new();
     private MdnsResponder? _mdns;
     private Task? _sweep;
@@ -44,8 +48,10 @@ public sealed class SonglessHub : IAsyncDisposable
     private IReadOnlyList<IPAddress> _addresses = [];
     private int _stopped;
 
-    private SonglessHub(WebApplication app, HubEngine engine, HubStore store, ILogger log, bool tls)
+    private SonglessHub(WebApplication app, HubEngine engine, HubStore store, DataFolderLock folder, HubBackups? backups, ILogger log, bool tls)
     {
+        _folder = folder;
+        _backups = backups;
         _app = app;
         _engine = engine;
         _store = store;
@@ -58,6 +64,9 @@ public sealed class SonglessHub : IAsyncDisposable
 
     /// <summary>The port the hub listens on (useful with <see cref="HubOptions.Port"/> 0).</summary>
     public int Port { get; private set; }
+
+    /// <summary>The port for the proxy in front of <see cref="HubOptions.InternetUrl"/>; null without one.</summary>
+    public int? InternetPort => _internet?.Port;
 
     public bool UsesTls { get; }
 
@@ -95,8 +104,32 @@ public sealed class SonglessHub : IAsyncDisposable
     public static async Task<SonglessHub> StartAsync(HubOptions options, ILoggerFactory? loggerFactory = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(options);
+        if (options.InternetUrl is { } internet && HubOptions.InternetUrlProblem(internet) is { } problem) throw new ArgumentException(problem, nameof(options));
         loggerFactory ??= NullLoggerFactory.Instance;
+        var folder = DataFolderLock.Take(options.DataDirectory);
+        SonglessHub? hub = null;
+        try
+        {
+            hub = Create(options, folder, loggerFactory);
+            await hub.RunAsync(options, loggerFactory, cancellationToken).ConfigureAwait(false);
+            return hub;
+        }
+        catch
+        {
+            // The port was taken, a file couldn't be read: the folder is free again for the next try.
+            if (hub is not null) await hub.DisposeAsync().ConfigureAwait(false);
+            folder.Dispose();
+            throw;
+        }
+    }
+
+    private static SonglessHub Create(HubOptions options, DataFolderLock folder, ILoggerFactory loggerFactory)
+    {
         var log = loggerFactory.CreateLogger("Songless.Hub");
+        var backups = options.BackupDirectory is { Length: > 0 } directory
+            ? new HubBackups(Path.GetFullPath(options.DataDirectory), Path.GetFullPath(directory), options.BackupKeep, options.TimeProvider, log) : null;
+        // Opening the data writes it again, and an older hub drops what it doesn't know.
+        if (backups?.IsFromAnother(HubEngine.Build) == true) backups.TryMakeBeforeOpening();
         var store = HubStore.Open(options.DataDirectory, options.Name);
 
         X509Certificate2? certificate = options.Tls switch
@@ -145,7 +178,7 @@ public sealed class SonglessHub : IAsyncDisposable
         });
 
         var app = builder.Build();
-        var hub = new SonglessHub(app, engine, store, log, certificate is not null);
+        var hub = new SonglessHub(app, engine, store, folder, backups, log, certificate is not null);
         engine.PairingCodeCreated += hub.OnPairingCode;
 
         var forwarded = new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto };
@@ -153,7 +186,13 @@ public sealed class SonglessHub : IAsyncDisposable
         app.UseForwardedHeaders(forwarded);
         app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(20) });
         hub.MapEndpoints(app);
+        return hub;
+    }
 
+    private async Task RunAsync(HubOptions options, ILoggerFactory loggerFactory, CancellationToken cancellationToken)
+    {
+        var (app, engine, store, log, hub) = (_app, _engine, _store, _log, this);
+        var tls = UsesTls;
         await app.StartAsync(cancellationToken).ConfigureAwait(false);
         var addresses = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()?.Addresses ?? [];
         hub.Port = addresses.Select(a => new Uri(a.Replace("*", "localhost", StringComparison.Ordinal).Replace("[::]", "localhost", StringComparison.Ordinal)).Port).FirstOrDefault(options.Port);
@@ -162,18 +201,19 @@ public sealed class SonglessHub : IAsyncDisposable
                            (IPAddress.TryParse(options.BindAddress.Trim(), out var bound) && IPAddress.IsLoopback(bound)));
         var localAddresses = options.LocalAddresses ?? TlsCertificates.LocalAddresses;
         hub._addresses = localAddresses();
-        if (options.PublicUrl is null && !loopbackOnly) hub._findPublicUrl = () => DefaultPublicUrl(certificate is not null, hub.Port, hub._addresses);
+        if (options.PublicUrl is null && !loopbackOnly) hub._findPublicUrl = () => DefaultPublicUrl(tls, hub.Port, hub._addresses);
         engine.PublicUrl = options.PublicUrl ?? hub._findPublicUrl?.Invoke();
-        hub._findAwayUrls = () => options.AwayUrl is { } away ? [away] : AwayUrls(certificate is not null, hub.Port, hub._addresses);
+        hub._findAwayUrls = () => options.AwayUrl is { } away ? [away] : AwayUrls(tls, hub.Port, hub._addresses);
         engine.AwayUrls = hub._findAwayUrls();
 
         if (options.Party && !loopbackOnly)
             engine.Party = new PartyRelay(options, () => hub._addresses, () => engine.PublicUrl, engine.SendTo, loggerFactory.CreateLogger("Songless.Hub.Party"));
 
+        if (options.InternetUrl is not null) hub._internet = await InternetServer.StartAsync(engine, options, cancellationToken).ConfigureAwait(false);
         hub.WriteRuntimeFile();
         if (options.Mdns && !loopbackOnly)
         {
-            var txt = new List<string> { $"v={HubProtocol.Version}", $"id={store.Data.HubId}", $"tls={(certificate is null ? 0 : 1)}", $"path={HubProtocol.WebSocketPath}" };
+            var txt = new List<string> { $"v={HubProtocol.Version}", $"id={store.Data.HubId}", $"tls={(tls ? 1 : 0)}", $"path={HubProtocol.WebSocketPath}" };
             if (engine.Fingerprint is not null) txt.Add($"fp={engine.Fingerprint}");
             var mdns = new MdnsResponder(new MdnsService(store.Data.Name, TlsCertificates.MdnsHostLabel(store.Data.HubId), hub.Port, txt),
                 loggerFactory.CreateLogger("Songless.Hub.Mdns"));
@@ -183,12 +223,44 @@ public sealed class SonglessHub : IAsyncDisposable
         if (!loopbackOnly) hub._network = hub.NetworkLoopAsync(localAddresses);
 
         log.LogInformation("Songless Hub {Version} \"{Name}\" ({HubId}) listening on {Addresses}{Tls}", HubEngine.Version, store.Data.Name,
-            store.Data.HubId, string.Join(", ", addresses), certificate is null ? "" : $", TLS pin {engine.Fingerprint}");
+            store.Data.HubId, string.Join(", ", addresses), !tls ? "" : $", TLS pin {engine.Fingerprint}");
         if (engine.PublicUrl is not null) log.LogInformation("Devices reach this hub at {Url}", engine.PublicUrl.ToString().TrimEnd('/'));
         if (engine.AwayUrls.Count > 0) log.LogInformation("Away from home at {Urls}", string.Join(", ", engine.AwayUrls.Select(u => u.ToString().TrimEnd('/'))));
+        if (options.InternetUrl is { } outside)
+        {
+            log.LogInformation("From the internet at {Url}, through a proxy to port {Port}: {What}", outside.ToString().TrimEnd('/'), InternetPort,
+                options.InternetControl ? "syncing and control" : "syncing only");
+            if (!engine.HasAccount) log.LogWarning("There is an internet address but no account, so nobody can sign in there. Make one with: user add NAME --generate");
+        }
         hub._sweep = hub.SweepLoopAsync(options.SweepInterval);
+        if (_backups is not null) hub._backing = hub.BackupLoopAsync();
         engine.Sweep(); // makes the first pairing code right away when nothing is paired
-        return hub;
+    }
+
+    /// <summary>When the first look for a due backup comes, and the ones after it.</summary>
+    private static readonly TimeSpan FirstBackupCheck = TimeSpan.FromMinutes(1), BackupCheck = TimeSpan.FromHours(1);
+
+    private async Task BackupLoopAsync()
+    {
+        try
+        {
+            await Task.Delay(FirstBackupCheck, _stop.Token).ConfigureAwait(false);
+            while (true)
+            {
+                BackUpIfDue();
+                await Task.Delay(BackupCheck, _stop.Token).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    internal void BackUpIfDue()
+    {
+        if (_backups is not { IsDue: true } backups) return;
+        _engine.SaveNow();
+        backups.TryMake();
     }
 
     /// <summary>How long the network has to be quiet after a change (an adapter coming up reports several), and how often
@@ -305,7 +377,7 @@ public sealed class SonglessHub : IAsyncDisposable
 
     private void WriteRuntimeFile()
     {
-        var runtime = new RuntimeInfo(Port, UsesTls, Environment.ProcessId);
+        var runtime = new RuntimeInfo(Port, UsesTls, Environment.ProcessId, InternetPort);
         try
         {
             HubStore.WritePrivateFile(Path.Combine(_store.Directory, HubStore.RuntimeFile), JsonSerializer.Serialize(runtime, StoreJsonContext.Default.RuntimeInfo));
@@ -317,7 +389,8 @@ public sealed class SonglessHub : IAsyncDisposable
     }
 
     /// <summary>Written to runtime.json so the CLI (<c>pair</c>, <c>devices</c>) finds the running hub.</summary>
-    public sealed record RuntimeInfo(int Port, bool Tls, int Pid);
+    /// <param name="InternetPort">Null without an internet address.</param>
+    public sealed record RuntimeInfo(int Port, bool Tls, int Pid, int? InternetPort = null);
 
     /// <summary>The runtime.json of a hub running on this data directory, or null.</summary>
     public static RuntimeInfo? ReadRuntimeInfo(string dataDirectory)
@@ -340,7 +413,10 @@ public sealed class SonglessHub : IAsyncDisposable
             Version = Info.Version,
             Tls = UsesTls,
             Fingerprint = Fingerprint,
+            SignIn = _engine.HasAccount,
         }));
+        app.MapGet(HubProtocol.LoginPath, LoginEndpoint.AskedAsync);
+        app.MapPost(HubProtocol.LoginPath, context => LoginEndpoint.SignInAsync(context, _engine, HubDoor.Home, Source(context)));
         app.MapPost(HubProtocol.PairPath, (Delegate)((HttpContext context) => PairAsync(context)));
         app.Map(HubProtocol.WebSocketPath, WebSocketAsync);
 
@@ -352,6 +428,65 @@ public sealed class SonglessHub : IAsyncDisposable
             !IsAdmin(context) ? AdminRefused()
             : _engine.RemoveDevice(id, "removed on the hub") ? Results.NoContent()
             : Json(404, new HttpError { Error = new ErrorData { Code = ErrorCodes.NotFound, Message = "no such device" } }));
+
+        const string accounts = HubProtocol.AdminAccountsPath;
+        app.MapGet(accounts, (HttpContext context) => Admin(context, () => Json(200, _engine.Accounts)));
+        app.MapPost(accounts, (Delegate)((HttpContext context) => AdminWithPasswordAsync(context, r => _engine.AddAccount(r.Name, r.Password))));
+        app.MapPut(accounts + "/{name}/password", (HttpContext context, string name) => AdminWithPasswordAsync(context, r => _engine.SetPassword(name, r.Password)));
+        app.MapPost(accounts + "/{name}/logout", (HttpContext context, string name) => Admin(context, () => _engine.LogoutAll(name)));
+        app.MapPost(accounts + "/{name}/unlock", (HttpContext context, string name) => Admin(context, () => _engine.Unlock(name)));
+        app.MapDelete(accounts + "/{name}", (HttpContext context, string name) => Admin(context, () => _engine.RemoveAccount(name)));
+        app.MapPost(HubProtocol.AdminBackupPath, (HttpContext context) => Admin(context, BackUp));
+        app.MapGet(HubProtocol.AdminStatusPath, (HttpContext context) => Admin(context, () => Json(200, _engine.Status(_backups?.Newest?.ToUnixTimeMilliseconds()))));
+    }
+
+    private IResult BackUp()
+    {
+        if (_backups is null) throw new HubRequestException(ErrorCodes.BadRequest, "this hub has no folder for backups (--backup-dir)");
+        _engine.SaveNow();
+        try
+        {
+            return Json(200, new BackupResult { File = _backups.Make() });
+        }
+        catch (Exception e)
+        {
+            throw new HubRequestException(ErrorCodes.Internal, "the backup failed: " + e.Message);
+        }
+    }
+
+    private IResult Admin(HttpContext context, Action act) => Admin(context, () =>
+    {
+        act();
+        return Results.NoContent();
+    });
+
+    private IResult Admin(HttpContext context, Func<IResult> act)
+    {
+        if (!IsAdmin(context)) return AdminRefused();
+        try
+        {
+            return act();
+        }
+        catch (HubRequestException e)
+        {
+            return Json(e.Code switch { ErrorCodes.NotFound => 404, ErrorCodes.AccountExists => 409, ErrorCodes.Internal => 500, _ => 400 },
+                new HttpError { Error = new ErrorData { Code = e.Code, Message = e.Message } });
+        }
+    }
+
+    private async Task<IResult> AdminWithPasswordAsync(HttpContext context, Action<AccountRequest> act)
+    {
+        if (!IsAdmin(context)) return AdminRefused();
+        AccountRequest? request;
+        try
+        {
+            request = await JsonSerializer.DeserializeAsync<AccountRequest>(context.Request.Body, HubProtocol.Json, context.RequestAborted).ConfigureAwait(false);
+        }
+        catch (JsonException)
+        {
+            request = null;
+        }
+        return Admin(context, () => act(request is { Password: not null } ? request : throw new HubRequestException(ErrorCodes.BadRequest, "the body isn't valid JSON")));
     }
 
     private async Task<IResult> PairAsync(HttpContext context)
@@ -411,9 +546,11 @@ public sealed class SonglessHub : IAsyncDisposable
         if (Interlocked.Exchange(ref _stopped, 1) != 0) return;
         if (_engine.Party is { } party) await party.DisposeAsync().ConfigureAwait(false);
         _engine.Shutdown();
+        if (_internet is not null) await _internet.DisposeAsync().ConfigureAwait(false);
         await _stop.CancelAsync().ConfigureAwait(false);
         if (_sweep is not null) await _sweep.ConfigureAwait(false);
         if (_network is not null) await _network.ConfigureAwait(false);
+        if (_backing is not null) await _backing.ConfigureAwait(false);
         if (_mdns is not null) await _mdns.DisposeAsync().ConfigureAwait(false);
         using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5)))
         {
@@ -432,6 +569,7 @@ public sealed class SonglessHub : IAsyncDisposable
         catch (IOException)
         {
         }
+        _folder.Dispose();
         _log.LogInformation("Songless Hub stopped");
     }
 

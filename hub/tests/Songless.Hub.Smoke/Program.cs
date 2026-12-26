@@ -2,7 +2,7 @@
 //
 //   dotnet Songless.Hub.Smoke.dll --server path/to/Songless.Hub.Server.dll [--tls] [--skip-mdns]
 //
-// Starts the hub on a free port with a fresh data directory, makes two pairing codes with the `pair` command, pairs two
+// Starts the hub on a free port (with --skip-mdns only on loopback) with a fresh data directory, makes two pairing codes with the `pair` command, pairs two
 // fake devices with the client library, publishes state, sends commands, transfers playback, checks mDNS discovery and
 // the `devices` / `remove` commands, then stops the hub. Exit code 0 when every step passed.
 
@@ -30,7 +30,8 @@ void Check(bool ok, string what)
 
 var runArgs = new List<string> { "run", "--data", data, "--port", port.ToString(System.Globalization.CultureInfo.InvariantCulture), "--name", "Smoke Hub" };
 if (tls) runArgs.AddRange(["--tls", "self-signed"]);
-if (skipMdns) runArgs.Add("--no-mdns");
+// Nothing to be found then, so nobody else in the network needs to reach it either.
+if (skipMdns) runArgs.AddRange(["--no-mdns", "--bind", "127.0.0.1"]);
 using var hub = Start(server, runArgs, redirect: true);
 var hubLog = new List<string>();
 hub.OutputDataReceived += (_, e) => { if (e.Data is not null) lock (hubLog) hubLog.Add(e.Data); };

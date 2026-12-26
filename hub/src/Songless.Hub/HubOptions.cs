@@ -39,6 +39,25 @@ public sealed class HubOptions
     /// machine's Tailscale addresses, when it is in a tailnet; name it for a hub in a container, which doesn't see them.</summary>
     public Uri? AwayUrl { get; set; }
 
+    /// <summary>The hub's https address on the internet, through a proxy or tunnel in front of <see cref="InternetPort"/>. Null:
+    /// there is none, and the port stays closed.</summary>
+    public Uri? InternetUrl { get; set; }
+
+    /// <summary>Plain HTTP for that proxy and nobody else: signing in and the WebSocket, nothing more. 0 picks a free one (tests).</summary>
+    public int InternetPort { get; set; } = HubProtocol.DefaultInternetPort;
+
+    /// <summary>As <see cref="BindAddress"/>. Default: every interface in a container (the proxy is another one), else only this machine.</summary>
+    public string? InternetBindAddress { get; set; }
+
+    /// <summary>Devices may also control playback from the internet. Off, they only sync the library there.</summary>
+    public bool InternetControl { get; set; }
+
+    /// <summary>Where the daily backups go. Null: none are made.</summary>
+    public string? BackupDirectory { get; set; }
+
+    /// <summary>How many backups stay.</summary>
+    public int BackupKeep { get; set; } = 14;
+
     /// <summary>Advertise <c>_songless._tcp</c> over mDNS.</summary>
     public bool Mdns { get; set; } = true;
 
@@ -62,6 +81,7 @@ public sealed class HubOptions
     public TimeSpan HeartbeatInterval { get; set; } = TimeSpan.FromSeconds(15);
     public TimeSpan PresenceTimeout { get; set; } = TimeSpan.FromSeconds(45);
     public TimeSpan HelloTimeout { get; set; } = TimeSpan.FromSeconds(10);
+    internal TimeSpan InternetHelloTimeout { get; set; } = TimeSpan.FromSeconds(5);
     public TimeSpan CommandTimeout { get; set; } = TimeSpan.FromSeconds(20);
     public TimeSpan PairingCodeLifetime { get; set; } = TimeSpan.FromMinutes(5);
     public TimeSpan SweepInterval { get; set; } = TimeSpan.FromSeconds(1);
@@ -70,6 +90,17 @@ public sealed class HubOptions
 
     /// <summary>The machine's LAN addresses, the likeliest first. Tests name them themselves (also for a hub bound to loopback).</summary>
     internal Func<IReadOnlyList<IPAddress>>? LocalAddresses { get; set; }
+
+    /// <summary>Tests hash with fewer, or each sign-in takes them a quarter of a second.</summary>
+    internal int PasswordIterations { get; set; } = Accounts.PasswordHash.Iterations;
+
+    /// <summary>Why this can't be <see cref="InternetUrl"/>; null when it can.</summary>
+    public static string? InternetUrlProblem(Uri url)
+    {
+        ArgumentNullException.ThrowIfNull(url);
+        return url.IsAbsoluteUri && url.Scheme == Uri.UriSchemeHttps && url is { AbsolutePath: "/", Query: "", Fragment: "", UserInfo: "" }
+            ? null : "the internet address must be https:// and a name, without a path";
+    }
 
     /// <summary>Tests: a party's page only on this machine.</summary>
     internal bool PartyOnLoopback { get; set; }

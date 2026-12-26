@@ -11,7 +11,16 @@ namespace Songless.Hub.Hosting;
 internal sealed class WebSocketPeer(WebSocket socket) : IHubPeer
 {
     private const int QueueLimit = 1024;
+    /// <summary>What may wait to be sent, in characters (two bytes each in memory). Far more than a device that waits for its answers
+    /// ever has; one that asks for the library again and again and doesn't read would fill the hub's memory.</summary>
+    internal const int MaxQueued = 8 * 1024 * 1024;
+    /// <summary>With more than this still waiting, a close doesn't wait for it: a device could leave one such connection after the other.</summary>
+    internal const int MaxQueuedAtClose = 256 * 1024;
+    /// <summary>The largest message from the internet before its hello.</summary>
+    internal const int MaxHelloBytes = 16 * 1024;
     private static readonly TimeSpan CloseGrace = TimeSpan.FromSeconds(3);
+    /// <summary>How long a close may take in all when the other side doesn't read.</summary>
+    internal static readonly TimeSpan CloseWithin = TimeSpan.FromSeconds(6);
 
     private sealed record CloseRequest(int Code, string Reason);
 
@@ -21,23 +30,54 @@ internal sealed class WebSocketPeer(WebSocket socket) : IHubPeer
         FullMode = BoundedChannelFullMode.Wait,
     });
     private int _closeRequested;
+    private int _queued;
+    private CancellationTokenSource? _stop;
 
-    public bool TrySend(string json) => Volatile.Read(ref _closeRequested) == 0 && _outbox.Writer.TryWrite(json);
+    public bool TrySend(string json)
+    {
+        if (Volatile.Read(ref _closeRequested) != 0) return false;
+        if (Interlocked.Add(ref _queued, json.Length) <= MaxQueued && _outbox.Writer.TryWrite(json)) return true;
+        Interlocked.Add(ref _queued, -json.Length);
+        return false;
+    }
 
     public void Close(int code, string reason)
     {
         if (Interlocked.Exchange(ref _closeRequested, 1) != 0) return;
-        // Bypass the bound: the close must get in even when the queue is full.
-        if (!_outbox.Writer.TryWrite(new CloseRequest(code, reason)))
+        if (Volatile.Read(ref _queued) > MaxQueuedAtClose || !_outbox.Writer.TryWrite(new CloseRequest(code, reason)))
         {
-            _outbox.Writer.TryComplete();
-            socket.Abort();
+            Abort();
+            return;
+        }
+        try
+        {
+            _stop?.CancelAfter(CloseWithin);
+        }
+        catch (ObjectDisposedException)
+        {
+            // Gone already.
+        }
+    }
+
+    public void Abort()
+    {
+        Interlocked.Exchange(ref _closeRequested, 1);
+        _outbox.Writer.TryComplete();
+        socket.Abort();
+        try
+        {
+            _ = _stop?.CancelAsync();
+        }
+        catch (ObjectDisposedException)
+        {
+            // Gone already.
         }
     }
 
     public async Task RunAsync(HubEngine engine, HubSession session, CancellationToken cancellation)
     {
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        _stop = stop;
         var writer = WriteLoopAsync(stop);
         try
         {
@@ -78,16 +118,18 @@ internal sealed class WebSocketPeer(WebSocket socket) : IHubPeer
                     Close(CloseCodes.ProtocolError, "binary messages aren't supported");
                     continue;
                 }
-                if (message.Length + result.Count > HubProtocol.MaxMessageBytes)
+                if (Volatile.Read(ref _closeRequested) != 0) continue; // drain until the client answers the close
+                // Nobody knows who it is yet: hello is short.
+                var limit = session is { Door: HubDoor.Internet, DeviceId: null } ? MaxHelloBytes : HubProtocol.MaxMessageBytes;
+                if (message.Length + result.Count > limit)
                 {
                     Close((int)WebSocketCloseStatus.MessageTooBig, "message too large");
-                    return;
+                    continue;
                 }
                 message.Write(buffer, 0, result.Count);
                 if (!result.EndOfMessage) continue;
                 var text = Encoding.UTF8.GetString(message.GetBuffer(), 0, (int)message.Length);
                 message.SetLength(0);
-                if (Volatile.Read(ref _closeRequested) != 0) continue; // drain until the client answers the close
                 engine.Handle(session, text);
             }
         }
@@ -106,6 +148,7 @@ internal sealed class WebSocketPeer(WebSocket socket) : IHubPeer
                 case string json:
                     var bytes = Encoding.UTF8.GetBytes(json);
                     await socket.SendAsync(bytes, WebSocketMessageType.Text, endOfMessage: true, stop.Token).ConfigureAwait(false);
+                    Interlocked.Add(ref _queued, -json.Length);
                     break;
                 case CloseRequest close:
                     if (socket.State is WebSocketState.Open or WebSocketState.CloseReceived)

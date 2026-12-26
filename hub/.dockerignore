@@ -3,4 +3,6 @@
 **/publish/
 data/
 tests/
+# Its .env and backups are nobody's business here.
+server/
 *.md

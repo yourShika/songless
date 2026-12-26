@@ -23,6 +23,7 @@ internal static class Validation
     public const int MaxQueueTracks = 500;
     public const int MaxShortLength = 64;
     public const int MaxCommands = 64;
+    public const int MinInstallIdLength = 16;
 
     public static HubRequestException Bad(string message) => new(ErrorCodes.BadRequest, message);
 
@@ -71,8 +72,14 @@ internal static class Validation
             Kind = Kind(device.Kind),
             Model = Optional(device.Model, MaxShortLength, "model"),
             AppVersion = Optional(device.AppVersion, MaxShortLength, "appVersion"),
+            InstallId = device.InstallId is null || IsInstallId(device.InstallId) ? device.InstallId
+                : throw Bad($"installId must be {MinInstallIdLength}–{MaxShortLength} letters, digits or dashes"),
         };
     }
+
+    /// <summary>In hello an id that isn't one is ignored: that is no reason to refuse a device.</summary>
+    public static bool IsInstallId(string? id) =>
+        id is { Length: >= MinInstallIdLength and <= MaxShortLength } && id.All(c => char.IsAsciiLetterOrDigit(c) || c == '-');
 
     /// <summary>Checks a track, cut to the limits first (<see cref="TrackLimits.Fit"/>): an app from before that sends a song with
     /// 21 artists or a long title still has its state taken, not refused as a whole.</summary>

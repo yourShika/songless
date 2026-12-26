@@ -14,8 +14,12 @@ playback across devices, like Spotify Connect's "play on this device":
 - if a device shares them: the same Songless playlists, folders, plays, Flow transitions, songs' settings and more on every
   device ([the whole list](#what-the-hub-stores)).
 
-No accounts, no cloud, no telemetry, no third-party services. It replaces the hosted Convex + Clerk sync of OpenMusic
-for presence and remote control. Devices pair with a one-time code; everything else is in [PROTOCOL.md](PROTOCOL.md).
+No cloud, no telemetry, no third-party services. It replaces the hosted Convex + Clerk sync of OpenMusic for presence and
+remote control. Devices pair with a one-time code; everything else is in [PROTOCOL.md](PROTOCOL.md).
+
+**Songless Server** is the same program with an account of your own: devices sign in with a name and a password instead of a
+code, and on request they also sync from outside, without a VPN. It runs in Docker on a computer that is always on; setting it
+up is described step by step in [server/ANLEITUNG.md](server/ANLEITUNG.md) (in German).
 
 Written in C# on .NET 10. Runs on Linux, Windows and macOS, in Docker or directly, or inside the Windows app.
 
@@ -44,9 +48,24 @@ The log shows a pairing code (8 digits, valid 5 minutes, one use), the hub's add
 dotnet run --project src/Songless.Hub.Server -- pair --data ./data
 ```
 
-Other admin commands: `devices` (list), `remove <id>` (revoke a device), `info` (hub id, certificate pin). They talk to
-the running hub over loopback with a key derived from `data/hub.secret`, so they work only on the hub's machine, for a
-user who can read its data directory (and only while the hub listens on loopback: `--bind` `*`, `localhost` or `127.0.0.1`).
+Other admin commands:
+
+| Command | |
+| --- | --- |
+| `devices`, `remove <id>` | List the devices, revoke one |
+| `info` | Hub id and certificate pin; of a running hub also the account, the size of the library, the last backup, refused sign-ins |
+| `user add NAME [--generate]` | Make the account, one per hub. The password is asked for, or made and shown once; there is no option for it |
+| `user passwd NAME [--generate]` | A new password. Signed-in devices stay signed in |
+| `user logout-all NAME` | Remove **every** device, also the paired ones |
+| `user unlock NAME` | Allow signing in again after too many wrong passwords |
+| `user remove NAME`, `user list` | Delete the account and the devices signed in with it (the library stays); show it |
+| `backup` | Make a backup now (needs `--backup-dir`) |
+| `restore FILE [--all]` | Put one back, see [Backups](#backups) |
+| `health` | Exit code 0 when the hub answers |
+
+All but `restore` talk to the running hub over loopback with a key derived from `data/hub.secret`, so they work only on the
+hub's machine, for a user who can read its data directory (and only while the hub listens on loopback: `--bind` `*`,
+`localhost` or `127.0.0.1`).
 
 ### Options
 
@@ -62,6 +81,12 @@ Each option can also come from an environment variable.
 | `--name NAME` | `SONGLESS_HUB_NAME` | `Songless Hub (<machine>)` | shown on devices and in mDNS |
 | `--public-url URL` | `SONGLESS_HUB_PUBLIC_URL` | first LAN address | what pairing links point to |
 | `--away-url URL` | `SONGLESS_HUB_AWAY_URL` | the machine's Tailscale addresses | where devices reach the hub away from home |
+| `--internet-url URL` | `SONGLESS_HUB_INTERNET_URL` | none | the `https` address on the internet; opens the internet port |
+| `--internet-port N` | `SONGLESS_HUB_INTERNET_PORT` | `7844` | plain HTTP for the proxy that ends TLS. Never publish it |
+| `--internet-bind ADDR` | `SONGLESS_HUB_INTERNET_BIND` | `127.0.0.1`; in a container `*` | |
+| `--internet-control` | `SONGLESS_HUB_INTERNET_CONTROL=1` | off | from the internet devices only sync; with this they also control playback |
+| `--backup-dir DIR` | `SONGLESS_HUB_BACKUP_DIR` | none | a backup a day |
+| `--backup-keep N` | `SONGLESS_HUB_BACKUP_KEEP` | `14` | how many stay |
 | `--trusted-proxy IP` | `SONGLESS_HUB_TRUSTED_PROXIES` | loopback | whose `X-Forwarded-For` counts for rate limits |
 | `--no-mdns` | `SONGLESS_HUB_MDNS=0` | on | LAN discovery as `_songless._tcp` |
 | `--no-party` | `SONGLESS_HUB_PARTY=0` | on; in a container off until set to `1` | no party pages for guests |
@@ -77,6 +102,25 @@ doesn't answer, they reach the hub through Tailscale. Settings › Devices & Hub
 
 A hub in a container doesn't see the machine's Tailscale address: pass it with `--away-url https://100.x.y.z:7843`
 (or the machine's `*.ts.net` name).
+
+## From the internet, without a VPN
+
+A device on another network can sync (playlists, plays, transitions) through an address of your own. It needs an account on
+the hub, a name on the internet and something in front of the hub that ends TLS:
+
+```bash
+Songless.Hub.Server run --tls self-signed --internet-url https://songless.example.org
+# and a proxy on the same machine; Caddy:  songless.example.org { reverse_proxy 127.0.0.1:7844 }
+```
+
+- The proxy goes to the **internet port** (7844), never to 7843. Only signing in and the devices' connection exist there;
+  pairing, the hub's name and the admin commands don't.
+- From there devices only sync. Playback, parties and song files stay at home, unless you allow the first with
+  `--internet-control`.
+- The devices learn the address at home by themselves and go back to the home address when it answers.
+- Use a password the hub made (`--generate`). `info` shows how many sign-ins were refused.
+
+[server/](server/) has all of it ready for Docker with Caddy, for a tunnel such as playit in front.
 
 ## Which TLS setup?
 
@@ -133,7 +177,23 @@ journalctl --user -u songless-hub -f                # the pairing code is in her
 - Back up `~/.local/share/songless-hub`. Losing `hub.secret` invalidates every device token (pair again); losing `tls.pfx`
   changes the pin.
 
+## Backups
+
+With `--backup-dir` the hub writes `songless-hub-<date>-<time>.zip` once a day, and before the first start of a hub
+built from other code, and keeps the newest 14 (one dated in the future, from a wrong clock, doesn't count until then). A backup holds `hub.json`,
+`hub.secret`, `library.json` and `tls.pfx`: whoever has it can pass as your hub, so keep it like a key.
+
+`restore FILE`, with the hub stopped, is for undoing and for a new machine. A damaged `library.json` doesn't need it: the
+devices fill a new one by themselves.
+- Over a hub that is there, only the library comes back, and it wins over what the devices have. Playlists added since stay;
+  removed plays don't come back.
+- With `--all`, or into an empty folder, everything comes back except the devices: each signs in (or pairs) again, with the
+  password from the time of the backup. A folder in which a hub has started once isn't empty: on a new machine take `--all`.
+- What it replaces is kept in `before-restore-<time>/` in the data folder.
+
 ## Docker
+
+For the server with an account take [server/](server/) instead. This is the plain hub, with pairing by code:
 
 ```bash
 cd hub
@@ -218,10 +278,12 @@ walks through state, commands, transfer, mDNS discovery, `devices` and `remove`.
 | File | Contents |
 | --- | --- |
 | `hub.secret` | 32 random bytes made on first run. Keys the token hashes, the admin key and the certificate file's password. |
-| `hub.json` | Hub id and name; per device: id, name, kind, model, app version, paired and last-seen times, `HMAC-SHA256(secret, token)` |
-| `library.json` | What devices that share it have in common (never a sign-in): Songless playlists with their rules (smart ones) and service address (linked ones), folders and pins with the names of the services' playlists and albums in them, plays, Flow transitions, songs and artists not to suggest, Finds, Your Mix of the last days, songs' start, end, tempo, Canvas, lyrics choice and translation, the equalizer, measured beats and silences |
+| `hub.json` | Hub id and name; per device: id, name, kind, model, app version, a random id of the installation, paired and last-seen times, `HMAC-SHA256(secret, token)`; with an account: its name, `PBKDF2-SHA256(password)` with its salt, and when it was made and changed |
+| `library.json` | What devices that share it have in common (never a sign-in): Songless playlists with their rules (smart ones) and service address (linked ones), folders and pins with the names of the services' playlists and albums in them, plays, Flow transitions, songs and artists not to suggest, Finds, Your Mix of the last days, songs' start, end, tempo, Canvas, lyrics choice and translation, the equalizer, measured beats and silences. At most 64 MiB |
 | `tls.pfx` | The self-signed certificate and its key (self-signed mode only) |
-| `runtime.json` | Port and TLS of the running hub, for the admin commands; deleted on shutdown |
+| `runtime.json` | Ports and TLS of the running hub, for the admin commands; deleted on shutdown |
+| `hub.lock` | Empty; held open so that no second hub uses the folder |
+| `before-restore-<time>/` | What a `restore` replaced. Delete it when everything is right |
 
 A damaged `library.json` doesn't stop the hub: it is moved to `library.broken-<date>-<time>.json` (for whoever wants to
 look into it), the hub starts with a new, empty library, and the devices that share send what they have again (they see
