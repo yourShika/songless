@@ -11,6 +11,8 @@ public enum HubProtocol {
     public static let webSocketPath = "/v1/ws"
     public static let infoPath = "/v1/info"
     public static let pairPath = "/v1/pair"
+    /// `POST` signs a device in with the hub's account; `GET` answers 204, so an app can ask before it sends a password.
+    public static let loginPath = "/v1/login"
     /// Largest text message either side accepts (1 MiB).
     public static let maxMessageBytes = 1024 * 1024
     /// Prefix of every device token.
@@ -84,6 +86,12 @@ public enum HubFeature {
     public static let songFiles = "songFiles"
 }
 
+/// What a connection may do (`welcome.access`). Missing means everything.
+public enum HubAccess {
+    /// It only syncs the shared records: no playback, no commands, nothing about the other devices.
+    public static let library = "library"
+}
+
 /// Error codes in `error` messages and HTTP error bodies. Unknown codes may appear.
 public enum HubErrorCode {
     public static let badRequest = "badRequest"
@@ -113,12 +121,32 @@ public enum HubErrorCode {
     /// The group has moved on.
     public static let syncStale = "syncStale"
     public static let `internal` = "internal"
+    /// Signing in: wrong name or password, and also when the hub has no account.
+    public static let invalidCredentials = "invalidCredentials"
+    /// This connection only syncs (`HubAccess.library`).
+    public static let libraryOnly = "libraryOnly"
+    /// Only at home, also when the hub lets devices be controlled from the internet.
+    public static let homeOnly = "homeOnly"
+    /// `library.put`: the shared records would get larger than the hub keeps. Nothing of the put was taken.
+    public static let libraryFull = "libraryFull"
     /// Not from the hub: the connection isn't up, or closed while a request waited.
     public static let disconnected = "disconnected"
     /// Not from the hub: the hub's certificate doesn't carry the pinned key.
     public static let pinMismatch = "pinMismatch"
-    /// Not from the hub: the address isn't one this app may talk to (plain http outside the local network).
+    /// The address isn't one this app may talk to (plain http outside the local network). When signing in the hub says it too.
     public static let insecureAddress = "insecureAddress"
+
+    // Not from the hub: signing in (`HubSignIn`).
+    /// What was typed is no address.
+    public static let badAddress = "badAddress"
+    /// No hub answers there.
+    public static let unreachable = "unreachable"
+    /// Something answered with a certificate nobody vouches for. The password wasn't sent.
+    public static let untrustedCertificate = "untrustedCertificate"
+    /// The hub has no account yet.
+    public static let noAccount = "noAccount"
+    /// A hub from before accounts.
+    public static let signInUnsupported = "signInUnsupported"
 }
 
 /// WebSocket close codes the hub uses.

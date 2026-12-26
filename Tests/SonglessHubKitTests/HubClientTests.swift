@@ -32,8 +32,10 @@ final class FakeHubTransport: HubTransport, @unchecked Sendable {
     private let lock = NSLock()
     private var _sockets: [Socket] = []
     private var _urls: [URL] = []
+    private var _pins: [String?] = []
     var sockets: [Socket] { lock.withLock { _sockets } }
     var urls: [URL] { lock.withLock { _urls } }
+    var pins: [String?] { lock.withLock { _pins } }
 
     func connect(to url: URL, pin: String?) -> (socket: any HubSocket, events: AsyncStream<HubSocketEvent>) {
         let (stream, continuation) = AsyncStream.makeStream(of: HubSocketEvent.self)
@@ -41,6 +43,7 @@ final class FakeHubTransport: HubTransport, @unchecked Sendable {
         lock.withLock {
             _sockets.append(socket)
             _urls.append(url)
+            _pins.append(pin)
         }
         return (socket, stream)
     }

@@ -192,6 +192,33 @@ public enum HubAddress {
         return host.hasSuffix(".ts.net") && host.count > ".ts.net".count
     }
 
+    /// This device itself: nothing on the way could read along.
+    static func isLoopback(host raw: String) -> Bool {
+        var host = raw.lowercased()
+        if host.hasPrefix("["), host.hasSuffix("]") { host = String(host.dropFirst().dropLast()) }
+        let octets = host.split(separator: ".", omittingEmptySubsequences: false).map { UInt8($0) }
+        return host == "localhost" || host == "::1" || (octets.count == 4 && !octets.contains(nil) && octets[0] == 127)
+    }
+
+    /// Scheme, host and port; https without one is 443.
+    static func same(_ a: URL, _ b: URL) -> Bool {
+        func parts(_ url: URL) -> (String, String, Int) {
+            let scheme = url.scheme?.lowercased() ?? ""
+            return (scheme, url.host?.lowercased() ?? "", url.port ?? (scheme == "https" ? 443 : 80))
+        }
+        return parts(a) == parts(b)
+    }
+
+    static func https(_ text: String?) -> URL? {
+        guard let url = text.flatMap(URL.init(string:)), url.scheme?.lowercased() == "https", url.host?.isEmpty == false else { return nil }
+        return url
+    }
+
+    /// The first address away from home this app may use (`HubWelcome.awayUrls`).
+    static func away(_ urls: [String]?) -> URL? {
+        (urls ?? []).lazy.compactMap { URL(string: $0) }.first(where: isAllowed)
+    }
+
     /// The WebSocket URL of a hub: its base URL with `ws`/`wss` and `/v1/ws`.
     public static func webSocketURL(for hub: URL) -> URL? {
         guard var c = URLComponents(url: hub, resolvingAgainstBaseURL: false) else { return nil }
