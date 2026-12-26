@@ -136,6 +136,21 @@ import Testing
         #expect(world.asked.count == 6)
     }
 
+    /// The Share button of a card waits for its cover: some seconds, not until everything was tried.
+    @Test func whatHoldsSomethingUpWaitsForTwoNewTries() async {
+        let world = World(slowness: 0.1) { _ in Self.down }
+        #expect(await world.files.file(Self.lone, patience: .brief) == nil)
+        #expect(world.asked.count == 3)
+        #expect(await world.files.file(Self.lone, patience: .brief) == nil) // not for the long wait it is in now
+        #expect(world.asked.count == 3)
+
+        let other = World(slowness: 0.05) { _ in Self.down }
+        let view = Task { await other.files.file(Self.lone, patience: .brief) }
+        #expect(await other.until { other.asked.count == 2 })
+        other.says(Self.fine)
+        #expect(await view.value != nil)
+    }
+
     @Test func theNetworkEndsAWait() async {
         let world = World(slowness: 60) { _ in Self.down }
         let view = Task { await world.files.file(Self.lone, patience: .view) }

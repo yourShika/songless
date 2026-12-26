@@ -14,7 +14,9 @@ public actor ArtworkFiles {
     public enum Patience: Sendable {
         /// The first answer.
         case once
-        /// Until it is given up.
+        /// Two new tries, some four seconds: for what holds something else up, like a card's Share button.
+        case brief
+        /// Until it is given up, most of a minute.
         case tries
         /// Also beyond that, for the network to come back: only for a task that is cancelled when its view goes.
         case view
@@ -25,6 +27,8 @@ public actor ArtworkFiles {
     /// Seconds before a cover that was given up is asked for when it is wanted anew.
     public static let rest: TimeInterval = 30
     private static let remembered = 500
+    /// The longest wait before a new try that `.brief` still sits through.
+    private static let briefly: TimeInterval = 3
 
     private final class Entry {
         var plan: ArtworkPlan
@@ -70,7 +74,7 @@ public actor ArtworkFiles {
     public func file(_ url: URL, given: [ArtworkImage]? = nil, patience: Patience = .once) async -> Data? {
         let entry = entries[url] ?? add(url, given)
         if entry.plan.isHopeless { return nil }
-        if entry.sleep != nil, patience == .once { return nil }
+        if entry.sleep != nil, patience == .once || (patience == .brief && entry.plan.wait > Self.briefly) { return nil }
         if !entry.isRunning {
             let isOver = entry.plan.next == nil
             if isOver, Date().timeIntervalSince(entry.ended) >= Self.rest { entry.plan.startOver() }
@@ -135,7 +139,7 @@ public actor ArtworkFiles {
                 case .file(let file):
                     entries[url] = nil
                     entry.isRunning = false
-                    entry.answer(file, to: [.once, .tries, .view])
+                    entry.answer(file, to: [.once, .brief, .tries, .view])
                     return
                 case .failed(let failure, let words):
                     entry.plan.failed(failure)
@@ -152,8 +156,8 @@ public actor ArtworkFiles {
                 }
             }
             guard entry.plan.next != nil else { break }
-            entry.answer(nil, to: [.once])
             let seconds = entry.plan.wait
+            entry.answer(nil, to: seconds > Self.briefly ? [.once, .brief] : [.once])
             let nap = Task { [sleep] in await sleep(seconds) }
             entry.sleep = nap
             await nap.value
@@ -171,7 +175,7 @@ public actor ArtworkFiles {
         }
         entry.isRunning = false
         entry.ended = Date()
-        entry.answer(nil, to: entry.plan.isHopeless ? [.once, .tries, .view] : [.once, .tries])
+        entry.answer(nil, to: entry.plan.isHopeless ? [.once, .brief, .tries, .view] : [.once, .brief, .tries])
     }
 
     private func once(_ address: URL) async -> ArtworkAnswer {

@@ -74,9 +74,9 @@ nonisolated final class ArtworkPipeline: Sendable {
         return decoded
     }
 
-    /// `image(_:pixels:of:patience:)` with new tries for dropped connections.
+    /// `image(_:pixels:of:patience:)` with two new tries for dropped connections.
     func load(_ url: URL, pixels: Int, of artwork: Artwork? = nil) async -> DecodedImage? {
-        await image(url, pixels: pixels, of: artwork, patience: .tries)
+        await image(url, pixels: pixels, of: artwork, patience: .brief)
     }
 
     // MARK: Offline
@@ -361,7 +361,7 @@ nonisolated struct ArtworkPalette: Equatable, Sendable {
     }
 
     /// - Parameter patience: how long to wait for a cover that doesn't come.
-    static func load(_ artwork: Artwork?, patience: ArtworkFiles.Patience = .tries) async -> ArtworkPalette? {
+    static func load(_ artwork: Artwork?, patience: ArtworkFiles.Patience = .brief) async -> ArtworkPalette? {
         guard let url = artwork?.shownURL(minPixels: 64) else { return nil }
         let found: DecodedImage?
         if let exact = await ArtworkPipeline.shared.image(url, pixels: 64, of: artwork) {

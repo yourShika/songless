@@ -186,7 +186,7 @@ struct ColorGlow: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .task(id: artwork?.shownURLNow(minPixels: 60)) {
-            guard let artwork, let sampled = await ArtworkPalette.load(artwork) else { return }
+            guard let artwork, let sampled = await ArtworkPalette.load(artwork, patience: .view) else { return }
             ArtworkPalette.remember(sampled, for: artwork)
             withAnimation(.easeInOut(duration: 0.8)) { palette = sampled }
         }
