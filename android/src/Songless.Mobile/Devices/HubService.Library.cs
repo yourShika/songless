@@ -20,7 +20,14 @@ public sealed partial class HubService
     private readonly DispatcherTimer _libraryTimer, _bulkTimer;
     private LibrarySync? _library;
     private TransitionLedger? _transitions;
-    private bool _libraryStartedOver, _catchingUp, _catchUpAgain, _pushing, _pushAgain, _sharedWaits;
+    private bool _libraryStartedOver, _catchingUp, _catchUpAgain, _pushing, _pushAgain, _sharedWaits, _readingShared;
+    /// <summary>Over with the connection: a request nobody answers any more would keep the next one's library waiting for the
+    /// rest of its 30 seconds.</summary>
+    private CancellationTokenSource _letGo = new();
+    /// <summary>Everything the hub had when this connection began is here.</summary>
+    private bool _caughtUp;
+    /// <summary>Something changed here, and the hub hasn't taken all of it yet.</summary>
+    private bool _unsent;
     private IReadOnlyList<string> _tooLargeToShare = [];
 
     /// <summary>The listener's answer for the paired hub; a new pairing begins with no.</summary>
@@ -77,6 +84,25 @@ public sealed partial class HubService
             _transitions, _model.Settings.Flow, credentials.DeviceId, _model.SharedRecords, credentials.HubId);
     }
 
+    /// <summary>The library is on its way, or waits for a connection that is being made: the phone holds on for it
+    /// (<see cref="Rested"/>).</summary>
+    private bool IsUnfinished
+    {
+        get
+        {
+            if (!SharesLibrary || _library is not { } library || _client is not { State: not HubConnectionState.Stopped } client) return false;
+            if (_catchingUp || _pushing || _readingShared || _libraryTimer.IsEnabled) return true;
+            return client.State != HubConnectionState.Connected
+                && (_unsent || library.PendingPlays().Count > 0 || library.PendingTransitions().Count > 0 || library.PendingMixes(out _).Count > 0);
+        }
+    }
+
+    /// <summary>A catch-up or a send is over. Afterwards, since one often begins where another ends.</summary>
+    private void SyncEnded()
+    {
+        if (_finishing) Dispatcher.UIThread.Post(() => { if (_finishing && !Needed && !IsUnfinished) LetGo(); });
+    }
+
     private bool IsCurrent(HubClient client, LibrarySync? library) =>
         library is not null && ReferenceEquals(_client, client) && ReferenceEquals(_library, library);
 
@@ -89,7 +115,7 @@ public sealed partial class HubService
             _catchUpAgain = true;
             return;
         }
-        _catchingUp = true;
+        (_catchingUp, _caughtUp) = (true, false);
         try
         {
             _sharedWaits = library!.AdoptShared();
@@ -98,7 +124,7 @@ public sealed partial class HubService
             var everything = false;
             while (true)
             {
-                var page = await client.LibrarySyncAsync(since);
+                var page = await client.LibrarySyncAsync(since, ct: _letGo.Token);
                 if (!IsCurrent(client, library)) return;
                 if (library.Answered(since, page.Revision, page.Library))
                 {
@@ -117,6 +143,7 @@ public sealed partial class HubService
                 since = 0;
             }
             library.CaughtUp();
+            _caughtUp = true;
             if (library.GiveUpOnParts() is > 0 and var missing) Log.Info($"hub: library: {missing} playlist(s) without all of their parts");
             if (received > 0) Log.Info($"hub: library: took {received} change(s) from the other devices");
             await PushLibraryAsync(afterCatchUp: true);
@@ -131,10 +158,12 @@ public sealed partial class HubService
             if (_catchUpAgain)
             {
                 _catchUpAgain = false;
-                if (IsCurrent(client, library) && client.State == HubConnectionState.Connected) _ = CatchUpAsync(client, library);
+                // Maybe another hub's by now: signed in while the one before was still being asked.
+                if (_client is { State: HubConnectionState.Connected } now) _ = CatchUpAsync(now, _library);
             }
         }
         if (_sharedWaits && !_catchingUp && IsCurrent(client, library)) await ReadSharedAsync(client, library!);
+        SyncEnded();
     }
 
     /// <summary>Another device changed something.</summary>
@@ -151,6 +180,7 @@ public sealed partial class HubService
 
     private void ScheduleLibraryPush()
     {
+        _unsent = true;
         if (_client is not { State: HubConnectionState.Connected, HasLibrary: true } || _library is null || !SharesLibrary) return;
         Restart(_libraryTimer);
     }
@@ -188,13 +218,21 @@ public sealed partial class HubService
         finally
         {
             _pushing = false;
+            // Asked for by the next connection, maybe another hub's.
+            if (_pushAgain)
+            {
+                _pushAgain = false;
+                _ = PushLibraryAsync(afterCatchUp: false);
+            }
+            SyncEnded();
         }
     }
 
     private async Task PushOnceAsync(HubClient client, LibrarySync library)
     {
+        _unsent = false;
         // Whatever goes wrong with the playlists, the plays and transitions still go.
-        var mixes = await PutAsync(client, library, "playlists", () =>
+        var (mixes, mixesFailed) = await PutAsync(client, library, "playlists", () =>
         {
             var pending = library.PendingMixes(out var tooLarge, client.ServerNow / 1000);
             if (tooLarge.Count > 0) Log.Info($"hub: library: {tooLarge.Count} playlist(s) too large to share");
@@ -205,27 +243,31 @@ public sealed partial class HubService
             }
             return pending;
         });
-        var plays = await PutAsync(client, library, "plays", library.PendingPlays);
-        var transitions = await PutAsync(client, library, "transitions", library.PendingTransitions);
-        var shared = _sharedWaits ? 0 : await PutSharedAsync(client, library);
+        var (plays, playsFailed) = await PutAsync(client, library, "plays", library.PendingPlays);
+        var (transitions, transitionsFailed) = await PutAsync(client, library, "transitions", library.PendingTransitions);
+        // While those wait, they aren't sent either.
+        var (shared, sharedFailed) = _sharedWaits ? (0, true) : await PutSharedAsync(client, library);
         if (mixes > 0 || plays > 0 || transitions > 0 || shared > 0)
             Log.Info($"hub: library: sent {mixes} playlist change(s), {plays} play(s), {transitions} transition change(s) and {shared} other change(s)");
+        if (mixesFailed || playsFailed || transitionsFailed || sharedFailed) _unsent = true;
+        else if (_caughtUp && IsCurrent(client, library)) Synced();
         SendBulkLater(library);
     }
 
-    /// <summary>Sends records in order. One the hub refuses is left out and the rest go on. Returns how many it took.</summary>
-    private async Task<int> PutAsync(HubClient client, LibrarySync library, string what, Func<IReadOnlyList<IReadOnlyList<SharedRecord>>> pending)
+    /// <summary>Sends records in order. One the hub refuses is left out and the rest go on. Returns how many it took, and whether
+    /// something else kept the rest from it.</summary>
+    private async Task<(int Sent, bool Failed)> PutAsync(HubClient client, LibrarySync library, string what, Func<IReadOnlyList<IReadOnlyList<SharedRecord>>> pending)
     {
         var sent = 0;
-        if (!IsCurrent(client, library)) return sent;
+        if (!IsCurrent(client, library)) return (sent, true);
         try
         {
             foreach (var batch in pending())
             {
                 try
                 {
-                    await client.LibraryPutAsync([.. batch.Select(ToHub)]);
-                    if (!IsCurrent(client, library)) return sent;
+                    await client.LibraryPutAsync([.. batch.Select(ToHub)], _letGo.Token);
+                    if (!IsCurrent(client, library)) return (sent, true);
                     library.Sent(batch);
                     sent += batch.Count;
                 }
@@ -238,8 +280,8 @@ public sealed partial class HubService
                     {
                         try
                         {
-                            await client.LibraryPutAsync([ToHub(record)]);
-                            if (!IsCurrent(client, library)) return sent;
+                            await client.LibraryPutAsync([ToHub(record)], _letGo.Token);
+                            if (!IsCurrent(client, library)) return (sent, true);
                             library.Sent([record]);
                             sent++;
                         }
@@ -253,8 +295,9 @@ public sealed partial class HubService
         catch (Exception e)
         {
             Log.Info($"hub: library: sending {what}: {e.Message}");
+            return (sent, true);
         }
-        return sent;
+        return (sent, false);
     }
 
     private static H.LibraryRecord ToHub(SharedRecord record) => new()
@@ -281,6 +324,7 @@ public sealed partial class HubService
     /// the next connection goes on where this one stopped.</summary>
     private async Task ReadSharedAsync(HubClient client, LibrarySync library)
     {
+        _readingShared = true;
         try
         {
             await library.ReadSharedAsync(since => SharedPageAsync(client, library, since));
@@ -288,7 +332,9 @@ public sealed partial class HubService
         catch (Exception e)
         {
             Log.Info($"hub: library: reading the other collections: {e.Message}");
+            if (IsCurrent(client, library)) _caughtUp = false;
         }
+        finally { _readingShared = false; }
         // A new connection meanwhile: its own catch-up goes on from here.
         if (_catchingUp || !IsCurrent(client, library)) return;
         _sharedWaits = false;
@@ -297,23 +343,23 @@ public sealed partial class HubService
 
     private async Task<SharedPage> SharedPageAsync(HubClient client, LibrarySync library, long since)
     {
-        var page = await client.LibrarySyncAsync(since);
+        var page = await client.LibrarySyncAsync(since, ct: _letGo.Token);
         StillShared(client, library);
         return new SharedPage(page.Revision, page.More, [.. page.Records.Select(FromHub)]);
     }
 
-    /// <summary>Sends what the hub doesn't have. One it refuses is left out and the rest go on. Returns how many it took.</summary>
-    private async Task<int> PutSharedAsync(HubClient client, LibrarySync library)
+    /// <summary>Sends what the hub doesn't have, as <see cref="PutAsync"/> does.</summary>
+    private async Task<(int Sent, bool Failed)> PutSharedAsync(HubClient client, LibrarySync library)
     {
-        if (!IsCurrent(client, library)) return 0;
+        if (!IsCurrent(client, library)) return (0, true);
         try
         {
-            return await library.SendSharedAsync(() => client.ServerNow, records => PutTogetherAsync(client, library, records));
+            return (await library.SendSharedAsync(() => client.ServerNow, records => PutTogetherAsync(client, library, records)), false);
         }
         catch (Exception e)
         {
             Log.Info($"hub: library: sending records: {e.Message}");
-            return 0;
+            return (0, true);
         }
     }
 
@@ -335,12 +381,13 @@ public sealed partial class HubService
     /// from home they wait on this phone.</summary>
     private void SendBulkLater(LibrarySync library)
     {
-        if (library.HasBulk && !_sharedWaits && Address is { } address && LocalNetwork.IsLocal(address) && !_bulkTimer.IsEnabled) _bulkTimer.Start();
+        if (library.HasBulk && !_sharedWaits && _client is { IsOwnNetwork: true } && !_bulkTimer.IsEnabled) _bulkTimer.Start();
     }
 
     private async Task SendBulkAsync()
     {
-        if (_client is not { State: HubConnectionState.Connected, HasLibrary: true } client || _library is not { } library || !SharesLibrary) return;
+        // The timer may have begun at home.
+        if (_client is not { State: HubConnectionState.Connected, HasLibrary: true, IsOwnNetwork: true } client || _library is not { } library || !SharesLibrary) return;
         // Whatever runs now comes first; its end asks again.
         if (_catchingUp || _pushing) return;
         try
@@ -357,7 +404,7 @@ public sealed partial class HubService
     {
         try
         {
-            await client.LibraryPutAsync([.. records.Select(ToHub)]);
+            await client.LibraryPutAsync([.. records.Select(ToHub)], _letGo.Token);
         }
         catch (HubException e) when (e.Code == H.ErrorCodes.BadRequest)
         {

@@ -9,6 +9,10 @@ public sealed partial class HubService
     private sealed record Made(string Me, List<H.DeviceView> Devices, Dictionary<string, H.PlaybackState> States)
     {
         public string? Active { get; set; }
+        public string? Account { get; init; }
+        public string? Host { get; init; }
+        public DateTimeOffset? Synced { get; init; }
+        public bool IsLibraryOnly { get; init; }
     }
 
     private Made? _pretended;
@@ -16,10 +20,13 @@ public sealed partial class HubService
     private string? PretendedId => _pretended?.Me;
 
     /// <summary>Only in the demo.</summary>
-    public void Pretend(string me, IEnumerable<H.DeviceView> devices, IEnumerable<KeyValuePair<string, H.PlaybackState>> states, string? active, H.PartyState? party = null, H.SyncState? group = null)
+    /// <param name="account">Signed in with this name, at <paramref name="host"/>.</param>
+    /// <param name="syncsOnly">Away from home, through the internet.</param>
+    public void Pretend(string me, IEnumerable<H.DeviceView> devices, IEnumerable<KeyValuePair<string, H.PlaybackState>> states, string? active, H.PartyState? party = null, H.SyncState? group = null,
+        string? account = null, string? host = null, DateTimeOffset? synced = null, bool syncsOnly = false)
     {
         if (!_model.IsDemo) return;
-        _pretended = new Made(me, [.. devices], new Dictionary<string, H.PlaybackState>(states)) { Active = active };
+        _pretended = new Made(me, [.. devices], new Dictionary<string, H.PlaybackState>(states)) { Active = active, Account = account, Host = host, Synced = synced, IsLibraryOnly = syncsOnly };
         Sync.Pretended = group;
         if (party is not null) Party.Refresh(party);
         RaiseChanged();
