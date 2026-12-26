@@ -1,4 +1,5 @@
 # Songless Server. ANLEITUNG.md beside this file explains it step by step.
+# compose.dockge.yaml is this and the Caddyfile in one file; a change here belongs there too.
 name: songless-server
 
 services:

@@ -2,6 +2,8 @@
 
 Der Server hält Playlists, Ordner, Hörverlauf, Übergänge und Song-Einstellungen auf allen Geräten gleich, ohne dass der PC läuft. Songdateien speichert er nicht.
 
+Verwaltest du deine Container mit Dockge, fang bei [Mit Dockge](#mit-dockge) an.
+
 ## 1. Vorbereiten
 Du brauchst einen Linux-Rechner, der durchläuft, mit Docker und Git. Gib ihm im Router eine feste Adresse. Falls dein Benutzer nicht in der Gruppe `docker` ist, schreib vor jeden Befehl `sudo`.
 
@@ -119,3 +121,45 @@ Uhrzeiten stehen mit ihrer Zeitzone da. Der Container rechnet in UTC (`+00:00`).
 Ein neues Passwort meldet niemanden ab. Ist ein Gerät weg, entferne es oder nimm „Alle abmelden“. Hat jemand damit etwas gelöscht, hol **danach** die Bibliothek aus der Sicherung zurück.
 
 `docker compose down -v` löscht alle Daten des Servers. Ohne `-v` bleiben sie.
+
+## Mit Dockge
+Das ersetzt die Schritte 1, 2 und 7. Auf dem Server muss Git installiert sein (`git --version`), denn Docker holt den Hub selbst von GitHub. Der Server braucht im Router eine feste Adresse. Auch hier gilt: nur für einen Rechner hinter deinem Router, nicht für einen gemieteten Server mit öffentlicher Adresse.
+
+1. In Dockge **Compose** öffnen, als Stack-Name `songless` eintragen.
+2. Den Beispieltext rechts durch den ganzen Inhalt von [compose.dockge.yaml](compose.dockge.yaml) ersetzen.
+3. Unter `.env` das hier einfügen und bei `SONGLESS_LAN_IP` die feste Adresse des Servers eintragen:
+   ```
+   SONGLESS_LAN_IP=192.168.1.10
+   SONGLESS_INTERNET_HOST=
+   COMPOSE_PROFILES=
+   SONGLESS_TAILSCALE_IP=
+   SONGLESS_INTERNET_CONTROL=0
+   ```
+4. Unter „Netzwerke“ nichts einschalten, dann **Deployen**. Beim ersten Mal baut Docker den Hub, das dauert ein paar Minuten.
+5. Starte den Rechner danach einmal neu und sieh in Dockge nach, ob der Stack von selbst wieder läuft.
+
+Danach geht es bei Schritt 3 weiter. In den Befehlen lässt du `docker compose exec hub` weg und gibst den Rest beim Container `hub` unter **Bash** ein, zum Beispiel `songless user add NAME --generate`.
+
+**Von außen erreichbar** (Schritt 5): Die Werte kommen in Dockge unter `.env`, statt `docker compose up -d` klickst du **Deployen**. Das Protokoll von Caddy steht auf der Seite des Stacks unter „Terminal“. Zum Abschalten erst **Stoppen & Deaktivieren** (im Menü mit dem Pfeil), dann `SONGLESS_INTERNET_HOST` und `COMPOSE_PROFILES` leeren und **Deployen**. Mach danach mit Punkt 2 und 3 unter „Bevor du Premium kündigst“ weiter.
+
+**Aktualisieren:** auf **Aktualisieren** klicken. Gibt es einen neueren Hub, baut Docker ihn neu. War der Stack angehalten, klick danach auf **Starten**. Zum Deployen, Starten und Aktualisieren braucht der Server Internet. Ohne Internet geht **Neustarten**, und nach einem Neustart des Rechners läuft er von selbst. Ändert sich `compose.dockge.yaml`, fügst du den neuen Inhalt selbst ein.
+
+**Sicherungen** (Schritt 6) liegen hier in einem Volume von Docker statt im Ordner `backups`. Kopier ab und zu eine heraus, am besten auf ein anderes Gerät. Im Terminal des Servers:
+```
+cd /opt/stacks/songless                                                    # der Ordner des Stacks; liegt deiner woanders, nimm den
+docker compose exec hub ls /backups                                        # welche es gibt
+docker compose cp hub:/backups/songless-hub-….zip ~/                       # eine herausholen
+```
+Zurückholen geht dort wie in Schritt 6. Zeigt `docker buildx version` auf dem Server nichts an, installier vorher das Paket `docker-buildx-plugin`.
+
+Auf einem neuen Rechner deployst du zuerst. Dann wechselst du im Terminal in den Ordner, in dem die Sicherung liegt, und bringst sie so hinein:
+```
+docker run --rm -v songless_hub-backups:/backups -v "$PWD":/von alpine sh -c 'cp /von/songless-hub-*.zip /backups/ && chown 1654:1654 /backups/*.zip && chmod 600 /backups/*.zip'
+cd /opt/stacks/songless
+docker compose stop hub
+docker compose run --rm hub restore /backups/songless-hub-….zip --all
+docker compose start hub
+```
+Ein Konto legst du hier nicht an, es kommt mit `--all` zurück. Danach meldest du jedes Gerät neu an, mit dem Passwort aus der Zeit der Sicherung.
+
+**Löschen** in Dockge entfernt den Stack, die Daten bleiben in den Volumes, bis du auch die löschst. Dann sind auch die Sicherungen weg, die nur dort liegen.

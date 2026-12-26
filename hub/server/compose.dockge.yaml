@@ -1,0 +1,128 @@
+# Songless Server to paste into Dockge: one file, nothing to clone. Docker fetches and builds the hub itself.
+# ANLEITUNG.md, "Mit Dockge", explains it. Otherwise the same as compose.yaml and Caddyfile; keep the three in step.
+# No name here: Dockge finds a stack by the name of its folder.
+services:
+  hub:
+    build: https://github.com/yourShika/songless.git#main:hub
+    image: songless-hub:local
+    # Looks for a newer hub at every deploy, start and update, and builds only when there is one.
+    pull_policy: build
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1g
+    pids_limit: 256
+    networks:
+      - home
+      - front
+    ports:
+      # For home and Tailscale; the router keeps it inside. The internet port (7844) is never published.
+      - 0.0.0.0:7843:7843
+      - 0.0.0.0:7847:7847
+    volumes:
+      - hub-data:/data
+      - hub-backups:/backups
+    environment:
+      SONGLESS_HUB_NAME: Songless Server
+      SONGLESS_HUB_TLS: self-signed
+      SONGLESS_HUB_PUBLIC_URL: https://${SONGLESS_LAN_IP:?set SONGLESS_LAN_IP in .env}:7843
+      SONGLESS_HUB_AWAY_URL: ${SONGLESS_TAILSCALE_IP:+https://${SONGLESS_TAILSCALE_IP}:7843}
+      SONGLESS_HUB_MDNS: "0"
+      SONGLESS_HUB_PARTY: "1"
+      SONGLESS_HUB_INTERNET_URL: ${SONGLESS_INTERNET_HOST:+https://${SONGLESS_INTERNET_HOST}}
+      SONGLESS_HUB_INTERNET_CONTROL: ${SONGLESS_INTERNET_CONTROL:-0}
+      SONGLESS_HUB_BACKUP_DIR: /backups
+      SONGLESS_HUB_BACKUP_KEEP: "14"
+      DOTNET_EnableDiagnostics: "0"
+    healthcheck:
+      test: ["CMD", "songless", "health"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+  # Only with COMPOSE_PROFILES=internet in .env.
+  caddy:
+    image: caddy:2-alpine
+    profiles:
+      - internet
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    networks:
+      - front
+    ports:
+      # playit's tunnel leads here (SONGLESS_LAN_IP, port 8443).
+      - 0.0.0.0:8443:443
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    command:
+      - sh
+      - -c
+      - printf '%s\n' "$$CADDYFILE" > /tmp/Caddyfile && exec caddy run --config /tmp/Caddyfile
+    environment:
+      SONGLESS_INTERNET_HOST: ${SONGLESS_INTERNET_HOST:-}
+      CADDYFILE: |
+        {
+          admin off
+          auto_https disable_redirects
+          servers {
+            protocols h1
+            max_header_size 16KB
+            timeouts {
+              read_header 10s
+              read_body 10s
+              idle 30s
+            }
+          }
+        }
+
+        {$$SONGLESS_INTERNET_HOST} {
+          tls {
+            issuer acme {
+              disable_http_challenge
+            }
+          }
+          header -Server
+          reverse_proxy hub:7844 {
+            request_buffers 8KB
+          }
+        }
+    depends_on:
+      hub:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+networks:
+  home: {}
+  front: {}
+
+volumes:
+  hub-data: {}
+  hub-backups: {}
+  caddy-data: {}
+  caddy-config: {}
