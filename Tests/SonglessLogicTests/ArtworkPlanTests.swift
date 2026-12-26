@@ -51,7 +51,7 @@ import Testing
     /// A server that says what it's told.
     private final class World: @unchecked Sendable {
         private let lock = NSLock()
-        private var _asked: [URL] = [], _log: [String] = [], _answer: @Sendable (URL) -> ArtworkAnswer, _open = 0, _most = 0
+        private var _asked: [URL] = [], _log: [String] = [], _answer: @Sendable (URL) -> ArtworkAnswer, _open = 0, _most = 0, _holds = false
         private(set) var files: ArtworkFiles!
 
         init(slowness: Double = 0.01, asks: Duration = .zero, _ answer: @escaping @Sendable (URL) -> ArtworkAnswer) {
@@ -64,6 +64,7 @@ import Testing
                     return _answer(url)
                 }
                 if asks > .zero { try? await Task.sleep(for: asks) }
+                while holds { try? await Task.sleep(for: .milliseconds(5)) }
                 lock.withLock { _open -= 1 }
                 return answer
             }, log: { [unowned self] line in lock.withLock { _log.append(line) } }, sleep: { try? await Task.sleep(for: .seconds($0 * slowness)) })
@@ -73,6 +74,11 @@ import Testing
         var log: [String] { lock.withLock { _log } }
         var most: Int { lock.withLock { _most } }
         func says(_ answer: ArtworkAnswer) { lock.withLock { _answer = { _ in answer } } }
+        /// While set, answers wait.
+        var holds: Bool {
+            get { lock.withLock { _holds } }
+            set { lock.withLock { _holds = newValue } }
+        }
         func forget() { lock.withLock { _most = 0 } }
 
         func until(_ done: @Sendable () -> Bool) async -> Bool {
@@ -142,11 +148,13 @@ import Testing
     }
 
     @Test(arguments: [ArtworkFiles.Patience.once, .view]) func theNetworkComesBackDuringTheFirstRequest(patience: ArtworkFiles.Patience) async {
-        let world = World(slowness: 60, asks: .milliseconds(200)) { _ in Self.down }
+        let world = World(slowness: 60) { _ in Self.down }
+        world.holds = true
         let view = Task { await world.files.file(Self.lone, patience: patience) }
         #expect(await world.until { world.asked.count == 1 })
         world.says(Self.fine)
         await world.files.networkIsBack()
+        world.holds = false
         #expect(await view.value != nil) // without the wait of a minute
         #expect(world.asked.count == 2)
     }
