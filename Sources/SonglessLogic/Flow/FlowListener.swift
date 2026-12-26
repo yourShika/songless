@@ -131,7 +131,7 @@ public final class FlowListener: @unchecked Sendable {
             var want = wanted(i, Self.allowed)
             if let score = plan.score {
                 // As much as the transition holds it down there; more only out of a hole.
-                let gain = score.fx(at: (from + Double(i + 1) * Self.bin - plan.outStart) / max(0.01, plan.length)).b.gain
+                let gain = score.fx((from + Double(i + 1) * Self.bin - plan.outStart) / max(0.01, plan.length)).b.gain
                 want = max(min(want, 1 / max(1 / Self.mostLift, min(1, gain))), wanted(i, Self.deep))
             }
             value = want > value ? min(want, value * Self.up) : max(want, value * Self.down)
