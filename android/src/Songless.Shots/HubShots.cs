@@ -16,6 +16,18 @@ static class HubShots
         Page("hub-pair", () => SettingsSheet.Pairing(null));
         Page("hub-pair-link", () => SettingsSheet.Pairing(H.PairingUri.TryParse("songless://pair?hub=https%3A%2F%2F192.168.1.20%3A7843&code=12345678&fp=" + Uri.EscapeDataString(Convert.ToBase64String(new byte[32])) + "&name=Living%20Room", out var link) ? link : null));
 
+        SettingsSheet SignIn(Action<SettingsSheet.SignInForm>? change = null)
+        {
+            var form = new SettingsSheet.SignInForm();
+            if (change is not null) (form.Address, form.Name, form.Password) = ("songless.example.org", "someone", "made up");
+            change?.Invoke(form);
+            return new SettingsSheet().ToServer(form);
+        }
+        Page("server-none", () => SignIn());
+        Page("server-busy", () => SignIn(f => f.Busy = true));
+        Page("server-wrong", () => SignIn(f => (f.Password, f.Failure) = ("", HubService.ExplainSignIn(new Songless.Hub.Client.HubException(H.ErrorCodes.InvalidCredentials, "made up")))));
+        Page("server-fingerprint", () => SignIn(f => (f.Address, f.Place) = ("192.168.1.20", new(new Uri("https://192.168.1.20:7843"), Convert.ToBase64String(new byte[32]), "Songless Server"))));
+
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         H.DeviceView Device(string id, string name, string kind, bool online = true) => new() { Id = id, Name = name, Kind = kind, Online = online, Commands = [.. H.CommandKinds.Announced] };
         var tracks = songs.Select(HubTracks.ToHub).ToList();
@@ -28,6 +40,21 @@ static class HubShots
         wait(0.4);
         Page("hub", () => new SettingsSheet().ToHub());
         Page("hub-devices", SettingsSheet.Devices);
+        Page("server-replaces", () => SignIn(_ => { }));
+        void Signed(bool syncsOnly, double hoursAgo = 0.1) => model.Hub.Pretend("me", [.. devices.SkipLast(1), devices[^1] with { Syncing = true }], syncsOnly ? [] : states, syncsOnly ? null : "pc",
+            account: "someone", host: "songless.example.org", synced: DateTimeOffset.UtcNow.AddHours(-hoursAgo), syncsOnly: syncsOnly);
+        Signed(syncsOnly: false);
+        wait(0.4);
+        Page("server-hub", () => new SettingsSheet().ToHub());
+        Page("server-signed-in", () => SignIn());
+        Page("server-devices", SettingsSheet.Devices);
+        Signed(syncsOnly: true, hoursAgo: 30);
+        wait(0.4);
+        Page("server-away-hub", () => new SettingsSheet().ToHub());
+        Page("server-away", () => SignIn());
+        Page("server-away-devices", SettingsSheet.Devices);
+        model.Hub.Pretend("me", devices, states, "pc");
+        wait(0.4);
         Page("hub-invite", () => SettingsSheet.Inviting(("12345678", "songless://pair?hub=https%3A%2F%2F192.168.1.20%3A7843&code=12345678&name=Living%20Room", DateTime.UtcNow.AddMinutes(9))));
 
         // The music on the PC, seen from here.
