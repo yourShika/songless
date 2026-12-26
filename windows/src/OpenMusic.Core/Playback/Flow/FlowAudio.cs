@@ -572,7 +572,11 @@ public sealed class FlowFXControl
 /// the next song (turned up by it) or the last one (only heard).</summary>
 /// <param name="Limits">Flow Experimental: the song is kept under full scale where its format would clip it
 /// (<see cref="FlowLimiter"/>).</param>
-public sealed record FlowHearing(FlowListener Listener, bool Incoming, bool Limits = false);
+public sealed record FlowHearing(FlowListener Listener, bool Incoming, bool Limits = false)
+{
+    /// <summary>Who still listens at <paramref name="seconds"/> of the song once its transition's mix is gone.</summary>
+    public FlowListener? After(double seconds) => Incoming && Listener.Carries(seconds) ? Listener : null;
+}
 
 /// <summary>Keeps one song of a transition under full scale, for formats that would cut its peaks off (integer PCM): at
 /// once down to what fits, back over a tenth of a second. Sound that fits isn't touched. (On the audio thread.)</summary>

@@ -90,6 +90,10 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine,
         if (_flowRun is { Begun: true } run) run.A.Player.Volume = LevelOf(run.A);
     }
 
+    /// <summary>How much louder the next song's player is than this one's (<see cref="FlowListener"/>). Flow Classic listens
+    /// without it, as ever.</summary>
+    private double Balance(Deck a, Deck b, FlowPlan plan) => plan.Score is null ? 1 : (double)LevelOf(b) / LevelOf(a);
+
     private float LevelOf(Deck deck, double fade = 1) => (float)Loudness.PlayerVolume(_volume, deck.LoudnessDb, _normalize, fade);
 
     // MARK: Loading

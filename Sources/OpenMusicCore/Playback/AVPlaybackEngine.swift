@@ -854,6 +854,16 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         }
     }
 
+    /// How much louder the next song's player is than this one's (`FlowListener`), as `applyVolumes` sets them. Flow Classic
+    /// listens without it, as ever.
+    private func balance(_ a: Slot, _ b: Slot) -> Double {
+        func level(_ slot: Slot) -> Double {
+            let wanted = userVolume * (normalizationEnabled ? slot.gain : 1)
+            return Double(slot.tapGain == nil ? min(1, wanted) : wanted)
+        }
+        return level(b) / level(a)
+    }
+
     /// The quietest boost worth a tap of its own: half a decibel.
     static let smallestBoost: Float = 1.06
 
@@ -2124,7 +2134,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             b.fx?.mix = { plan.atB($0, rateA: rateA) }
             // Both songs are listened to as they come out of their effects: where the two would leave a hole, the next one is
             // turned up a little (BUG-01).
-            let listener = FlowListener(plan: plan, rateA: rateA)
+            let listener = FlowListener(plan: plan, rateA: rateA, balance: plan.score == nil ? 1 : self.balance(a, b))
             b.fx?.hearing = FlowHearing(listener: listener, incoming: true)
             a.fx?.hearing = FlowHearing(listener: listener, incoming: false)
             // This song's part now, not once the next one is ready (FRAGE-02): its tap works ahead of what is heard, by more
@@ -2296,7 +2306,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         }
         active.fade = 1
         if cutShort, !wantsToPlay, active.fx?.mix != nil { active.staleSound = true }
-        letGoOfIncoming()
+        letGoOfIncoming(plan, cutShort: cutShort)
         applyVolumes()
         diag("flow", String(format: "transition done: volume %.2f, rate %.3f", active.player.volume, active.player.rate))
         watchSoundAfterFlow()
@@ -2312,13 +2322,16 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
 
     /// The new song's mix let go of. Over, it is untouched already; ended early (a pause, a seek, a skip, the last song
     /// stopping), it glides there within 80 ms from where its tap has worked, instead of jumping.
-    private func letGoOfIncoming() {
+    private func letGoOfIncoming(_ plan: FlowPlan, cutShort: Bool) {
         guard let fx = active.fx else { return }
         let reached = fx.reached
         if let mix = fx.mix, reached.isFinite, case let from = mix(reached), from != .neutral {
             fx.settle(from: from, over: 0.08)
         } else {
+            // Flow Experimental listens on for the two seconds after (`FlowListener.carries`).
+            let hearing = cutShort || plan.score == nil ? nil : fx.hearing
             fx.clear()
+            fx.hearing = hearing
         }
     }
 

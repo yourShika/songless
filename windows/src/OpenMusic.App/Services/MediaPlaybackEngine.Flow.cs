@@ -586,7 +586,7 @@ public sealed partial class MediaPlaybackEngine
                 controlB.Mix = at => plan.AtB(at, rateA);
                 // Both songs are listened to as they come out of their effects: where the two would leave a hole, the next
                 // one is turned up a little (BUG-01).
-                var listener = new FlowListener(plan, rateA);
+                var listener = new FlowListener(plan, rateA, Balance(run.SlotA, run.SlotB, plan));
                 var limits = plan.Score is not null;
                 controlA.Hearing = new FlowHearing(listener, false, limits);
                 controlB.Hearing = new FlowHearing(listener, true, limits);
@@ -896,7 +896,12 @@ public sealed partial class MediaPlaybackEngine
         controlB.CallOffJump();
         var lift = controlB.Hearing?.Listener;
         controlB.Set(FlowFX.Neutral);
-        if (why is null) (controlB.Mix, controlB.Hearing) = (null, null);
+        if (why is null)
+        {
+            controlB.Mix = null;
+            // (Flow Experimental listens on for the two seconds after: `FlowListener.Carries`.)
+            if (run.Plan.Score is null) controlB.Hearing = null;
+        }
         if (transport)
         {
             // Cut short: the effect has mixed the next second already. Taken back with a seek in place, and the song goes

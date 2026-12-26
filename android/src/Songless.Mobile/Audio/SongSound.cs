@@ -245,7 +245,7 @@ public sealed class SongSound
         var vocals = SharedSound.ReduceVocals;
         var channels = Math.Max(1, _channels);
         var frames = input.Length / channels;
-        if (_eq is null || (mix is null && !_gliding && Hearing is null && _gain == 1 && _limit == 1 && FlowProcessor.IsNeutral(_held) && _flow?.IsSwitching != true && !_eq.WouldProcess(eq) && _vocals?.WouldProcess(vocals) != true))
+        if (_eq is null || (mix is null && !_gliding && Hearing?.After(_position) is null && _gain == 1 && _limit == 1 && FlowProcessor.IsNeutral(_held) && _flow?.IsSwitching != true && !_eq.WouldProcess(eq) && _vocals?.WouldProcess(vocals) != true))
         {
             input.CopyTo(output);
             _limits = false;
@@ -288,7 +288,7 @@ public sealed class SongSound
                 }
                 _gain = wanted;
             }
-            _flow.Listen(samples, _position, hearing?.Listener, hearing?.Incoming ?? false);
+            _flow.Listen(samples, _position, mix is null ? hearing?.After(_position) : hearing?.Listener, hearing?.Incoming ?? false);
             if (_limits || _limit != 1) Limit(samples, channels);
             var to = output.Slice(at * channels, count * channels);
             for (var i = 0; i < to.Length; i++) to[i] = (short)Math.Clamp(MathF.Round(samples[i] * 32768f), short.MinValue, short.MaxValue);

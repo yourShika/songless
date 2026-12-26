@@ -354,7 +354,8 @@ public sealed partial class EqualizerEffect : IBasicAudioEffect
                 {
                     _flow?.Process(samples, flowFx);
                     // Turned up by a transition's listener: back to its own level.
-                    _flow?.Listen(samples, 0, null, false);
+                    var place = (at ?? 0) - (control?.Delay ?? 0);
+                    _flow?.Listen(samples, place, control?.Hearing?.After(place), true);
                 }
                 meter?.Add(samples, input: false);
 #if DEBUG
@@ -409,7 +410,8 @@ public sealed partial class EqualizerEffect : IBasicAudioEffect
         else if (fx is { } flowFx && _flow is { } flow)
         {
             changed |= flow.Process(samples, flowFx);
-            changed |= flow.Listen(samples, 0, null, false);
+            var place = at - (_flowControl?.Delay ?? 0);
+            changed |= flow.Listen(samples, place, _flowControl?.Hearing?.After(place), true);
         }
         meter?.Add(samples, input: false);
 #if DEBUG

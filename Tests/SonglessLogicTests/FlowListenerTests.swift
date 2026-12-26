@@ -51,6 +51,76 @@ struct FlowListenerTests {
         #expect(lifts[lifts.count - 1].lift == 1)
     }
 
+    /// A transition of Flow Experimental from 100 s to 108 s, B's player at `balance` of A's volume: how much B is turned up,
+    /// and how loud the two are together at the ear (dB over A before), each half second. (Volumes only: a score's bands are
+    /// all alike here, as noise has them.)
+    private static func heard(_ levelA: Double, _ balance: Double, _ levelB: (Double) -> Double) -> [(at: Double, lift: Float, loud: Double)] {
+        let plan = experimental
+        let listener = FlowListener(plan: plan, balance: balance)
+        let block = 1024
+        var all: [(Double, Float, Double)] = []
+        var sum = 0.0, before = 0.0, count = 0, next = 0
+        for f in stride(from: 0, to: Int(rate) * 26, by: block) {
+            let at = 90 + Double(f) / rate
+            let gainA = plan.atA(at).gain, gainB = plan.atB(at - 90).gain
+            let x = noise(block, levelA, f).map { $0 * gainA }
+            var y = noise(block, levelB(at - 90), f + 7).map { $0 * gainB }
+            listener.heardA(at, samples: x, channels: 2, sampleRate: rate)
+            var lift: Float = 1
+            if at >= 100 {
+                listener.heardB(at - 90, samples: y, channels: 2, sampleRate: rate)
+                lift = listener.liftB(at - 90)
+                y = y.map { $0 * lift }
+            }
+            for i in x.indices { sum += pow(Double(x[i]) + Double(y[i]) * balance, 2) }
+            count += x.count
+            if Int(at * 2) == next { continue }
+            next = Int(at * 2)
+            if at < 99 { before = sum / Double(count) }
+            all.append((at, lift, 10 * log10(sum / Double(count) / before)))
+            (sum, count) = (0, 0)
+        }
+        return all
+    }
+
+    private static var experimental: FlowPlan {
+        var plan = FlowPlan(style: .fade, outStart: 100, outEnd: 108, inStart: 10, rate: 1, beat: 0.5, beats: 16, mix: TransitionMix(volume: .even))
+        plan.score = FlowComposer.make(.invisible, beats: 16, seconds: 8, pivot: 0.5, apart: 0, taste: FlowTaste(), effects: true)
+        return plan
+    }
+
+    @Test func aSongSoundCheckTurnsDownIsNotTooQuiet() {
+        // The last song is mastered 6 dB louder, and its player turned down by as much: at the ear they are the same.
+        for (level, balance) in [(0.2, 1.0), (0.1, 2.0), (0.4, 0.5)] {
+            let all = Self.heard(0.2, balance) { _ in level }
+            // Neither louder than the songs anywhere, nor falling back after the transition.
+            #expect(all.allSatisfy { $0.loud > -2.5 && $0.loud < 0.8 }, "\(level)")
+            #expect(all.allSatisfy { $0.at <= 107.8 || $0.lift == 1 }, "\(level)")
+        }
+        // Not told of the players' volumes, it turns the next song up for nothing.
+        #expect(Self.heard(0.2, 1) { _ in 0.1 }.contains { $0.lift > 1 })
+    }
+
+    @Test func aQuieterSongIsNotLiftedOverItselfUnlessThereIsAHole() {
+        // 5 dB quieter than the last one: it comes in as loud as it is.
+        #expect(Self.heard(0.2, 1) { _ in 0.112 }.allSatisfy { $0.at <= 107.8 || $0.lift == 1 })
+        // 14 dB quieter, breaking into its loud part right after the transition: lifted, but not into that.
+        let all = Self.heard(0.2, 1) { $0 < 18.5 ? 0.04 : 0.2 }
+        #expect(all.map(\.lift).max()! > 1.7)
+        #expect(all.allSatisfy { $0.at <= 109.7 || abs($0.loud) < 1 })
+        #expect(all[all.count - 1].lift == 1)
+    }
+
+    @Test func itListensOnForTwoSecondsInFlowExperimentalOnly() {
+        var plan = Self.experimental
+        let listener = FlowListener(plan: plan)
+        #expect(!listener.carries(17.9))
+        #expect(listener.carries(18) && listener.carries(19.9))
+        #expect(!listener.carries(20.1))
+        plan.score = nil
+        #expect(!FlowListener(plan: plan).carries(18.5))
+    }
+
     @Test func loudEnoughTogetherNothingChanges() {
         #expect(Self.run(0.2, sinkTo: 0.5).allSatisfy { $0.lift == 1 })
     }

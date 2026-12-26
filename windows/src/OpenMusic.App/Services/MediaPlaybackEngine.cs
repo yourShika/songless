@@ -175,6 +175,10 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
 
     private double Level(int slot, double fade = 1) => Loudness.PlayerVolume(_volume, _loudness[slot], _normalizationEnabled, fade) * _duck;
 
+    /// <summary>How much louder the next song's player is than this one's (<see cref="FlowListener"/>). Flow Classic listens
+    /// without it, as ever.</summary>
+    private double Balance(int slotA, int slotB, FlowPlan plan) => plan.Score is null ? 1 : Level(slotB) / Level(slotA);
+
     /// <summary>Where in its song a player's sound is: a Flow transition may have held it back behind the position
     /// (<see cref="FlowDelay"/>).</summary>
     private double Heard(int slot)

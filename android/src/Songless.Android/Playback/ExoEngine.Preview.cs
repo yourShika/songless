@@ -83,7 +83,7 @@ public sealed partial class ExoEngine
 
             from.Sound.Mix = at => at < plan.OutStart ? plan.Before(at - plan.OutStart) : plan.Fx(at - plan.OutStart).A;
             to.Sound.Mix = at => Math.Max(0, at - plan.InStart) / plan.Rate * _rateA is var t && t >= plan.Length ? FlowFX.Neutral : plan.Fx(t).B;
-            var listener = new FlowListener(plan, _rateA);
+            var listener = new FlowListener(plan, _rateA, engine.Balance(from, to, plan));
             (from.Sound.Hearing, to.Sound.Hearing) = (new FlowHearing(listener, false), new FlowHearing(listener, true));
             from.Sound.HoldsUnderFull = to.Sound.HoldsUnderFull = plan.Score is not null;
             from.Player.Volume = engine.LevelOf(from);

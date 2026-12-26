@@ -402,7 +402,7 @@ public sealed partial class ExoEngine
             b.Sound.Mix = at => plan.Fx(Math.Max(0, at - plan.InStart) / plan.Rate * rateA).B;
             // Both songs are listened to as they come out of their effects: where the two would leave a hole, the next one
             // is turned up a little (BUG-01).
-            var listener = new FlowListener(plan, rateA);
+            var listener = new FlowListener(plan, rateA, Balance(a, b, plan));
             a.Sound.Hearing = new FlowHearing(listener, false);
             b.Sound.Hearing = new FlowHearing(listener, true);
             a.Sound.HoldsUnderFull = b.Sound.HoldsUnderFull = plan.Score is not null;
@@ -499,7 +499,8 @@ public sealed partial class ExoEngine
         Log.Info(FormattableString.Invariant($"flow: done{(why is null ? "" : $" ({why})")}, {(run.A.Seconds - run.Plan.OutStart) / run.RateA * 1000:F0} ms of the last song and {(run.B.Seconds - run.Plan.InStart) / run.Plan.Rate * 1000:F0} ms of the next"));
         run.A.Clear();
         ApplyTempo(run.A, null);
-        run.B.Sound.Hearing = null;
+        // (Flow Experimental listens on for the two seconds after: `FlowListener.Carries`.)
+        if (why is not null || run.Plan.Score is null) run.B.Sound.Hearing = null;
         // Cut short, the next song has been worked out ahead with the transition still in it (up to 0.75 s, thinner or
         // quieter): taken back with a jump in place, which the pause or the move hides, and from there it glides back to
         // itself. Cut short without one, it glides from where it is worked out to.

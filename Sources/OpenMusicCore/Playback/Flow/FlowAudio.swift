@@ -521,6 +521,9 @@ final class FlowFXControl: Sendable {
 struct FlowHearing: Sendable {
     let listener: FlowListener
     let incoming: Bool
+
+    /// Who still listens at `seconds` of the song once its transition's mix is gone.
+    func after(_ seconds: TimeInterval) -> FlowHearing? { incoming && listener.carries(seconds) ? self : nil }
 }
 
 /// The audio thread's side: per channel two high-pass and two low-pass stages (24 dB/octave) and an echo line.
@@ -605,13 +608,15 @@ final class FlowTapState {
             if let back = ramp.release(frames: frames, over: Int(rate * 0.03)) {
                 fade(buffers, from: 0, frames: back.frames, start: back.from, end: back.to)
             }
-            // Turned up by a transition's listener: back to its own level.
+            // Turned up by a transition's listener: back to its own level (Flow Experimental listens on for two seconds).
             if lift != 1 {
                 let part = max(1, Int(rate * 0.005))
+                let hearing = at.isFinite && span.isFinite ? control.hearing : nil
                 var from = 0
                 while from < frames {
                     let count = min(part, frames - from)
-                    listen(buffers, from: from, frames: count, at: 0, nil)
+                    let place = hearing == nil ? 0 : at + span * (Double(from) + Double(count) / 2) / Double(frames)
+                    listen(buffers, from: from, frames: count, at: place, hearing?.after(place))
                     from += count
                 }
             }

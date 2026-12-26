@@ -167,7 +167,7 @@ public final class FlowPreview {
             b.volume = volume
             fxB?.set(.neutral)
             // What it was turned up by goes back slowly, as in the player.
-            fxB?.hearing = nil
+            if plan.score == nil { fxB?.hearing = nil }
             // B keeps the transition's tempo for the few seconds left: a new rate on a playing player can drop its sound
             // for a moment (the app itself goes over to a second player, `AVPlaybackEngine.returnToOwnTempo`). Not one far from its
             // own: that is back about as soon as in the app.
