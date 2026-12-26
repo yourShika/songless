@@ -86,7 +86,7 @@ public static partial class CanvasMatching
     private static List<string> Everybody(string name) =>
         [.. SongMatching.Upload.Split(PlainName(name)).Select(OneName).Where(n => n.Length > 0)];
 
-    private static string PlainName(string name) => WithoutBrackets(Fold(WithoutCredits(name)), Brackets).Replace("×", " x ", StringComparison.Ordinal);
+    private static string PlainName(string name, (char, char)[]? brackets = null) => WithoutBrackets(Fold(WithoutCredits(name)), brackets ?? Brackets).Replace("×", " x ", StringComparison.Ordinal);
 
     /// <summary><see cref="Everybody"/>, and all of it as one name ("Salt &amp; Smoke").</summary>
     private static HashSet<string> Called(string name) =>
@@ -163,17 +163,22 @@ public static partial class CanvasMatching
                 break;
             }
         }
-        // The longest end that is only artists, when what is left still names something ("Nova Hale (Live)" stays whole).
+        // The longest end that is only artists, when what is left still names something: "Nova Hale (Live)" stays whole, and so
+        // do "Nova Hale (Interlude)", "Nova Hale 2011 Remaster" and "Nova Hale feat. Mira", songs called like their artist.
         Reading? WithoutEnds(string text)
         {
             var glued = atEnds ? string.Concat(Words(Fold(text))) : "";
             if (!known.Any(n => glued.Contains(n, StringComparison.Ordinal))) return null;
             var inside = Bracketed(text);
             bool IsOfWord(int i) => char.IsLetter(text[i]) || char.IsNumber(text[i]) || char.GetUnicodeCategory(text[i]) is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark;
-            Reading? Cut(string artist, string song) => Words(Fold(artist)).Count > 0 && IsOnlyArtists(artist) && CoreWords(song).Count > 0
-                ? new Reading(WithoutCredits(song).Trim(), "", [artist], song) : null;
+            var credit = CreditMark().Match(text);
+            bool IsName(string song) => CoreWords(WithoutBrackets(Fold(CreditInTitle().Replace(" " + song, " ")), RoundAndSquare)) is { Count: > 0 } said
+                && !IsOnlyArtists(string.Join(' ', said)) && !Words(Fold(song)).Any(w => w is "remaster" or "remastered");
+            // (Where a guest's name ends behind "feat." nobody can tell.)
+            Reading? Cut(int i, string artist, string song) => (!credit.Success || i <= credit.Index) && Words(Fold(artist)).Count > 0 && IsOnlyArtists(artist) && IsName(song)
+                ? new Reading(WithoutCredits(song).Trim(), "", [artist], song + InBrackets(artist)) : null;
             var cuts = Enumerable.Range(1, Math.Max(text.Length - 1, 0)).Where(i => !(inside[i] && inside[i - 1]) && IsOfWord(i) != IsOfWord(i - 1)).ToList();
-            return Enumerable.Reverse(cuts).Select(i => Cut(text[..i], text[i..])).Concat(cuts.Select(i => Cut(text[i..], text[..i]))).FirstOrDefault(r => r is not null);
+            return Enumerable.Reverse(cuts).Select(i => Cut(i, text[..i], text[i..])).Concat(cuts.Select(i => Cut(i, text[i..], text[..i]))).FirstOrDefault(r => r is not null);
         }
         if (parts.Count == 1) return WithoutEnds(title) ?? new Reading(WithoutCredits(title).Trim(), "", [], title);
 
@@ -208,7 +213,7 @@ public static partial class CanvasMatching
         var folded = Fold(name);
         var all = Words(WithoutBrackets(folded, Brackets));
         // "「Midnight Train」MV": corner brackets hold the name.
-        if (all.All(Junk.Contains) && Words(WithoutBrackets(folded, [('(', ')'), ('[', ']')])) is var quoted && !quoted.All(Junk.Contains)) all = quoted;
+        if (all.All(Junk.Contains) && Words(WithoutBrackets(folded, RoundAndSquare)) is var quoted && !quoted.All(Junk.Contains)) all = quoted;
         if (all.Count == 0) all = Words(folded);
         var isVersion = Versions(name).Count > 0;
         var kept = new List<string>();
@@ -304,7 +309,7 @@ public static partial class CanvasMatching
             var isNamed = Words(Fold(artist)).All(seen.Contains);
             return Spaced([.. words, NamesOnlyOneThing(song.Title) && !isNamed ? artist : ""]);
         }
-        string Bare(string text) => WithoutBrackets(text, [('(', ')'), ('[', ']')]) is var bare && Words(bare).Count > 0 ? bare : Spaced(SearchWord().Matches(text).Select(m => m.Value));
+        string Bare(string text) => WithoutBrackets(text, RoundAndSquare) is var bare && Words(bare).Count > 0 ? bare : Spaced(SearchWord().Matches(text).Select(m => m.Value));
         // Whichever of the two is the song's name: both are searched for.
         var name = title.Rest.Length == 0 || title.IsTranslated ? Bare(title.Name) : Bare(title.Name) + " " + Bare(title.Rest);
         var said = Words(Fold(name));
