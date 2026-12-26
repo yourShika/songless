@@ -10844,6 +10844,10 @@
     <value>Für die Wiedergabe über Spotify Connect brauchst du Spotify Premium.</value>
     <comment>Spotify Connect playback needs Spotify Premium.</comment>
   </data>
+  <data name="T_F2B712E9" xml:space="preserve">
+    <value>Deine Songless-Playlists mit Ordnern und Angeheftetem, dein Hörverlauf für die Statistik, deine Übergänge und was du sonst für deine Musik festlegst bleiben auf diesem iPhone.</value>
+    <comment>Your Songless playlists with their folders and pins, your listening for Stats, your transitions and what else you set for your music stay on this iPhone.</comment>
+  </data>
   <data name="T_F2BE92E8" xml:space="preserve">
     <value>Link einfügen</value>
     <comment>Paste Link</comment>
@@ -10927,10 +10931,6 @@
   <data name="T_F4D16D30" xml:space="preserve">
     <value>Aus Text oder Screenshots</value>
     <comment>From Text or Screenshots</comment>
-  </data>
-  <data name="T_F4ECE6B7" xml:space="preserve">
-    <value>Kopple deine Geräte mit einem Songless Hub, um zu sehen, was jedes spielt, es von hier zu steuern und die Wiedergabe zwischen ihnen zu verschieben. Der Hub läuft auf einem deiner Computer; nichts geht über eine Cloud.</value>
-    <comment>Pair your devices with a Songless Hub to see what each one plays, control it from here, and move playback between them. The hub runs on a computer of yours; nothing goes through a cloud.</comment>
   </data>
   <data name="T_F4FEED41" xml:space="preserve">
     <value>Weiterhören</value>

@@ -44,15 +44,16 @@ struct HubSettingsPage: View {
                 } header: {
                     Text("This iPhone").foregroundStyle(.secondaryText)
                 } footer: {
+                    // Only syncing, it isn't seen by the others.
                     if hub.sharesLibrary {
-                        Text("Other devices see this iPhone while Songless is open or playing. Your Songless playlists with their folders and pins, your listening for Stats, your transitions and what else you set for your music stay the same on every device paired with this hub.")
+                        Text(client.isLibraryOnly ? "Your Songless playlists with their folders and pins, your listening for Stats, your transitions and what else you set for your music stay the same on every device paired with this hub." : "Other devices see this iPhone while Songless is open or playing. Your Songless playlists with their folders and pins, your listening for Stats, your transitions and what else you set for your music stay the same on every device paired with this hub.")
                             .foregroundStyle(.secondaryText)
                         if !hub.tooLargeToShare.isEmpty {
                             Text("Too large for the hub, only on this iPhone: \(hub.tooLargeToShare.formatted(.list(type: .and).locale(AppLanguage.locale)))")
                                 .foregroundStyle(.secondaryText)
                         }
                     } else {
-                        Text("Other devices see this iPhone while Songless is open or playing. Your Songless playlists with their folders and pins, your listening for Stats, your transitions and what else you set for your music stay on this iPhone.")
+                        Text(client.isLibraryOnly ? "Your Songless playlists with their folders and pins, your listening for Stats, your transitions and what else you set for your music stay on this iPhone." : "Other devices see this iPhone while Songless is open or playing. Your Songless playlists with their folders and pins, your listening for Stats, your transitions and what else you set for your music stay on this iPhone.")
                             .foregroundStyle(.secondaryText)
                     }
                 }

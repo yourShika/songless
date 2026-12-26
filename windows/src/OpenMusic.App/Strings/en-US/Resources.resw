@@ -4948,6 +4948,10 @@
     <value>Early Bird: most of your music plays in the morning.</value>
     <comment>Early Bird: most of your music plays in the morning.</comment>
   </data>
+  <data name="T_956CB3BE" xml:space="preserve">
+    <value>Your Songless playlists with their folders and pins, your listening for Stats, your transitions and what else you set for your music stay the same on every device paired with this hub.</value>
+    <comment>Your Songless playlists with their folders and pins, your listening for Stats, your transitions and what else you set for your music stay the same on every device paired with this hub.</comment>
+  </data>
   <data name="T_9571459D" xml:space="preserve">
     <value>{0} dB</value>
     <comment>{0} dB</comment>
@@ -8079,6 +8083,10 @@
   <data name="T_F2AC15A8" xml:space="preserve">
     <value>Spotify Connect playback needs Spotify Premium.</value>
     <comment>Spotify Connect playback needs Spotify Premium.</comment>
+  </data>
+  <data name="T_F2B712E9" xml:space="preserve">
+    <value>Your Songless playlists with their folders and pins, your listening for Stats, your transitions and what else you set for your music stay on this iPhone.</value>
+    <comment>Your Songless playlists with their folders and pins, your listening for Stats, your transitions and what else you set for your music stay on this iPhone.</comment>
   </data>
   <data name="T_F2BE92E8" xml:space="preserve">
     <value>Paste Link</value>
