@@ -17,6 +17,8 @@ public sealed class LinePace
     /// <summary>A connection that broke sooner says nothing about the size.</summary>
     public const long FaultMs = 10_000;
     public const int MostPatience = 4;
+    /// <summary>What a line carries at least while it isn't known to be thinner: 64 kbit/s.</summary>
+    public const int BytesPerSecond = 8 * 1024;
     private const int FullLimit = 500;
 
     private long? _recordBytes;
@@ -25,11 +27,14 @@ public sealed class LinePace
     public int Page { get; private set; } = FullPage / 4;
     /// <summary>Bytes to send in the next put.</summary>
     public int Put { get; private set; } = FullPut / 4;
-    /// <summary>How many times as long as usual the line may be quiet while a page or a put is on its way: one large record
-    /// takes longer than the usual time, and not every platform sees its bytes come in.</summary>
+    /// <summary>How many times as long the line may be quiet while a page or a put is on its way (<see cref="QuietMs"/>).</summary>
     public int Patience { get; private set; } = 1;
     /// <summary>The last page or put took long, or didn't get through.</summary>
     public bool IsSlow { get; private set; }
+
+    /// <summary>How long the line may be quiet while so many bytes may be under way unseen: a system that takes a whole message
+    /// at once doesn't tell how far it is, and the iPhone's not what is coming in either.</summary>
+    public long QuietMs(long usualMs, long bytes) => (usualMs + bytes * 1000 / BytesPerSecond) * Patience;
 
     /// <summary>What to put into <c>library.sync</c>: bytes for a hub that knows them, else as many records as probably fit.</summary>
     public (int? MaxBytes, int? Limit) Ask(bool byBytes)

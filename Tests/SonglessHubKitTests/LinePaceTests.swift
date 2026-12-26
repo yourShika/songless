@@ -14,7 +14,12 @@ import Testing
         struct Case: Decodable {
             var name: String, steps: [Step]
         }
+        struct Quiet: Decodable {
+            struct Case: Decodable { var failures: Int, usualMs: Int, bytes: Int, ms: Int }
+            var cases: [Case]
+        }
         var numbers: [String: Int]
+        var quiet: Quiet
         var cases: [Case]
     }
 
@@ -29,7 +34,17 @@ import Testing
     @Test func theNumbersAreTheSharedOnes() {
         #expect(fixture.numbers == ["fullPage": LinePace.fullPage, "fullPut": LinePace.fullPut, "least": LinePace.least,
                                     "quickMs": LinePace.quickMs, "slowMs": LinePace.slowMs, "aimMs": LinePace.aimMs,
-                                    "faultMs": LinePace.faultMs, "mostPatience": LinePace.mostPatience])
+                                    "faultMs": LinePace.faultMs, "mostPatience": LinePace.mostPatience,
+                                    "bytesPerSecond": LinePace.bytesPerSecond])
+    }
+
+    @Test func itWaitsForWhatMayBeUnderWay() {
+        #expect(fixture.quiet.cases.count >= 7)
+        for test in fixture.quiet.cases {
+            var pace = LinePace()
+            for _ in 0..<test.failures { pace.putFailed(ms: 60_000) }
+            #expect(pace.quietMs(usual: test.usualMs, bytes: test.bytes) == test.ms, "\(test)")
+        }
     }
 
     @Test func itFollowsTheLine() {
@@ -92,12 +107,17 @@ private final class SlowHub: HubTransport, @unchecked Sendable {
             let wait = lock.withLock { through(text.utf8.count, &upFree) }
             hub.after(wait) { [self] in
                 guard !lock.withLock({ closed }), !hub.isDead, let answer = hub.answer(text) else { return }
-                let back = lock.withLock { through(answer.utf8.count, &downFree) }
-                hub.after(back) { [self] in
-                    guard !lock.withLock({ closed }), !hub.isDead else { return }
-                    hub.count(answer.utf8.count)
-                    continuation.yield(.message(answer))
-                }
+                if let coming = hub.coming(answer) { say(coming) }
+                say(answer)
+            }
+        }
+
+        private func say(_ text: String) {
+            let wait = lock.withLock { through(text.utf8.count, &downFree) }
+            hub.after(wait) { [self] in
+                guard !lock.withLock({ closed }), !hub.isDead else { return }
+                hub.count(text.utf8.count)
+                continuation.yield(.message(text))
             }
         }
 
@@ -112,7 +132,7 @@ private final class SlowHub: HubTransport, @unchecked Sendable {
     private struct Put: Decodable { var records: [HubLibraryRecord] }
 
     let bytesPerSecond: Double
-    /// Hubs from before don't know `maxBytes`.
+    /// Hubs from before don't know `maxBytes`, and don't tell of a large message.
     let old: Bool
     private let records: [String]
     private let lock = NSLock()
@@ -141,6 +161,10 @@ private final class SlowHub: HubTransport, @unchecked Sendable {
         lock.withLock { _connections += 1 }
         let (stream, continuation) = AsyncStream.makeStream(of: HubSocketEvent.self)
         return (Socket(self, continuation), stream)
+    }
+
+    func coming(_ answer: String) -> String? {
+        old || answer.utf8.count <= 64 * 1024 ? nil : #"{"type":"library.coming","data":{"bytes":\#(answer.utf8.count)}}"#
     }
 
     func answer(_ text: String) -> String? {
@@ -174,18 +198,18 @@ private final class SlowHub: HubTransport, @unchecked Sendable {
     }
 }
 
-/// A phone on 64 kbit/s.
+/// The app's side of it.
 @MainActor
-@Suite(.serialized) struct SlowLineTests {
-    private static func record(_ id: String, _ bytes: Int) -> HubLibraryRecord {
+private enum SlowPhone {
+    nonisolated static func record(_ id: String, _ bytes: Int) -> HubLibraryRecord {
         HubLibraryRecord(collection: "folder", id: id, updatedAt: 1, data: .object(["a": .string(String(repeating: "x", count: bytes))]))
     }
 
     /// Many small ones, some with covers, and the largest a hub takes.
-    private static let library = (0..<300).map { record("small\($0)", 400) } + (0..<2).map { record("cover\($0)", 100_000) }
+    nonisolated static let library = (0..<300).map { record("small\($0)", 400) } + (0..<2).map { record("cover\($0)", 100_000) }
         + [record("largest", 512 * 1024 - 8)] + (0..<100).map { record("last\($0)", 400) }
 
-    private func phone(_ hub: SlowHub) -> HubClient {
+    static func phone(_ hub: SlowHub) -> HubClient {
         var options = HubClient.Options()
         options.minReconnectDelay = 0.03
         options.maxReconnectDelay = 0.1
@@ -199,7 +223,7 @@ private final class SlowHub: HubTransport, @unchecked Sendable {
     }
 
     /// As the app does it: after every welcome from where it is. What came, in order.
-    private func catchUp(_ client: HubClient, _ hub: SlowHub) async -> [String] {
+    static func catchUp(_ client: HubClient, _ hub: SlowHub) async -> [String] {
         var since: Int64 = 0, got: [String] = []
         for _ in 0..<12 {
             guard await eventually(5, { client.connectionState == .connected }) else { break }
@@ -214,6 +238,15 @@ private final class SlowHub: HubTransport, @unchecked Sendable {
         }
         return got
     }
+}
+
+/// A phone on 64 kbit/s.
+@MainActor
+@Suite(.serialized) struct SlowLineTests {
+    private static let library = SlowPhone.library
+    private static func record(_ id: String, _ bytes: Int) -> HubLibraryRecord { SlowPhone.record(id, bytes) }
+    private func phone(_ hub: SlowHub) -> HubClient { SlowPhone.phone(hub) }
+    private func catchUp(_ client: HubClient, _ hub: SlowHub) async -> [String] { await SlowPhone.catchUp(client, hub) }
 
     @Test func everythingComesOver64kbits() async throws {
         let hub = try SlowHub(records: Self.library)
@@ -221,8 +254,8 @@ private final class SlowHub: HubTransport, @unchecked Sendable {
         client.start()
         let got = await catchUp(client, hub)
         #expect(got == Self.library.map(\.id), "\(hub.asked)")
-        // The largest record takes longer than the usual patience: it breaks off once, and then it gets more.
-        #expect(hub.connections <= 2, "\(hub.asked)")
+        // The largest record takes longer than the usual patience, but the hub told of it.
+        #expect(hub.connections == 1, "\(hub.asked)")
         client.stop()
     }
 
@@ -253,8 +286,8 @@ private final class SlowHub: HubTransport, @unchecked Sendable {
             } catch { _ = await eventually(5) { client.connectionState != .connected } }
         }
         #expect(next == Self.library.count)
-        #expect(Set(hub.put) == Set(Self.library.map(\.id)))
-        #expect(hub.connections <= 2)
+        #expect(hub.put == Self.library.map(\.id))
+        #expect(hub.connections == 1)
         client.stop()
     }
 
@@ -279,6 +312,39 @@ private final class SlowHub: HubTransport, @unchecked Sendable {
         #expect(hub.asked.first == "0 - 196608")
         #expect(hub.asked.dropFirst().allSatisfy { $0.hasSuffix("- -") })
         #expect(client.putBytes == LinePace.fullPut / 4)
+        client.stop()
+    }
+}
+
+/// The largest record alone, over lines that carry even less.
+@MainActor
+@Suite struct ThinLineTests {
+    private static let largest = [SlowPhone.record("largest", 512 * 1024 - 8)]
+
+    /// 128 s for the record, and 171 s from a hub from before: longer than a client may wait that doesn't know how large it is.
+    @Test(arguments: [false, true]) func theLargestRecordComesOver32kbitsAndLess(old: Bool) async throws {
+        let hub = try SlowHub(bytesPerSecond: old ? 3 * 1024 : 4 * 1024, old: old, records: Self.largest)
+        let client = SlowPhone.phone(hub)
+        client.start()
+        #expect(await eventually(5) { client.connectionState == .connected })
+        // Right before a heartbeat, so that the ping goes out just after the request.
+        try? await Task.sleep(nanoseconds: 900_000_000)
+        #expect(await SlowPhone.catchUp(client, hub) == ["largest"], "\(hub.asked)")
+        // From a hub that tells of it with the second try, from one before once a single record is asked for.
+        #expect(hub.connections <= (old ? 3 : 2), "\(hub.asked)")
+        client.stop()
+    }
+
+    @Test func itGoesOutOver32kbits() async throws {
+        let hub = try SlowHub(bytesPerSecond: 4 * 1024)
+        let client = SlowPhone.phone(hub)
+        client.start()
+        for _ in 0..<4 where hub.put.isEmpty {
+            #expect(await eventually(5) { client.connectionState == .connected })
+            do { try await client.libraryPut(Self.largest) } catch { _ = await eventually(5) { client.connectionState != .connected } }
+        }
+        #expect(hub.put.last == "largest")
+        #expect(hub.connections <= 2)
         client.stop()
     }
 }

@@ -23,6 +23,7 @@ public sealed class LinePaceTests
         {
             ["fullPage"] = LinePace.FullPage, ["fullPut"] = LinePace.FullPut, ["least"] = LinePace.Least, ["quickMs"] = LinePace.QuickMs,
             ["slowMs"] = LinePace.SlowMs, ["aimMs"] = LinePace.AimMs, ["faultMs"] = LinePace.FaultMs, ["mostPatience"] = LinePace.MostPatience,
+            ["bytesPerSecond"] = LinePace.BytesPerSecond,
         });
         Assert.Equal(LibraryStore.PageBytes, LinePace.FullPage);
         Assert.Equal(LibraryStore.LeastPageBytes, LinePace.Least);
@@ -52,6 +53,18 @@ public sealed class LinePaceTests
                 Assert.Equal((test.GetProperty("name").GetString(), at++, JsonSerializer.Serialize(step.GetProperty("after").Deserialize<JsonElement>()).Replace(" ", "")), (test.GetProperty("name").GetString(), at - 1, now));
                 Assert.Equal((pace.Page == LinePace.FullPage ? null : pace.Page, (int?)null), pace.Ask(byBytes: true));
             }
+        }
+    }
+
+    [Fact]
+    public void It_waits_for_what_may_be_under_way()
+    {
+        foreach (var test in Fixture.GetProperty("quiet").GetProperty("cases").EnumerateArray())
+        {
+            long Of(string name) => test.GetProperty(name).GetInt64();
+            var pace = new LinePace();
+            for (var i = 0; i < Of("failures"); i++) pace.PutFailed(60_000);
+            Assert.Equal((test.GetRawText(), Of("ms")), (test.GetRawText(), pace.QuietMs(Of("usualMs"), Of("bytes"))));
         }
     }
 
@@ -155,14 +168,17 @@ public sealed class SlowLineDownTests(ITestOutputHelper output)
 }
 
 /// <summary>And to the hub.</summary>
-public sealed class SlowLineUpTests(ITestOutputHelper output)
+public class SlowLineUpTests(ITestOutputHelper output)
 {
+    /// <summary>What the line takes from the client at once (<see cref="SlowLine"/>).</summary>
+    protected virtual int Taken => 4 * 1024;
+
     [Fact]
     public async Task Everything_gets_out_over_64_kbits_with_one_connection()
     {
         using var folder = new TempFolder();
         await using var hub = await SonglessHub.StartAsync(SlowLine.Hub(folder.Path));
-        using var line = new SlowLine(hub.Port, SlowLine.Thin);
+        using var line = new SlowLine(hub.Port, SlowLine.Thin, Taken);
         var said = new List<string>();
         await using var phone = await line.PhoneAsync(hub, said);
         var started = System.Diagnostics.Stopwatch.StartNew();
@@ -193,7 +209,7 @@ public sealed class SlowLineUpTests(ITestOutputHelper output)
     {
         using var folder = new TempFolder();
         await using var hub = await SonglessHub.StartAsync(SlowLine.Hub(folder.Path));
-        using var line = new SlowLine(hub.Port, SlowLine.Thin);
+        using var line = new SlowLine(hub.Port, SlowLine.Thin, Taken);
         await using var phone = await line.PhoneAsync(hub, []);
         var put = phone.LibraryPutAsync([SlowRecords.Make("a", 500_000)]);
         await Task.Delay(SlowLine.Real(5));
@@ -202,6 +218,12 @@ public sealed class SlowLineUpTests(ITestOutputHelper output)
         await Assert.ThrowsAsync<HubException>(() => put.WaitAsync(SlowLine.Real(150)));
         output.WriteLine($"noticed after {started.Elapsed.TotalSeconds * SlowLine.Speed:0} s of real time");
     }
+}
+
+/// <summary>The same when the client's system takes whole messages at once: nothing tells how far they are.</summary>
+public sealed class SlowLineUpUnseenTests(ITestOutputHelper output) : SlowLineUpTests(output)
+{
+    protected override int Taken => 4 * 1024 * 1024;
 }
 
 /// <summary>What the hub makes of a message that comes in slowly.</summary>
@@ -304,6 +326,43 @@ public sealed class SlowMessageTests
         var pieces = Pieces(phone);
         Assert.Equal(9, pieces.Sum());
         Assert.All(pieces, count => Assert.InRange(count, 1, 3));
+    }
+
+    [Fact]
+    public async Task A_large_message_is_told_of_right_before_it_to_who_asked_for_small_pages()
+    {
+        using var hub = new EngineHarness();
+        var pc = await hub.ConnectAsync("PC", DeviceKinds.Pc);
+        var phone = await hub.ConnectAsync("Phone", DeviceKinds.IPhone);
+        var old = await hub.ConnectAsync("Old", DeviceKinds.IPhone);
+        LibraryPutData Record(string id, int bytes) => new() { Records = [SlowRecords.Make(id, bytes) with { UpdatedAt = hub.Engine.Now }] };
+        pc.Send(MessageTypes.LibraryPut, Record("a", LibraryStore.MaxRecordBytes), "p1");
+        await pc.ReplyAsync("p1");
+        pc.Send(MessageTypes.LibraryPut, Record("b", 40_000), "p2");
+        await pc.ReplyAsync("p2");
+        phone.Peer.Drain();
+        old.Peer.Drain();
+
+        List<Envelope> Sync(FakeDevice device, long since, int? maxBytes)
+        {
+            device.Send(MessageTypes.LibrarySync, new LibrarySyncData { Since = since, MaxBytes = maxBytes }, "s");
+            return device.Peer.Drain();
+        }
+        void Told(List<Envelope> messages, string type)
+        {
+            Assert.Equal([MessageTypes.LibraryComing, type], messages.Select(m => m.Type));
+            var real = System.Text.Encoding.UTF8.GetByteCount(messages[1].ToJson());
+            Assert.InRange(messages[0].DataAs<LibraryComingData>()!.Bytes, real - 300, real + 300);
+        }
+        Assert.Equal([MessageTypes.Ok], Sync(old, 0, null).Select(m => m.Type));
+        Told(Sync(phone, 0, 16 * 1024), MessageTypes.Ok);
+        // The small one after it isn't worth a word.
+        Assert.Equal([MessageTypes.Ok], Sync(phone, 1, 16 * 1024).Select(m => m.Type));
+
+        pc.Send(MessageTypes.LibraryPut, Record("c", LibraryStore.MaxRecordBytes), "p3");
+        await pc.ReplyAsync("p3");
+        Told(phone.Peer.Drain(), MessageTypes.LibraryChanged);
+        Assert.Equal([MessageTypes.LibraryChanged], old.Peer.Drain().Select(m => m.Type));
     }
 
     [Fact]

@@ -77,6 +77,9 @@ public sealed partial class HubClient : IAsyncDisposable
     private readonly LinePace _pace = new();
     /// <summary>When the line last moved (<see cref="Stopwatch"/>): bytes came in, or more of a message went out.</summary>
     private long _movedAt;
+    /// <summary>The bytes the system took since a page or a put is on its way. It may have taken them at once and still be
+    /// sending.</summary>
+    private long _handed;
     /// <summary>The last ping that was answered (<see cref="PendingRequest.Number"/>).</summary>
     private long _answeredPing;
     private readonly Dictionary<string, DeviceView> _devices = new(StringComparer.Ordinal);
@@ -246,7 +249,7 @@ public sealed partial class HubClient : IAsyncDisposable
                 // On a line known to be slow, the answer waits behind a page or a put that is on its way.
                 bool busy;
                 lock (_gate) busy = _pace.IsSlow && IsLibraryBusy;
-                if (await AnswersAsync(PingAsync(Timeout.InfiniteTimeSpan, cancellationToken), busy ? _quiet : answer, cancellationToken).ConfigureAwait(false)) return;
+                if (await AnswersAsync(PingAsync(Timeout.InfiniteTimeSpan, cancellationToken), busy ? null : answer, cancellationToken).ConfigureAwait(false)) return;
             }
             catch (HubException)
             {
@@ -514,6 +517,7 @@ public sealed partial class HubClient : IAsyncDisposable
             if (_outbox is null || _state != HubConnectionState.Connected)
                 throw new HubException(HubException.Disconnected, "not connected to the hub");
             request.Number = ++_lastRequest;
+            if (request.IsLibrary && !IsLibraryBusy) Interlocked.Exchange(ref _handed, 0);
             _requests[id] = request;
             _outbox.Writer.TryWrite(json);
         }
@@ -893,8 +897,8 @@ public sealed partial class HubClient : IAsyncDisposable
 
     private async Task WriteLoopAsync(ClientWebSocket socket, Channel<string> outbox, CancellationToken cancellation)
     {
-        // A long message goes piece by piece: each one that is through says that the line still moves. A short one doesn't, it is
-        // taken off our hands on a dead line too.
+        // A long message goes piece by piece: each one that is taken off our hands says that the line still moves, unless the
+        // system takes them all at once (_handed). A short one doesn't, it is taken on a dead line too.
         const int Piece = 16 * 1024;
         await foreach (var json in outbox.Reader.ReadAllAsync(cancellation).ConfigureAwait(false))
         {
@@ -903,6 +907,7 @@ public sealed partial class HubClient : IAsyncDisposable
             {
                 var piece = bytes.AsMemory(at, Math.Min(Piece, bytes.Length - at));
                 await socket.SendAsync(piece, WebSocketMessageType.Text, at + piece.Length == bytes.Length, cancellation).ConfigureAwait(false);
+                Interlocked.Add(ref _handed, piece.Length);
                 if (bytes.Length > Piece) Moved();
             }
         }
@@ -931,7 +936,7 @@ public sealed partial class HubClient : IAsyncDisposable
     {
         try
         {
-            if (await AnswersAsync(ping, _quiet, cancellation).ConfigureAwait(false)) return;
+            if (await AnswersAsync(ping, null, cancellation).ConfigureAwait(false)) return;
         }
         catch (Exception e) when (e is HubException or OperationCanceledException)
         {
@@ -942,15 +947,21 @@ public sealed partial class HubClient : IAsyncDisposable
     }
 
     /// <summary>Whether the ping is answered. It may take as long as it needs while the line moves: not when nothing came in and
-    /// nothing went out for <paramref name="quiet"/>, longer while a page or put is on its way that may be too much for it.</summary>
-    private async Task<bool> AnswersAsync(Task ping, TimeSpan quiet, CancellationToken cancellationToken)
+    /// nothing went out for <paramref name="answer"/>. Null: for two heartbeats, and longer while a page or put is on its way
+    /// (<see cref="LinePace.QuietMs"/>).</summary>
+    private async Task<bool> AnswersAsync(Task ping, TimeSpan? answer, CancellationToken cancellationToken)
     {
         var asked = Stopwatch.GetTimestamp();
         while (true)
         {
-            int patience;
-            lock (_gate) patience = IsLibraryBusy ? _pace.Patience : 1;
-            var left = quiet * patience - Stopwatch.GetElapsedTime(Math.Max(asked, Interlocked.Read(ref _movedAt)));
+            var quiet = answer ?? _quiet;
+            if (answer is null)
+            {
+                lock (_gate)
+                    if (IsLibraryBusy)
+                        quiet = TimeSpan.FromMilliseconds(_pace.QuietMs((long)(_quiet.TotalMilliseconds * _options.PaceSpeed), Interlocked.Read(ref _handed)) / _options.PaceSpeed);
+            }
+            var left = quiet - Stopwatch.GetElapsedTime(Math.Max(asked, Interlocked.Read(ref _movedAt)));
             if (left <= TimeSpan.Zero)
             {
                 _ = IgnoreAsync(ping);

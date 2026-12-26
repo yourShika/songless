@@ -95,6 +95,7 @@ public static class MessageTypes
     public const string Command = "command";
     public const string Revoked = "revoked";
     public const string LibraryChanged = "library.changed";
+    public const string LibraryComing = "library.coming";
     public const string PartyChanged = "party.changed";
     public const string PartySearch = "party.search";
     public const string PartyEnded = "party.ended";
@@ -107,7 +108,7 @@ public static class HubFeatures
 {
     /// <summary><c>library.sync</c>, <c>library.put</c> and <c>library.changed</c>: data shared by every device.</summary>
     public const string Library = "library";
-    /// <summary>The hub keeps to <c>maxBytes</c> in <c>library.sync</c>.</summary>
+    /// <summary>The hub keeps to <c>maxBytes</c> in <c>library.sync</c>, and tells of a large message before it (<c>library.coming</c>).</summary>
     public const string Pages = "pages";
     /// <summary><c>party.*</c>: the hub can serve the page guests wish for songs on.</summary>
     public const string Party = "party";

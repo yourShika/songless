@@ -551,6 +551,11 @@ public struct HubLibraryChanged: Decodable, Sendable {
     public var revision: Int64
 }
 
+/// The next message is a large one, of about so many bytes.
+struct LibraryComingData: Decodable {
+    var bytes: Int
+}
+
 struct ErrorData: Codable {
     var code: String
     var message: String?

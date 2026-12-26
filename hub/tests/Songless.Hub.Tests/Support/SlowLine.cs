@@ -25,11 +25,12 @@ internal sealed class SlowLine : IDisposable
     private volatile bool _dead;
     private long _up, _down;
 
-    public SlowLine(int port, int bytesPerSecond)
+    /// <param name="taken">How many bytes the line takes from the client at once, before they are through. Little: who sends
+    /// notices how fast the line is. Much: the client's system takes whole messages and says nothing more.</param>
+    public SlowLine(int port, int bytesPerSecond, int taken = 4 * 1024)
     {
         (_port, _bytesPerSecond) = (port, bytesPerSecond * Speed);
-        // Small, so that who sends notices how fast the line is, as on a real one.
-        _listener.Server.ReceiveBufferSize = 4 * 1024;
+        _listener.Server.ReceiveBufferSize = taken;
         _listener.Start();
         _ = AcceptAsync();
     }

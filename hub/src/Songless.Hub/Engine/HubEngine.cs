@@ -545,7 +545,18 @@ internal sealed partial class HubEngine
         var limit = Math.Clamp(data.Limit ?? LibraryStore.DefaultSyncLimit, 1, LibraryStore.DefaultSyncLimit);
         var maxBytes = Math.Clamp(data.MaxBytes ?? LibraryStore.PageBytes, LibraryStore.LeastPageBytes, LibraryStore.PageBytes);
         session.PieceBytes = LibraryStore.PieceBytes(maxBytes);
-        ReplyOkLocked(session, envelope.Id, _library.Since(data.Since, limit, maxBytes));
+        var page = _library.Since(data.Since, limit, maxBytes);
+        if (envelope.Id is not null && Coming(page.Records, session.PieceBytes) is { } coming) SendLocked(session, coming);
+        ReplyOkLocked(session, envelope.Id, page);
+    }
+
+    /// <summary>What goes right before a large message to a device that asked for small pages: the iPhone sees a message only once
+    /// it is whole, and would take the line for dead meanwhile.</summary>
+    private static Envelope? Coming(List<LibraryRecord> records, int pieceBytes)
+    {
+        if (pieceBytes >= LibraryStore.PageBytes) return null;
+        var bytes = records.Sum(LibraryStore.SentBytes);
+        return bytes > LibraryStore.ComingBytes ? Envelope.Create(MessageTypes.LibraryComing, new LibraryComingData { Bytes = bytes }) : null;
     }
 
     private void LibraryPutLocked(HubSession session, Envelope envelope)
@@ -581,7 +592,10 @@ internal sealed partial class HubEngine
         {
             var devices = to.ToDictionary();
             foreach (var page in LibraryStore.Pages(applied, 100, to.Key))
+            {
+                if (Coming(page, to.Key) is { } coming) BroadcastLocked(coming, except: null, devices);
                 BroadcastLocked(Envelope.Create(MessageTypes.LibraryChanged, new LibraryChangedData { Records = page, Revision = page[^1].Revision }), except: null, devices);
+            }
         }
     }
 

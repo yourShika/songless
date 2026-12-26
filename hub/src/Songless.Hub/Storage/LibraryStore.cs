@@ -278,6 +278,8 @@ internal sealed class LibraryStore
     public const int PageBytes = 768 * 1024;
     /// <summary>The smallest page a device can ask for.</summary>
     public const int LeastPageBytes = 16 * 1024;
+    /// <summary>A device that asked for small pages is told of a message with more than this (<c>library.coming</c>).</summary>
+    public const int ComingBytes = 64 * 1024;
 
     /// <summary>The size of the pieces for a device that asks for pages of <paramref name="page"/> bytes: a few steps, since every
     /// size is made anew for each put.</summary>
@@ -306,7 +308,7 @@ internal sealed class LibraryStore
 
     /// <summary>The bytes a record takes in a message. Not its characters: a Japanese or Cyrillic text is up to three times as
     /// long in UTF-8, and devices close the connection over a message of more than 1 MiB.</summary>
-    private static int SentBytes(LibraryRecord record) => JsonSerializer.SerializeToUtf8Bytes(record, HubProtocol.Json).Length + 1;
+    public static int SentBytes(LibraryRecord record) => JsonSerializer.SerializeToUtf8Bytes(record, HubProtocol.Json).Length + 1;
 
     /// <summary>The bytes of a record's data.</summary>
     public static int DataBytes(JsonElement data) => JsonMarshal.GetRawUtf8Value(data).Length;

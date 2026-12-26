@@ -119,8 +119,11 @@ public final class HubClient {
     @ObservationIgnored private var pending: [String: CheckedContinuation<HubEnvelope, any Error>] = [:]
     @ObservationIgnored private var nextRequestID = 0
     @ObservationIgnored private var pace = LinePace()
-    /// The pages and puts on their way, by request: the bytes of the message and of its reply.
-    @ObservationIgnored private var library: [String: (sent: Int, received: Int)] = [:]
+    /// The pages and puts on their way, by request: the bytes of the message and of its reply, and how many that may have when
+    /// the hub doesn't say so itself (`coming`).
+    @ObservationIgnored private var library: [String: (sent: Int, received: Int, due: Int)] = [:]
+    /// The bytes of the message that comes in now, as the hub told (`library.coming`).
+    @ObservationIgnored private var coming = 0
     /// When something last came in (`uptime`).
     @ObservationIgnored private var movedAt: TimeInterval = 0
     /// The last ping that was answered, as the number of its request: they go out in that order.
@@ -252,7 +255,7 @@ public final class HubClient {
             defer { self?.checking = false }
             do {
                 // On a line known to be slow, the answer waits behind a page or a put that is on its way.
-                let busy = self.map { $0.pace.isSlow && !$0.library.isEmpty } ?? false
+                let busy = self.map { $0.pace.isSlow && $0.isLibraryBusy } ?? false
                 _ = try await self?.ping(quiet: busy ? nil : answer)
             } catch {
                 guard let self, self.connection == current, !self.suspended, self.connectionState == .connected else { return }
@@ -539,6 +542,7 @@ public final class HubClient {
         clockOffsetMs = welcome.serverTime - Self.localNow()
         bestRttMs = .max
         clockRevision += 1
+        coming = 0
         hub = welcome.hub
         devices = welcome.snapshot.devices.sorted { ($0.pairedAt, $0.id) < ($1.pairedAt, $1.id) }
         var states: [String: HubPlaybackState] = [:]
@@ -600,6 +604,8 @@ public final class HubClient {
     }
 
     private func dispatch(_ envelope: HubEnvelope, bytes: Int, connection current: Int) {
+        // It is always the very next message, and none has more than 1 MiB.
+        coming = envelope.type == HubMessageType.libraryComing ? min(max(0, envelope.data(as: LibraryComingData.self)?.bytes ?? 0), 1024 * 1024) : 0
         switch envelope.type {
         case HubMessageType.ok, HubMessageType.error:
             if let re = envelope.re {
@@ -734,9 +740,12 @@ public final class HubClient {
 
     /// Shared records changed after `since` (one page, as large as the line carries; ask again from its `revision` while `more`).
     public func librarySync(since: Int64, limit: Int? = nil) async throws -> HubLibraryPage {
-        let ask = pace.ask(byBytes: features.contains(HubFeature.pages))
+        let byBytes = features.contains(HubFeature.pages), ask = pace.ask(byBytes: byBytes)
+        let limit = limit ?? ask.limit
         let (reply, sizes, ms) = try await libraryRequest(HubMessageType.librarySync,
-                                                          data: LibrarySyncData(since: since, limit: limit ?? ask.limit, maxBytes: ask.maxBytes)) {
+                                                          data: LibrarySyncData(since: since, limit: limit, maxBytes: ask.maxBytes),
+                                                          // One at a time already, from a hub that doesn't tell: perhaps the largest.
+                                                          due: !byBytes && limit == 1 ? Self.largestRecord : 0) {
             $0.pageFailed(ms: $1)
         }
         guard let page = reply.data(as: HubLibraryPage.self) else { throw HubError(HubErrorCode.internal, "empty library page") }
@@ -759,18 +768,18 @@ public final class HubClient {
 
     /// A page or a put. It has no time limit of its own while the line is slow. The hub answers in order: while no later ping is
     /// answered either, it is still on its way, and whether the line is dead is the heartbeat's to say.
-    private func libraryRequest<T: Encodable>(_ type: String, data: T, failed: (inout LinePace, Int) -> Void) async throws
-        -> (reply: HubEnvelope, sizes: (sent: Int, received: Int), ms: Int) {
+    private func libraryRequest<T: Encodable>(_ type: String, data: T, due: Int = 0, failed: (inout LinePace, Int) -> Void) async throws
+        -> (reply: HubEnvelope, sizes: (sent: Int, received: Int, due: Int), ms: Int) {
         let id = newRequestID(), number = nextRequestID, started = Self.uptime, timeout = options.requestTimeout
         func ms() -> Int { Int((Self.uptime - started) * options.paceSpeed * 1000) }
-        library[id] = (0, 0)
+        library[id] = (0, 0, due)
         defer { library[id] = nil }
         do {
             let reply = try await request(type, data: data, id: id) { client, sent in
                 let left = timeout - (Self.uptime - sent)
                 return left > 0 ? left : client.answeredPing > number ? 0 : timeout
             }
-            return (reply, library[id] ?? (0, 0), ms())
+            return (reply, library[id] ?? (0, 0, 0), ms())
         } catch let error as HubError where error.code == HubErrorCode.disconnected || error.code == HubErrorCode.timeout {
             // Let go by this device, it says nothing about the line.
             if !suspended, connectionState != .stopped { failed(&pace, ms()) }
@@ -809,12 +818,24 @@ public final class HubClient {
     }
 
     /// A ping that takes as long as it needs while something comes in: it fails when nothing did for `quiet` seconds (nil: for two
-    /// heartbeats, longer while a page or put is on its way that may be too much for that).
+    /// heartbeats, and longer while a page or put is on its way: `LinePace.quietMs`).
     private func ping(quiet: TimeInterval?) async throws -> Int64 {
         try await ping { client, sent in
-            let quiet = quiet ?? client.quiet * Double(client.library.isEmpty ? 1 : client.pace.patience)
-            return max(sent, client.movedAt) + quiet - Self.uptime
+            max(sent, client.movedAt) + (quiet ?? client.mostQuiet) - Self.uptime
         }
+    }
+
+    /// What a hub takes as one record, with its frame.
+    private static let largestRecord = 513 * 1024
+
+    /// A page or a put is on its way, or records another device changed.
+    private var isLibraryBusy: Bool { !library.isEmpty || coming > 0 }
+
+    /// How long nothing may come in while an answer is due.
+    private var mostQuiet: TimeInterval {
+        guard isLibraryBusy else { return quiet }
+        let unseen = library.values.reduce(0) { $0 + $1.sent + $1.due } + coming
+        return Double(pace.quietMs(usual: Int(quiet * options.paceSpeed * 1000), bytes: unseen)) / 1000 / options.paceSpeed
     }
 
     private func ping(left: @escaping Left) async throws -> Int64 {

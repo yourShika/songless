@@ -31,7 +31,7 @@ public class InternetSessionTests
     private static readonly string[] SentByTheHub =
     [
         MessageTypes.Welcome, MessageTypes.Ok, MessageTypes.Error, MessageTypes.DeviceUpdated, MessageTypes.DeviceRemoved, MessageTypes.StateChanged,
-        MessageTypes.ActiveChanged, MessageTypes.Command, MessageTypes.Revoked, MessageTypes.LibraryChanged, MessageTypes.PartyChanged,
+        MessageTypes.ActiveChanged, MessageTypes.Command, MessageTypes.Revoked, MessageTypes.LibraryChanged, MessageTypes.LibraryComing, MessageTypes.PartyChanged,
         MessageTypes.PartySearch, MessageTypes.PartyEnded, MessageTypes.SyncChanged, MessageTypes.SongAsked,
     ];
 

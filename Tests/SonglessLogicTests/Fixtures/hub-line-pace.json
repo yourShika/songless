@@ -8,7 +8,8 @@
   "slowMs": 12000,
   "aimMs": 8000,
   "faultMs": 10000,
-  "mostPatience": 4
+  "mostPatience": 4,
+  "bytesPerSecond": 8192
  },
  "cases": [
   {
@@ -317,5 +318,52 @@
     }
    ]
   }
- ]
+ ],
+ "quiet": {
+  "about": "How long the line may be quiet after so many failures in a row, while so many bytes may be under way unseen. The largest record takes 64 s at 64 kbit/s, 128 s at half of it and 256 s at a quarter.",
+  "cases": [
+   {
+    "failures": 0,
+    "usualMs": 30000,
+    "bytes": 0,
+    "ms": 30000
+   },
+   {
+    "failures": 0,
+    "usualMs": 30000,
+    "bytes": 524288,
+    "ms": 94000
+   },
+   {
+    "failures": 1,
+    "usualMs": 30000,
+    "bytes": 524288,
+    "ms": 188000
+   },
+   {
+    "failures": 2,
+    "usualMs": 30000,
+    "bytes": 524288,
+    "ms": 376000
+   },
+   {
+    "failures": 5,
+    "usualMs": 30000,
+    "bytes": 524288,
+    "ms": 376000
+   },
+   {
+    "failures": 1,
+    "usualMs": 30000,
+    "bytes": 0,
+    "ms": 60000
+   },
+   {
+    "failures": 2,
+    "usualMs": 30000,
+    "bytes": 16384,
+    "ms": 128000
+   }
+  ]
+ }
 }

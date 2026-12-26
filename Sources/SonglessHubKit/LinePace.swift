@@ -13,18 +13,23 @@ struct LinePace: Equatable {
     /// A connection that broke sooner says nothing about the size.
     static let faultMs = 10_000
     static let mostPatience = 4
+    /// What a line carries at least while it isn't known to be thinner: 64 kbit/s.
+    static let bytesPerSecond = 8 * 1024
     private static let fullLimit = 500
 
     /// Bytes to ask for in the next page.
     private(set) var page = Self.fullPage / 4
     /// Bytes to send in the next put.
     private(set) var put = Self.fullPut / 4
-    /// How many times as long as usual the line may be quiet while a page or a put is on its way: one large record takes
-    /// longer than the usual time, and URLSession only tells of messages that are whole.
+    /// How many times as long the line may be quiet while a page or a put is on its way (`quietMs`).
     private(set) var patience = 1
     /// The last page or put took long, or didn't get through.
     private(set) var isSlow = false
     private var recordBytes: Int?
+
+    /// How long the line may be quiet while so many bytes may be under way unseen: URLSession only tells of messages that are
+    /// whole.
+    func quietMs(usual: Int, bytes: Int) -> Int { (usual + bytes * 1000 / Self.bytesPerSecond) * patience }
 
     /// What to put into `library.sync`: bytes for a hub that knows them, else as many records as probably fit.
     func ask(byBytes: Bool) -> (maxBytes: Int?, limit: Int?) {
