@@ -29,23 +29,26 @@ extension HubLibrarySync {
     /// Sends what the hub doesn't have. One it refuses is left out and the rest go on.
     func pushShared(_ client: HubClient) async throws {
         var isFull = false
-        let sent = try await shared.send(hubNow: { client.hubNow() }) { try await self.putTogether($0, client) { isFull = true } }
+        let sent = try await shared.send(hubNow: { client.hubNow() }) { records in
+            let (taken, full) = try await self.putTogether(records, client, isFull: isFull)
+            isFull = full
+            return taken
+        }
         if sent > 0 { diag("hub", "library: sent \(sent) other change(s)") }
         // Not everything is there: that isn't synced.
         if isFull { throw HubError(HubErrorCode.libraryFull) }
     }
 
-    /// Returns the ones the hub took.
-    private func putTogether(_ records: [HubLibraryRecord], _ client: HubClient, full: () -> Void) async throws -> [HubLibraryRecord] {
+    /// Returns the ones the hub took, and whether its library is full.
+    private func putTogether(_ records: [HubLibraryRecord], _ client: HubClient, isFull: Bool = false) async throws -> (taken: [HubLibraryRecord], isFull: Bool) {
         var taken: [HubLibraryRecord] = []
-        let isFull = try await HubLibraryPut.send(records) {
+        let full = try await HubLibraryPut.send([records], isFull: isFull) {
             guard self.isSharing else { throw CancellationError() }
             return try await self.putOnce($0, client)
         } taken: {
             taken += $0
         }
-        if isFull { full() }
-        return taken
+        return (taken, full)
     }
 
     /// Measurements (beats, silence) follow everything else a few at a time, and only over the local network; away from home
@@ -61,7 +64,7 @@ extension HubLibrarySync {
                 // Whatever runs now comes first.
                 if self.catchingUp { continue }
                 do {
-                    more = try await self.shared.sendBulk(hubNow: { client.hubNow() }) { try await self.putTogether($0, client) {} }
+                    more = try await self.shared.sendBulk(hubNow: { client.hubNow() }) { try await self.putTogether($0, client).taken }
                 } catch {
                     diag("hub", "library: sending measurements: \(error.localizedDescription)")
                     more = false

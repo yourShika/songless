@@ -9,64 +9,92 @@ import Testing
     /// Refuses as the hub does: a message as a whole.
     @MainActor final class Hub {
         var isFull = false
-        var messages: [[String]] = []
+        var messages: [String] = []
         var taken: [String] = []
 
-        func put(_ records: [HubLibraryRecord]) -> HubLibraryPut.Answer {
-            messages.append(records.map(\.id))
-            if records.contains(where: { $0.id.hasPrefix("bad") }) { return .refused }
-            return isFull && !records.allSatisfy { $0.isDeleted || $0.id == "cleared" || $0.id.hasPrefix("smaller") } ? .full : .taken
+        /// "-a" is a removal, "a/0" a part of the playlist "a".
+        static func record(_ name: some StringProtocol) -> HubLibraryRecord {
+            let gone = name.hasPrefix("-")
+            let id = String(gone ? name.dropFirst() : name[...])
+            let collection = id == "cleared" ? "play" : id.contains("/") ? "mix.part" : "mix"
+            return HubLibraryRecord(collection: collection, id: id, updatedAt: 1, deleted: gone, data: gone ? nil : .object([:]))
         }
 
-        func send(_ ids: String...) async throws -> Bool {
-            let records = ids.map { id in
-                let gone = id.hasPrefix("gone")
-                return HubLibraryRecord(collection: id == "cleared" ? "play" : "mix", id: id, updatedAt: 1, deleted: gone, data: gone ? nil : .object([:]))
-            }
-            return try await HubLibraryPut.send(records, put: { self.put($0) }, taken: { self.taken += $0.map(\.id) })
+        static func name(_ record: HubLibraryRecord) -> String { (record.isDeleted ? "-" : "") + record.id }
+
+        func put(_ records: [HubLibraryRecord]) -> HubLibraryPut.Answer {
+            messages.append(records.map(Self.name).joined(separator: " "))
+            if records.contains(where: { $0.id.hasPrefix("bad") }) { return .refused }
+            return isFull && !records.allSatisfy { $0.isDeleted || $0.id == "cleared" } ? .full : .taken
+        }
+
+        func send(_ messages: String..., saidFull: Bool = false) async throws -> Bool {
+            try await HubLibraryPut.send(messages.map { $0.split(separator: " ").map { Self.record($0) } }, isFull: saidFull,
+                                         put: { self.put($0) }, taken: { self.taken += $0.map(Self.name) })
         }
     }
 
     @Test func whatTheHubTakesGoesAsOneMessage() async throws {
         let hub = Hub()
-        #expect(try await hub.send("a", "gone1", "b") == false)
-        #expect(hub.messages == [["a", "gone1", "b"]])
-        #expect(hub.taken == ["a", "gone1", "b"])
+        #expect(try await hub.send("a -b c", "d") == false)
+        #expect(hub.messages == ["a -b c", "d"])
+        #expect(hub.taken == ["a", "-b", "c", "d"])
     }
 
     @Test func aRefusedRecordIsLeftOut() async throws {
         let hub = Hub()
-        #expect(try await hub.send("a", "bad", "b") == false)
-        #expect(hub.taken == ["a", "b"])
+        #expect(try await hub.send("a bad b", "c") == false)
+        #expect(hub.taken == ["a", "b", "c"])
+        hub.messages = []
         #expect(try await hub.send("bad") == false)
-        #expect(hub.messages.count == 5)
+        #expect(hub.messages.count == 1)
     }
 
-    /// Else a full library could never have room again.
+    /// Else a full library could never have room again. The rest isn't uploaded for nothing.
     @Test func aFullLibraryStillTakesRemovals() async throws {
         let hub = Hub()
         hub.isFull = true
-        #expect(try await hub.send("a", "gone1", "cleared", "b", "gone2"))
-        #expect(hub.messages == [["a", "gone1", "cleared", "b", "gone2"], ["gone1", "gone2"], ["cleared"]])
-        #expect(hub.taken == ["gone1", "gone2", "cleared"])
+        #expect(try await hub.send("a -b cleared c -d", "e", "f -g", "-h"))
+        #expect(hub.messages == ["a -b cleared c -d", "-b -d", "cleared", "-g", "-h"])
+        #expect(hub.taken == ["-b", "-d", "cleared", "-g", "-h"])
         hub.messages = []
-        #expect(try await hub.send("a", "b"))
-        #expect(hub.messages.count == 1)
-        #expect(try await hub.send("gone3") == false)
+        #expect(try await hub.send("a", "b", "c"))
+        #expect(hub.messages == ["a"])
+        #expect(try await hub.send("-a") == false)
+    }
+
+    @Test func whatWasFullBeforeOnlyGetsRemovals() async throws {
+        let hub = Hub()
+        #expect(try await hub.send("a -b", saidFull: true))
+        #expect(hub.messages == ["-b"])
+        #expect(hub.taken == ["-b"])
     }
 
     @Test func aFullLibraryAndARefusedRecord() async throws {
         let hub = Hub()
         hub.isFull = true
-        #expect(try await hub.send("a", "bad", "smaller", "gone1"))
-        #expect(hub.taken == ["smaller", "gone1"])
+        #expect(try await hub.send("a bad b -c", "-bad -d"))
+        #expect(hub.messages == ["a bad b -c", "a", "-c", "-bad -d", "-bad", "-d"])
+        #expect(hub.taken == ["-c", "-d"])
+    }
+
+    /// The hub's version of a playlist needs its parts until the new one is there. A deleted one's go, also when its own
+    /// removal is in a later message.
+    @Test func aFullLibraryKeepsThePartsOfAPlaylistThatStays() async throws {
+        let hub = Hub()
+        hub.isFull = true
+        #expect(try await hub.send("new kept/0 -kept/1 -kept/cover kept -gone/0", "-gone/1 -gone"))
+        #expect(hub.taken == ["-gone/0", "-gone/1", "-gone"])
+        hub.isFull = false
+        hub.taken = []
+        #expect(try await hub.send("kept/0 -kept/1 kept") == false)
+        #expect(hub.taken == ["kept/0", "-kept/1", "kept"])
     }
 
     @Test func nothingMoreGoesOnceTheHubIsGone() async throws {
         var messages = 0
-        let records = ["a", "gone1"].map { HubLibraryRecord(collection: "mix", id: $0, updatedAt: 1, deleted: $0 == "gone1", data: .object([:])) }
         await #expect(throws: HubError.disconnected) {
-            _ = try await HubLibraryPut.send(records, put: { _ in
+            _ = try await HubLibraryPut.send([[Hub.record("a"), Hub.record("-b")], [Hub.record("-c")]], put: { _ in
                 messages += 1
                 if messages == 1 { return .full }
                 throw HubError.disconnected

@@ -267,19 +267,16 @@ public sealed partial class HubService
         if (!IsCurrent(client, library)) return (sent, true);
         try
         {
-            foreach (var batch in pending())
+            full = await LibraryPut.SendAsync(pending(), async records =>
             {
-                full |= await LibraryPut.SendAsync(batch, async records =>
-                {
-                    var answer = await PutOnceAsync(client, records);
-                    if (!IsCurrent(client, library)) throw new OperationCanceledException("no longer this hub's library");
-                    return answer;
-                }, records =>
-                {
-                    library.Sent(records);
-                    sent += records.Count;
-                });
-            }
+                var answer = await PutOnceAsync(client, records);
+                if (!IsCurrent(client, library)) throw new OperationCanceledException("no longer this hub's library");
+                return answer;
+            }, records =>
+            {
+                library.Sent(records);
+                sent += records.Count;
+            });
         }
         catch (Exception e)
         {
@@ -345,7 +342,11 @@ public sealed partial class HubService
         var full = false;
         try
         {
-            var sent = await library.SendSharedAsync(() => client.ServerNow, records => PutTogetherAsync(client, library, records, () => full = true));
+            var sent = await library.SendSharedAsync(() => client.ServerNow, async records =>
+            {
+                (var taken, full) = await PutTogetherAsync(client, library, records, full);
+                return taken;
+            });
             return (sent, full);
         }
         catch (Exception e)
@@ -355,18 +356,18 @@ public sealed partial class HubService
         }
     }
 
-    /// <summary>Returns the ones the hub took.</summary>
-    private async Task<IReadOnlyList<SharedRecord>> PutTogetherAsync(HubClient client, LibrarySync library, IReadOnlyList<SharedRecord> records, Action full)
+    /// <summary>Returns the ones the hub took, and whether its library is full.</summary>
+    private async Task<(IReadOnlyList<SharedRecord> Taken, bool Full)> PutTogetherAsync(HubClient client, LibrarySync library, IReadOnlyList<SharedRecord> records, bool full = false)
     {
         StillShared(client, library);
         var taken = new List<SharedRecord>();
-        if (await LibraryPut.SendAsync(records, async some =>
+        full = await LibraryPut.SendAsync([records], async some =>
         {
             var answer = await PutOnceAsync(client, some);
             StillShared(client, library);
             return answer;
-        }, taken.AddRange)) full();
-        return taken;
+        }, taken.AddRange, full);
+        return (taken, full);
     }
 
     /// <summary>Measurements (beats, silence) follow everything else a few at a time, and only over the local network; away
@@ -384,7 +385,7 @@ public sealed partial class HubService
         if (_sync.CatchingUp || _sync.Pushing) return;
         try
         {
-            if (await library.SendBulkAsync(() => client.ServerNow, records => PutTogetherAsync(client, library, records, () => { }))) SendBulkLater(library);
+            if (await library.SendBulkAsync(() => client.ServerNow, async records => (await PutTogetherAsync(client, library, records)).Taken)) SendBulkLater(library);
         }
         catch (Exception e)
         {

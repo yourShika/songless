@@ -965,19 +965,16 @@ public sealed partial class HubService
         if (!IsCurrent(client, library)) return new(sent, true);
         try
         {
-            foreach (var batch in pending())
+            failed = await LibraryPut.SendAsync(pending(), async records =>
             {
-                failed |= await LibraryPut.SendAsync(batch, async records =>
-                {
-                    var answer = await PutOnceAsync(client, records);
-                    if (!IsCurrent(client, library)) throw new OperationCanceledException("no longer this hub's library");
-                    return answer;
-                }, records =>
-                {
-                    library.Sent(records);
-                    sent += records.Count;
-                });
-            }
+                var answer = await PutOnceAsync(client, records);
+                if (!IsCurrent(client, library)) throw new OperationCanceledException("no longer this hub's library");
+                return answer;
+            }, records =>
+            {
+                library.Sent(records);
+                sent += records.Count;
+            });
         }
         catch (Exception e)
         {

@@ -519,10 +519,7 @@ final class HubLibrarySync {
             batches[batches.count - 1].append(record)
             bytes += size
         }
-        var isFull = false
-        for batch in batches {
-            if try await HubLibraryPut.send(batch, put: { try await self.putOnce($0, client) }, taken: done) { isFull = true }
-        }
+        let isFull = try await HubLibraryPut.send(batches, put: { try await self.putOnce($0, client) }, taken: done)
         // Not everything is there: that isn't synced.
         if isFull { throw HubError(HubErrorCode.libraryFull) }
     }
