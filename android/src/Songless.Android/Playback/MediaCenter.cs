@@ -109,6 +109,13 @@ public sealed class MediaCenter : Java.Lang.Object, AudioManager.IOnAudioFocusCh
             if (e.PropertyName is nameof(PlayerController.CurrentTime) && _player.IsPlaying
                 && Math.Abs(_player.ExactTime - _told - (DateTime.UtcNow - _toldAt).TotalSeconds) > 1.5) StateChanged();
         };
+        // A cover that came only now, for the song still playing.
+        ArtworkLoader.Came += url =>
+        {
+            if (_cover is not null || _player.Current is not { } track || ArtworkLoader.AddressOf(track.Artwork, 600) != url) return;
+            _coverFor = null;
+            SongChanged();
+        };
         _model.LikeChanged += id => { if (id == _player.Current?.Id) StateChanged(); };
         // Lyrics on the Lock Screen: the sung line where the artist stands, the artist where the album does.
         _model.LiveLyrics.Changed += () =>
@@ -152,7 +159,7 @@ public sealed class MediaCenter : Java.Lang.Object, AudioManager.IOnAudioFocusCh
     {
         try
         {
-            if (ArtworkLoader.AddressOf(track.Artwork, 600) is not { } url || await ArtworkLoader.Shared.LoadAsync(url, 600) is not { } picture) return null;
+            if (ArtworkLoader.AddressOf(track.Artwork, 600) is not { } url || await ArtworkLoader.Shared.LoadAsync(url, 600, track.Artwork) is not { } picture) return null;
             using var bytes = new MemoryStream();
             picture.Save(bytes);
             return await BitmapFactory.DecodeByteArrayAsync(bytes.GetBuffer(), 0, (int)bytes.Length);

@@ -16,5 +16,5 @@ public sealed partial class ArtworkLoader
     }
 
     /// <summary>A cover's picture as the service has it.</summary>
-    public Task<byte[]?> FileAsync(Uri url) => Task.Run(() => BytesAsync(url));
+    public Task<byte[]?> FileAsync(Uri url) => Task.Run(() => BytesAsync(url, null));
 }

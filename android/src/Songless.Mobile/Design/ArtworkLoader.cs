@@ -1,17 +1,20 @@
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 using Avalonia;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using Avalonia.Threading;
 using OpenMusic.Core;
 using OpenMusic.Core.Library;
 using OpenMusic.Core.Mock;
+using OpenMusic.Core.Support;
 using SkiaSharp;
 
 namespace Songless.Mobile.Design;
 
 /// <summary>Covers: memory, then disk, then network, decoded off the UI thread to the size shown (Artwork.swift's
-/// ArtworkPipeline).</summary>
+/// ArtworkPipeline). One that doesn't come is asked for again, or in another size (<see cref="ArtworkFiles"/>).</summary>
 public sealed partial class ArtworkLoader
 {
     /// <summary>Where the picture of one of the listener's own songs is now (<see cref="App.OwnFiles.CoverOf"/>). UI thread.</summary>
@@ -39,6 +42,34 @@ public sealed partial class ArtworkLoader
     private readonly Dictionary<Key, Task<Bitmap?>> _running = [];
     private readonly SemaphoreSlim _slots = new(6);
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(30) };
+    private readonly ArtworkFiles _web;
+    /// <summary>Addresses for which only another size, already on the phone, could be had so far.</summary>
+    private readonly ConcurrentDictionary<Uri, byte> _near = [];
+    /// <summary>What came late, for the views that are told now: asking for it again could fail again.</summary>
+    private readonly ConcurrentDictionary<Uri, byte[]> _late = [];
+
+    private ArtworkLoader()
+    {
+        _web = new ArtworkFiles(FetchAsync, Log.Info) { Wanted = url => ArtworkView.Waiting.Values.Contains(url) || Playing.Contains(url) };
+        _web.Arrived += (url, file) =>
+        {
+            if (_late.Count >= 40) _late.Clear();
+            _late[url] = file;
+            _near.TryRemove(url, out _);
+            Dispatcher.UIThread.Post(() => Came?.Invoke(url));
+        };
+    }
+
+    /// <summary>A cover that couldn't be had at first is there now. UI thread.</summary>
+    public static event Action<Uri>? Came;
+
+    /// <summary>The playing song's covers: tried again also while no view shows them (its colors, the notification).</summary>
+    public IReadOnlyList<Uri> Playing { get; set => Volatile.Write(ref field, value); } = [];
+
+    public void NetworkIsBack() => _web.NetworkIsBack();
+
+    /// <summary>What was shown for it was only another size: the right one is still to come. Any thread.</summary>
+    public bool IsNear(Uri url) => _near.ContainsKey(url);
 
     /// <summary>Where fetched covers are kept; null keeps nothing (demo, screenshots).</summary>
     public string? CacheDirectory { get; set; }
@@ -54,13 +85,15 @@ public sealed partial class ArtworkLoader
         return node.Value.Image;
     }
 
-    /// <summary>The cover at least this many pixels wide, or null when it can't be had. UI thread.</summary>
-    public async Task<Bitmap?> LoadAsync(Uri url, double pixels)
+    /// <summary>The cover at least this many pixels wide, or null when it can't be had now: then <see cref="Came"/> says when it
+    /// is there. UI thread.</summary>
+    /// <param name="artwork">Its other sizes, for when this one doesn't exist.</param>
+    public async Task<Bitmap?> LoadAsync(Uri url, double pixels, Artwork? artwork = null)
     {
         if (Cached(url, pixels) is { } hit) return hit;
         var key = new Key(url, Bucket(pixels));
         if (_running.TryGetValue(key, out var running)) return await running;
-        var task = Run(key);
+        var task = Run(key, artwork);
         _running[key] = task;
         try
         {
@@ -72,21 +105,15 @@ public sealed partial class ArtworkLoader
         }
     }
 
-    private async Task<Bitmap?> Run(Key key)
+    private async Task<Bitmap?> Run(Key key, Artwork? artwork)
     {
-        foreach (var delay in (int[])[0, 1000, 3000])
+        var image = await Task.Run(async () =>
         {
-            if (delay > 0) await Task.Delay(delay);
-            var image = await Task.Run(async () =>
-            {
-                using var decoded = await DecodeAsync(key.Url, key.Pixels).ConfigureAwait(false);
-                return decoded is null ? null : ToBitmap(decoded);
-            });
-            if (image is null) continue;
-            Keep(key, image);
-            return image;
-        }
-        return null;
+            using var decoded = await DecodeAsync(key.Url, key.Pixels, artwork).ConfigureAwait(false);
+            return decoded is null ? null : ToBitmap(decoded);
+        });
+        if (image is not null && !IsNear(key.Url)) Keep(key, image);
+        return image;
     }
 
     private void Keep(Key key, Bitmap image)
@@ -104,13 +131,13 @@ public sealed partial class ArtworkLoader
         }
     }
 
-    public Task<ArtworkPalette?> SampleAsync(Uri url) => Task.Run(async () =>
+    public Task<ArtworkPalette?> SampleAsync(Uri url, Artwork? artwork = null) => Task.Run(async () =>
     {
-        using var image = await DecodeAsync(url, 64).ConfigureAwait(false);
+        using var image = await DecodeAsync(url, 64, artwork).ConfigureAwait(false);
         return image is null ? null : ArtworkPalette.Sample(image);
     });
 
-    private async Task<SKBitmap?> DecodeAsync(Uri url, int pixels)
+    private async Task<SKBitmap?> DecodeAsync(Uri url, int pixels, Artwork? artwork)
     {
         if (MockArtwork.IsMock(url))
         {
@@ -120,7 +147,7 @@ public sealed partial class ArtworkLoader
             System.Runtime.InteropServices.Marshal.Copy(bgra, 0, drawn.GetPixels(), bgra.Length);
             return drawn;
         }
-        var data = await BytesAsync(url).ConfigureAwait(false);
+        var data = await BytesAsync(url, artwork).ConfigureAwait(false);
         return data is null ? null : Decode(data, pixels, url.Host.EndsWith("ytimg.com", StringComparison.Ordinal));
     }
 
@@ -179,44 +206,86 @@ public sealed partial class ArtworkLoader
         return part.CopyTo(cut, SKColorType.Bgra8888) ? cut : null;
     }
 
-    private async Task<byte[]?> BytesAsync(Uri url)
+    private async Task<byte[]?> BytesAsync(Uri url, Artwork? artwork)
     {
         try
         {
             if (url.IsFile) return File.Exists(url.LocalPath) ? await File.ReadAllBytesAsync(url.LocalPath).ConfigureAwait(false) : null;
-            var file = CacheDirectory is { } dir
-                ? Path.Combine(dir, Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(url.AbsoluteUri)))[..32]) : null;
-            if (file is not null && File.Exists(file))
-            {
-                var kept = await File.ReadAllBytesAsync(file).ConfigureAwait(false);
-                if (kept.Length > 0)
-                {
-                    File.SetLastAccessTimeUtc(file, DateTime.UtcNow);
-                    return kept;
-                }
-            }
-            await _slots.WaitAsync().ConfigureAwait(false);
-            try
-            {
-                var data = await _http.GetByteArrayAsync(url).ConfigureAwait(false);
-                if (file is not null && data.Length > 0)
-                {
-                    Directory.CreateDirectory(CacheDirectory!);
-                    var part = file + "." + Environment.CurrentManagedThreadId + ".part";
-                    await File.WriteAllBytesAsync(part, data).ConfigureAwait(false);
-                    File.Move(part, file, true);
-                }
-                return data;
-            }
-            finally
-            {
-                _slots.Release();
-            }
         }
-        catch (Exception e) when (e is HttpRequestException or IOException or OperationCanceledException or UnauthorizedAccessException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return SavedCover(url);
+            return null;
         }
+        if (_late.TryGetValue(url, out var late)) return late;
+        _near.TryRemove(url, out _);
+        if ((await KeptAsync(url).ConfigureAwait(false) ?? await _web.GetAsync(url, artwork?.Images).ConfigureAwait(false) ?? SavedCover(url)) is { } file) return file;
+        // Without a connection: any size the phone has, until the right one comes.
+        foreach (var other in ArtworkSizes.Order(url, artwork?.Images).Skip(1))
+        {
+            if (await KeptAsync(other).ConfigureAwait(false) is not { } near) continue;
+            _near[url] = 0;
+            return near;
+        }
+        return null;
+    }
+
+    private string? FileOf(Uri url) => CacheDirectory is { } dir
+        ? Path.Combine(dir, Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(url.AbsoluteUri)))[..32]) : null;
+
+    /// <summary>The cover from the disk.</summary>
+    private async Task<byte[]?> KeptAsync(Uri url)
+    {
+        try
+        {
+            if (FileOf(url) is not { } file || !File.Exists(file)) return null;
+            var kept = await File.ReadAllBytesAsync(file).ConfigureAwait(false);
+            if (kept.Length == 0) return null;
+            File.SetLastAccessTimeUtc(file, DateTime.UtcNow);
+            return kept;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Asks a server for one picture and keeps it under the address it really came from.</summary>
+    private async Task<ArtworkAnswer> FetchAsync(Uri url)
+    {
+        if (await KeptAsync(url).ConfigureAwait(false) is { } kept) return new(kept);
+        byte[] data;
+        await _slots.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            using var response = await _http.GetAsync(url).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode) return ArtworkAnswer.Status((int)response.StatusCode);
+            data = await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is HttpRequestException or IOException or OperationCanceledException)
+        {
+            return new(null, ArtworkFailure.Passing, e is HttpRequestException web ? web.HttpRequestError.ToString() : e is OperationCanceledException ? "timeout" : e.GetType().Name);
+        }
+        finally
+        {
+            _slots.Release();
+        }
+        using (var codec = SKCodec.Create(new MemoryStream(data)))
+            if (codec is null) return new(null, ArtworkFailure.Broken, $"no picture, {data.Length} bytes");
+        try
+        {
+            if (FileOf(url) is { } file)
+            {
+                Directory.CreateDirectory(CacheDirectory!);
+                var part = file + "." + Environment.CurrentManagedThreadId + ".part";
+                await File.WriteAllBytesAsync(part, data).ConfigureAwait(false);
+                File.Move(part, file, true);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // It shows without being kept.
+        }
+        return new(data);
     }
 
     /// <summary>Takes the covers looked at longest ago off the disk once there are more than 200 MB. Off the UI thread.</summary>

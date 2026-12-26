@@ -36,6 +36,14 @@ public sealed class SoundPictureLights : Control
         this.OnPlayer(Follow, nameof(PlayerController.Current));
         this.OnPlayer(Run, nameof(PlayerController.IsPlaying));
         this.While(Run, _tick.Stop);
+        this.While(() => ArtworkLoader.Came += Came, () => ArtworkLoader.Came -= Came);
+    }
+
+    private void Came(Uri url)
+    {
+        if (!ArtworkPalette.IsOf(_track?.Artwork, url)) return;
+        _track = null;
+        Follow();
     }
 
     /// <summary>A Canvas is in its place.</summary>

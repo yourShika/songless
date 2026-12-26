@@ -59,6 +59,14 @@ public sealed class SongGlow : Backdrop
         (_artwork, _brand, _fade) = (artwork, brand, fade);
         _motion = new Motion(this, v => { _blend = v; InvalidateVisual(); });
         this.OnPlayer(Follow, nameof(PlayerController.Current));
+        this.While(() => ArtworkLoader.Came += Came, () => ArtworkLoader.Came -= Came);
+    }
+
+    private void Came(Uri url)
+    {
+        if (!ArtworkPalette.IsOf(_shown, url)) return;
+        _shown = null;
+        Follow();
     }
 
     /// <summary>Looks at the cover again.</summary>

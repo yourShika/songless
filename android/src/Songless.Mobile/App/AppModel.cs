@@ -157,6 +157,7 @@ public sealed partial class AppModel
                 Settings.Autoplay = Player.Autoplay;
                 Settings.Save();
             }
+            if (e.PropertyName == nameof(PlayerController.Current)) NotePlayingCover();
             if (e.PropertyName == nameof(PlayerController.Current) && Player.Current is { } now)
             {
                 _ = CheckLikedAsync(now);
@@ -344,6 +345,15 @@ public sealed partial class AppModel
         if (Settings.Accent != AccentShades.Automatic) return;
         var palette = await ArtworkPalette.LoadAsync(track.Artwork);
         if (Player.Current?.Id == track.Id && Settings.Accent == AccentShades.Automatic) Look.Follow(palette);
+    }
+
+    /// <summary>The playing song's cover is tried again when it didn't come, and its color follows it.</summary>
+    private void NotePlayingCover() => ArtworkLoader.Shared.Playing = Player.Current?.Artwork is { } artwork
+        ? [.. new[] { ArtworkLoader.AddressOf(artwork, 64), ArtworkLoader.AddressOf(artwork, 600) }.OfType<Uri>()] : [];
+
+    private void CoverCame(Uri url)
+    {
+        if (Player.Current is { } now && ArtworkPalette.IsOf(now.Artwork, url)) FollowSongColor(now);
     }
 
     public void FollowSong() { if (Player.Current is { } now) FollowSongColor(now); }
