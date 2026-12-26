@@ -100,7 +100,7 @@ internal sealed class HubBackups(string dataDirectory, string directory, int kee
         {
             make();
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        catch (Exception e) // not only IOException: a file that got too large for its disk is an ArgumentOutOfRangeException
         {
             log.LogError("The backup to {Directory} failed: {Message}", directory, e.Message);
         }

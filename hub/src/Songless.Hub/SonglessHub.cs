@@ -448,7 +448,7 @@ public sealed class SonglessHub : IAsyncDisposable
         {
             return Json(200, new BackupResult { File = _backups.Make() });
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        catch (Exception e)
         {
             throw new HubRequestException(ErrorCodes.Internal, "the backup failed: " + e.Message);
         }

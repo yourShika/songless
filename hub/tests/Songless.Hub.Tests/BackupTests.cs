@@ -141,6 +141,9 @@ public sealed class BackupTests : IDisposable
         Assert.Contains(log.Lines, l => l.StartsWith("The backup to", StringComparison.Ordinal));
         hub.BackUpIfDue();
         Assert.Equal(2, hub.Devices.Count);
+        // Nor does a failure that is no IOException.
+        new HubBackups(Data, "no\0folder", 14, _time, log).TryMake();
+        Assert.Contains(log.Lines, l => l.StartsWith("The backup to no", StringComparison.Ordinal));
     }
 
     /// <summary>Docker starts a hub that can't open its data over and over. The good backups have to be there when somebody looks.</summary>
