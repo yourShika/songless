@@ -111,8 +111,8 @@ public sealed partial class DevicesView : UserControl
     {
         var hub = App.Services.Hub;
         var player = App.Services.Player;
-        var shape = $"{hub.IsAllowed}{hub.IsPaired}{hub.State}|{hub.ActiveDeviceId}|{player.Current?.Id}{player.IsPlaying}|{hub.LastError}|"
-            + string.Join(";", hub.OtherDevices.Select(d => $"{d.Id}|{d.Name}|{d.Online}|{(hub.StateOf(d.Id) is { } s ? $"{s.Track?.Id}{s.IsPlaying}{hub.Plays(d.Id, s)}" : "-")}"));
+        var shape = $"{hub.IsAllowed}{hub.IsPaired}{hub.State}{hub.IsLibraryOnly}|{hub.ActiveDeviceId}|{player.Current?.Id}{player.IsPlaying}|{hub.LastError}|"
+            + string.Join(";", hub.OtherDevices.Select(d => $"{d.Id}|{d.Name}|{d.Online}{d.Syncing}|{(hub.StateOf(d.Id) is { } s ? $"{s.Track?.Id}{s.IsPlaying}{hub.Plays(d.Id, s)}" : "-")}"));
         if (!force && shape == _shape) return;
         _shape = shape;
         _list.Children.Clear();
@@ -150,6 +150,11 @@ public sealed partial class DevicesView : UserControl
             player.Current is { } t ? $"{(player.IsPlaying ? Strings.T("Playing") : Strings.T("Paused"))} · {t.DisplayTitle}" : Strings.T("Not playing"), null, []);
         var cards = CardPanel();
         cards.Children.Add(mine);
+        if (hub.IsLibraryOnly)
+        {
+            _list.Children.Add(Secondary(Strings.T("Away from home, your server only syncs. At home you can play on your other devices again.")));
+            return;
+        }
         var others = hub.OtherDevices.OrderByDescending(d => d.Online).ThenByDescending(d => d.LastSeenAt).ToList();
         if (others.Count == 0)
         {
@@ -165,6 +170,9 @@ public sealed partial class DevicesView : UserControl
         var state = hub.StateOf(device.Id);
         var player = App.Services.Player;
         var detail = state?.Track is { } t ? $"{OpenMusic.Core.Support.TitleNoise.Display(t.Title)} · {string.Join(", ", t.Artists.Select(a => a.Name))}" : device.Online ? Strings.T("Not playing") : Strings.T("Offline");
+        // It reaches the server from outside, where that only syncs.
+        var away = device is { Online: false, Syncing: true };
+        if (away) detail = Strings.T("Away from Home");
         var buttons = new List<FrameworkElement>();
         var idPart = Id(device.Name);
         if (state?.Track is not null && device.Online)
@@ -205,7 +213,7 @@ public sealed partial class DevicesView : UserControl
         }
         var glyph = Glyph(device.Kind);
         // A phone paused in the background is put to sleep by iOS and drops off the hub: nothing can wake it from here.
-        if (!device.Online && state?.Track is not null)
+        if (!device.Online && !away && state?.Track is not null)
             buttons.Add(new TextBlock
             {
                 Text = Strings.F("Not reachable right now. Open {0} on it to play there again.", OpenMusic.Core.ProductInfo.Name),
@@ -214,7 +222,7 @@ public sealed partial class DevicesView : UserControl
                 MaxWidth = 300,
             });
         var card = DeviceCard(glyph, device.Name + (device.Id == hub.ActiveDeviceId ? $" · {Strings.T("Active")}" : ""), detail, remote, buttons);
-        if (state?.Track is not null)
+        if (state?.Track is not null && !away)
         {
             var position = new TextBlock { Text = HubPositionText(device.Id, state), Style = Ui.Style("OpenMusicSecondaryCaptionStyle") };
             AutomationProperties.SetAutomationId(position, $"Position-{idPart}");

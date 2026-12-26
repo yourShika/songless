@@ -77,6 +77,13 @@ public sealed partial class MainWindow
         // Before the hotkeys: the hook goes by the last listener's answer.
         var locks = new LockWatcher(Hwnd, _hook, services, RegistersWithWindows);
         Closed += (_, _) => locks.Dispose();
+        _hook.Message += (msg, wParam, _) =>
+        {
+            const uint WM_POWERBROADCAST = 0x0218;
+            const int PBT_APMRESUMEAUTOMATIC = 0x0012;
+            if (msg == WM_POWERBROADCAST && (int)wParam == PBT_APMRESUMEAUTOMATIC) services.Dispatcher.TryEnqueue(services.Hub.Woke);
+            return false;
+        };
         _ = new GlobalHotkeys(Hwnd, _hook, services.Settings, RegistersWithWindows);
         _ = new SongOverlayHost(services.Player, services.Settings);
         WindowSight.Start(this, Hwnd, IsInBackground);

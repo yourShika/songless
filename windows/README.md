@@ -36,7 +36,9 @@ What the app can do for a listener is in the [main README](../README.md#what-it-
   - Play in Sync (Devices › Play in Sync) lets paired devices play the same song at the same time. It needs a hub that is up to date.
   - A party (Devices › Party) needs no hub: the app serves the guests' page itself, on port 7847 or one of the next four, only while the party runs. The first one brings up the Windows Firewall prompt.
   - "Run the hub on this PC" hosts the hub in the app (Kestrel, self-signed TLS, port 7843). The first start brings up the Windows Firewall prompt, and the page explains it. "Pair a New Device" shows the code and a QR code.
-  - Demo runs use the hub only with `--hub`. There it binds to loopback, without mDNS.
+  - Songless Server (Settings › Devices & Hub › Songless Server) signs in to a hub that runs elsewhere, with its address, a username and a password. The password is only sent, never kept; the device token it brings is sealed with DPAPI. Signing in shares the library, replaces an earlier pairing and stops the hub on this PC, which can't run while signed in. Over the internet the server only syncs: no remote control, no Continue, no songs from other devices. At home the app goes back to the full connection by itself (network change, waking up, coming to the window).
+  - Last Synced moves only once everything has reached the server; a refused or full library doesn't count.
+  - Demo runs use the hub only with `--hub`. There it binds to loopback, without mDNS. The self-test commands `server …` (Services/SelfTestServer.cs, Debug only) put a made-up server with an account on loopback.
 
 ## What's here
 

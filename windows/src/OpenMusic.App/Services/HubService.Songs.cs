@@ -27,7 +27,7 @@ public sealed partial class HubService
 
     /// <summary>Over the local network and with TLS (a hub on this PC is both).</summary>
     private static bool IsAtHome(HubClient client) =>
-        client.Address.IsLoopback || client.Address.Scheme == Uri.UriSchemeHttps && LocalNetwork.IsLocal(client.Address);
+        client.IsOwnNetwork && (client.Address.IsLoopback || client.Address.Scheme == Uri.UriSchemeHttps);
 
     /// <summary>Another device asks for a part of a song. On the thread pool.</summary>
     private Task<H.SongPartData> GiveSongAsync(H.SongAskedData ask, CancellationToken ct)

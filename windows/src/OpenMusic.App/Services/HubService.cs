@@ -123,7 +123,7 @@ public sealed partial class HubService
     /// <summary>The hub couldn't start and is started again by itself in a moment.</summary>
     public bool WillRetryHost => _hostRetryTimer.IsRunning;
     /// <summary>Paired with the hub this app runs, not with one elsewhere.</summary>
-    private bool IsPairedWithOwnHub => _credentials is { HubId.Length: > 0 } c && c.HubId == OwnHubId;
+    private bool IsPairedWithOwnHub => _credentials is { Account: null, HubId.Length: > 0 } c && c.HubId == OwnHubId;
     /// <summary>Why the last command or transfer failed, for the Devices list.</summary>
     public string? LastError { get; private set; }
 
@@ -234,6 +234,7 @@ public sealed partial class HubService
         : IsPairedWithOwnHub && _client is null && HostError is { } failed ? failed
         : State switch
         {
+            HubConnectionState.Connected when IsLibraryOnly => Strings.T("Syncing only"),
             HubConnectionState.Connected => Strings.F("Connected to {0}.", HubName),
             HubConnectionState.Stopped when _client?.StopReason is { } why => Strings.F("Disconnected: {0}", why),
             _ => Strings.F("Connecting to {0}…", HubName),
@@ -249,6 +250,7 @@ public sealed partial class HubService
         Kind = H.DeviceKinds.Pc,
         Model = "Windows",
         AppVersion = ProductInfo.Version,
+        InstallId = settings.Values.HubInstallId,
         Commands = [.. H.CommandKinds.Announced, H.SongFiles.Gives, H.SongPack.Gives],
     };
 
@@ -286,8 +288,15 @@ public sealed partial class HubService
         _playLog.LocalChanged += ScheduleLibraryPush;
         _transitions.LocalChanged += ScheduleLibraryPush;
         _shared.LocalChanged += ScheduleLibraryPush;
+        if (string.IsNullOrEmpty(_settings.Values.HubInstallId))
+        {
+            _settings.Values.HubInstallId = HubSignIn.NewInstallId();
+            _settings.SaveQuietly();
+        }
+        WatchNetwork();
         _credentials = Load();
-        if (_settings.Values.HubHost) _ = StartHostAsync();
+        if (IsSignedIn) Connect(_credentials!);
+        else if (_settings.Values.HubHost) _ = StartHostAsync();
         else if (IsPairedWithOwnHub)
         {
             _ = FindOwnHubAsync();
@@ -361,37 +370,49 @@ public sealed partial class HubService
     /// Android), else the hub keeps it until it's removed there.</summary>
     public async Task ForgetAsync(bool removeFromHub = false)
     {
-        if (removeFromHub && _credentials is { } credentials)
+        _changingHub++;
+        try
         {
-            if (_host?.RemoveDevice(credentials.DeviceId) == true) Log.Info("hub: removed this PC from its own hub");
-            else if (_client is { State: HubConnectionState.Connected } client)
+            if (removeFromHub && _credentials is { } credentials)
             {
-                try
+                if (_host?.RemoveDevice(credentials.DeviceId) == true) Log.Info("hub: removed this PC from its own hub");
+                else if (_client is { State: HubConnectionState.Connected } client)
                 {
-                    await client.RemoveDeviceAsync(credentials.DeviceId);
-                    Log.Info("hub: removed this PC from the hub");
-                }
-                catch (Exception e) when (e is HubException or OperationCanceledException)
-                {
-                    Log.Info($"hub: couldn't remove this PC from the hub: {e.Message}");
+                    try
+                    {
+                        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+                        await client.RemoveDeviceAsync(credentials.DeviceId, limit.Token);
+                        Log.Info("hub: removed this PC from the hub");
+                    }
+                    catch (Exception e) when (e is HubException or OperationCanceledException)
+                    {
+                        Log.Info($"hub: couldn't remove this PC from the hub: {e.Message}");
+                    }
                 }
             }
+            await DisconnectAsync();
+            _credentials = null;
+            _secrets.Write(_secretName, null);
+            Log.Info("hub: forgot the pairing");
+            RaiseChanged();
         }
-        await DisconnectAsync();
-        _credentials = null;
-        _secrets.Write(_secretName, null);
-        Log.Info("hub: forgot the pairing");
-        RaiseChanged();
+        finally
+        {
+            _changingHub--;
+            _revokedMeanwhile = null;
+        }
     }
 
     private async Task UseAsync(HubCredentials credentials)
     {
         await DisconnectAsync();
         _credentials = credentials;
-        _secrets.Write(_secretName, JsonSerializer.SerializeToUtf8Bytes(credentials));
+        Keep(credentials);
         Connect(credentials);
         RaiseChanged();
     }
+
+    private bool Keep(HubCredentials credentials) => _secrets.Write(_secretName, JsonSerializer.SerializeToUtf8Bytes(credentials));
 
     private HubCredentials? Load()
     {
@@ -421,12 +442,14 @@ public sealed partial class HubService
         {
             if (!ReferenceEquals(_client, client)) return;
             _credentials = changed;
-            _secrets.Write(_secretName, JsonSerializer.SerializeToUtf8Bytes(changed));
+            Keep(changed);
             RaiseChanged();
         });
         client.ConnectionStateChanged += state =>
         {
             Log.Info($"hub: {state.ToString().ToLowerInvariant()}");
+            // What came in the meantime is fetched first.
+            if (state != HubConnectionState.Connected) _caughtUp = false;
             RaiseChanged();
         };
         // mixes.json that couldn't be opened at all is left alone this run, and so are the playlists on the hub. One that
@@ -444,8 +467,10 @@ public sealed partial class HubService
         }
         _library = library;
         _tooLargeToShare = [];
-        client.Welcomed += _ =>
+        _caughtUp = _cameThroughInternet = false;
+        client.Welcomed += welcome =>
         {
+            _cameThroughInternet = welcome.Internet == true;
             _lastPublished = "";
             _ui.TryEnqueue(async () => await PublishAsync());
             _ui.TryEnqueue(TakeOver);
@@ -462,7 +487,7 @@ public sealed partial class HubService
         client.Revoked += reason => _ui.TryEnqueue(async () =>
         {
             Log.Info($"hub: this PC was removed from the hub ({reason})");
-            await ForgetAsync();
+            await RevokedAsync(client);
         });
         client.Diagnostic += message => Log.Info($"hub: {message}");
         _client = client;
@@ -502,6 +527,11 @@ public sealed partial class HubService
     /// it. Turning it off stops the hub and the connection to it; this PC stays paired with it for the next start.</summary>
     public async Task SetHostingAsync(bool on)
     {
+        if (on && (IsSignedIn || _changingHub > 0))
+        {
+            RaiseChanged();
+            return;
+        }
         _settings.Values.HubHost = on;
         _settings.Save();
         _hostRetryTimer.Stop();
@@ -514,33 +544,39 @@ public sealed partial class HubService
         {
             // Otherwise the connection would keep looking for a hub that isn't there.
             if (IsPairedWithOwnHub) await DisconnectAsync();
-            if (_host is { } host)
-            {
-                _host = null;
-                await host.DisposeAsync();
-                Log.Info("hub: stopped hosting");
-            }
+            await StopHostAsync();
             RaiseChanged();
         }
     }
+
+    private async Task StopHostAsync()
+    {
+        if (_host is not { } host) return;
+        _host = null;
+        await host.DisposeAsync();
+        Log.Info("hub: stopped hosting");
+    }
+
+    /// <summary>The hub belongs in this app: it was turned on, and this PC isn't signed in to a server.</summary>
+    private bool MayHost => _settings.Values.HubHost && !IsSignedIn;
 
     /// <summary>Try Again after <see cref="HostError"/>.</summary>
     public Task RetryHostAsync()
     {
         _hostRetryTimer.Stop();
         _hostFailures = 0;
-        return _settings.Values.HubHost ? StartHostAsync() : Task.CompletedTask;
+        return StartHostAsync();
     }
 
     private async Task StartHostAsync()
     {
-        if (_host is not null || IsStartingHost) return;
+        if (_host is not null || IsStartingHost || !MayHost) return;
         IsStartingHost = true;
         RaiseChanged();
         try
         {
             var port = _settings.Values.HubPort is > 0 and < 65536 ? _settings.Values.HubPort : H.HubProtocol.DefaultPort;
-            _host = await Task.Run(() => SonglessHub.StartAsync(new HubOptions
+            var started = await Task.Run(() => SonglessHub.StartAsync(new HubOptions
             {
                 DataDirectory = _hostDirectory,
                 Port = port,
@@ -551,6 +587,13 @@ public sealed partial class HubService
                 BindAddress = _demo ? "127.0.0.1" : "*",
                 Mdns = !_demo,
             }, new LogBridge()));
+            // Turned off, or signed in to a server, while it started.
+            if (!MayHost)
+            {
+                await started.DisposeAsync();
+                return;
+            }
+            _host = started;
             // Another network: the address shown and the pairing link follow.
             _host.PublicUrlChanged += _ => RaiseChanged();
             _ownHubId = _host.Info.Id;
@@ -566,11 +609,16 @@ public sealed partial class HubService
             {
                 var code = _host.CreatePairingCode(ThisDevice(_settings).Name);
                 var credentials = await HubPairing.PairAsync(_host.LocalUrl, code.Code, ThisDevice(_settings), _host.Fingerprint);
+                if (!MayHost) return;
                 Log.Info($"hub: this PC joined its own hub as {credentials.DeviceId}");
                 // The hub runs in this app: the user's own, so it shares unless they turned that off for it before.
                 if (_settings.Values.HubShareLibrary.TryAdd(credentials.HubId, true)) _settings.Save();
                 await UseAsync(credentials);
             }
+        }
+        catch (Exception e) when (!MayHost)
+        {
+            Log.Info($"hub: turned off while it started ({e.GetType().Name})");
         }
         catch (Exception e)
         {
@@ -599,10 +647,11 @@ public sealed partial class HubService
         }
     }
 
-    /// <summary>A one-time code (and its link) for a new device, from the hub this app runs.</summary>
-    public H.PairingCodeData? CreatePairingCode()
+    /// <summary>A one-time code (and its link) for a new device, from the hub this app runs or the server. Null: neither is there.</summary>
+    public async Task<H.PairingCodeData?> CreatePairingCodeAsync()
     {
-        if (_host is not { } host) return null;
+        // A server makes it itself, with the address the new device needs.
+        if (_host is not { } host) return CanManageDevices && _client is { } client ? await client.CreatePairingCodeAsync() : null;
         var code = host.CreatePairingCode(ThisDevice(_settings).Name);
         var url = host.PublicUrl ?? host.LocalUrl;
         return code with { Uri = code.Uri ?? new H.PairingUri(url, code.Code, host.Fingerprint, host.Info.Name).ToString(), HubUrl = code.HubUrl ?? url.ToString() };
@@ -781,6 +830,7 @@ public sealed partial class HubService
             return;
         }
         _catchingUp = true;
+        _caughtUp = false;
         try
         {
             _sharedWaits = library!.AdoptShared();
@@ -808,6 +858,7 @@ public sealed partial class HubService
                 since = 0;
             }
             library.CaughtUp();
+            _caughtUp = _syncDue = true;
             if (library.GiveUpOnParts() is > 0 and var missing) Log.Info($"hub: library: {missing} playlist(s) without all of their parts");
             if (received > 0) Log.Info($"hub: library: took {received} change(s) from the other devices");
             await PushLibraryAsync(afterCatchUp: true);
@@ -899,54 +950,59 @@ public sealed partial class HubService
         });
         var plays = await PutAsync(client, library, "plays", library.PendingPlays);
         var transitions = await PutAsync(client, library, "transitions", library.PendingTransitions);
-        var shared = _sharedWaits ? 0 : await PutSharedAsync(client, library);
-        if (mixes > 0 || plays > 0 || transitions > 0 || shared > 0)
-            Log.Info($"hub: library: sent {mixes} playlist change(s), {plays} play(s), {transitions} transition change(s) and {shared} other change(s)");
+        var shared = _sharedWaits ? default : await PutSharedAsync(client, library);
+        if (mixes.Sent > 0 || plays.Sent > 0 || transitions.Sent > 0 || shared.Sent > 0)
+            Log.Info($"hub: library: sent {mixes.Sent} playlist change(s), {plays.Sent} play(s), {transitions.Sent} transition change(s) and {shared.Sent} other change(s)");
+        if (IsCurrent(client, library)) NoteSync(mixes, plays, transitions, shared);
         SendBulkLater(library);
     }
 
-    /// <summary>Sends records in order. One the hub refuses is left out and the rest go on. Returns how many it took.</summary>
-    private async Task<int> PutAsync(HubClient client, LibrarySync library, string what, Func<IReadOnlyList<IReadOnlyList<SharedRecord>>> pending)
+    /// <summary>Sends records in order. One the hub refuses is left out and the rest go on.</summary>
+    private async Task<Outcome> PutAsync(HubClient client, LibrarySync library, string what, Func<IReadOnlyList<IReadOnlyList<SharedRecord>>> pending)
     {
         var sent = 0;
-        if (!IsCurrent(client, library)) return sent;
+        var failed = false;
+        if (!IsCurrent(client, library)) return new(sent, true);
         try
         {
             foreach (var batch in pending())
             {
-                try
+                var result = await PutOnceAsync(client, batch);
+                if (!IsCurrent(client, library)) return new(sent, true);
+                if (result == PutResult.Taken)
                 {
-                    await client.LibraryPutAsync([.. batch.Select(ToHub)]);
-                    if (!IsCurrent(client, library)) return sent;
                     library.Sent(batch);
                     sent += batch.Count;
                 }
-                catch (HubException e) when (e.Code == H.ErrorCodes.BadRequest)
+                else if (result == PutResult.Full)
                 {
-                    Log.Info($"hub: library: the hub refused {batch.Count} record(s): {e.Message}");
-                    if (batch.Count == 1) continue;
+                    failed = true;
+                    var gone = await PutRemovalsAsync(client, batch);
+                    if (!IsCurrent(client, library)) return new(sent, true);
+                    library.Sent(gone);
+                    sent += gone.Count;
+                }
+                else if (batch.Count > 1)
+                {
                     // It refuses a message as a whole: the others go on their own.
                     foreach (var record in batch)
                     {
-                        try
-                        {
-                            await client.LibraryPutAsync([ToHub(record)]);
-                            if (!IsCurrent(client, library)) return sent;
-                            library.Sent([record]);
-                            sent++;
-                        }
-                        catch (HubException refused) when (refused.Code == H.ErrorCodes.BadRequest)
-                        {
-                        }
+                        var one = await PutOnceAsync(client, [record]);
+                        if (!IsCurrent(client, library)) return new(sent, true);
+                        failed |= one == PutResult.Full;
+                        if (one != PutResult.Taken) continue;
+                        library.Sent([record]);
+                        sent++;
                     }
                 }
             }
         }
         catch (Exception e)
         {
+            failed = true;
             Log.Info($"hub: library: sending {what}: {e.Message}");
         }
-        return sent;
+        return new(sent, failed);
     }
 
     private static H.LibraryRecord ToHub(SharedRecord record) => new()

@@ -20,18 +20,21 @@ public sealed partial class SettingsPage
     private StackPanel? _devicesStatus;
     private string _devicesShape = "";
 
-    private static string DevicesSummary() => S.Hub.Host is not null ? T("This PC runs the hub.") : S.Hub.StatusText;
+    private static string DevicesSummary() => S.Hub.Host is not null ? T("This PC runs the hub.") : S.Hub.IsSignedIn ? $"{ServerName} · {S.Hub.ServerStatus.Text}" : S.Hub.StatusText;
 
     private void BuildDevicesPage()
     {
         var hub = S.Hub;
-        Body.Children.Add(new TextBlock
+        var server = new StackPanel { Margin = new Thickness(0, 0, 0, 4) };
+        Body.Children.Add(server);
+        var intro = new TextBlock
         {
-            Text = T("Pair your devices with a Songless Hub to see what each one plays, control it from here, and move playback between them. The hub runs on a computer of yours; nothing goes through a cloud."),
+            Text = T("Pair your devices with a Songless Hub to see what each one plays, control it from here, and move playback between them. The hub runs on a computer of yours."),
             Style = Ui.Style("OpenMusicSecondaryTextStyle"),
             TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 0, 0, 8),
-        });
+            Margin = new Thickness(0, 12, 0, 8),
+        };
+        Body.Children.Add(intro);
         if (!hub.IsAllowed)
         {
             Body.Children.Add(Card("", T("Devices"), hub.StatusText, null));
@@ -40,9 +43,28 @@ public sealed partial class SettingsPage
         }
         _devicesStatus = new StackPanel { Spacing = 4 };
         Body.Children.Add(_devicesStatus);
+        // Signed in to a server there is nothing to pair with, so a link that was opened waits for nothing.
+        if (hub.IsSignedIn) PendingPairLink = null;
+        var pairHeader = Header("");
+        var pair = new StackPanel();
+        pair.Children.Add(pairHeader);
+        pair.Children.Add(PairCard());
+        var serverCaption = "";
         void Refresh()
         {
-            var shape = $"{hub.IsPaired}|{hub.SharesLibrary}|{hub.FollowsSession}|{hub.State}|{hub.StatusText}|{hub.Host is not null}|{hub.IsStartingHost}|{hub.HostError}|{string.Join(",", hub.Devices.Select(d => d.Id + d.Online + d.Name))}|{hub.Address}|{hub.AwayAddress}|{string.Join("\n", hub.TooLargeToShare)}";
+            var caption = hub.IsSignedIn ? $"{hub.ServerStatus.Text} · {F("This PC is {0}", HubService.ThisDevice(S.Settings).Name)}"
+                : T("Keeps your playlists the same on all devices, even with your PC off.");
+            if (caption != serverCaption)
+            {
+                serverCaption = caption;
+                server.Children.Clear();
+                var row = NavCard("\uE753", ServerName, caption, () => ShellPage.Current.Navigate("settings", "server"));
+                AutomationProperties.SetAutomationId(row, "SettingsServer");
+                server.Children.Add(row);
+            }
+            intro.Visibility = pair.Visibility = hub.IsSignedIn ? Visibility.Collapsed : Visibility.Visible;
+            pairHeader.Text = hub.IsPaired ? T("Pair With Another Hub") : T("Pair With a Hub");
+            var shape = $"{hub.IsSignedIn}|{hub.IsLibraryOnly}|{hub.CanManageDevices}|{hub.IsPaired}|{hub.SharesLibrary}|{hub.FollowsSession}|{hub.State}|{hub.StatusText}|{hub.Host is not null}|{hub.IsStartingHost}|{hub.HostError}|{string.Join(",", hub.Devices.Select(d => d.Id + d.Online + d.Syncing + d.Name))}|{hub.Address}|{hub.AwayAddress}|{string.Join("\n", hub.TooLargeToShare)}";
             if (shape == _devicesShape) return;
             _devicesShape = shape;
             BuildDevicesStatus();
@@ -52,8 +74,7 @@ public sealed partial class SettingsPage
         hub.Changed += Refresh;
         Unloaded += (_, _) => hub.Changed -= Refresh;
 
-        Body.Children.Add(Header(hub.IsPaired ? T("Pair With Another Hub") : T("Pair With a Hub")));
-        Body.Children.Add(PairCard());
+        Body.Children.Add(pair);
 
         Body.Children.Add(Header(T("This PC")));
         Body.Children.Add(HostCard());
@@ -71,6 +92,46 @@ public sealed partial class SettingsPage
             panel.Children.Add(Card("", T("Not Paired"), T("Enter the address and code your hub shows, or paste its pairing link."), null, "HubStatus"));
             return;
         }
+        if (!hub.IsSignedIn) panel.Children.Add(PairedCard(credentials));
+        var share = Toggle(hub.SharesLibrary, on => hub.SetSharesLibrary(on), "HubShareLibrary");
+        var shareText = hub.SharesLibrary
+            ? T("Your Songless playlists with their folders and pins, your listening for Stats, your transitions and what else you set for your music stay the same on every device paired with this hub.")
+            : T("Your Songless playlists with their folders and pins, your listening for Stats, your transitions and what else you set for your music stay on this PC.");
+        if (hub.TooLargeToShare is { Count: > 0 } tooLarge) shareText += "\n" + F("Too large for the hub, only on this PC: {0}", string.Join(", ", tooLarge));
+        panel.Children.Add(Card("\uE8F1", T("Share Playlists, Plays and More"), shareText, share, "HubShareCard"));
+        panel.Children.Add(Card("\uE72C", T("Continue on Every Device"),
+            T("What you heard last on another device is ready here when nothing plays: the same song, place and queue. Play goes on from there."),
+            Toggle(hub.FollowsSession, on => hub.FollowsSession = on, "HubFollowSwitch"), "HubFollowCard"));
+        panel.Children.Add(Card("\uE896", T("Get What’s Saved From Your Devices"),
+            T("At home, what is already saved on another device comes from there instead of from the internet: downloads and played songs, lyrics, Canvas clips, playlists and albums. Your other devices get what this PC has. Nothing from a Private Session."),
+            Toggle(S.Settings.Values.SongsFromDevices, on =>
+            {
+                S.Settings.Values.SongsFromDevices = on;
+                S.Settings.Save();
+            }, "HubSongsSwitch"), "HubSongsCard"));
+        var others = hub.OtherDevices;
+        if (hub.IsLibraryOnly)
+        {
+            panel.Children.Add(Card("\uE772", T("Your Devices"), T("Away from home, your server only syncs. At home you can play on your other devices again."), null, "HubDevices"));
+        }
+        else if (hub.IsSignedIn && hub.CanManageDevices)
+        {
+            panel.Children.Add(Card("\uE772", T("Pair a New Device"), "", Accent(T("Pair a New Device"), "HubNewDevice", ShowPairingCodeAsync), "HubNewDeviceCard"));
+            foreach (var device in others.OrderBy(d => d.Name)) panel.Children.Add(DeviceRow(device));
+        }
+        else if (others.Count > 0)
+        {
+            var list = new StackPanel { Spacing = 2 };
+            foreach (var d in others.OrderByDescending(d => d.Online).ThenBy(d => d.Name))
+                list.Children.Add(Caption($"{d.Name} · {SeenText(d)}"));
+            panel.Children.Add(Card("", T("Your Devices"), list, null, "HubDevices"));
+        }
+    }
+
+    /// <summary>The hub this PC is paired with.</summary>
+    private static Grid PairedCard(HubCredentials credentials)
+    {
+        var hub = S.Hub;
         var forget = Plain(T("Forget"), "HubForget", async () =>
         {
             // As on the iPhone and Android: off the hub too, or only here (then it stays in the hub's list, and pairing again
@@ -95,33 +156,25 @@ public sealed partial class SettingsPage
         details.Children.Add(Caption($"{(hub.Address ?? credentials.HubUrl).ToString().TrimEnd('/')} · {F("This PC is {0}", HubService.ThisDevice(S.Settings).Name)}"));
         // I10: the hub from anywhere, through the owner's own Tailscale network (WelcomeData.AwayUrls).
         details.Children.Add(Caption(hub.AwayAddress is { } away ? $"{T("Away from Home")}: Tailscale · {away.Host}"
+            : credentials.InternetUrl is { } internet ? $"{T("Away from Home")}: {internet.Host}"
             : T("Away from home Songless reaches the hub through Tailscale: install it on this device and on the hub's computer and sign in to the same account.")));
         if (credentials.Fingerprint is { } fp) details.Children.Add(CertificateLink(fp));
-        panel.Children.Add(Card("", hub.HubName.Length > 0 ? hub.HubName : T("Songless Hub"), details, forget, "HubStatus"));
-        var share = Toggle(hub.SharesLibrary, on => hub.SetSharesLibrary(on), "HubShareLibrary");
-        var shareText = hub.SharesLibrary
-            ? T("Your Songless playlists with their folders and pins, your listening for Stats, your transitions and what else you set for your music stay the same on every device paired with this hub.")
-            : T("Your Songless playlists with their folders and pins, your listening for Stats, your transitions and what else you set for your music stay on this PC.");
-        if (hub.TooLargeToShare is { Count: > 0 } tooLarge) shareText += "\n" + F("Too large for the hub, only on this PC: {0}", string.Join(", ", tooLarge));
-        panel.Children.Add(Card("\uE8F1", T("Share Playlists, Plays and More"), shareText, share, "HubShareCard"));
-        panel.Children.Add(Card("\uE72C", T("Continue on Every Device"),
-            T("What you heard last on another device is ready here when nothing plays: the same song, place and queue. Play goes on from there."),
-            Toggle(hub.FollowsSession, on => hub.FollowsSession = on, "HubFollowSwitch"), "HubFollowCard"));
-        panel.Children.Add(Card("\uE896", T("Get What’s Saved From Your Devices"),
-            T("At home, what is already saved on another device comes from there instead of from the internet: downloads and played songs, lyrics, Canvas clips, playlists and albums. Your other devices get what this PC has. Nothing from a Private Session."),
-            Toggle(S.Settings.Values.SongsFromDevices, on =>
-            {
-                S.Settings.Values.SongsFromDevices = on;
-                S.Settings.Save();
-            }, "HubSongsSwitch"), "HubSongsCard"));
-        var others = hub.OtherDevices;
-        if (others.Count > 0)
+        return Card("", hub.HubName.Length > 0 ? hub.HubName : T("Songless Hub"), details, forget, "HubStatus");
+    }
+
+    private static string SeenText(H.DeviceView device) => device.Online ? T("Online")
+        : device.Syncing == true ? T("Away from Home")
+        : F("Last seen {0}", DateTimeOffset.FromUnixTimeMilliseconds(device.LastSeenAt).LocalDateTime.ToString("g"));
+
+    /// <summary>Another device, with Remove.</summary>
+    private static Grid DeviceRow(H.DeviceView device)
+    {
+        var remove = Plain(T("Remove"), $"HubRemove-{Controls.DevicesView.Id(device.Name)}", () =>
         {
-            var list = new StackPanel { Spacing = 2 };
-            foreach (var d in others.OrderByDescending(d => d.Online).ThenBy(d => d.Name))
-                list.Children.Add(Caption($"{d.Name} · {(d.Online ? T("Online") : F("Last seen {0}", DateTimeOffset.FromUnixTimeMilliseconds(d.LastSeenAt).LocalDateTime.ToString("g")))}"));
-            panel.Children.Add(Card("", T("Your Devices"), list, null, "HubDevices"));
-        }
+            S.Hub.RemoveDevice(device.Id);
+            return Task.CompletedTask;
+        });
+        return Card(Controls.DevicesView.Glyph(device.Kind), device.Name, SeenText(device), remove);
     }
 
     private static TextBlock Caption(string text) => new()
@@ -376,7 +429,8 @@ public sealed partial class SettingsPage
         if (text.Length == 0) return null;
         if (!text.Contains("://", StringComparison.Ordinal)) text = "https://" + text;
         if (!Uri.TryCreate(text, UriKind.Absolute, out var url) || url.Scheme is not ("http" or "https")) return null;
-        if (url.IsDefaultPort && !text.Contains($":{url.Port}", StringComparison.Ordinal)) url = new UriBuilder(url) { Port = H.HubProtocol.DefaultPort }.Uri;
+        // The hub's own port at home; behind a name on the internet it is the usual one.
+        if (url.IsDefaultPort && !text.Contains($":{url.Port}", StringComparison.Ordinal) && LocalNetwork.IsLocal(url)) url = new UriBuilder(url) { Port = H.HubProtocol.DefaultPort }.Uri;
         return url;
     }
 
@@ -387,13 +441,15 @@ public sealed partial class SettingsPage
         void Build()
         {
             panel.Children.Clear();
-            var toggle = Toggle(S.Settings.Values.HubHost, async on =>
+            var toggle = Toggle(S.Settings.Values.HubHost && !hub.IsSignedIn, async on =>
             {
                 await hub.SetHostingAsync(on);
             }, "HubHostSwitch");
-            toggle.IsEnabled = !hub.IsStartingHost;
+            toggle.IsEnabled = !hub.IsStartingHost && !hub.IsSignedIn;
             panel.Children.Add(Card("", T("Run the hub on this PC"),
-                T("Your other devices pair with this PC and find it on your network. It runs while Songless is open."), toggle));
+                hub.IsSignedIn ? T("Sign out of Songless Server to run the hub on this PC.")
+                    : T("Your other devices pair with this PC and find it on your network. It runs while Songless is open."), toggle));
+            if (hub.IsSignedIn) return;
             var firewall = new InfoBar
             {
                 Severity = InfoBarSeverity.Informational,
@@ -424,22 +480,13 @@ public sealed partial class SettingsPage
                 if (host.Fingerprint is { } fp) details.Children.Add(CertificateLink(fp));
                 var newDevice = Accent(T("Pair a New Device"), "HubNewDevice", ShowPairingCodeAsync);
                 panel.Children.Add(Card("", T("Pair a New Device"), details, newDevice, "HubHostCard"));
-                foreach (var device in host.Devices.Where(d => d.Id != hub.DeviceId).OrderBy(d => d.Name))
-                {
-                    var remove = Plain(T("Remove"), $"HubRemove-{Controls.DevicesView.Id(device.Name)}", () =>
-                    {
-                        hub.RemoveDevice(device.Id);
-                        return Task.CompletedTask;
-                    });
-                    panel.Children.Add(Card(device.Kind is H.DeviceKinds.IPhone or H.DeviceKinds.Android ? "" : "", device.Name,
-                        device.Online ? T("Online") : F("Last seen {0}", DateTimeOffset.FromUnixTimeMilliseconds(device.LastSeenAt).LocalDateTime.ToString("g")), remove));
-                }
+                foreach (var device in host.Devices.Where(d => d.Id != hub.DeviceId).OrderBy(d => d.Name)) panel.Children.Add(DeviceRow(device));
             }
         }
         var shape = "";
         void Refresh()
         {
-            var now = $"{hub.Host?.PublicUrl}|{hub.Host is not null}|{hub.IsStartingHost}|{hub.HostError}|{hub.WillRetryHost}|{string.Join(",", hub.Host?.Devices.Select(d => d.Id + d.Online) ?? [])}";
+            var now = $"{hub.IsSignedIn}|{hub.Host?.PublicUrl}|{hub.Host is not null}|{hub.IsStartingHost}|{hub.HostError}|{hub.WillRetryHost}|{string.Join(",", hub.Host?.Devices.Select(d => d.Id + d.Online) ?? [])}";
             if (now == shape) return;
             shape = now;
             Build();
@@ -453,7 +500,17 @@ public sealed partial class SettingsPage
     /// <summary>The 8-digit code, big, and the pairing link as a QR code for the iPhone's camera.</summary>
     private async Task ShowPairingCodeAsync()
     {
-        if (S.Hub.CreatePairingCode() is not { } code) return;
+        H.PairingCodeData? code;
+        try
+        {
+            code = await S.Hub.CreatePairingCodeAsync();
+        }
+        catch (Exception e) when (e is HubException or OperationCanceledException)
+        {
+            ShellPage.Current.ShowNotice(HubService.Explain(e, null), InfoBarSeverity.Warning);
+            return;
+        }
+        if (code is null) return;
         var content = new StackPanel { Spacing = 12, HorizontalAlignment = HorizontalAlignment.Center };
         content.Children.Add(new TextBlock
         {

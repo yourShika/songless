@@ -25,6 +25,8 @@ public sealed partial class HubService
         catch (Exception e)
         {
             Log.Info($"hub: library: reading the other collections: {e.Message}");
+            // Not all of the library is here.
+            _caughtUp = false;
         }
         // A new connection meanwhile: its own catch-up goes on from here.
         if (_catchingUp || !IsCurrent(client, library)) return;
@@ -39,32 +41,47 @@ public sealed partial class HubService
         return new SharedPage(page.Revision, page.More, [.. page.Records.Select(FromHub)]);
     }
 
-    /// <summary>Sends what the hub doesn't have. One it refuses is left out and the rest go on. Returns how many it took.</summary>
-    private async Task<int> PutSharedAsync(HubClient client, LibrarySync library)
+    /// <summary>Sends what the hub doesn't have. One it refuses is left out and the rest go on.</summary>
+    private async Task<Outcome> PutSharedAsync(HubClient client, LibrarySync library)
     {
-        if (!IsCurrent(client, library)) return 0;
+        if (!IsCurrent(client, library)) return new(0, true);
+        var full = false;
         try
         {
-            return await library.SendSharedAsync(() => client.ServerNow, records => PutTogetherAsync(client, library, records));
+            var sent = await library.SendSharedAsync(() => client.ServerNow, records => PutTogetherAsync(client, library, records, () => full = true));
+            return new(sent, full);
         }
         catch (Exception e)
         {
             Log.Info($"hub: library: sending records: {e.Message}");
-            return 0;
+            return new(0, true);
         }
     }
 
     /// <summary>Returns the ones the hub took.</summary>
-    private async Task<IReadOnlyList<SharedRecord>> PutTogetherAsync(HubClient client, LibrarySync library, IReadOnlyList<SharedRecord> records)
+    private async Task<IReadOnlyList<SharedRecord>> PutTogetherAsync(HubClient client, LibrarySync library, IReadOnlyList<SharedRecord> records, Action full)
     {
         StillShared(client, library);
-        if (await PutOrRefusedAsync(client, library, records)) return records;
+        var result = await PutOnceAsync(client, records);
+        StillShared(client, library);
+        if (result == PutResult.Taken) return records;
+        if (result == PutResult.Full)
+        {
+            full();
+            var gone = await PutRemovalsAsync(client, records);
+            StillShared(client, library);
+            return gone;
+        }
         // It refuses a message as a whole: the others go on their own.
         var taken = new List<SharedRecord>();
         if (records.Count > 1)
             foreach (var record in records)
-                if (await PutOrRefusedAsync(client, library, [record])) taken.Add(record);
-        Log.Info($"hub: library: the hub refused {records.Count - taken.Count} record(s)");
+            {
+                var one = await PutOnceAsync(client, [record]);
+                StillShared(client, library);
+                if (one == PutResult.Taken) taken.Add(record);
+                else if (one == PutResult.Full) full();
+            }
         return taken;
     }
 
@@ -74,7 +91,7 @@ public sealed partial class HubService
     /// from home they wait on this PC.</summary>
     private void SendBulkLater(LibrarySync library)
     {
-        if (!library.HasBulk || _sharedWaits || !LocalNetwork.IsLocal(Address) || _bulkTimer is { IsRunning: true }) return;
+        if (!library.HasBulk || _sharedWaits || _client?.IsOwnNetwork != true || _bulkTimer is { IsRunning: true }) return;
         if (_bulkTimer is null)
         {
             _bulkTimer = _ui.CreateTimer();
@@ -92,25 +109,11 @@ public sealed partial class HubService
         if (_catchingUp || _pushing || GameMode.HoldsBack(() => SendBulkLater(library))) return;
         try
         {
-            if (await library.SendBulkAsync(() => client.ServerNow, records => PutTogetherAsync(client, library, records))) SendBulkLater(library);
+            if (await library.SendBulkAsync(() => client.ServerNow, records => PutTogetherAsync(client, library, records, () => { }))) SendBulkLater(library);
         }
         catch (Exception e)
         {
             Log.Info($"hub: library: sending measurements: {e.Message}");
         }
-    }
-
-    private async Task<bool> PutOrRefusedAsync(HubClient client, LibrarySync library, IReadOnlyList<SharedRecord> records)
-    {
-        try
-        {
-            await client.LibraryPutAsync([.. records.Select(ToHub)]);
-        }
-        catch (HubException e) when (e.Code == H.ErrorCodes.BadRequest)
-        {
-            return false;
-        }
-        StillShared(client, library);
-        return true;
     }
 }
