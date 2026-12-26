@@ -76,6 +76,8 @@ private struct HubServerSignIn: View {
 
     private enum Field { case address, name, password }
 
+    private var isBusy: Bool { running != nil || model.hub?.isSigningIn == true }
+
     private var isComplete: Bool {
         !address.trimmingCharacters(in: .whitespaces).isEmpty && !name.trimmingCharacters(in: .whitespaces).isEmpty && !password.isEmpty
     }
@@ -83,7 +85,9 @@ private struct HubServerSignIn: View {
     var body: some View {
         Form { fields }
             // Looking for the hub ends with the page; a password on its way doesn't (`HubSession.signIn`).
-            .onDisappear { running?.cancel() }
+            .onDisappear {
+                if isBusy { running?.cancel() } else { model.hub?.signInFailure = nil }
+            }
     }
 
     @ViewBuilder private var fields: some View {
@@ -108,13 +112,16 @@ private struct HubServerSignIn: View {
                 .focused($field, equals: .address)
                 .onSubmit { field = .name }
                 // Another place: what was compared doesn't count for it.
-                .onChange(of: address) { (place, failure) = (nil, nil) }
+                .onChange(of: address) {
+                    (place, failure) = (nil, nil)
+                    model.hub?.signInFailure = nil
+                }
         } header: {
             Text("Address").foregroundStyle(.secondaryText)
         }
         .textInputAutocapitalization(.never)
         .autocorrectionDisabled()
-        .disabled(running != nil)
+        .disabled(isBusy)
         Section {
             TextField("Username", text: $name)
                 .textContentType(.username)
@@ -125,35 +132,37 @@ private struct HubServerSignIn: View {
                 .textContentType(.password)
                 .submitLabel(.go)
                 .focused($field, equals: .password)
-                .onSubmit { submit() }
+                // With a fingerprint on the screen only the button says that it matches.
+                .onSubmit { if place?.pin == nil { submit() } }
         } footer: {
             Text("Playlists, folders, listening, transitions and song settings are synced. Song files and your other sign-ins stay on this device.")
                 .foregroundStyle(.secondaryText)
         }
         .textInputAutocapitalization(.never)
         .autocorrectionDisabled()
-        .disabled(running != nil)
+        .disabled(isBusy)
         if let pin = place?.pin { HubFingerprintSection(pin: pin) }
         HubReplaceWarning()
         Section {
             Button { submit() } label: {
                 HStack {
                     Text(place == nil ? "Sign In" : "Fingerprint Matches, Sign In")
-                    if running != nil { Spacer(); ProgressView() }
+                    if isBusy { Spacer(); ProgressView() }
                 }
             }
-            .disabled(!isComplete || running != nil)
+            .disabled(!isComplete || isBusy)
         } footer: {
-            if let failure {
+            if let failure = failure ?? model.hub?.signInFailure {
                 Label(failure, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
             }
         }
     }
 
     private func submit() {
-        guard isComplete, running == nil, let hub = model.hub else { return }
+        guard isComplete, !isBusy, let hub = model.hub else { return }
         field = nil
         failure = nil
+        hub.signInFailure = nil
         running = Task {
             defer { running = nil }
             do {

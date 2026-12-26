@@ -35,6 +35,9 @@ final class HubSession {
     private(set) var endedReason: String?
     /// The same for a server this iPhone was signed in to: its page asks to sign in again.
     private(set) var wasSignedOut = false
+    /// A password is on its way, and why the last one led nowhere: the page may have been left and opened again meanwhile.
+    private(set) var isSigningIn = false
+    var signInFailure: String?
     /// The device whose playback the listener moved to, picked in Devices or controlled last: shown as the remote even
     /// while paused, for a while (HubSession+Follow.swift).
     var selectedRemote: String? { didSet { remoteSince = hubNow } }
@@ -348,9 +351,8 @@ final class HubSession {
     /// until the hub took the password. Runs to its end even when the caller is gone: the hub has this iPhone by then.
     func signIn(at place: HubSignIn.Place, name: String, password: String) async throws {
         guard !isChangingHub else { throw CancellationError() }
-        isChangingHub = true
-        wasRevoked = false
-        defer { isChangingHub = false }
+        (isChangingHub, isSigningIn, wasRevoked, signInFailure) = (true, true, false, nil)
+        defer { (isChangingHub, isSigningIn) = (false, false) }
         let device = HubDeviceInfo(name: HubPairingSheet.defaultName, kind: HubDeviceKind.iPhone, model: ThisDevice.model,
                                    appVersion: ThisDevice.appVersion, installId: Self.installId)
         do {
@@ -361,6 +363,7 @@ final class HubSession {
         } catch {
             // The hub ended the old connection meanwhile, and nothing came in its place.
             if wasRevoked { revoked() }
+            signInFailure = Self.message(for: error)
             throw error
         }
     }
