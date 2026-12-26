@@ -727,21 +727,32 @@ enum FlowComposer {
                 }
                 (a[i], b[i]) = (min(1, a[i] / full), min(1, b[i] / full))
             }
+            // Both have it all along: nothing to go after.
+            if (0..<n).allSatisfy({ min(a[$0], b[$0]) >= 0.5 }) { return score }
+            // How loud the rest of both is meanwhile: a bass left alone loses some of itself to the shelf over it (`FlowShaper`).
+            var even = score
+            (even.ease, even.settle, even.rise) = (0, 1, 1)
+            let parts = 4
+            func at(_ k: Int) -> Double { (Double(k) + 0.5) / Double(parts) / Double(n) }
+            let restA = (0..<(n * parts)).map { even.levelA(1, at($0)) }, restB = (0..<(n * parts)).map { even.levelB(1, at($0)) }
+            func heard(_ bass: Double, _ rest: Double) -> Double {
+                if bass <= 0.01 { return 0 }
+                let gain = max(bass, rest), low = Float(bass / max(1e-3, gain)), high = Float(rest / max(1e-3, gain))
+                return gain * gain * FlowShaper.power(FlowTone(bass: low, lowMid: high, mid: high, presence: high, air: high), at: 80)
+            }
             // How much of the bass that could be heard is missing (dB), past what an even handover costs: over all beats, and
             // in the worst of them.
             func missing(_ turn: FlowTurn) -> (all: Double, worst: Double) {
-                var turnA = turn, turnB = turn
-                turnA.at += score.gap / 2
-                turnB.at -= score.gap / 2
+                var moved = even
+                moved.bass = turn
                 var all = 0.0, worst = 0.0
                 for i in 0..<n {
                     let had = max(a[i], b[i])
                     if had < 0.2 { continue }
                     var sum = 0.0
-                    for part in 0..<4 {
-                        let p = (Double(i) + (Double(part) + 0.5) / 4) / Double(n)
-                        let outA = cos(turnA.done(p) * Double.pi / 2), inB = sin(turnB.done(p) * Double.pi / 2)
-                        sum += max(0, min(12, Self.db(had) - Self.db(a[i] * outA * outA + b[i] * inB * inB) - 2)) / 4
+                    for k in (i * parts)..<((i + 1) * parts) {
+                        let left = a[i] * heard(moved.levelA(0, at(k)), restA[k]) + b[i] * heard(moved.levelB(0, at(k)), restB[k])
+                        sum += max(0, min(12, Self.db(had) - Self.db(left) - 2)) / Double(parts)
                     }
                     all += sum
                     worst = max(worst, sum)

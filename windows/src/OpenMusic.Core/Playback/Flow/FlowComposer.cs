@@ -563,6 +563,9 @@ internal static class FlowComposer
                 $"{blend.RawValue()} {n} ({seconds:0.0} s){(matched ? $" on beat x{_rate:0.000}" : "")} at beat {start}, in at {entry}: way {way:+0;-0;0}, together {together:+0;-0;0}, voices {singing:+0;-0;0}, loudness {loudness:+0;-0;0}, length {length:+0;-0;0}, leaving {leaving:+0;-0;0}, entry {coming:+0;-0;0}, sure {trust:+0;-0;0} = {points}"));
         }
 
+        /// <summary>The pieces of a beat <see cref="WithBass"/> looks at.</summary>
+        private const int Parts = 4;
+
         /// <summary>The bass changes hands where the songs have it: a way's own place is kept unless one of them has none to give
         /// there. This song keeps its bass until the next one carries it, or gives it up sooner when it has run out of it.
         /// Moved by whole beats, and handed over quicker where the time is short; never by more than it is worth, nor to where a
@@ -589,21 +592,33 @@ internal static class FlowComposer
                 }
                 (a[i], b[i]) = (Math.Min(1, a[i] / full), Math.Min(1, b[i] / full));
             }
+            // Both have it all along: nothing to go after.
+            if (Enumerable.Range(0, n).All(i => Math.Min(a[i], b[i]) >= 0.5)) return score;
+            // How loud the rest of both is meanwhile: a bass left alone loses some of itself to the shelf over it (FlowShaper).
+            var even = score with { Ease = 0, Settle = 1, Rise = 1 };
+            double[] restA = new double[n * Parts], restB = new double[n * Parts];
+            for (var k = 0; k < n * Parts; k++) (restA[k], restB[k]) = (even.LevelA(1, (k + 0.5) / Parts / n), even.LevelB(1, (k + 0.5) / Parts / n));
+            static double Heard(double bass, double rest)
+            {
+                double gain = Math.Max(bass, rest);
+                float low = (float)(bass / Math.Max(1e-3, gain)), high = (float)(rest / Math.Max(1e-3, gain));
+                return bass <= 0.01 ? 0 : gain * gain * FlowShaper.Power(new FlowTone(low, high, high, high, high), 80);
+            }
             // How much of the bass that could be heard is missing (dB), past what an even handover costs: over all beats, and
             // in the worst of them.
             (double All, double Worst) Missing(FlowTurn turn)
             {
                 double all = 0, worst = 0;
+                var moved = even with { Bass = turn };
                 for (var i = 0; i < n; i++)
                 {
                     var had = Math.Max(a[i], b[i]);
                     if (had < 0.2) continue;
                     var sum = 0.0;
-                    for (var part = 0; part < 4; part++)
+                    for (var k = i * Parts; k < (i + 1) * Parts; k++)
                     {
-                        var p = (i + (part + 0.5) / 4) / n;
-                        double outA = Math.Cos((turn with { At = turn.At + score.Gap / 2 }).Done(p) * Math.PI / 2), inB = Math.Sin((turn with { At = turn.At - score.Gap / 2 }).Done(p) * Math.PI / 2);
-                        sum += Math.Clamp(Db(had) - Db(a[i] * outA * outA + b[i] * inB * inB) - 2, 0, 12) / 4;
+                        var p = (k + 0.5) / Parts / n;
+                        sum += Math.Clamp(Db(had) - Db(a[i] * Heard(moved.LevelA(0, p), restA[k]) + b[i] * Heard(moved.LevelB(0, p), restB[k])) - 2, 0, 12) / Parts;
                     }
                     (all, worst) = (all + sum, Math.Max(worst, sum));
                 }
