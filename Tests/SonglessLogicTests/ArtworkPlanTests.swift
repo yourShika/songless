@@ -51,7 +51,7 @@ import Testing
     /// A server that says what it's told.
     private final class World: @unchecked Sendable {
         private let lock = NSLock()
-        private var _asked: [URL] = [], _log: [String] = [], _answer: @Sendable (URL) -> ArtworkAnswer, _retrying = 0, _most = 0, _holds = false
+        private var _asked: [URL] = [], _log: [String] = [], _answer: @Sendable (URL) -> ArtworkAnswer, _retrying = 0, _most = 0, _holds = false, _stands = false
         private(set) var files: ArtworkFiles!
 
         /// - Parameter endless: waits this long, or longer, don't end here.
@@ -69,7 +69,10 @@ import Testing
                 while holds { try? await Task.sleep(for: .milliseconds(5)) }
                 if isRetry { lock.withLock { _retrying -= 1 } }
                 return answer
-            }, log: { [unowned self] line in lock.withLock { _log.append(line) } }, sleep: { try? await Task.sleep(for: .seconds($0 >= endless ? 3600 : $0 * slowness)) })
+            }, log: { [unowned self] line in lock.withLock { _log.append(line) } }, sleep: { [unowned self] seconds in
+                while stands, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(5)) }
+                try? await Task.sleep(for: .seconds(seconds >= endless ? 3600 : seconds * slowness))
+            })
         }
 
         var asked: [URL] { lock.withLock { _asked } }
@@ -83,12 +86,18 @@ import Testing
             set { lock.withLock { _holds = newValue } }
         }
 
-        func until(_ done: @Sendable () -> Bool) async -> Bool {
-            for _ in 0..<500 {
-                if done() { return true }
+        /// While set, no wait before a new try ends by itself.
+        var stands: Bool {
+            get { lock.withLock { _stands } }
+            set { lock.withLock { _stands = newValue } }
+        }
+
+        func until(_ done: @Sendable () async -> Bool) async -> Bool {
+            for _ in 0..<3000 {
+                if await done() { return true }
                 try? await Task.sleep(for: .milliseconds(10))
             }
-            return done()
+            return await done()
         }
     }
 
@@ -112,14 +121,15 @@ import Testing
     }
 
     @Test func aDroppedRequestIsRepeatedOnceForAllItsViews() async {
-        let world = World(slowness: 0.2) { _ in Self.down }
+        let world = World { _ in Self.down }
+        world.stands = true
         let views = (0..<3).map { _ in Task { await world.files.file(Self.lone, patience: .view) } }
-        #expect(await world.until { world.asked.count == 1 })
-        try? await Task.sleep(for: .milliseconds(50))
+        #expect(await world.until { await world.files.state(of: Self.lone).waiting == 3 })
         // Who has no time doesn't wait, and doesn't ask for itself either.
         #expect(await world.files.file(Self.lone) == nil)
         #expect(world.asked.count == 1)
         world.says(Self.fine)
+        world.stands = false
         for view in views { #expect(await view.value != nil) }
         #expect(world.asked.count == 2)
         #expect(world.log.count == 1)
@@ -179,12 +189,14 @@ import Testing
     }
 
     @Test func whatNobodyLooksAtIsNotRepeated() async {
-        let world = World(slowness: 0.2) { _ in Self.down }
+        let world = World { _ in Self.down }
+        world.stands = true
         let view = Task { await world.files.file(Self.lone, patience: .view) }
-        #expect(await world.until { world.asked.count == 1 })
+        #expect(await world.until { world.log.count == 1 })
         view.cancel()
         #expect(await view.value == nil)
-        try? await Task.sleep(for: .milliseconds(500))
+        world.stands = false
+        #expect(await world.until { await !world.files.state(of: Self.lone).isRunning })
         await world.files.networkIsBack()
         try? await Task.sleep(for: .milliseconds(50))
         #expect(world.asked.count == 1)

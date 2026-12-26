@@ -108,6 +108,11 @@ public actor ArtworkFiles {
         }
     }
 
+    /// For the tests: how many wait for this address, and whether it is being worked on.
+    func state(of url: URL) -> (waiting: Int, isRunning: Bool) {
+        (entries[url]?.waiters.count ?? 0, entries[url]?.isRunning ?? false)
+    }
+
     private func add(_ url: URL, _ given: [ArtworkImage]?) -> Entry {
         if entries.count >= Self.remembered { entries = entries.filter { $0.value.isRunning || !$0.value.waiters.isEmpty } }
         let entry = Entry(ArtworkPlan(ArtworkSizes.order(url, given: given).filter { !missing.contains($0) }))
