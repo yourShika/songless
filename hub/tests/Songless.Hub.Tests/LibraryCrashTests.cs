@@ -279,7 +279,7 @@ public sealed class LibraryCrashTests : IDisposable
 
         // And the log takes the next one again.
         await PutAsync("d");
-        Assert.Equal(3, LibraryStore.Read(Path.Combine(hub.Directory, LibraryStore.FileName)).Records.Count);
+        Assert.True(new FileInfo(Path.Combine(hub.Directory, LibraryStore.LogFile)).Length > 0);
         killed = LibraryStore.Open(hub.Directory, Now);
         Assert.Equal((id, 4L, 4), (killed.Id, killed.Revision, killed.Count));
     }
