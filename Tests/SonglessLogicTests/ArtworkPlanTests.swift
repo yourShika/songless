@@ -141,6 +141,16 @@ import Testing
         #expect(world.asked.count == 2)
     }
 
+    @Test(arguments: [ArtworkFiles.Patience.once, .view]) func theNetworkComesBackDuringTheFirstRequest(patience: ArtworkFiles.Patience) async {
+        let world = World(slowness: 60, asks: .milliseconds(200)) { _ in Self.down }
+        let view = Task { await world.files.file(Self.lone, patience: patience) }
+        #expect(await world.until { world.asked.count == 1 })
+        world.says(Self.fine)
+        await world.files.networkIsBack()
+        #expect(await view.value != nil) // without the wait of a minute
+        #expect(world.asked.count == 2)
+    }
+
     @Test func whatNobodyLooksAtIsNotRepeated() async {
         let world = World(slowness: 0.2) { _ in Self.down }
         let view = Task { await world.files.file(Self.lone, patience: .view) }

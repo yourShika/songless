@@ -202,6 +202,70 @@ public class ArtworkFilesTests
         Assert.Equal(2, world.Asked.Count); // without the wait
     });
 
+    /// <summary>As the apps do it: a view waits only from its answer on, so nobody seems to want its cover during the request.</summary>
+    [Fact]
+    public void TheNetworkComesBackDuringAViewsFirstRequest() => T.OnMain(async () =>
+    {
+        foreach (var comesAtOnce in new[] { true, false })
+        {
+            var waits = false;
+            var world = new World { Hold = new(TaskCreationOptions.RunContinuationsAsynchronously) };
+            world.Files.Wanted = _ => waits;
+            var answers = new Queue<ArtworkAnswer>(comesAtOnce ? [World.Down] : [World.Down, World.Down]);
+            world.Answer = _ => answers.TryDequeue(out var bad) ? bad : World.Fine;
+            var view = View();
+            await World.Settle();
+            world.Files.NetworkIsBack();
+            world.Hold.SetResult();
+            world.Hold = null;
+            await World.Settle();
+            Assert.Equal(comesAtOnce, await view);
+            Assert.Equal(2, world.Asked.Count); // without the wait
+            await world.Pass(2);
+            Assert.Equal(comesAtOnce ? [] : [Lone], world.Came);
+
+            async Task<bool> View() => !(waits = await world.Files.GetAsync(Lone) is null);
+        }
+    });
+
+    [Fact]
+    public void TheNetworkComesBackJustBeforeAViewSaysThatItWaits() => T.OnMain(async () =>
+    {
+        var waits = false;
+        var world = new World();
+        world.Files.Wanted = _ => waits;
+        Assert.Null(await world.Files.GetAsync(Lone));
+        world.Files.NetworkIsBack();
+        waits = true;
+        world.Answer = _ => World.Fine;
+        await world.Pass(2);
+        Assert.Equal([Lone], world.Came);
+        Assert.Equal(2, world.Asked.Count);
+    });
+
+    [Fact]
+    public void TheNetworkComesBackDuringATryThatANewViewJoined() => T.OnMain(async () =>
+    {
+        var waits = true;
+        var world = new World();
+        world.Files.Wanted = _ => waits;
+        await world.Files.GetAsync(Lone);
+        world.Hold = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        await world.Pass(1);
+        waits = false; // the first one is gone
+        var joined = world.Files.GetAsync(Lone);
+        world.Files.NetworkIsBack();
+        world.Hold.SetResult();
+        world.Hold = null;
+        await World.Settle();
+        Assert.Null(await joined);
+        Assert.Equal(3, world.Asked.Count); // once more at once, before it was answered
+        waits = true;
+        world.Answer = _ => World.Fine;
+        await world.Pass(2);
+        Assert.Equal([Lone], world.Came);
+    });
+
     [Fact]
     public void WhatNobodyLooksAtIsNotRepeated() => T.OnMain(async () =>
     {

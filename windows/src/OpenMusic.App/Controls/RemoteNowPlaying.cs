@@ -60,7 +60,7 @@ internal sealed partial class RemoteNowPlaying : Grid
         // The cover brings itself when it comes late; its colors follow.
         ArtworkLoader.Shared.Arrived += url =>
         {
-            if (Uri.TryCreate(_art, UriKind.Absolute, out var shown) && shown == url) _ = ShowColors(url);
+            if (Uri.TryCreate(_art, UriKind.Absolute, out var shown) && ArtworkLoader.IsFrom(shown, url)) _ = ShowColors(shown);
         };
 
         _coverBox.Children.Add(new FontIcon { Glyph = "\uE8D6", FontSize = 56, Foreground = White(0x66) });

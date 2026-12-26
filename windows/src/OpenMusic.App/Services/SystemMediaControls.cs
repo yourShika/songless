@@ -67,10 +67,10 @@ public sealed class SystemMediaControls
             _dispatcher.TryEnqueue(() => _player.RepeatMode = mode);
         };
         // A cover that came only now, for the song still shown.
-        ArtworkLoader.Shared.Want(url => url == _artUrl);
+        ArtworkLoader.Shared.Want(url => ArtworkLoader.IsFrom(_artUrl, url));
         ArtworkLoader.Shared.Arrived += url =>
         {
-            if (url == _artUrl) _ = ShowCover(url, _artGeneration);
+            if (ArtworkLoader.IsFrom(_artUrl, url)) _ = ShowCover(_artUrl, _artGeneration);
         };
         player.AddChangeHandler(Changed);
         player.PropertyChanged += (_, e) =>

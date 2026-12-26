@@ -20,6 +20,8 @@ public sealed class ArtworkFiles(Func<Uri, Task<ArtworkAnswer>> ask, Action<stri
     /// <summary>Seconds before a cover that was given up is asked for when a view wants it anew.</summary>
     public const double Rest = 30;
     private const int Remembered = 500;
+    /// <summary>Seconds a view has to say that it waits, after it was told that its cover didn't come.</summary>
+    private const double Moment = 1;
 
     private sealed class Entry(ArtworkPlan plan)
     {
@@ -85,7 +87,12 @@ public sealed class ArtworkFiles(Func<Uri, Task<ArtworkAnswer>> ask, Action<stri
         async Task First()
         {
             var file = await AskAsync(url, entry);
-            Settle(url, entry, file);
+            while (!IsSettled(url, entry, file))
+            {
+                await _slots.WaitAsync();
+                try { file = await AskAsync(url, entry); }
+                finally { _slots.Release(); }
+            }
             done.SetResult(file);
         }
     }
@@ -109,9 +116,11 @@ public sealed class ArtworkFiles(Func<Uri, Task<ArtworkAnswer>> ask, Action<stri
                 if (!_entries.TryGetValue(url, out entry) || entry.Asking is not null) continue;
                 turn = ++entry.Turn;
                 entry.Plan.StartOver();
-                entry.Retries = isWanted;
+                // Who was answered just now may not have said yet that it waits: that is asked once more a moment later.
+                entry.Retries = isWanted || _clock() - entry.Ended < TimeSpan.FromSeconds(Moment);
+                if (!entry.Retries) continue;
             }
-            if (isWanted) _ = RetryAsync(url, entry, turn, 0);
+            _ = RetryAsync(url, entry, turn, isWanted ? 0 : Moment);
         }
     }
 
@@ -176,26 +185,33 @@ public sealed class ArtworkFiles(Func<Uri, Task<ArtworkAnswer>> ask, Action<stri
         }
     }
 
-    private void Settle(Uri url, Entry entry, byte[]? file)
+    /// <summary>Ends a request, and plans the next one. False when the network came back during it: then it is to be asked for
+    /// again at once, before anybody is answered. Who asked counts as waiting only once it has its answer.</summary>
+    private bool IsSettled(Uri url, Entry entry, byte[]? file)
     {
         int turn;
         double wait;
         lock (_gate)
         {
+            if (file is null && entry.Again)
+            {
+                entry.Again = false;
+                entry.Plan.StartOver();
+                if (entry.Plan.Next is not null) return false;
+            }
             entry.Asking = null;
             if (file is not null)
             {
                 _entries.Remove(url);
-                return;
+                return true;
             }
-            if (entry.Again) entry.Plan.StartOver();
-            entry.Again = false;
             entry.Ended = _clock();
             entry.Retries = entry.Plan.Next is not null;
-            if (!entry.Retries) return;
+            if (!entry.Retries) return true;
             (turn, wait) = (++entry.Turn, entry.Plan.Wait);
         }
         _ = RetryAsync(url, entry, turn, wait);
+        return true;
     }
 
     private async Task RetryAsync(Uri url, Entry entry, int turn, double wait)
@@ -218,13 +234,13 @@ public sealed class ArtworkFiles(Func<Uri, Task<ArtworkAnswer>> ask, Action<stri
                 }
                 entry.Asking = done.Task;
             }
-            file = await AskAsync(url, entry);
+            do file = await AskAsync(url, entry);
+            while (!IsSettled(url, entry, file));
         }
         finally
         {
             _slots.Release();
         }
-        Settle(url, entry, file);
         done.SetResult(file);
         if (file is not null) Arrived?.Invoke(url, file);
     }

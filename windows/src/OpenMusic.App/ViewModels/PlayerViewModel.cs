@@ -77,10 +77,10 @@ public sealed partial class PlayerViewModel : ObservableObject
         TitleNoise.EnabledChanged += OnTitleNoiseChanged;
         FlowMarker.Changed += SyncFlowLine;
         // The playing song's cover is tried again whether or not a view shows it; its colors come with it.
-        ArtworkLoader.Shared.Want(url => url == Artwork || url == _paletteUrl);
+        ArtworkLoader.Shared.Want(url => ArtworkLoader.IsFrom(Artwork, url) || ArtworkLoader.IsFrom(_paletteUrl, url));
         ArtworkLoader.Shared.Arrived += url =>
         {
-            if (url == _paletteUrl && ReferenceEquals(Palette, ArtworkPalette.Neutral)) _ = ShowPaletteAsync(url);
+            if (ReferenceEquals(Palette, ArtworkPalette.Neutral) && ArtworkLoader.IsFrom(_paletteUrl, url)) _ = ShowPaletteAsync(_paletteUrl!);
         };
         SyncAll();
     }

@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using OpenMusic.Core;
+using OpenMusic.Core.Library;
 using OpenMusic.Core.Mock;
 using Windows.Graphics.Imaging;
 using Windows.Storage.Streams;
@@ -15,8 +16,10 @@ namespace OpenMusic.App.Services;
 
 /// <summary>The self-test's covers that don't come at once, from a small server in the app itself (127.0.0.1):
 /// <c>cover play &lt;kind&gt;</c> plays a song whose cover is <c>good</c>, <c>missing</c> (its large size is a 404), <c>none</c>
-/// (every size is), <c>page</c> (its large size is a web page), <c>flaky&lt;n&gt;</c> (the first n requests of each address fail)
-/// or <c>down</c> (dropped until <c>cover up</c>); <c>cover back</c> tells the network is there again, <c>cover state</c> writes
+/// (every size is), <c>page</c> (its large size is a web page), <c>flaky&lt;n&gt;</c> (the first n requests of each address fail),
+/// <c>hang</c> (the first request fails after a second and a half)
+/// or <c>down</c> (dropped until <c>cover up</c>); <c>cover own &lt;kind&gt;</c> plays it as one of the listener's files whose cover is its
+/// match's, <c>cover view &lt;kind&gt;</c> only shows such a cover small, as a list does; <c>cover back</c> tells the network is there again, <c>cover state</c> writes
 /// what shows and what was asked for, <c>cover gc</c> collects.</summary>
 internal static class SelfTestCovers
 {
@@ -33,6 +36,8 @@ internal static class SelfTestCovers
         switch (what)
         {
             case "play": await PlayAsync(rest); break;
+            case "own": await PlayAsync(rest, isOwn: true); break;
+            case "view": await ViewAsync(rest); break;
             case "up": _isUp = true; break;
             case "back": ArtworkLoader.Shared.NetworkIsBack(); break;
             case "gc":
@@ -46,7 +51,8 @@ internal static class SelfTestCovers
         return true;
     }
 
-    private static async Task PlayAsync(string kind)
+    /// <summary>A cover's three sizes, at an address of its own each time: nothing is cached or remembered from the one before.</summary>
+    private static async Task<List<ArtworkImage>> SizesAsync(string kind)
     {
         if (_server is null)
         {
@@ -58,12 +64,33 @@ internal static class SelfTestCovers
         lock (Asked) Asked.Clear();
         _isUp = false;
         var port = ((IPEndPoint)_server.LocalEndpoint).Port;
-        // An address of its own each time: nothing is cached or remembered from the one before.
-        Uri At(int size) => new($"http://127.0.0.1:{port}/{kind}/{_songs}/{size}.png");
-        _songs++;
+        var id = ++_songs;
+        Uri At(int size) => new($"http://127.0.0.1:{port}/{kind}/{id}/{size}.png");
+        return [new(At(320), 320, 180), new(At(480), 480, 360), new(At(640), 640, 480)];
+    }
+
+    private static async Task PlayAsync(string kind, bool isOwn = false)
+    {
+        var artwork = new Artwork(await SizesAsync(kind));
         var player = App.Services.Player;
-        var song = player.Current ?? throw new InvalidOperationException("play a song first");
-        player.Play([song with { ProviderID = $"cover-{kind}-{_songs}", Artwork = new Artwork([new(At(320), 320, 180), new(At(480), 480, 360), new(At(640), 640, 480)]) }]);
+        var song = (player.Current ?? throw new InvalidOperationException("play a song first")) with { ProviderID = $"cover-{kind}-{_songs}" };
+        if (isOwn)
+        {
+            // As a song of another device's files comes into sight: its picture is known from then on.
+            artwork = OwnCover.Of(song.ProviderID, artwork.Images);
+            _ = App.Services.Own.MarkOf(song with { Provider = ProviderId.Local, Artwork = artwork });
+        }
+        player.Play([song with { Artwork = artwork }]);
+    }
+
+    private static Controls.ArtworkView? _view;
+
+    private static async Task ViewAsync(string kind)
+    {
+        var sizes = await SizesAsync(kind);
+        var root = FindAll<Grid>(ShellPage.Current).First();
+        if (_view is not null) root.Children.Remove(_view);
+        root.Children.Add(_view = new Controls.ArtworkView { Width = 60, Height = 60, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Source = sizes[2].Url });
     }
 
     private static void State(string label)
@@ -71,7 +98,7 @@ internal static class SelfTestCovers
         var shell = ShellPage.Current;
         var large = FindAll<Grid>(shell).FirstOrDefault(g => Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(g) == "NowPlayingCover") is { } host
             && host.Children.LastOrDefault() is Border { Child: Border { Background: ImageBrush brush } } ? brush.ImageSource is not null ? "there" : "EMPTY" : "none";
-        var small = FindAll<Controls.ArtworkView>(shell).Where(a => a.Source is { Host: "127.0.0.1" }).Select(a => a.Children.OfType<Image>().First().Source is not null ? "there" : "EMPTY").ToList();
+        var small = FindAll<Controls.ArtworkView>(shell).Where(a => a.Source is { Host: "127.0.0.1" } || OwnCover.SongOf(a.Source)?.StartsWith("cover-", StringComparison.Ordinal) == true).Select(a => a.Children.OfType<Image>().First().Source is not null ? "there" : "EMPTY").ToList();
         var palette = App.Services.PlayerViewModel.Palette;
         string asked;
         lock (Asked) asked = string.Join(", ", Asked.Select(a => $"{a.Key} x{a.Value}"));
@@ -121,9 +148,11 @@ internal static class SelfTestCovers
                     int turn;
                     lock (Asked) turn = Asked[size] = Asked.GetValueOrDefault(size) + 1;
                     if (kind == "down" && !_isUp) return; // the connection just ends
+                    if (kind == "hang" && turn == 1) await Task.Delay(1500);
                     var status = kind switch
                     {
                         "none" => 404,
+                        "hang" when turn == 1 => 503,
                         "missing" when size == "640.png" => 404,
                         _ when kind.StartsWith("flaky", StringComparison.Ordinal) && turn <= int.Parse(kind[5..], System.Globalization.CultureInfo.InvariantCulture) => 503,
                         _ => 200,

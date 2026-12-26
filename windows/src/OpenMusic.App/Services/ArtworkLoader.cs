@@ -95,14 +95,14 @@ public sealed class ArtworkLoader
 
     internal void NetworkIsBack() => _web.NetworkIsBack();
 
-    /// <summary>Which connection reaches the internet; null: none does.</summary>
+    /// <summary>Which connection reaches the internet, and how far (a hotel's before and after its sign-in page); null: none does.</summary>
     private static string? Connection()
     {
         try
         {
             return NetworkInformation.GetInternetConnectionProfile() is { } profile
-                && profile.GetNetworkConnectivityLevel() is NetworkConnectivityLevel.InternetAccess or NetworkConnectivityLevel.ConstrainedInternetAccess
-                    ? profile.NetworkAdapter?.NetworkAdapterId.ToString() ?? "" : null;
+                && profile.GetNetworkConnectivityLevel() is var level and (NetworkConnectivityLevel.InternetAccess or NetworkConnectivityLevel.ConstrainedInternetAccess)
+                    ? $"{profile.NetworkAdapter?.NetworkAdapterId} {level}" : null;
         }
         catch (Exception)
         {
@@ -117,6 +117,11 @@ public sealed class ArtworkLoader
 
     /// <summary>The picture of one of the listener's files (<see cref="OwnFiles.PictureOf"/>): a file, or an address on the web.</summary>
     public static Func<Uri, (string? File, Uri? Web)?>? Own { get; set; }
+
+    /// <summary>Whether <paramref name="shown"/> gets its picture from <paramref name="web"/>: it is that address, or a file of
+    /// the listener's with its match's cover. What came late (<see cref="Arrived"/>) is always the address on the web.</summary>
+    public static bool IsFrom(Uri? shown, Uri web) =>
+        shown == web || OpenMusic.Core.Library.OwnCover.IsOwn(shown) && Own?.Invoke(shown!)?.Web == web;
 
     /// <summary>One of the listener's files has another cover now: it is loaded again wherever it is on screen.</summary>
     /// <param name="song">The song's <see cref="OpenMusic.Core.Track.ProviderID"/>.</param>
@@ -637,8 +642,7 @@ public static class Art
         Waiting.RemoveAll(w => !w.TryGetTarget(out var d) || !IsMissing(d));
         var found = new List<DependencyObject>();
         foreach (var waiting in Waiting)
-            if (waiting.TryGetTarget(out var d) && GetSource(d) is { } source
-                && (source == url || OpenMusic.Core.Library.OwnCover.IsOwn(source) && ArtworkLoader.Own?.Invoke(source)?.Web == url)) found.Add(d);
+            if (waiting.TryGetTarget(out var d) && ArtworkLoader.IsFrom(GetSource(d), url)) found.Add(d);
         return found;
     }
 
