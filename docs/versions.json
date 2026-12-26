@@ -5686,5 +5686,29 @@
   "kind": "feature",
   "commit": "",
   "text": "The next song's tempo can be set in a transition, in BPM or matched to the beat; the transition editor is in one calm order with far less text, Customize has a way back, and it asks before changes are dropped; a pair's own transition is named everywhere, a playlist marks only what was started from it, and the queue starts with the song you picked"
+ },
+ {
+  "app": "windows",
+  "version": "1.180.00",
+  "date": "2026-12-26",
+  "kind": "feature",
+  "commit": "",
+  "text": "Songless Server: sign in with an account of your own to a hub that is always on, so playlists, history and transitions sync without a PC; Flow Experimental hands the bass over where both songs have it and is rarely too loud for a moment; the Canvas search reads \"Artist - Song\" titles right; a cover that doesn't come is asked for again, or in another size"
+ },
+ {
+  "app": "ios",
+  "version": "1.188.00",
+  "date": "2026-12-26",
+  "kind": "feature",
+  "commit": "",
+  "text": "Songless Server: sign in with an account of your own to a hub that is always on, so playlists, history and transitions sync without a PC; Flow Experimental hands the bass over where both songs have it and is rarely too loud for a moment; the Canvas search reads \"Artist - Song\" titles right; a cover that doesn't come is asked for again, or in another size"
+ },
+ {
+  "app": "android",
+  "version": "1.54.00",
+  "date": "2026-12-26",
+  "kind": "feature",
+  "commit": "",
+  "text": "Songless Server: sign in with an account of your own to a hub that is always on, so playlists, history and transitions sync without a PC; Flow Experimental hands the bass over where both songs have it and is rarely too loud for a moment; the Canvas search reads \"Artist - Song\" titles right; a cover that doesn't come is asked for again, or in another size"
  }
 ]
