@@ -451,10 +451,10 @@ public class FlowExperimentalTests
     // MARK: Where the songs have their bass
 
     /// <summary>120 beats a minute from <paramref name="first"/> on, with bass where <paramref name="bass"/> says so.</summary>
-    private static BeatGrid WithBass(double first, int beats, Func<int, bool> bass) => new()
+    private static BeatGrid WithBass(double first, int beats, Func<int, bool> bass, double level = 0.3) => new()
     {
         Bpm = 120, FirstBeat = first, Confidence = 0.95, BarSure = 0.9, Energy = [.. Enumerable.Range(0, beats).Select(i => bass(i) ? 0.4f : 0.27f)],
-        Bands = [.. Enumerable.Range(0, beats).SelectMany(i => new[] { BeatAnalyzer.Level(bass(i) ? 0.3 : 0.004), BeatAnalyzer.Level(0.25), BeatAnalyzer.Level(0.1) })],
+        Bands = [.. Enumerable.Range(0, beats).SelectMany(i => new[] { BeatAnalyzer.Level(bass(i) ? level : 0.004), BeatAnalyzer.Level(0.25), BeatAnalyzer.Level(0.1) })],
     };
 
     /// <summary>In how many beats of the transition a song has bass and less than a quarter of it is heard.</summary>
@@ -496,6 +496,35 @@ public class FlowExperimentalTests
                 }
             }
         Assert.True(ways.Count >= 6, string.Join(", ", ways));
+    }
+
+    [Fact]
+    public void AQuieterBassIsABassToo()
+    {
+        // Both have theirs all the time, one of them so many dB louder: the way's own place, as with two alike.
+        foreach (var apart in new[] { -12, -6, -3, 0, 3, 6, 12 })
+            foreach (var beats in new[] { 8, 16, 32 })
+            {
+                double levelA = 0.3 * Math.Pow(10, Math.Min(0, -apart) / 20.0), levelB = 0.3 * Math.Pow(10, Math.Min(0, apart) / 20.0);
+                FlowInfo a = new() { Tail = WithBass(120, 120, _ => true, levelA), Length = 180 }, b = new() { Intro = WithBass(0, 90, _ => true, levelB), Length = 200 };
+                foreach (var blend in new[] { FlowBlend.Bass, FlowBlend.Silk, FlowBlend.Floating })
+                    Assert.Equal(FlowComposer.Make(blend, beats, beats / 2.0, 0.5, 0, Taste, true).Bass, Plan(a, b, choice: new TransitionChoice { Blend = blend, Beats = beats })!.Score!.Bass);
+            }
+    }
+
+    [Fact]
+    public void ABassThatRestsAgainIsNotCarriedYet()
+    {
+        // The next song's bass is loud for six beats, then rests for four; this one's goes on, quieter.
+        static bool BassB(int i) => i is < 6 or >= 10;
+        FlowInfo a = new() { Tail = WithBass(120, 120, _ => true, 0.12), Length = 180 }, b = new() { Intro = WithBass(0, 90, BassB, 0.4), Length = 200 };
+        foreach (var blend in new[] { FlowBlend.Bass, FlowBlend.Silk })
+        {
+            var plan = Plan(a, b, choice: new TransitionChoice { Blend = blend, Beats = 16 })!;
+            var own = FlowComposer.Make(blend, 16, 8, 0.5, 0, Taste, true).Bass;
+            Assert.True(plan.Score!.Bass.At >= own.At, $"{blend}: {plan.Score.Bass}");
+            Assert.True(WithoutBass(plan, _ => true, BassB) <= 1, $"{blend}: {plan.Score.Bass}");
+        }
     }
 
     [Fact]

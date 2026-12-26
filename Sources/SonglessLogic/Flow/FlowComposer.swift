@@ -706,43 +706,57 @@ enum FlowComposer {
 
         /// The bass changes hands where the songs have it: a way's own place is kept unless one of them has none to give there.
         /// This song keeps its bass until the next one carries it, or gives it up sooner when it has run out of it. Moved by
-        /// whole beats, and handed over quicker where the time is short; never by more than it is worth. Where someone put the songs
-        /// themself, it stays as they heard it.
+        /// whole beats, and handed over quicker where the time is short; never by more than it is worth, nor to where a beat would
+        /// lose more of it than at the way's own place. Where someone put the songs themself, it stays as they heard it.
         private func withBass(_ c: Candidate) -> FlowScore {
             let score = c.score, n = c.beats
             guard effects, knownA, songB != nil, taste.bassHandover, taste.intensity >= 20, leave == nil, !enters,
                   choice.outShift == 0, choice.inShift == 0 else { return score }
             let pace = beatsOfB(c.matched)
-            // The bass of both around each beat (three beats: a kick isn't on every one).
+            // What a song usually has around there. The quieter bass of the two is all there needs to be (3 dB under it is as
+            // good): between two basses the louder one isn't missed while the other plays.
+            func has(_ tone: (Int, Int) -> Double, _ from: Int, _ to: Int) -> Double { Self.usual({ $1 == 0 ? tone($0, 0) : 0 }, from, to) }
+            let usual = min(has(toneA, c.start - 32, c.start + n), has({ toneB($0, $1) }, c.entry, c.entry + Int((Double(n) * pace).rounded(.down)) + 32))
+            let full = max(FlowChooser.Side.typical(0) * 0.1, pow(10, usual / 10)) / 2
+            // How much of that both have around each beat (three beats: a kick isn't on every one), 0…1.
             var a = [Double](repeating: 0, count: n), b = a
             for i in 0..<n {
                 for near in (i - 1)...(i + 1) {
                     a[i] += toneA(c.start + near, 0) / 3
                     b[i] += toneB(c.entry + max(0, Int(((Double(near) + 0.5) * pace).rounded(.down))), 0) / 3
                 }
+                (a[i], b[i]) = (min(1, a[i] / full), min(1, b[i] / full))
             }
-            let silent = FlowChooser.Side.typical(0) * 0.1
-            // How much of the bass that could be heard is missing (dB over all beats), past what an even handover costs.
-            func missing(_ turn: FlowTurn) -> Double {
+            // How much of the bass that could be heard is missing (dB), past what an even handover costs: over all beats, and
+            // in the worst of them.
+            func missing(_ turn: FlowTurn) -> (all: Double, worst: Double) {
                 var turnA = turn, turnB = turn
                 turnA.at += score.gap / 2
                 turnB.at -= score.gap / 2
-                var sum = 0.0
-                for k in 0..<(n * 4) {
-                    let p = (Double(k) + 0.5) / 4 / Double(n), had = max(a[k / 4], b[k / 4])
-                    if had < silent { continue }
-                    let outA = cos(turnA.done(p) * Double.pi / 2), inB = sin(turnB.done(p) * Double.pi / 2)
-                    sum += max(0, min(12, Self.db(had) - Self.db(a[k / 4] * outA * outA + b[k / 4] * inB * inB) - 2))
+                var all = 0.0, worst = 0.0
+                for i in 0..<n {
+                    let had = max(a[i], b[i])
+                    if had < 0.2 { continue }
+                    var sum = 0.0
+                    for part in 0..<4 {
+                        let p = (Double(i) + (Double(part) + 0.5) / 4) / Double(n)
+                        let outA = cos(turnA.done(p) * Double.pi / 2), inB = sin(turnB.done(p) * Double.pi / 2)
+                        sum += max(0, min(12, Self.db(had) - Self.db(a[i] * outA * outA + b[i] * inB * inB) - 2)) / 4
+                    }
+                    all += sum
+                    worst = max(worst, sum)
                 }
-                return sum / 4
+                return (all, worst)
             }
-            let own = score.bass
-            var best = own, least = missing(own) - 2
+            let own = score.bass, kept = missing(own)
+            var best = own, least = kept.all - 2
             let quick = min(own.width, 1 / Double(n)), end = FlowComposer.diesAway(score.room, Double(n) * gridA.period)
             for hasty in 0..<(quick < own.width ? 2 : 1) {
                 for beat in stride(from: 1, to: n, by: 1) {
                     let turn = FlowTurn(Double(beat) / Double(n), hasty == 0 ? own.width : quick).within(gap: score.gap, end: end)
-                    let cost = missing(turn) + abs(turn.at - own.at) * Double(n) * 0.5 + (n >= 8 && beat % 4 != 0 ? 1 : 0) + Double(hasty) * 0.5
+                    let lost = missing(turn)
+                    if lost.worst > kept.worst + 1 { continue }
+                    let cost = lost.all + abs(turn.at - own.at) * Double(n) * 0.5 + (n >= 8 && beat % 4 != 0 ? 1 : 0) + Double(hasty) * 0.5
                     if cost < least - 1e-6 { (least, best) = (cost, turn) }
                 }
             }

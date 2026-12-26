@@ -565,43 +565,61 @@ internal static class FlowComposer
 
         /// <summary>The bass changes hands where the songs have it: a way's own place is kept unless one of them has none to give
         /// there. This song keeps its bass until the next one carries it, or gives it up sooner when it has run out of it.
-        /// Moved by whole beats, and handed over quicker where the time is short; never by more than it is worth. Where someone
-        /// put the songs themself, it stays as they heard it.</summary>
+        /// Moved by whole beats, and handed over quicker where the time is short; never by more than it is worth, nor to where a
+        /// beat would lose more of it than at the way's own place. Where someone put the songs themself, it stays as they
+        /// heard it.</summary>
         private FlowScore WithBass(Candidate c)
         {
             var (score, n) = (c.Score, c.Beats);
             if (!_effects || !_knownA || _songB is null || _taste is not { BassHandover: true, Intensity: >= 20 }) return score;
             if (_leave is not null || _enters || _choice.OutShift != 0 || _choice.InShift != 0) return score;
-            // The bass of both around each beat (three beats: a kick isn't on every one).
+            // What a song usually has around there. The quieter bass of the two is all there needs to be (3 dB under it is as
+            // good): between two basses the louder one isn't missed while the other plays.
+            static double Has(Func<int, int, double> tone, int from, int to) => Usual((i, band) => band == 0 ? tone(i, 0) : 0, from, to);
+            var usual = Math.Min(Has(ToneA, c.Start - 32, c.Start + n), Has(ToneB, c.Entry, InB(c.Entry, n, c.Matched) + 32));
+            var full = Math.Max(FlowChooser.Side.Typical(0) * 0.1, Math.Pow(10, usual / 10)) / 2;
+            // How much of that both have around each beat (three beats: a kick isn't on every one), 0…1.
             double[] a = new double[n], b = new double[n];
             for (var i = 0; i < n; i++)
+            {
                 for (var near = i - 1; near <= i + 1; near++)
                 {
                     a[i] += ToneA(c.Start + near, 0) / 3;
                     b[i] += ToneB(Math.Max(c.Entry, InB(c.Entry, near + 0.5, c.Matched)), 0) / 3;
                 }
-            var silent = FlowChooser.Side.Typical(0) * 0.1;
-            // How much of the bass that could be heard is missing (dB over all beats), past what an even handover costs.
-            double Missing(FlowTurn turn)
+                (a[i], b[i]) = (Math.Min(1, a[i] / full), Math.Min(1, b[i] / full));
+            }
+            // How much of the bass that could be heard is missing (dB), past what an even handover costs: over all beats, and
+            // in the worst of them.
+            (double All, double Worst) Missing(FlowTurn turn)
             {
-                var sum = 0.0;
-                for (var k = 0; k < n * 4; k++)
+                double all = 0, worst = 0;
+                for (var i = 0; i < n; i++)
                 {
-                    var (p, had) = ((k + 0.5) / 4 / n, Math.Max(a[k / 4], b[k / 4]));
-                    if (had < silent) continue;
-                    double outA = Math.Cos((turn with { At = turn.At + score.Gap / 2 }).Done(p) * Math.PI / 2), inB = Math.Sin((turn with { At = turn.At - score.Gap / 2 }).Done(p) * Math.PI / 2);
-                    sum += Math.Clamp(Db(had) - Db(a[k / 4] * outA * outA + b[k / 4] * inB * inB) - 2, 0, 12);
+                    var had = Math.Max(a[i], b[i]);
+                    if (had < 0.2) continue;
+                    var sum = 0.0;
+                    for (var part = 0; part < 4; part++)
+                    {
+                        var p = (i + (part + 0.5) / 4) / n;
+                        double outA = Math.Cos((turn with { At = turn.At + score.Gap / 2 }).Done(p) * Math.PI / 2), inB = Math.Sin((turn with { At = turn.At - score.Gap / 2 }).Done(p) * Math.PI / 2);
+                        sum += Math.Clamp(Db(had) - Db(a[i] * outA * outA + b[i] * inB * inB) - 2, 0, 12) / 4;
+                    }
+                    (all, worst) = (all + sum, Math.Max(worst, sum));
                 }
-                return sum / 4;
+                return (all, worst);
             }
             var (own, best) = (score.Bass, score.Bass);
-            var least = Missing(own) - 2;
+            var (least, most) = Missing(own);
+            least -= 2;
             var quick = Math.Min(own.Width, 1.0 / n);
             for (var hasty = 0; hasty < (quick < own.Width ? 2 : 1); hasty++)
                 for (var beat = 1; beat < n; beat++)
                 {
                     var turn = new FlowTurn((double)beat / n, hasty == 0 ? own.Width : quick).Within(score.Gap, DiesAway(score.Room, n * _gridA.Period));
-                    var cost = Missing(turn) + Math.Abs(turn.At - own.At) * n * 0.5 + (n >= 8 && beat % 4 != 0 ? 1 : 0) + hasty * 0.5;
+                    var (missing, worst) = Missing(turn);
+                    if (worst > most + 1) continue;
+                    var cost = missing + Math.Abs(turn.At - own.At) * n * 0.5 + (n >= 8 && beat % 4 != 0 ? 1 : 0) + hasty * 0.5;
                     if (cost < least - 1e-6) (least, best) = (cost, turn);
                 }
             return best == own ? score : score with { Bass = best };
