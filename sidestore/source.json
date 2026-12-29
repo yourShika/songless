@@ -25,6 +25,19 @@
       ],
       "versions": [
         {
+          "version": "1.188.01",
+          "buildVersion": "216",
+          "date": "2026-12-29",
+          "downloadURL": "https://github.com/yourShika/songless/releases/download/ios-v1.188.01/Songless-1.188.01.ipa",
+          "size": 14235166,
+          "minOSVersion": "26.0",
+          "localizedDescription": "More songs get their Canvas. Goes with Songless for Windows 1.180.01 and Android 1.54.01.\n\n• Canvas: a song that is itself a music video now gets that video as its Canvas, also when YouTube Music didn't say that it is one",
+          "songlessNotes": {
+            "de": "Mehr Songs bekommen ihren Canvas. Passt zu Songless für Windows 1.180.01 und Android 1.54.01.\n\n• Canvas: Ein Song, der selbst ein Musikvideo ist, bekommt jetzt dieses Video als Canvas, auch wenn YouTube Music das nicht dazugesagt hat",
+            "pl": "Więcej utworów ma swój Canvas. Pasuje do Songless dla Windows 1.180.01 i Androida 1.54.01.\n\n• Canvas: utwór, który sam jest teledyskiem, dostaje teraz ten film jako Canvas, także wtedy, gdy YouTube Music tego nie podało"
+          }
+        },
+        {
           "version": "1.188.00",
           "buildVersion": "215",
           "date": "2026-12-26",
