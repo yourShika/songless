@@ -5710,5 +5710,29 @@
   "kind": "feature",
   "commit": "",
   "text": "Songless Server: sign in with an account of your own to a hub that is always on, so playlists, history and transitions sync without a PC; Flow Experimental hands the bass over where both songs have it and is rarely too loud for a moment; the Canvas search reads \"Artist - Song\" titles right; a cover that doesn't come is asked for again, or in another size"
+ },
+ {
+  "app": "windows",
+  "version": "1.180.01",
+  "date": "2026-12-29",
+  "kind": "fix",
+  "commit": "",
+  "text": "Songless could close by itself while lyrics were running, also with Karaoke off, and when the network changed while it was closing; a song that is itself a music video gets that video as its Canvas, also when YouTube Music didn't say that it is one"
+ },
+ {
+  "app": "ios",
+  "version": "1.188.01",
+  "date": "2026-12-29",
+  "kind": "fix",
+  "commit": "",
+  "text": "A song that is itself a music video gets that video as its Canvas, also when YouTube Music didn't say that it is one"
+ },
+ {
+  "app": "android",
+  "version": "1.54.01",
+  "date": "2026-12-29",
+  "kind": "fix",
+  "commit": "",
+  "text": "A song that is itself a music video gets that video as its Canvas, also when YouTube Music didn't say that it is one"
  }
 ]
