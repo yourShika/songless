@@ -334,6 +334,11 @@ public enum CanvasMatching {
         var seen: Set<String> = [song.providerID]
         var picks: [Pick] = []
         var rejected: [Rejection] = []
+        // The song plays from this very video and didn't say so (its kind was missing): nothing fits better. One that did say
+        // so was tried before anything was searched.
+        if ownVideoProblem(song) != nil, let own = videos.first(where: { $0.providerID == song.providerID && ownVideoProblem($0) == nil }) {
+            picks.append(Pick(video: own, score: 1000, why: "the song's own video"))
+        }
         for video in videos where seen.insert(video.providerID).inserted {
             switch score(video, in: pairs) {
             case .success(let pick): picks.append(pick)

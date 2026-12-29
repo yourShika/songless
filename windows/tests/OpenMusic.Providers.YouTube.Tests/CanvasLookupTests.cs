@@ -98,6 +98,18 @@ public sealed class CanvasLookupTests : IDisposable
         Assert.Contains(log, l => l.Contains("1 usable", StringComparison.Ordinal));
     }
 
+    /// <summary>A song that plays from a video but came without its kind: the search tells, and finds the very same video.</summary>
+    [Fact]
+    public async Task ASongThatDidNotSayItIsAVideoGetsItsOwn()
+    {
+        var song = Song with { ProviderID = "remix000001", Title = "Nova Hale - Paper Boats (Ferro Remix)", Artists = [new ArtistRef(null, "ferro.")], Extra = new Dictionary<string, string>() };
+        var (provider, server, _) = Make(_ => Videos(("club0000001", "Nova Hale - Paper Boats (Club Remix)", "Nova Hale", "7:00", "MUSIC_VIDEO_TYPE_UGC"),
+            ("remix000001", "Nova Hale - Paper Boats (Ferro Remix)", "ferro.", "2:54", "MUSIC_VIDEO_TYPE_UGC")));
+        Assert.Equal("remix000001", VideoOf(await provider.CanvasClipAsync(song, _folder)));
+        Assert.Single(Asked(server, "search", "query"));
+        Assert.Equal(["remix000001"], Asked(server, "player", "videoId"));
+    }
+
     [Fact]
     public async Task AStillPictureIsTurnedDownAndTheNextVideoTried()
     {

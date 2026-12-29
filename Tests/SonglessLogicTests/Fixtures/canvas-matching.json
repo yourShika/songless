@@ -4220,5 +4220,191 @@
   "picks": [
    "ok"
   ]
+ },
+ {
+  "name": "the song's own video, when the song didn't say that it is one",
+  "song": {
+   "id": "own",
+   "title": "Nova Hale - Paper Boats (Ferro Remix)",
+   "artists": [
+    "ferro."
+   ],
+   "duration": 162,
+   "provider": "youtubeMusic"
+  },
+  "queries": [
+   "Nova Hale Paper Boats remix ferro.",
+   "Nova Hale ferro."
+  ],
+  "videos": [
+   {
+    "id": "club",
+    "title": "Nova Hale - Paper Boats (Club Remix)",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 420,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_UGC"
+   },
+   {
+    "id": "other",
+    "title": "Nova Hale - Paper Boats (Ferro Remix)",
+    "artists": [
+     "Fan Uploads"
+    ],
+    "duration": 163,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_UGC"
+   },
+   {
+    "id": "own",
+    "title": "Nova Hale - Paper Boats (Ferro Remix)",
+    "artists": [
+     "ferro."
+    ],
+    "duration": 162,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_UGC"
+   }
+  ],
+  "picks": [
+   "own",
+   "other"
+  ],
+  "sorted": [
+   "own",
+   "other",
+   "club"
+  ]
+ },
+ {
+  "name": "the song's own video isn't found again once it was tried",
+  "song": {
+   "id": "own",
+   "title": "Nova Hale - Paper Boats (Ferro Remix)",
+   "artists": [
+    "ferro."
+   ],
+   "duration": 162,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_UGC"
+  },
+  "queries": [
+   "Nova Hale Paper Boats Ferro Remix",
+   "ferro. Nova Hale - Paper Boats (Ferro Remix)"
+  ],
+  "videos": [
+   {
+    "id": "own",
+    "title": "Nova Hale - Paper Boats (Ferro Remix)",
+    "artists": [
+     "ferro."
+    ],
+    "duration": 162,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_UGC"
+   },
+   {
+    "id": "other",
+    "title": "Nova Hale - Paper Boats (Ferro Remix)",
+    "artists": [
+     "Fan Uploads"
+    ],
+    "duration": 163,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_UGC"
+   }
+  ],
+  "picks": [
+   "other"
+  ]
+ },
+ {
+  "name": "the song's own video is a lyric video",
+  "song": {
+   "id": "own",
+   "title": "Nova Hale - Paper Boats (Lyrics)",
+   "artists": [
+    "Fan Uploads"
+   ],
+   "duration": 162,
+   "provider": "youtubeMusic"
+  },
+  "queries": [
+   "Nova Hale Paper Boats Fan Uploads",
+   "Nova Hale Fan Uploads"
+  ],
+  "videos": [
+   {
+    "id": "own",
+    "title": "Nova Hale - Paper Boats (Lyrics)",
+    "artists": [
+     "Fan Uploads"
+    ],
+    "duration": 162,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_UGC"
+   }
+  ],
+  "picks": []
+ },
+ {
+  "name": "the song's own upload is a song without video",
+  "song": {
+   "id": "own",
+   "title": "Nova Hale - Paper Boats (Ferro Remix)",
+   "artists": [
+    "ferro."
+   ],
+   "duration": 162,
+   "provider": "youtubeMusic"
+  },
+  "queries": [
+   "Nova Hale Paper Boats remix ferro.",
+   "Nova Hale ferro."
+  ],
+  "videos": [
+   {
+    "id": "own",
+    "title": "Nova Hale - Paper Boats (Ferro Remix)",
+    "artists": [
+     "ferro."
+    ],
+    "duration": 162,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_ATV"
+   }
+  ],
+  "picks": []
+ },
+ {
+  "name": "the song's own video is a long upload",
+  "song": {
+   "id": "own",
+   "title": "Nova Hale - Paper Boats (Ferro Remix)",
+   "artists": [
+    "ferro."
+   ],
+   "duration": 3600,
+   "provider": "youtubeMusic"
+  },
+  "queries": [
+   "Nova Hale Paper Boats remix ferro.",
+   "Nova Hale ferro."
+  ],
+  "videos": [
+   {
+    "id": "own",
+    "title": "Nova Hale - Paper Boats (Ferro Remix)",
+    "artists": [
+     "ferro."
+    ],
+    "duration": 3600,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_UGC"
+   }
+  ],
+  "picks": []
  }
 ]

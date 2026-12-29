@@ -509,8 +509,13 @@ public static partial class CanvasMatching
     /// <summary>The videos that may become the song's Canvas, best first, and the ones turned down.</summary>
     public static (IReadOnlyList<Pick> Picks, IReadOnlyList<Rejection> Rejected) Rank(IEnumerable<Track> videos, Track song)
     {
-        var all = videos.Where(v => v.ProviderID != song.ProviderID).DistinctBy(v => v.ProviderID).ToList();
+        var found = videos.ToList();
+        var all = found.Where(v => v.ProviderID != song.ProviderID).DistinctBy(v => v.ProviderID).ToList();
         var picks = new List<Pick>();
+        // The song plays from this very video and didn't say so (its kind was missing): nothing fits better. One that did say
+        // so was tried before anything was searched.
+        if (OwnVideoProblem(song) is not null && found.Find(v => v.ProviderID == song.ProviderID && OwnVideoProblem(v) is null) is { } own)
+            picks.Add(new Pick(own, 1000, "the song's own video"));
         var rejected = new List<Rejection>();
         foreach (var video in all)
         {
