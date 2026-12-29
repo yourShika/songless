@@ -79,7 +79,17 @@ internal sealed partial class KaraokeView : Grid
             WindowSight.Moves(this, false);
             SetRendering(false);
         };
-        RegisterPropertyChangedCallback(VisibilityProperty, (_, _) => Refresh());
+        RegisterPropertyChangedCallback(VisibilityProperty, (_, _) =>
+        {
+            if (Visibility != Visibility.Visible)
+            {
+                // The line it ends with isn't the one it comes back from.
+                _lineHost.Children.Clear();
+                _nextHost.Children.Clear();
+                _index = _nextIndex = -2;
+            }
+            Refresh();
+        });
         ActualThemeChanged += (_, _) => Rebuild();
     }
 
@@ -102,7 +112,8 @@ internal sealed partial class KaraokeView : Grid
         {
             case nameof(PlayerViewModel.Position):
                 Anchor();
-                if (!_rendering && MayBeSeen) Render();
+                // Not while Karaoke is off: this view is there then too, only hidden.
+                if (!_rendering && Visibility == Visibility.Visible && MayBeSeen) Render();
                 break;
             case nameof(PlayerViewModel.IsPlaying):
                 Anchor();
@@ -153,7 +164,7 @@ internal sealed partial class KaraokeView : Grid
     {
         _index = -2;
         _nextIndex = -2;
-        Render();
+        if (Visibility == Visibility.Visible) Render();
     }
 
     private void SetRendering(bool on)
@@ -309,11 +320,9 @@ internal sealed partial class KaraokeView : Grid
             o.StartAnimation(Move(c, Vector3.Zero, new Vector3(0, offset, 0)));
             // From what it shows now: a line that was still coming (several jumps in a row) must not flash up first.
             o.StartAnimation(Fade(c, null, 0));
-            var timer = host.DispatcherQueue.CreateTimer();
-            timer.Interval = TimeSpan.FromMilliseconds(380);
-            timer.IsRepeating = false;
-            timer.Tick += (_, _) => host.Children.Remove(o);
-            timer.Start();
+            // Not a DispatcherQueueTimer: nobody would hold it, and one that is collected while it runs never ticks (the line
+            // stays) or takes the app down (an access violation in CoreMessagingXP.dll, from the finalizer).
+            DispatcherTimerLite.After(TimeSpan.FromMilliseconds(380), () => host.Children.Remove(o));
         }
         next.StartAnimation(Move(c, new Vector3(0, offset, 0), Vector3.Zero));
         next.StartAnimation(Fade(c, 0, 1));

@@ -163,7 +163,17 @@ public sealed partial class HubService
         _homeTimer.Interval = TimeSpan.FromSeconds(1);
         _homeTimer.IsRepeating = false;
         _homeTimer.Tick += (_, _) => _client?.LookForHome();
-        NetworkChange.NetworkAddressChanged += (_, _) => _ui.TryEnqueue(_homeTimer.Start);
+        NetworkChange.NetworkAddressChanged += (_, _) =>
+        {
+            try
+            {
+                _ui.TryEnqueue(_homeTimer.Start);
+            }
+            catch (Exception e) when (e is InvalidCastException or System.Runtime.InteropServices.COMException)
+            {
+                // The app is closing and its queue is gone: nobody has to look for home any more.
+            }
+        };
     }
 
     /// <summary>The PC woke up.</summary>
