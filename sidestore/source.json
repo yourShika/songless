@@ -25,6 +25,19 @@
       ],
       "versions": [
         {
+          "version": "1.188.02",
+          "buildVersion": "217",
+          "date": "2026-12-31",
+          "downloadURL": "https://github.com/yourShika/songless/releases/download/ios-v1.188.02/Songless-1.188.02.ipa",
+          "size": 14235553,
+          "minOSVersion": "26.0",
+          "localizedDescription": "Songless starts again. Goes with Songless for Windows 1.180.01 and Android 1.54.01.\n\n• Songless could close by itself right after it was opened, on some iPhones on every start. If you turned on Reduce Motion because of that, you can turn it off again",
+          "songlessNotes": {
+            "de": "Songless startet wieder. Passt zu Songless für Windows 1.180.01 und Android 1.54.01.\n\n• Songless konnte sich direkt nach dem Öffnen von selbst schließen, auf manchen iPhones bei jedem Start. Hast du deswegen „Bewegung reduzieren“ eingeschaltet, kannst du es wieder ausschalten",
+            "pl": "Songless znów się uruchamia. Pasuje do Songless dla Windows 1.180.01 i Androida 1.54.01.\n\n• Songless potrafił sam się zamknąć zaraz po otwarciu, na niektórych iPhone'ach przy każdym uruchomieniu. Jeśli z tego powodu włączono „Redukuj ruch”, można go znów wyłączyć"
+          }
+        },
+        {
           "version": "1.188.01",
           "buildVersion": "216",
           "date": "2026-12-29",
