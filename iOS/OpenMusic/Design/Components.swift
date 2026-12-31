@@ -21,7 +21,8 @@ extension ShapeStyle where Self == Color {
     /// gray included: #636366 in light (about 5.4:1 on #F2F2F7, 6:1 on white), Apple's increased-contrast #AEAEB2 in
     /// dark. The plain `.secondary` label measured about 3.3:1 to 3.4:1.
     static var secondaryText: Color {
-        Color(UIColor { traits in
+        // `@Sendable`: SwiftUI also asks for the color on its own render thread, and a closure of the main actor ends the app there.
+        Color(UIColor { @Sendable traits in
             traits.userInterfaceStyle == .dark
                 ? UIColor(red: 0xAE / 255, green: 0xAE / 255, blue: 0xB2 / 255, alpha: 1)
                 : UIColor(red: 0x63 / 255, green: 0x63 / 255, blue: 0x66 / 255, alpha: 1)
