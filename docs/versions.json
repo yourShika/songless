@@ -5734,5 +5734,13 @@
   "kind": "fix",
   "commit": "",
   "text": "A song that is itself a music video gets that video as its Canvas, also when YouTube Music didn't say that it is one"
+ },
+ {
+  "app": "ios",
+  "version": "1.188.02",
+  "date": "2026-12-31",
+  "kind": "fix",
+  "commit": "",
+  "text": "Songless could close by itself right after it was opened, every time, until Reduce Motion was on"
  }
 ]

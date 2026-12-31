@@ -7,6 +7,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for iPhone
 
+- **1.188.02** · 2026-12-31 · Fix: Songless could close by itself right after it was opened, every time, until Reduce Motion was on
 - **1.188.01** · 2026-12-29 · Fix: A song that is itself a music video gets that video as its Canvas, also when YouTube Music didn't say that it is one
 - **1.188.00** · 2026-12-26 · New: Songless Server: sign in with an account of your own to a hub that is always on, so playlists, history and transitions sync without a PC; Flow Experimental hands the bass over where both songs have it and is rarely too loud for a moment; the Canvas search reads "Artist - Song" titles right; a cover that doesn't come is asked for again, or in another size
 - **1.187.00** · 2026-12-25 · New: The next song's tempo can be set in a transition, in BPM or matched to the beat; the transition editor is in one calm order with far less text and Customize has a way back; a pair's own transition is named everywhere, a playlist marks only what was started from it, and the queue starts with the song you picked
