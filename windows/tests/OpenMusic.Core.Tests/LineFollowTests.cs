@@ -47,6 +47,68 @@ public class LineFollowTests
         return frames;
     }
 
+    [Fact]
+    public void AGlideIsTheWayTheStepsTake()
+    {
+        var (follow, list) = (new LineFollow(), new List(60));
+        Go(follow, list, 3, softly: false);
+        Run(follow, list);
+        Go(follow, list, 6);
+        var glide = Assert.IsType<LineFollow.Glide>(follow.Gliding);
+        Assert.Equal(list.Place!.Value - list.Offset, glide.Far, 6);
+        Assert.Equal(glide.Far, glide.Left(0), 6);
+        Assert.Equal(glide.Far / 2, glide.Left(glide.Seconds / 2), 6);
+        Assert.Equal(0, glide.Left(glide.Seconds), 6);
+        Assert.Equal(0, glide.Left(glide.Seconds + 1), 6);
+        for (var i = 1; i <= 30; i++)
+        {
+            var frame = follow.Step(list.View, 0.015);
+            Assert.Equal(list.Place!.Value - glide.Left(i * 0.015), frame.Offset!.Value, 6);
+            list.Lay(frame);
+        }
+        // It stays the same one until the lines rest there.
+        Run(follow, list);
+        Assert.Same(glide, follow.Gliding);
+    }
+
+    [Fact]
+    public void AHeldUpStepIsBehindWhereTheLinesAre()
+    {
+        var (follow, list) = (new LineFollow(), new List(60));
+        Go(follow, list, 3, softly: false);
+        Run(follow, list);
+        Assert.Equal(list.Offset, follow.Now(list.View, 0.05), 6);
+        Go(follow, list, 6);
+        list.Lay(follow.Step(list.View, 0.25));
+        var now = follow.Now(list.View, 0.05);
+        Assert.True(now > list.Offset + 5);
+        Assert.Equal(list.Place!.Value - follow.Gliding!.Left(0.3), now, 6);
+    }
+
+    [Fact]
+    public void NoGlideWhereNoneIsDrawn()
+    {
+        var (follow, list) = (new LineFollow(), new List(60));
+        Go(follow, list, 3, softly: false);
+        Assert.Null(follow.Gliding);
+        Run(follow, list);
+        Go(follow, list, 6);
+        Assert.NotNull(follow.Gliding);
+        // A far line: the lines fade out first, and only the last bit is glided.
+        Go(follow, list, 50);
+        Assert.Null(follow.Gliding);
+        for (var i = 0; i < 200 && follow.Gliding is null; i++) list.Lay(follow.Step(list.View, 1 / 60.0));
+        Assert.Equal(LineFollow.ArriveTime, follow.Gliding!.Seconds);
+        // At once, in the middle of it.
+        Go(follow, list, 48, softly: false);
+        Assert.Null(follow.Gliding);
+        Run(follow, list);
+        Go(follow, list, 46);
+        Assert.NotNull(follow.Gliding);
+        follow.Stop();
+        Assert.Null(follow.Gliding);
+    }
+
     private static void Go(LineFollow follow, List list, int line, bool softly = true)
     {
         var forward = line > list.Line;

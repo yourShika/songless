@@ -1,9 +1,11 @@
 using OpenMusic.App.Services;
 using OpenMusic.App.ViewModels;
 using OpenMusic.Core.Support;
+using Microsoft.UI.Composition;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Media;
 
 namespace OpenMusic.App.Controls;
@@ -41,12 +43,16 @@ public sealed partial class LyricsView : UserControl
         FindLines();
         if (_scroller is not { ViewportHeight: > 0 } scroller || Lines.ItemsPanelRoot is not { } panel) return;
         // Nothing beyond the edge, no fade: the first line stands clear at the start.
-        var above = Math.Min(EdgeFade, scroller.VerticalOffset);
-        var below = Math.Min(EdgeFade, scroller.ScrollableHeight - scroller.VerticalOffset);
-        foreach (var line in panel.Children)
+        var (offset, height) = (scroller.VerticalOffset, scroller.ViewportHeight);
+        var above = Math.Min(EdgeFade, offset);
+        var below = Math.Min(EdgeFade, scroller.ScrollableHeight - offset);
+        var lines = panel.Children;
+        var start = Top(panel) - offset;
+        for (var i = 0; i < lines.Count; i++)
         {
-            var top = line.TransformToVisual(scroller).TransformPoint(default).Y;
-            var bottom = scroller.ViewportHeight - top - line.ActualSize.Y;
+            var line = lines[i];
+            var top = start + line.ActualOffset.Y;
+            var bottom = height - top - line.ActualSize.Y;
             var opacity = Math.Min(above < 1 ? 1 : Math.Clamp(top / above, 0, 1), below < 1 ? 1 : Math.Clamp(bottom / below, 0, 1));
             if (Math.Abs(line.Opacity - opacity) > 0.005) line.Opacity = opacity;
         }
@@ -297,6 +303,8 @@ public sealed partial class LyricsView : UserControl
         if (index < 0 && !_new && ViewModel.CurrentLyrics is not { IsSynced: true }) return;
         FindLines();
         if (_scroller is not { ViewportHeight: > 0 }) return;
+        // On its way to another line: on from where it is drawn.
+        double? drawn = _steps ? _follow.Now(Look(), System.Diagnostics.Stopwatch.GetElapsedTime(_stepped).TotalSeconds) : null;
         var forward = index > _aim;
         _aim = Math.Max(-1, index);
         // A song's lines that have just come: they fade in where they belong. (With a song that starts, its lines can come
@@ -311,7 +319,7 @@ public sealed partial class LyricsView : UserControl
             }
             if (Place() is { } place) _scroller.ChangeView(null, place, null, true);
         }
-        _follow.Go(Look(), forward, softly);
+        _follow.Go(softly && drawn is { } at ? Look() with { Offset = at } : Look(), forward, softly);
         ShowFollow();
         FadeEdges();
     }
@@ -330,9 +338,19 @@ public sealed partial class LyricsView : UserControl
     private double? Place()
     {
         if (_aim < 0) return 0;
-        if (_scroller is not { } scroller || Lines.ContainerFromIndex(_aim) is not UIElement row) return null;
-        var top = row.TransformToVisual((UIElement)scroller.Content).TransformPoint(default).Y;
-        return Math.Clamp(top - scroller.ViewportHeight * Anchor, 0, scroller.ScrollableHeight);
+        if (_scroller is not { } scroller || Lines.ItemsPanelRoot is not { } panel || Lines.ContainerFromIndex(_aim) is not UIElement row) return null;
+        return Math.Clamp(Top(panel) + row.ActualOffset.Y - scroller.ViewportHeight * Anchor, 0, scroller.ScrollableHeight);
+    }
+
+    /// <summary>Where the rows begin in what is scrolled. (Asked for in every frame, and so not with TransformToVisual: each
+    /// answer is an object of Windows' own, and a few hundred of them have all memory cleaned up, 30 ms in which the lines
+    /// stood still.)</summary>
+    private double Top(UIElement panel)
+    {
+        var top = 0.0;
+        for (var element = panel; element is not null && !ReferenceEquals(element, _scroller!.Content); element = VisualTreeHelper.GetParent(element) as UIElement)
+            top += element.ActualOffset.Y;
+        return top;
     }
 
     /// <summary>A translation that comes or goes makes the lines above higher or lower: the current line stays where it is,
@@ -371,6 +389,54 @@ public sealed partial class LyricsView : UserControl
         ShowFollow();
     }
 
+    // MARK: Drawing the way
+
+    private LineFollow.Glide? _drawing;
+    private double _drawnPlace;
+    private CompositionPropertySet? _way;
+    private ExpressionAnimation? _draw;
+
+    /// <summary>The compositor draws a glide by itself, at its own pace. The steps above come from the app's thread, which
+    /// is held up now and then: the lines stood still and then jumped. The list is still scrolled along, unseen, for its
+    /// rows and for clicks; what it is ahead or behind is taken off again.</summary>
+    private void Draw()
+    {
+        if (!_follow.Moves || _follow.Gliding is not { } glide)
+        {
+            if (_drawing is not null) _way!.InsertScalar("On", 0);
+            _drawing = null;
+            return;
+        }
+        if (Place() is not { } place) return;
+        if (ReferenceEquals(glide, _drawing))
+        {
+            if (place != _drawnPlace) _way!.InsertScalar("Place", (float)(_drawnPlace = place));
+            return;
+        }
+        if (Lines.ItemsPanelRoot is not { } panel) return;
+        var compositor = CompositionTarget.GetCompositorForCurrentThread();
+        _way ??= compositor.CreatePropertySet();
+        _way.InsertScalar("On", 1);
+        _way.InsertScalar("Place", (float)(_drawnPlace = place));
+        _way.InsertScalar("Left", (float)glide.Far);
+        // The same curve as LineFollow.Glide.Left.
+        var left = compositor.CreateScalarKeyFrameAnimation();
+        left.InsertKeyFrame(0, (float)glide.Far);
+        left.InsertKeyFrame(0.5f, (float)glide.Far / 2, compositor.CreateCubicBezierEasingFunction(new(1 / 3f, 0), new(2 / 3f, 0)));
+        left.InsertKeyFrame(1, 0, compositor.CreateCubicBezierEasingFunction(new(1 / 3f, 1), new(2 / 3f, 1)));
+        left.Duration = TimeSpan.FromSeconds(glide.Seconds);
+        _way.StartAnimation("Left", left);
+        if (_draw is null)
+        {
+            _draw = compositor.CreateExpressionAnimation("way.On * (way.Left - way.Place - list.Translation.Y)");
+            _draw.Target = "Translation.Y";
+            _draw.SetReferenceParameter("way", _way);
+            _draw.SetReferenceParameter("list", ElementCompositionPreview.GetScrollViewerManipulationPropertySet(_scroller));
+        }
+        panel.StartAnimation(_draw);
+        _drawing = glide;
+    }
+
     private void StopGlide()
     {
         _follow.Stop();
@@ -381,6 +447,7 @@ public sealed partial class LyricsView : UserControl
     private void ShowFollow()
     {
         if (Lines.Opacity != _follow.Opacity) Lines.Opacity = _follow.Opacity;
+        Draw();
         if (_steps == _follow.Moves) return;
         _steps = _follow.Moves;
         _stepped = System.Diagnostics.Stopwatch.GetTimestamp();

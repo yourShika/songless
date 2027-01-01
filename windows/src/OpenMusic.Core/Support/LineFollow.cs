@@ -24,6 +24,18 @@ public sealed class LineFollow
     /// <param name="NeedsRow">The list has to make the line's row first.</param>
     public readonly record struct Frame(double? Offset, double Opacity, bool NeedsRow);
 
+    /// <summary>A way that is glided: <paramref name="Far"/> px in <paramref name="Seconds"/>, slow, fast, slow (a cubic in
+    /// and out). A new one for every glide.</summary>
+    public sealed record Glide(double Far, double Seconds)
+    {
+        /// <summary>How much of it is left, px, so long after it set off.</summary>
+        public double Left(double elapsed)
+        {
+            var t = Math.Clamp(elapsed / Seconds, 0, 1);
+            return Far * (1 - (t < 0.5 ? 4 * t * t * t : 1 - Math.Pow(-2 * t + 2, 3) / 2));
+        }
+    }
+
     private enum Way { None, Gliding, Leaving, Arriving, Settling }
 
     /// <summary>Seconds: to a line near by, out and in again for a far one, and its last bit.</summary>
@@ -38,7 +50,7 @@ public sealed class LineFollow
 
     private Way _way;
     private bool _forward;
-    private double _far, _time, _elapsed, _watch;
+    private double _elapsed, _watch;
     private int _frames, _still;
     private double _lastPlace = double.NaN;
 
@@ -51,6 +63,14 @@ public sealed class LineFollow
 
     public double Opacity { get; private set; } = 1;
 
+    /// <summary>The glide the lines are on, or came to rest with; null on any other way.</summary>
+    public Glide? Gliding { get; private set; }
+
+    /// <summary>Where the lines are on their way, <paramref name="seconds"/> after the last step: further than the list was
+    /// last scrolled.</summary>
+    public double Now(View view, double seconds) =>
+        _way == Way.Gliding && view.Place is { } place ? place - Gliding!.Left(_elapsed + seconds) : view.Offset;
+
     /// <summary>There is another line to go to, <paramref name="forward"/> further down than the last.</summary>
     /// <param name="softly">Not at once (Reduce Motion, a list that has just come up).</param>
     public void Go(View view, bool forward, bool softly)
@@ -59,6 +79,7 @@ public sealed class LineFollow
         {
             Opacity = 1;
             _watch = WatchTime;
+            Gliding = null;
             Start(Way.Settling);
         }
         // Out of sight already on the way to another far line: to this one instead.
@@ -68,12 +89,13 @@ public sealed class LineFollow
             if (_way == Way.None && Math.Abs(place - view.Offset) < 1) return;
             // Moving on from a far line that has just come up: that one is still watched.
             if (_way == Way.None) _watch = 0;
-            Glide(place - view.Offset, GlideTime);
+            SetOff(place - view.Offset, GlideTime);
         }
         else
         {
             _forward = forward;
             _watch = WatchTime;
+            Gliding = null;
             Start(Way.Leaving);
         }
     }
@@ -82,6 +104,7 @@ public sealed class LineFollow
     public void Stop()
     {
         Opacity = 1;
+        Gliding = null;
         _way = Way.None;
     }
 
@@ -107,14 +130,13 @@ public sealed class LineFollow
         {
             case Way.Gliding:
                 _elapsed += seconds;
-                var t = Math.Min(1, _elapsed / _time);
-                var eased = t < 0.5 ? 4 * t * t * t : 1 - Math.Pow(-2 * t + 2, 3) / 2;
-                if (t >= 1) Start(Way.Settling);
-                return new(place - _far * (1 - eased), Opacity, false);
+                var left = Gliding!.Left(_elapsed);
+                if (_elapsed >= Gliding.Seconds) Start(Way.Settling);
+                return new(place - left, Opacity, false);
             case Way.Arriving:
                 var start = Math.Clamp(place - (_forward ? 1 : -1) * view.Height * LastBit, 0, Math.Max(0, view.End));
                 if (!Rests(view, place, start, StillUnseen)) return new(start, Opacity, false);
-                Glide(place - start, ArriveTime);
+                SetOff(place - start, ArriveTime);
                 return new(null, Opacity, false);
             default:
                 _elapsed += seconds;
@@ -124,9 +146,9 @@ public sealed class LineFollow
         }
     }
 
-    private void Glide(double far, double time)
+    private void SetOff(double far, double time)
     {
-        (_far, _time) = (far, time);
+        Gliding = new(far, time);
         Start(Way.Gliding);
     }
 

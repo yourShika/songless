@@ -11,7 +11,8 @@ namespace OpenMusic.App.Controls;
 /// <summary>For the self-test (<c>lyrics-trace</c>): where the lines lie in every frame, to measure what a seek does to
 /// them. One row per frame: the ms, the song's time as the player and as the engine have it, the current line, the
 /// scroller's place, how far the current line is from its place (px; nothing while it has no row), which lines are lit,
-/// how many lines can be seen, how strongly the list shows, and whether it is still being moved.</summary>
+/// how many lines can be seen, how strongly the list shows, and whether it is still being moved. Looking makes garbage of its
+/// own: frames 50 ms apart are mostly the trace's, and what the compositor draws in them (<see cref="Draw"/>) goes on.</summary>
 public sealed partial class LyricsView
 {
     private static StreamWriter? _trace;
@@ -72,7 +73,7 @@ public sealed partial class LyricsView
             if (child is Microsoft.UI.Xaml.Controls.ListViewItem { ContentTemplateRoot: LyricLineView { IsLit: true } }) lit.Add(at);
             if (at == index) off = (top - Math.Min(scroller.ViewportHeight * Anchor, top + scroller.VerticalOffset)).ToString("0", CultureInfo.InvariantCulture);
         }
-        trace.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{_traceClock.Elapsed.TotalMilliseconds:0};{App.Services.Player.CurrentTime:0.00};{App.Services.Engine.ActivePlayer.PlaybackSession.Position.TotalSeconds:0.00};{index};{scroller.VerticalOffset:0};{scroller.ExtentHeight:0};{off};{string.Join(',', lit)};{seen};{Lines.Opacity:0.00};{(_steps ? 1 : 0)}"));
+        trace.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{_traceClock.Elapsed.TotalMilliseconds:0};{App.Services.Player.CurrentTime:0.00};{App.Services.Engine.ActivePlayer.PlaybackSession.Position.TotalSeconds:0.00};{index};{scroller.VerticalOffset:0.00};{scroller.ExtentHeight:0};{off};{string.Join(',', lit)};{seen};{Lines.Opacity:0.00};{(_steps ? 1 : 0)}"));
     }
 }
 #endif
