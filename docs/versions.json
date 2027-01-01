@@ -5750,5 +5750,13 @@
   "kind": "fix",
   "commit": "",
   "text": "The whole music video as Canvas comes in up to 1080p like the loop, no longer always at 480p"
+ },
+ {
+  "app": "windows",
+  "version": "1.180.03",
+  "date": "2027-01-01",
+  "kind": "fix",
+  "commit": "",
+  "text": "Lyrics glide on to the next line without standing still and jumping"
  }
 ]
