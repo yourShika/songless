@@ -21,8 +21,12 @@ public sealed record CanvasFullVideo(string Path, string VideoId, double Length,
 
 public sealed partial class YouTubeMusicProvider
 {
-    /// <summary>Whole videos kept: about 25 MB each at 480p.</summary>
+    /// <summary>Whole videos kept: about 50 to 150 MB each at 1080p.</summary>
     private const int FullVideosKept = 3;
+
+    /// <summary>A long video comes in the sharpest size below this: it is held in memory while it is saved, for a
+    /// moment twice.</summary>
+    private const long FullVideoMost = 250_000_000;
 
     /// <summary>The video the song's Canvas comes from: the listener's chosen one, or the one its loop was cut from (null:
     /// none yet, or no Canvas chosen).</summary>
@@ -58,9 +62,10 @@ public sealed partial class YouTubeMusicProvider
 
     /// <summary>
     /// The whole video of the song's Canvas (<paramref name="playing"/> is what is heard, a stand-in included), saved in
-    /// <paramref name="folder"/>/full (the newest three), at 480p H.264 when there is that. Asks YouTube once for the video
-    /// (from the Canvas budget, unless its answer is still fresh), then fetches the file itself, in one piece. Null when
-    /// there is no video, nothing may be asked now, or it failed; without <paramref name="mayFetch"/> only a saved one.
+    /// <paramref name="folder"/>/full (the newest three), as sharp as the loop (<see cref="PickFullVideo"/>). Asks YouTube once for the
+    /// video (from the Canvas budget, unless its answer is still fresh), then fetches the file itself. Null when there is no
+    /// video, nothing may be asked now, or it failed; without <paramref name="mayFetch"/> only a saved one. One saved at 480p
+    /// by an earlier Songless is fetched anew, and plays when that doesn't work out.
     /// </summary>
     public async Task<CanvasFullVideo?> CanvasFullVideoAsync(Track playing, string folder, bool mayFetch, CancellationToken ct)
     {
@@ -77,12 +82,24 @@ public sealed partial class YouTubeMusicProvider
         var intro = Path.Combine(full, videoId + ".intro.mp4");
         var tail = Path.Combine(full, videoId + ".tail.mp4");
         var tailStartFile = Path.Combine(full, videoId + ".tail.txt");
+        // Says which size was saved; earlier ones, always 480p, don't have it.
+        var sizeFile = Path.Combine(full, videoId + ".itag.txt");
+        CanvasFullVideo? saved = null;
         if (System.IO.File.Exists(file) && (known is not null || System.IO.File.Exists(intro)))
         {
             System.IO.File.SetLastWriteTimeUtc(file, DateTime.UtcNow);
-            return new CanvasFullVideo(file, videoId, LengthOf(full, videoId), same, known is null ? SavedSound(intro, tail, tailStartFile) : null, known);
+            saved = new CanvasFullVideo(file, videoId, LengthOf(full, videoId), same, known is null ? SavedSound(intro, tail, tailStartFile) : null, known);
+            if (System.IO.File.Exists(sizeFile)) return saved;
         }
-        if (!mayFetch || YouTubeBotCheck.IsPaused || YouTubeBotCheck.ExtrasAreResting || !await StillMayAskAsync(playing, ct).ConfigureAwait(false)) return null;
+        if (!mayFetch || YouTubeBotCheck.IsPaused || YouTubeBotCheck.ExtrasAreResting || !await StillMayAskAsync(playing, ct).ConfigureAwait(false)) return saved;
+        // Playing in the other of Now Playing and full screen: it can't be replaced now.
+        if (saved is not null && InUse(file)) return saved;
+        // YouTube has nothing sharper to give: the saved one is it, and isn't asked about at every play.
+        void KeepSaved()
+        {
+            if (saved is null) return;
+            try { System.IO.File.WriteAllText(sizeFile, "135"); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
         Playback.PlayerInfo info;
         try
         {
@@ -90,7 +107,7 @@ public sealed partial class YouTubeMusicProvider
             else if (!YouTubeRequests.TryExtra(YouTubeExtra.Canvas))
             {
                 Diag($"{playing.Title}: not asking YouTube for the whole video now ({YouTubeRequests.Summary()})");
-                return null;
+                return saved;
             }
             else info = await Client.PlayerAsync(videoId, InnerTubeProfile.VisionOS, ct).ConfigureAwait(false);
         }
@@ -98,22 +115,28 @@ public sealed partial class YouTubeMusicProvider
         {
             YouTubeBotCheck.Note(e.Detail);
             Diag($"{playing.Title}: asking for the whole video {videoId} failed ({e.Message})");
-            return null;
+            return saved;
         }
         if (info.Status != "OK")
         {
-            YouTubeBotCheck.Note(info.Reason);
+            if (!YouTubeBotCheck.Note(info.Reason)) KeepSaved();
             Diag($"{playing.Title}: the whole video {videoId} isn't given ({info.Reason ?? info.Status})");
-            return null;
+            return saved;
         }
-        var video = PickFullVideo(info.Formats);
         var length = info.LengthSeconds ?? playing.Duration ?? 0;
+        var video = PickFullVideo(info.Formats, length);
         if (video is not { Url: { } url, InitRange: { } init, IndexRange: { } sidx } || length <= 0)
         {
             Diag($"{playing.Title}: {videoId} has no H.264 video to play along");
-            return null;
+            KeepSaved();
+            return saved;
         }
-        if (!await StillMayAskAsync(playing, ct).ConfigureAwait(false)) return null;
+        if (saved is not null && video.Itag is not (137 or 299 or 136 or 298))
+        {
+            KeepSaved();
+            return saved;
+        }
+        if (!await StillMayAskAsync(playing, ct).ConfigureAwait(false)) return saved;
         var ua = InnerTubeProfile.VisionOS.UserAgent;
         Directory.CreateDirectory(full);
         var partial = Path.Combine(full, $"{videoId}.{Guid.NewGuid():N}.part.mp4");
@@ -121,6 +144,8 @@ public sealed partial class YouTubeMusicProvider
         {
             var covered = await CanvasSegments.SaveAsync(url, ua, init, sidx, 0, length + 30, partial, ct).ConfigureAwait(false);
             System.IO.File.Move(partial, file, overwrite: true);
+            // At once, and not given up with the song: without it the file would be fetched again.
+            System.IO.File.WriteAllText(sizeFile, video.Itag.ToString(CultureInfo.InvariantCulture));
             await System.IO.File.WriteAllTextAsync(Path.Combine(full, videoId + ".length.txt"), covered.ToString("0.###", CultureInfo.InvariantCulture), ct).ConfigureAwait(false);
             Diag($"{playing.Title}: saved the whole video {videoId} itag {video.Itag} ({new FileInfo(file).Length / 1_000_000} MB, {(int)covered} s)");
             CanvasFullVideo.Sound? sound = null;
@@ -143,22 +168,37 @@ public sealed partial class YouTubeMusicProvider
             TrimFull(full);
             return new CanvasFullVideo(file, videoId, covered, same, sound, known);
         }
-        catch (Exception e) when (e is HttpRequestException or IOException or UnauthorizedAccessException or InvalidDataException or TaskCanceledException)
+        catch (Exception e) when (e is HttpRequestException or IOException or UnauthorizedAccessException or InvalidDataException or OperationCanceledException)
         {
             try { System.IO.File.Delete(partial); } catch (Exception x) when (x is IOException or UnauthorizedAccessException) { }
             ct.ThrowIfCancellationRequested();
             Diag($"{playing.Title}: saving the whole video {videoId} failed ({e.Message})");
-            return null;
+            return saved;
         }
     }
 
-    /// <summary>480p H.264 (about 25 MB for a song), else 360p, else 720p, else the smallest H.264 there is.</summary>
-    internal static Playback.PlayerInfo.Format? PickFullVideo(IReadOnlyList<Playback.PlayerInfo.Format> formats)
+    /// <summary>H.264 at 1080p like the loop, else the next smaller one (each with its 60 fps twin), as far as
+    /// <paramref name="length"/> seconds of it stay below <see cref="FullVideoMost"/>; else the smallest there is.</summary>
+    internal static Playback.PlayerInfo.Format? PickFullVideo(IReadOnlyList<Playback.PlayerInfo.Format> formats, double length)
     {
         var videos = formats.Where(f => f.MimeType.StartsWith("video/mp4", StringComparison.Ordinal) && f.MimeType.Contains("avc1", StringComparison.Ordinal)
                                         && f.Url is not null && !f.IsCiphered && f.InitRange is not null && f.IndexRange is not null).ToList();
-        return new[] { 135, 134, 136 }.Select(itag => videos.FirstOrDefault(v => v.Itag == itag)).FirstOrDefault(v => v is not null)
+        return new[] { 137, 299, 136, 298, 135, 134 }.Select(itag => videos.FirstOrDefault(v => v.Itag == itag))
+                   .FirstOrDefault(v => v is not null && (v.ContentLength ?? v.Bitrate / 8.0 * length) <= FullVideoMost)
                ?? videos.OrderBy(v => v.Bitrate).FirstOrDefault();
+    }
+
+    private static bool InUse(string file)
+    {
+        try
+        {
+            using var _ = new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            return false;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return true;
+        }
     }
 
     private static double LengthOf(string full, string videoId)

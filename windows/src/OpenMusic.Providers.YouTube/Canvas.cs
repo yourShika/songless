@@ -561,20 +561,32 @@ public static class CanvasSegments
     }
 
     /// <summary>Asked for in pieces of this size, as playback does: a whole music video in one request would have 30 s
-    /// for 25 MB, and long ranges are what a server cuts off first.</summary>
+    /// for 100 MB, and long ranges are what a server cuts off first. A connection dropped at one piece doesn't lose the
+    /// pieces before it: that one is asked for once more.</summary>
     private const long Piece = 4 << 20;
 
-    private static async Task<byte[]> FetchAsync(Uri url, string userAgent, long from, long to, CancellationToken ct)
+    internal static async Task<byte[]> FetchAsync(Uri url, string userAgent, long from, long to, CancellationToken ct)
     {
         if (to - from + 1 <= Piece) return await FetchPieceAsync(url, userAgent, from, to, ct).ConfigureAwait(false);
-        using var all = new MemoryStream((int)(to - from + 1));
+        // Filled in place: a whole video would be in memory once more otherwise.
+        var all = new byte[to - from + 1];
         for (var at = from; at <= to; at += Piece)
         {
-            var piece = await FetchPieceAsync(url, userAgent, at, Math.Min(to, at + Piece - 1), ct).ConfigureAwait(false);
-            all.Write(piece);
-            if (piece.Length < Math.Min(Piece, to - at + 1)) break;
+            byte[] piece;
+            try
+            {
+                piece = await FetchPieceAsync(url, userAgent, at, Math.Min(to, at + Piece - 1), ct).ConfigureAwait(false);
+            }
+            catch (Exception e) when (!ct.IsCancellationRequested && e is IOException or TaskCanceledException or HttpRequestException { HttpRequestError: not HttpRequestError.Unknown } or HttpRequestException { InnerException: IOException })
+            {
+                await Task.Delay(1000, ct).ConfigureAwait(false);
+                piece = await FetchPieceAsync(url, userAgent, at, Math.Min(to, at + Piece - 1), ct).ConfigureAwait(false);
+            }
+            if (piece.Length > Math.Min(Piece, to - at + 1)) throw new InvalidDataException("more than asked for");
+            piece.CopyTo(all, at - from);
+            if (piece.Length < Math.Min(Piece, to - at + 1)) return all[..(int)(at - from + piece.Length)];
         }
-        return all.ToArray();
+        return all;
     }
 
     private static async Task<byte[]> FetchPieceAsync(Uri url, string userAgent, long from, long to, CancellationToken ct)
