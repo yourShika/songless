@@ -346,6 +346,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Windows
 
+- **1.180.02** · 2027-01-01 · Fix: The whole music video as Canvas comes in up to 1080p like the loop, no longer always at 480p
 - **1.180.01** · 2026-12-29 · Fix: Songless could close by itself while lyrics were running, also with Karaoke off, and when the network changed while it was closing; a song that is itself a music video gets that video as its Canvas, also when YouTube Music didn't say that it is one
 - **1.180.00** · 2026-12-26 · New: Songless Server: sign in with an account of your own to a hub that is always on, so playlists, history and transitions sync without a PC; Flow Experimental hands the bass over where both songs have it and is rarely too loud for a moment; the Canvas search reads "Artist - Song" titles right; a cover that doesn't come is asked for again, or in another size
 - **1.179.00** · 2026-12-25 · New: The next song's tempo can be set in a transition, in BPM or matched to the beat; the transition editor is in one calm order with far less text and asks before changes are dropped; a pair's own transition is named everywhere, a playlist marks only what was started from it, and the queue starts with the song you picked

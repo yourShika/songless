@@ -5742,5 +5742,13 @@
   "kind": "fix",
   "commit": "",
   "text": "Songless could close by itself right after it was opened, every time, until Reduce Motion was on"
+ },
+ {
+  "app": "windows",
+  "version": "1.180.02",
+  "date": "2027-01-01",
+  "kind": "fix",
+  "commit": "",
+  "text": "The whole music video as Canvas comes in up to 1080p like the loop, no longer always at 480p"
  }
 ]
