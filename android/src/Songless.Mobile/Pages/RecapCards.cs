@@ -78,13 +78,13 @@ public static class RecapCards
         return row.Named(title);
     }
 
-    /// <summary>On top of Home: the year's Recap in December and January until it is closed, else a row with this week's
+    /// <summary>On top of Home: the year's Recap in December until it is closed, else a row with this week's
     /// minutes that opens Stats. From the play log only.</summary>
     public static Control? OnHome(Action changed)
     {
         var (settings, plays) = (Model.Settings, Model.PlayLog.Plays);
         if (!settings.HomeStats || plays.Count == 0) return null;
-        if (RecapSpan.DueYear(plays, settings.ClosedRecaps, DateTimeOffset.Now) is { } span)
+        if (RecapSpan.DueYear(plays, settings.ClosedRecaps, SuggestionCenter.YearNow) is { } span)
             return Tile(span, () => Open(span), () =>
             {
                 settings.ClosedRecaps = [.. settings.ClosedRecaps.Where(id => id != span.Id).Append(span.Id).TakeLast(10)];

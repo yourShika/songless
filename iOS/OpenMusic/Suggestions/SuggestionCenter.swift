@@ -81,6 +81,10 @@ final class SuggestionCenter {
     @ObservationIgnored var unkeptMix: (day: String, record: DailyMixRecord)?
     /// Today's mix is made once more after a change of the Main Service.
     @ObservationIgnored var mixAgain = DailyMixAgain()
+    /// The mix of the year as it was made last (`ofYear`), and what it was made of.
+    var madeOfYear: DayMix?
+    @ObservationIgnored var ofYearSource: YearSource?
+    @ObservationIgnored var isMakingOfYear = false
 
     var radar = ReleaseRadar()
     @ObservationIgnored var radarURL: URL?
@@ -103,10 +107,11 @@ final class SuggestionCenter {
         let player = model.player
         player.isBlocked = { [weak self] in self?.blocks.blocks($0) == true }
         player.onHeardMost = { [weak self] in self?.heard($0) }
-        blocked.onChange { [weak model] change in
+        blocked.onChange { [weak self, weak model] change in
             // Blocked on another device: what waits in Up Next goes here too.
             if change.isRemote { player.removeBlockedSuggestions() }
             model?.syncBlockCommand()
+            Task { await self?.lookAtYearMix() }
         }
         _ = player.addChangeHandler { [weak self] _ in self?.refreshPlaces() }
         watch()

@@ -3,8 +3,10 @@ import SwiftUI
 
 // MARK: Your Mix
 
-/// Your Mix: the day's songs, the new ones named as such, Play, Shuffle and Keep as Playlist. Windows: YourMixPage.
+/// Your Mix: the day's songs, the new ones named as such, Play, Shuffle and Keep as Playlist. Or the mix of the year.
+/// Windows: YourMixPage.
 struct YourMixPage: View {
+    var ofYear = false
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var scheme
     @State private var palette: ArtworkPalette?
@@ -14,16 +16,16 @@ struct YourMixPage: View {
     var body: some View {
         let suggestions = model.suggestions
         Group {
-            if let mix = suggestions.mix {
+            if let mix = ofYear ? suggestions.ofYear : suggestions.mix {
                 list(mix)
             } else {
-                TileUnavailableView(title: "Your Mix", symbol: "wand.and.sparkles", color: .songless, message: Text(verbatim: suggestions.mixText))
+                TileUnavailableView(title: "Your Mix", symbol: "wand.and.sparkles", color: .songless, message: ofYear ? Text("The mix of your year comes in December.") : Text(verbatim: suggestions.mixText))
                     .background { ColorWash(color: .songless) }
             }
         }
-        .navigationTitle("Your Mix")
+        .navigationTitle(Text(verbatim: (ofYear ? suggestions.ofYear : nil)?.title ?? String(localized: "Your Mix", bundle: .app)))
         .navigationBarTitleDisplayMode(.inline)
-        .task { await suggestions.openedMix() }
+        .task { if !ofYear { await suggestions.openedMix() } }
     }
 
     private func list(_ mix: DayMix) -> some View {
@@ -39,23 +41,23 @@ struct YourMixPage: View {
                         .clipShape(.rect(cornerRadius: 16))
                         .shadow(color: (palette?.colors[4] ?? Color.songlessGlow).opacity(0.5), radius: 24, y: 12)
                         .padding(.bottom, 8)
-                    Text("Your Mix").font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                    Text(suggestions.mixText).font(.subheadline).foregroundStyle(.secondaryText)
+                    Text(verbatim: mix.title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                    Text(ofYear ? SuggestionCenter.yearText(mix) : suggestions.mixText).font(.subheadline).foregroundStyle(.secondaryText)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 16)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.top, 8)
                 TintedPlayButtons(tint: tint, isCurrentPlaying: isCurrent && model.player.isPlaying,
-                                  play: { if model.togglesHere(isCurrent) { model.player.togglePlayPause() } else { suggestions.playMix() } },
-                                  shuffle: { suggestions.playMix(shuffled: true) })
+                                  play: { if model.togglesHere(isCurrent) { model.player.togglePlayPause() } else { suggestions.play(mix) } },
+                                  shuffle: { suggestions.play(mix, shuffled: true) })
                 keepButton(mix).frame(maxWidth: .infinity).foregroundStyle(tint.accent)
             }
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
             Section {
                 ForEach(mix.tracks) { track in
-                    SongRow(track: track, source: mix.context, subtitle: subtitle(track, in: mix), service: track.provider, showsDuration: true) { suggestions.playMix(from: track) }
+                    SongRow(track: track, source: mix.context, subtitle: subtitle(track, in: mix), service: track.provider, showsDuration: true) { suggestions.play(mix, from: track) }
                         .listRowBackground(Color.clear)
                         .listRowSeparatorTint(.white.opacity(0.12))
                 }
@@ -79,8 +81,9 @@ struct YourMixPage: View {
     /// Only the button itself reacts, not the whole row.
     @ViewBuilder
     private func keepButton(_ mix: DayMix) -> some View {
-        if let kept, kept.day == mix.day, model.mixes.mix(kept.id) != nil {
-            Button { model.open(.mix(kept.id)) } label: { label("Show Playlist", "music.note.list") }.buttonStyle(.borderless)
+        let made = kept.flatMap { $0.day == mix.day && model.mixes.mix($0.id) != nil ? $0.id : nil } ?? model.suggestions.kept(mix)
+        if let made {
+            Button { model.open(.mix(made)) } label: { label("Show Playlist", "music.note.list") }.buttonStyle(.borderless)
         } else {
             Button {
                 guard let playlist = model.suggestions.keep(mix) else { return }

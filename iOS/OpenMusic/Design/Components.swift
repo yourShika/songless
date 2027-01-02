@@ -568,6 +568,7 @@ private struct RoutePage: View {
         case .own(let list): OwnListPage(list: list)
         case .stats: StatsPage()
         case .yourMix: YourMixPage()
+        case .yearMix: YourMixPage(ofYear: true)
         case .finds: FindsPage()
         case .yearAgo: YearAgoPage()
         case .releaseRadar: ReleaseRadarPage()

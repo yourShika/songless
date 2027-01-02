@@ -123,20 +123,20 @@ public enum RecapSpan: Hashable, Sendable, Identifiable {
         return found
     }
 
-    /// The Recap Home offers: the last month in the first week of a month, the last week from Monday to Wednesday, until
-    /// it is closed. Only with enough plays.
-    /// The year's Recap Home offers: in December this year's, in January the last one's, until it is closed. Only
-    /// with enough plays in it.
+    /// The year's Recap Home offers: this year's in December, until it is closed. Only with enough plays in it. (Stats
+    /// has it all year.)
     public static func dueYear(_ log: [PlayRecord], closed: Set<String>, now: Date = Date(), zone: TimeZone = .current) -> RecapSpan? {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = zone
         let month = calendar.component(.month, from: now), year = calendar.component(.year, from: now)
-        guard month == 12 || month == 1 else { return nil }
-        let span = RecapSpan.year(month == 12 ? year : year - 1)
+        guard month == 12 else { return nil }
+        let span = RecapSpan.year(year)
         guard !closed.contains(span.id), span.playCount(log, zone: zone) >= span.leastPlays else { return nil }
         return span
     }
 
+    /// The Recap Home offers: the last month in the first week of a month, the last week from Monday to Wednesday, until
+    /// it is closed. Only with enough plays.
     public static func due(_ log: [PlayRecord], closed: Set<String>, now: Date = Date(), zone: TimeZone = .current) -> RecapSpan? {
         let calendar = Self.calendar(zone)
         let month = last(.month, at: now, zone: zone), week = last(.week, at: now, zone: zone)

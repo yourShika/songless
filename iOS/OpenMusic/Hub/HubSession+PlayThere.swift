@@ -10,8 +10,8 @@ enum StartsHere {
 }
 
 /// Songs picked on this iPhone while another device plays start there (Windows: Transport; Android: HubService.PlayThere).
-/// Paused there, or without a connection to the hub, this iPhone plays them. Play on the Lock Screen, a headset's button,
-/// `StartsHere` and commands from other devices always mean this iPhone.
+/// Paused there, or without a connection to the hub, this iPhone plays them. Play on the Lock Screen or a headset's button
+/// (while it shows this iPhone's own song, RemoteLockScreen.swift), `StartsHere` and commands from other devices always mean this iPhone.
 extension HubSession: HubStartsLink {
     /// The player asks here before it starts something the listener picked.
     func routeStarts(of player: PlayerController) {

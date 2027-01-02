@@ -14,7 +14,7 @@ import UIKit
 /// - "Remote": when another device is the active one and this iPhone isn't playing, the mini player and Now Playing
 ///   show that device's song and their controls send commands to it.
 /// - The connection is up while Songless is in the foreground or playing (its own engine, or the silent keep-alive
-///   beside Spotify). In the background without playing it lets go after a few seconds, as iOS would suspend the app
+///   beside Spotify, or behind another device's song on the lock screen). In the background without playing it lets go after a few seconds, as iOS would suspend the app
 ///   anyway; coming back to the foreground or a new network reconnects at once.
 /// - The credentials (the device token) live in the Keychain; nothing talks to a hub until the listener paired one.
 @MainActor
@@ -95,6 +95,8 @@ final class HubSession {
     let party = PartySession()
     /// Several devices play the same song at the same time (SyncSession.swift).
     let sync = SyncSession()
+    /// What another device plays, on this iPhone's lock screen (RemoteLockScreen.swift).
+    let lockScreen = RemoteLockScreen()
 
     @ObservationIgnored private(set) weak var model: AppModel?
     @ObservationIgnored private var changeHandler: UUID?
@@ -103,7 +105,7 @@ final class HubSession {
     @ObservationIgnored private var pathMonitor: NWPathMonitor?
     @ObservationIgnored private var pathSatisfied = true
     @ObservationIgnored private var isForeground = true
-    @ObservationIgnored private var isInBackground = false
+    @ObservationIgnored private(set) var isInBackground = false
     @ObservationIgnored private var wasPlaying = false
     /// Playback started here before the hub was connected (Siri or a link started Songless): whoever played then pauses
     /// once it is. Not for a connection that only comes back much later.
@@ -160,12 +162,14 @@ final class HubSession {
         if let credentials = Keychain.codable(HubCredentials.self, for: Self.credentialsKey) {
             attach(credentials)
         }
+        lockScreen.start(self, model: model)
     }
 
     var isPaired: Bool { client != nil }
 
-    /// iOS lets Songless run on: it is on screen (also behind Control Center) or plays.
-    var keepsRunning: Bool { !isInBackground || model?.player.isPlaying == true }
+    /// iOS lets Songless run on: it is on screen (also behind Control Center), plays, or
+    /// has another device's song on the lock screen.
+    var keepsRunning: Bool { !isInBackground || model?.player.isPlaying == true || lockScreen.keepsAwake }
 
     /// The scene became active, inactive or went to the background.
     func setForeground(_ active: Bool, inBackground: Bool) {
@@ -186,6 +190,7 @@ final class HubSession {
             // Away it only syncs: home may be back.
             client?.lookForHome()
             followSession()
+            lockScreen.cameToFront()
         }
     }
 
@@ -197,10 +202,11 @@ final class HubSession {
         }
     }
 
-    /// Up while in the foreground or playing; otherwise let go after a moment, a running sync first (`HubLeaving`).
-    private func updateConnection() {
+    /// Up while in the foreground, playing or on the lock screen for another device; otherwise let go after a moment, a running
+    /// sync first (`HubLeaving`).
+    func updateConnection() {
         guard let client, client.connectionState != .stopped, let model else { return }
-        if isForeground || model.player.isPlaying {
+        if isForeground || model.player.isPlaying || lockScreen.keepsAwake {
             suspendTask?.cancel()
             suspendTask = nil
             stayAwake(false)
@@ -221,7 +227,7 @@ final class HubSession {
                 }
                 guard !Task.isCancelled, let self else { return }
                 self.suspendTask = nil
-                guard !self.isForeground, !(self.model?.player.isPlaying ?? false) else { return }
+                guard !self.isForeground, !(self.model?.player.isPlaying ?? false), !self.lockScreen.keepsAwake else { return }
                 self.model?.downloads.devicesOutOfReach()
                 self.client?.suspend()
                 try? await Task.sleep(for: .milliseconds(500))

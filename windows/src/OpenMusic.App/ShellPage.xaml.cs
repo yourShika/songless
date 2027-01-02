@@ -902,6 +902,7 @@ public sealed partial class ShellPage : Page
             "party" => (typeof(PartyPage), null),
             "sync" => (typeof(SyncPage), null),
             "yourmix" => (typeof(YourMixPage), null),
+            "yearmix" => (typeof(YourMixPage), YourMixPage.OfYear),
             "finds" => (typeof(FindsPage), null),
             "yearago" => (typeof(YearAgoPage), null),
             "radar" => (typeof(RadarPage), null),

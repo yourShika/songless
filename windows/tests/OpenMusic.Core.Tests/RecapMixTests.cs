@@ -91,13 +91,13 @@ public class RecapMixTests
     }
 
     [Fact]
-    public void HomeOffersTheYearInDecemberAndJanuary()
+    public void HomeOffersTheYearInDecemberOnly()
     {
         var log = Log();
-        Assert.Equal(RecapSpan.Year(2025), RecapSpan.DueYear(log, [], At(2025, 12, 16, 9), Berlin));
-        Assert.Equal(RecapSpan.Year(2025), RecapSpan.DueYear(log, [], new DateTimeOffset(new DateTime(2026, 1, 20, 9, 0, 0), TimeSpan.FromHours(1)), Berlin));
-        Assert.Null(RecapSpan.DueYear(log, [], new DateTimeOffset(new DateTime(2026, 2, 1, 9, 0, 0), TimeSpan.FromHours(1)), Berlin));
-        Assert.Null(RecapSpan.DueYear(log, [], At(2025, 11, 30, 9), Berlin));
+        foreach (var now in new[] { new DateTime(2025, 12, 1, 0, 0, 0), new DateTime(2025, 12, 16, 9, 0, 0), new DateTime(2025, 12, 31, 23, 59, 59) })
+            Assert.Equal(RecapSpan.Year(2025), RecapSpan.DueYear(log, [], new DateTimeOffset(now, TimeSpan.FromHours(1)), Berlin));
+        foreach (var now in new[] { new DateTime(2025, 11, 30, 23, 59, 59), new DateTime(2026, 1, 1, 0, 0, 0), new DateTime(2026, 1, 20, 9, 0, 0) })
+            Assert.Null(RecapSpan.DueYear(log, [], new DateTimeOffset(now, TimeSpan.FromHours(1)), Berlin));
         Assert.Null(RecapSpan.DueYear(log, ["2025"], At(2025, 12, 16, 9), Berlin));
         Assert.Null(RecapSpan.DueYear(log.Take(9).ToList(), [], At(2025, 12, 16, 9), Berlin));
     }

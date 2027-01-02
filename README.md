@@ -81,6 +81,7 @@ All three apps can do what is listed here, unless it says otherwise.
 - On Home: **Continue Listening**, **Your Mix** (a new one every day), **Finds** (suggested songs you heard to the end) and
   **Release Radar** (new releases by artists you follow or play a lot). Each can be turned off, and Don't Suggest Again
   leaves a song or an artist out.
+- In December, Home also has the year's Recap and **a mix of your most played songs of the year**, from every service.
 - **History, Stats and a Recap** of the week, the month and the year across all services. Your listening history from
   Spotify and YouTube Music can be imported. A **Private Session** stays out of all of them.
 

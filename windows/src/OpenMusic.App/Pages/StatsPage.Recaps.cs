@@ -60,7 +60,7 @@ public sealed partial class StatsPage
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         text.Children.Add(new TextBlock { Text = Strings.T("Recap on Home"), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
-        text.Children.Add(PageParts.Secondary(Strings.T("In December and January, Home offers the year's Recap. You can close it there.")));
+        text.Children.Add(PageParts.Secondary(Strings.T("In December, Home offers the year's Recap and a mix of your most played songs. You can close the Recap there.")));
         row.Children.Add(text);
         Grid.SetColumn(toggle, 1);
         row.Children.Add(toggle);

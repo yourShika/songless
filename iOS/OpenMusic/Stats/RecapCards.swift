@@ -58,7 +58,7 @@ enum ClosedRecaps {
     }
 }
 
-/// On top of Home: the year's Recap in December and January until it is closed, else a row with this week's minutes
+/// On top of Home: the year's Recap in December until it is closed, else a row with this week's minutes
 /// that opens Stats. From the play log only (a moment's work); off in Stats.
 struct HomeStats: View {
     static let key = "home.stats"

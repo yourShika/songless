@@ -880,6 +880,10 @@
     <value>Jasny, ciemny lub jak Windows</value>
     <comment>Light, dark, or follow Windows</comment>
   </data>
+  <data name="T_13A99269" xml:space="preserve">
+    <value>Gdy gra inne urządzenie, jego utwór jest na ekranie blokady tego iPhone'a i w Centrum sterowania, z przyciskami odtwarzania, pomijania i przewijania dla tamtego urządzenia. Otwórz wtedy raz Songless. Zużywa to trochę baterii i nigdy nie zaczyna się, gdy gra tu inna aplikacja.</value>
+    <comment>While another device plays, its song is on this iPhone's lock screen and in Control Center, with play, skip and seek for that device. Open Songless once while it plays. It uses some battery, and never begins while another app plays here.</comment>
+  </data>
   <data name="T_13C9A1EC" xml:space="preserve">
     <value>Sortuj według: {0}</value>
     <comment>Sort by {0}</comment>
@@ -2567,6 +2571,10 @@
   <data name="T_3719F0E0" xml:space="preserve">
     <value>Oba utwory grają na wspólnym bicie.</value>
     <comment>Both songs run on one beat.</comment>
+  </data>
+  <data name="T_37279B26" xml:space="preserve">
+    <value>Twój miks {0}</value>
+    <comment>Your {0} Mix</comment>
   </data>
   <data name="T_372C17C5" xml:space="preserve">
     <value>Dodaj „{0}”</value>
@@ -4884,6 +4892,10 @@
     <value>Przesuń tekst</value>
     <comment>Lyrics Timing</comment>
   </data>
+  <data name="T_6BB1EB45" xml:space="preserve">
+    <value>Twoje najczęściej słuchane utwory roku, ze wszystkich serwisów.</value>
+    <comment>Your most played songs of the year, from every service.</comment>
+  </data>
   <data name="T_6BC27C42" xml:space="preserve">
     <value>Szukanie Canvas…</value>
     <comment>Looking for a Canvas…</comment>
@@ -5275,6 +5287,10 @@
   <data name="T_751B9323" xml:space="preserve">
     <value>Najczęściej słuchane utwory</value>
     <comment>Most Played Songs</comment>
+  </data>
+  <data name="T_7527AF03" xml:space="preserve">
+    <value>W grudniu Główna pokazuje podsumowanie roku i miks najczęściej słuchanych utworów. Podsumowanie można tam zamknąć.</value>
+    <comment>In December, Home offers the year's Recap and a mix of your most played songs. You can close the Recap there.</comment>
   </data>
   <data name="T_75407A7D" xml:space="preserve">
     <value>Eksportuj plik playlisty…</value>
@@ -6160,6 +6176,10 @@
     <value>Losowo wł. lub wył.</value>
     <comment>Shuffle On or Off</comment>
   </data>
+  <data name="T_8B3BC48A" xml:space="preserve">
+    <value>Miks twojego roku pojawi się w grudniu.</value>
+    <comment>The mix of your year comes in December.</comment>
+  </data>
   <data name="T_8B44849E" xml:space="preserve">
     <value>Muzyka zatrzyma się po tym utworze.</value>
     <comment>Music stops when this song ends.</comment>
@@ -6343,6 +6363,10 @@
   <data name="T_8F167EC5" xml:space="preserve">
     <value>Globalny skrót poniżej może ją pokazać w każdej chwili.</value>
     <comment>A global hotkey below can show it any time.</comment>
+  </data>
+  <data name="T_8F2A4B5D" xml:space="preserve">
+    <value>Inne urządzenia na ekranie blokady</value>
+    <comment>Other Devices on the Lock Screen</comment>
   </data>
   <data name="T_8F3184BC" xml:space="preserve">
     <value>Systemowy</value>
@@ -10820,10 +10844,6 @@
     <value>Nowe utwory pobierają się same.</value>
     <comment>New songs download by themselves.</comment>
   </data>
-  <data name="T_F220FE4F" xml:space="preserve">
-    <value>W grudniu i styczniu Główna pokazuje podsumowanie roku. Można je tam zamknąć.</value>
-    <comment>In December and January, Home offers the year's Recap. You can close it there.</comment>
-  </data>
   <data name="T_F244CB40" xml:space="preserve">
     <value>Styl tekstu</value>
     <comment>Lyrics Style</comment>
@@ -11124,10 +11144,6 @@
     <value>iOS nie pozwala aplikacji otworzyć się samej. Gdy Songless jest zamknięty lub działa w tle, tryb samochodowy pojawi się po otwarciu Songless, o ile samochód jest połączony. Aby Songless otwierał się sam, użyj przepisu na samochód w sekcji „Skróty i przycisk czynności”.</value>
     <comment>iOS doesn't let an app open itself. With Songless closed or in the background, Auto Mode is there the next time you open Songless, as long as the car is connected. To have Songless open on its own, use the car recipe under Shortcuts &amp; Action Button.</comment>
   </data>
-  <data name="T_FA4D944E" xml:space="preserve">
-    <value>Główna pokazuje minuty z tego tygodnia, a w grudniu i styczniu podsumowanie roku. Można je tam zamknąć.</value>
-    <comment>Home shows this week's minutes, and in December and January the year's Recap. You can close it there.</comment>
-  </data>
   <data name="T_FA5CF7BA" xml:space="preserve">
     <value>Nie udało się sprawdzić aktualizacji</value>
     <comment>Couldn't check for updates</comment>
@@ -11307,6 +11323,10 @@
   <data name="T_FEB55DD4" xml:space="preserve">
     <value>Przywróć „{0}”</value>
     <comment>Restore “{0}”</comment>
+  </data>
+  <data name="T_FED525CE" xml:space="preserve">
+    <value>Główna pokazuje minuty z tego tygodnia, a w grudniu podsumowanie roku i miks najczęściej słuchanych utworów. Podsumowanie można tam zamknąć.</value>
+    <comment>Home shows this week's minutes, and in December the year's Recap and a mix of your most played songs. You can close the Recap there.</comment>
   </data>
   <data name="T_FED65F70" xml:space="preserve">
     <value>1. Na developer.spotify.com/dashboard utwórz aplikację (dowolna nazwa) z Web API.</value>

@@ -9,35 +9,39 @@ using OpenMusic.Core.Suggestions;
 namespace Songless.Mobile.Pages;
 
 /// <summary>Your Mix: the day's songs, the new ones named as such, Play, Shuffle and Keep as Playlist
-/// (SuggestionPages.swift).</summary>
+/// (SuggestionPages.swift). Or the mix of the year.</summary>
 public sealed class YourMixPage : CoverPage
 {
+    private readonly bool _ofYear;
     private static SuggestionCenter Center => Model.Suggestions;
     /// <summary>The playlist made of the mix on this page.</summary>
     private (string Day, Guid Id)? _kept;
     private string? _shown;
 
-    protected override string Title => L.T("Your Mix");
+    protected override string Title => Mix?.Title ?? L.T("Your Mix");
+    private SuggestionCenter.DayMix? Mix => _ofYear ? Center.OfYear : Center.Mix;
+    private string Text => !_ofYear ? Center.MixText : Mix is { } mix ? SuggestionCenter.YearText(mix) : L.T("The mix of your year comes in December.");
     protected override double TitleAfter => 250;
 
-    public YourMixPage()
+    public YourMixPage(bool ofYear = false)
     {
+        _ofYear = ofYear;
         void Again()
         {
             if (_shown != Shown) Reload();
         }
-        this.While(() => { Center.DailyChanged += Again; Again(); Center.OpenedMix(); }, () => Center.DailyChanged -= Again);
+        this.While(() => { Center.DailyChanged += Again; Again(); if (!_ofYear) Center.OpenedMix(); }, () => Center.DailyChanged -= Again);
     }
 
-    private static string Shown => Center.Mix?.Day + Center.MixText;
+    private string Shown => _ofYear ? string.Join('|', Mix?.Tracks.Select(t => t.Id) ?? []) : Center.Mix?.Day + Center.MixText;
 
     protected override void Build()
     {
         _shown = Shown;
-        if (Center.Mix is not { } mix)
+        if (Mix is not { } mix)
         {
             SetBackdrop(new ColorWash(Look.Accent.Color));
-            Body.Children.Add(Parts.Unavailable(Title, "wand.and.sparkles", Center.MixText));
+            Body.Children.Add(Parts.Unavailable(Title, "wand.and.sparkles", Text));
             return;
         }
         SetBackdrop(MakeBackdrop());
@@ -56,10 +60,11 @@ public sealed class YourMixPage : CoverPage
             Child = Shade.Under(MixPage.Cover(new Mix { Id = Guid.Empty, Title = Title, Tracks = tracks }, 16), 16, (40, 12, glow.Fade(0.5))),
         };
         var header = Ui.Column(8, cover.Pad(0, 0, 0, 8), Ui.Text(Title, Style.Title2, weight: FontWeight.Bold).Centered(),
-            Ui.Text(Center.MixText, Style.Subheadline, Look.Secondary, lines: 6).Centered().PadX(16)).Pad(Ui.Gutter, 8, Ui.Gutter, 16);
+            Ui.Text(Text, Style.Subheadline, Look.Secondary, lines: 6).Centered().PadX(16)).Pad(Ui.Gutter, 8, Ui.Gutter, 16);
         var keep = new Panel();
         void Keep()
         {
+            if (_kept is null && Center.Kept(mix) is { } earlier) _kept = (mix.Day, earlier.Id);
             var made = _kept is { } kept && kept.Day == mix.Day && Model.Mixes.Get(kept.Id) is not null;
             keep.Children.Clear();
             keep.Children.Add(new Press
@@ -78,9 +83,9 @@ public sealed class YourMixPage : CoverPage
         }
         Keep();
         return Ui.Column(0, header,
-            Parts.PlayButtons(Tint, mix.Context, () => Center.PlayMix(), () => Center.PlayMix(shuffled: true)),
+            Parts.PlayButtons(Tint, mix.Context, () => Center.PlayMix(mix), () => Center.PlayMix(mix, shuffled: true)),
             keep.Pad(0, 6, 0, 8),
-            new Lazy(tracks.Count, i => Parts.SongRow(tracks[i], mix.Context, () => Center.PlayMix(tracks[i]), subtitle: (mix.IsNew(tracks[i]) ? L.T("New to you") + " · " : "") + tracks[i].ArtistLine,
+            new Lazy(tracks.Count, i => Parts.SongRow(tracks[i], mix.Context, () => Center.PlayMix(mix, tracks[i]), subtitle: (mix.IsNew(tracks[i]) ? L.T("New to you") + " · " : "") + tracks[i].ArtistLine,
                 service: tracks[i].Provider, duration: true, accent: Tint.Accent)) { Extent = Parts.SongRowHeight });
     }
 }

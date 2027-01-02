@@ -1,3 +1,4 @@
+using System.Globalization;
 using OpenMusic.App.ViewModels;
 using OpenMusic.Core;
 using OpenMusic.Core.Library;
@@ -15,6 +16,7 @@ namespace OpenMusic.App.Services;
 public sealed partial class SuggestionCenter
 {
     private const string DailyPrefix = "daily:";
+    private const string YearPrefix = "yearMix:";
 
     private SharedCollection<DailyMixRecord> _daily = null!;
     private DispatcherQueueTimer? _hour;
@@ -36,8 +38,11 @@ public sealed partial class SuggestionCenter
     /// <param name="Fresh">The ids of the songs new to the listener.</param>
     public sealed record DayMix(string Day, IReadOnlyList<Track> Tracks, IReadOnlySet<string> Fresh)
     {
+        /// <summary>Set for the mix of a year (<see cref="OfYear"/>).</summary>
+        public int? Year { get; init; }
+        public string Title => Year is { } year ? Strings.F("Your {0} Mix", year.ToString(CultureInfo.InvariantCulture)) : Strings.T("Your Mix");
         public bool IsToday => Day == DailyMix.Day(DateTimeOffset.Now);
-        public PlaybackContext Context => new(PlaybackContextKind.Other, Strings.T("Your Mix"), DailyPrefix + Day);
+        public PlaybackContext Context => new(PlaybackContextKind.Other, Title, Year is null ? DailyPrefix + Day : YearPrefix + Day);
         public bool IsNew(Track track) => Fresh.Contains(track.Id);
     }
 
@@ -72,6 +77,7 @@ public sealed partial class SuggestionCenter
         _chosen = Chosen;
         _daily = S.SharedRecords.Get(SuggestionSpecs.Daily);
         _daily.Changed += _ => OnUI(() => DailyChanged?.Invoke());
+        BlocksChanged += () => _ = LookAtYearMixAsync();
         StartFinds();
         StartRadar();
     }
@@ -80,6 +86,7 @@ public sealed partial class SuggestionCenter
     /// has begun.</summary>
     public async Task StartDayAsync()
     {
+        _ = LookAtYearMixAsync();
         // First the page, the picture and the playlists; and another device may have made today's mix already.
         await Task.Delay(TimeSpan.FromSeconds(S.Mock is not null ? 1 : 12));
         for (var waited = 0; waited < 20 && S.Hub.IsPaired && !S.Hub.IsConnected; waited++) await Task.Delay(1000);
@@ -95,6 +102,7 @@ public sealed partial class SuggestionCenter
 
     private void NewDay()
     {
+        _ = LookAtYearMixAsync();
         _ = MakeMixAsync();
         _ = LookForReleasesAsync();
     }
@@ -262,7 +270,7 @@ public sealed partial class SuggestionCenter
     /// <summary>Your Mix as a Songless playlist of its own, named after its day.</summary>
     public OpenMusic.Core.Library.Mix KeepMix(DayMix mix)
     {
-        var name = DateTime.TryParse(mix.Day, System.Globalization.CultureInfo.InvariantCulture, out var day)
+        var name = mix.Year is not null ? mix.Title : DateTime.TryParse(mix.Day, System.Globalization.CultureInfo.InvariantCulture, out var day)
             ? $"{Strings.T("Your Mix")}, {day.ToString("M", System.Globalization.CultureInfo.CurrentCulture)}" : Strings.T("Your Mix");
         return S.Mixes.Create(name, [.. mix.Tracks.Select(t => t.Chosen())]);
     }

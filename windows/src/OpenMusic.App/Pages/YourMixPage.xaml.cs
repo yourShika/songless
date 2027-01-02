@@ -2,6 +2,7 @@ using OpenMusic.App.Controls;
 using OpenMusic.App.Services;
 using OpenMusic.App.ViewModels;
 using OpenMusic.Core.Library;
+using OpenMusic.Core.Support;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -12,9 +13,11 @@ using static OpenMusic.App.Services.Strings;
 namespace OpenMusic.App.Pages;
 
 /// <summary>Your Mix: the day's songs, the new ones named as such, Play, Shuffle and Keep as Playlist (iOS
-/// <c>YourMixPage</c>).</summary>
+/// <c>YourMixPage</c>). With <see cref="OfYear"/> as its parameter, the mix of the year.</summary>
 public sealed partial class YourMixPage : Page
 {
+    internal const string OfYear = "year";
+    private bool _ofYear;
     private readonly TrackList _list = new();
     private readonly Grid _header = new() { ColumnSpacing = 28, Padding = new Thickness(8, 28, 8, 20) };
     private SuggestionCenter.DayMix? _shown;
@@ -35,13 +38,14 @@ public sealed partial class YourMixPage : Page
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
+        _ofYear = e.Parameter as string == OfYear;
         Draw();
-        App.Services.Suggestions.OpenedMix();
+        if (!_ofYear) App.Services.Suggestions.OpenedMix();
     }
 
     private void Draw()
     {
-        var mix = App.Services.Suggestions.Mix;
+        var mix = _ofYear ? App.Services.Suggestions.OfYear : App.Services.Suggestions.Mix;
         DrawHeader(mix);
         // The same songs: the list, its place and its selection stay.
         if (mix is not null && _shown is { } before && before.Day == mix.Day && before.Tracks.SequenceEqual(mix.Tracks)) return;
@@ -61,18 +65,19 @@ public sealed partial class YourMixPage : Page
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Spacing = 4 };
         Grid.SetColumn(text, 1);
         _header.Children.Add(text);
-        text.Children.Add(new TextBlock { Text = T("Your Mix"), Style = Style("TitleLargeTextBlockStyle") });
+        text.Children.Add(new TextBlock { Text = mix?.Title ?? T("Your Mix"), Style = Style("TitleLargeTextBlockStyle") });
         if (mix is null)
         {
-            text.Children.Add(Secondary(HomeSuggestions.NoMixText()));
+            text.Children.Add(Secondary(_ofYear ? T("The mix of your year comes in December.") : HomeSuggestions.NoMixText()));
             return;
         }
-        text.Children.Add(Secondary(HomeSuggestions.MixText(mix)));
+        text.Children.Add(Secondary(_ofYear ? SuggestionCenter.YearText(mix) : HomeSuggestions.MixText(mix)));
         var player = App.Services.Player;
         var buttons = new FlowPanel { Spacing = 8, LineSpacing = 8, Margin = new Thickness(0, 12, 0, 0) };
         buttons.Children.Add(Act(MediaMenus.PlayGlyph, T("Play"), "YourMixPlay", () => player.Play(mix.Tracks, shuffled: false, context: mix.Context), accent: true));
         buttons.Children.Add(Act(MediaMenus.ShuffleGlyph, T("Shuffle"), "YourMixShuffle", () => player.Play(mix.Tracks, shuffled: true, context: mix.Context)));
-        if (_kept is { } id && App.Services.Mixes.Get(id) is { } playlist && playlist.Tracks.FirstOrDefault()?.Id == mix.Tracks[0].Id)
+        if ((_kept ?? App.Services.Suggestions.Kept(mix)?.Id) is { } id && App.Services.Mixes.Get(id) is { } playlist
+            && playlist.Tracks.FirstOrDefault()?.Id == mix.Tracks[0].Chosen().Id)
             buttons.Children.Add(Act(MediaMenus.MixGlyph, T("Show Playlist"), "YourMixShow", () => ShellPage.Current.Navigate("mix", id.ToString())));
         else
             buttons.Children.Add(Act(MediaMenus.AddToPlaylistGlyph, T("Keep as Playlist"), "YourMixKeep", () =>

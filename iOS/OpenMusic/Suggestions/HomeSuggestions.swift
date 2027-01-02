@@ -158,17 +158,24 @@ private struct ContinueTile: View {
 
 private struct ForYouSection: View {
     @Environment(AppModel.self) private var model
+    @AppStorage(HomeStats.key) private var showsStats = true
 
     var body: some View {
         let suggestions = model.suggestions
         let finds = suggestions.keepsFinds ? suggestions.finds : []
         let yearAgo = YearAgo.songs(model.playLog.plays)
-        if suggestions.makesMix || !finds.isEmpty || yearAgo != nil {
+        // With the Recap: in December, and switched off with it.
+        let ofYear = showsStats ? suggestions.ofYear : nil
+        if suggestions.makesMix || !finds.isEmpty || yearAgo != nil || ofYear != nil {
             // A row of covers like Home's other playlists; what the mix holds is on its page.
             VStack(alignment: .leading, spacing: 12) {
                 SectionHeader(title: String(localized: "For You", bundle: .app))
                 ScrollView(.horizontal) {
                     HStack(alignment: .top, spacing: 12) {
+                        if let ofYear {
+                            SuggestionTile(title: ofYear.title, line: String(localized: "\(ofYear.tracks.count) songs", bundle: .app), songs: ofYear.tracks,
+                                           route: .yearMix, play: { suggestions.play(ofYear) })
+                        }
                         if suggestions.makesMix {
                             let mix = suggestions.mix
                             SuggestionTile(title: String(localized: "Your Mix", bundle: .app), line: suggestions.mixLine, songs: mix?.tracks ?? [],
@@ -204,7 +211,7 @@ private struct SuggestionTile: View {
     var body: some View {
         NavigationLink(value: route) {
             VStack(alignment: .leading, spacing: 6) {
-                MixArtwork(mix: Mix(title: title, tracks: Array(songs.prefix(12))), side: Metrics.card)
+                MixArtwork(mix: Mix(title: title, tracks: songs), side: Metrics.card)
                     .frame(width: Metrics.card, height: Metrics.card)
                     .clipShape(.rect(cornerRadius: Metrics.artworkRadius))
                     .overlay { RoundedRectangle(cornerRadius: Metrics.artworkRadius).strokeBorder(.separator.opacity(0.4), lineWidth: 0.5) }

@@ -1,0 +1,225 @@
+{
+  "about": "Your mix of the year. YearMixTests.swift and YearMixTests.cs read the same cases. Songs are [id, title, artist, plays, last play]; each play is an hour before the next one.",
+  "cases": [
+    {
+      "name": "One service heard far more leaves the others their share", "year": 2026, "zone": "Europe/Berlin", "services": ["youtubeMusic", "spotify", "soundcloud"], "blocked": [],
+      "songs": [
+        ["youtubeMusic:y0", "Song y0", "Artist y0", 90, "2026-11-20T17:00:00Z"], ["youtubeMusic:y1", "Song y1", "Artist y1", 89, "2026-11-18T17:00:00Z"], ["youtubeMusic:y2", "Song y2", "Artist y2", 88, "2026-11-16T17:00:00Z"],
+        ["youtubeMusic:y3", "Song y3", "Artist y3", 87, "2026-11-14T17:00:00Z"], ["youtubeMusic:y4", "Song y4", "Artist y4", 86, "2026-11-12T17:00:00Z"], ["youtubeMusic:y5", "Song y5", "Artist y5", 85, "2026-11-10T17:00:00Z"],
+        ["youtubeMusic:y6", "Song y6", "Artist y6", 84, "2026-11-08T17:00:00Z"], ["youtubeMusic:y7", "Song y7", "Artist y7", 83, "2026-11-06T17:00:00Z"], ["youtubeMusic:y8", "Song y8", "Artist y8", 82, "2026-11-04T17:00:00Z"],
+        ["youtubeMusic:y9", "Song y9", "Artist y9", 81, "2026-11-02T17:00:00Z"], ["youtubeMusic:y10", "Song y10", "Artist y10", 80, "2026-10-31T17:00:00Z"], ["youtubeMusic:y11", "Song y11", "Artist y11", 79, "2026-10-29T17:00:00Z"],
+        ["youtubeMusic:y12", "Song y12", "Artist y12", 78, "2026-10-27T17:00:00Z"], ["youtubeMusic:y13", "Song y13", "Artist y13", 77, "2026-10-25T17:00:00Z"], ["youtubeMusic:y14", "Song y14", "Artist y14", 76, "2026-10-23T16:00:00Z"],
+        ["youtubeMusic:y15", "Song y15", "Artist y15", 75, "2026-10-21T16:00:00Z"], ["youtubeMusic:y16", "Song y16", "Artist y16", 74, "2026-10-19T16:00:00Z"], ["youtubeMusic:y17", "Song y17", "Artist y17", 73, "2026-10-17T16:00:00Z"],
+        ["youtubeMusic:y18", "Song y18", "Artist y18", 72, "2026-10-15T16:00:00Z"], ["youtubeMusic:y19", "Song y19", "Artist y19", 71, "2026-10-13T16:00:00Z"], ["youtubeMusic:y20", "Song y20", "Artist y20", 70, "2026-10-11T16:00:00Z"],
+        ["youtubeMusic:y21", "Song y21", "Artist y21", 69, "2026-10-09T16:00:00Z"], ["youtubeMusic:y22", "Song y22", "Artist y22", 68, "2026-10-07T16:00:00Z"], ["youtubeMusic:y23", "Song y23", "Artist y23", 67, "2026-10-05T16:00:00Z"],
+        ["youtubeMusic:y24", "Song y24", "Artist y24", 66, "2026-10-03T16:00:00Z"], ["youtubeMusic:y25", "Song y25", "Artist y25", 65, "2026-10-01T16:00:00Z"], ["youtubeMusic:y26", "Song y26", "Artist y26", 64, "2026-09-29T16:00:00Z"],
+        ["youtubeMusic:y27", "Song y27", "Artist y27", 63, "2026-09-27T16:00:00Z"], ["youtubeMusic:y28", "Song y28", "Artist y28", 62, "2026-09-25T16:00:00Z"], ["youtubeMusic:y29", "Song y29", "Artist y29", 61, "2026-09-23T16:00:00Z"],
+        ["youtubeMusic:y30", "Song y30", "Artist y30", 60, "2026-09-21T16:00:00Z"], ["youtubeMusic:y31", "Song y31", "Artist y31", 59, "2026-09-19T16:00:00Z"], ["youtubeMusic:y32", "Song y32", "Artist y32", 58, "2026-09-17T16:00:00Z"],
+        ["youtubeMusic:y33", "Song y33", "Artist y33", 57, "2026-09-15T16:00:00Z"], ["youtubeMusic:y34", "Song y34", "Artist y34", 56, "2026-09-13T16:00:00Z"], ["youtubeMusic:y35", "Song y35", "Artist y35", 55, "2026-09-11T16:00:00Z"],
+        ["youtubeMusic:y36", "Song y36", "Artist y36", 54, "2026-09-09T16:00:00Z"], ["youtubeMusic:y37", "Song y37", "Artist y37", 53, "2026-09-07T16:00:00Z"], ["youtubeMusic:y38", "Song y38", "Artist y38", 52, "2026-09-05T16:00:00Z"],
+        ["youtubeMusic:y39", "Song y39", "Artist y39", 51, "2026-09-03T16:00:00Z"], ["youtubeMusic:y40", "Song y40", "Artist y40", 50, "2026-09-01T16:00:00Z"], ["youtubeMusic:y41", "Song y41", "Artist y41", 49, "2026-08-30T16:00:00Z"],
+        ["youtubeMusic:y42", "Song y42", "Artist y42", 48, "2026-08-28T16:00:00Z"], ["youtubeMusic:y43", "Song y43", "Artist y43", 47, "2026-08-26T16:00:00Z"], ["youtubeMusic:y44", "Song y44", "Artist y44", 46, "2026-08-24T16:00:00Z"],
+        ["youtubeMusic:y45", "Song y45", "Artist y45", 45, "2026-08-22T16:00:00Z"], ["youtubeMusic:y46", "Song y46", "Artist y46", 44, "2026-08-20T16:00:00Z"], ["youtubeMusic:y47", "Song y47", "Artist y47", 43, "2026-08-18T16:00:00Z"],
+        ["youtubeMusic:y48", "Song y48", "Artist y48", 42, "2026-08-16T16:00:00Z"], ["youtubeMusic:y49", "Song y49", "Artist y49", 41, "2026-08-14T16:00:00Z"], ["youtubeMusic:y50", "Song y50", "Artist y50", 40, "2026-08-12T16:00:00Z"],
+        ["youtubeMusic:y51", "Song y51", "Artist y51", 39, "2026-08-10T16:00:00Z"], ["youtubeMusic:y52", "Song y52", "Artist y52", 38, "2026-08-08T16:00:00Z"], ["youtubeMusic:y53", "Song y53", "Artist y53", 37, "2026-08-06T16:00:00Z"],
+        ["youtubeMusic:y54", "Song y54", "Artist y54", 36, "2026-08-04T16:00:00Z"], ["youtubeMusic:y55", "Song y55", "Artist y55", 35, "2026-08-02T16:00:00Z"], ["youtubeMusic:y56", "Song y56", "Artist y56", 34, "2026-07-31T16:00:00Z"],
+        ["youtubeMusic:y57", "Song y57", "Artist y57", 33, "2026-07-29T16:00:00Z"], ["youtubeMusic:y58", "Song y58", "Artist y58", 32, "2026-07-27T16:00:00Z"], ["youtubeMusic:y59", "Song y59", "Artist y59", 31, "2026-07-25T16:00:00Z"],
+        ["youtubeMusic:y60", "Song y60", "Artist y60", 30, "2026-07-23T16:00:00Z"], ["youtubeMusic:y61", "Song y61", "Artist y61", 29, "2026-07-21T16:00:00Z"], ["youtubeMusic:y62", "Song y62", "Artist y62", 28, "2026-07-19T16:00:00Z"],
+        ["youtubeMusic:y63", "Song y63", "Artist y63", 27, "2026-07-17T16:00:00Z"], ["youtubeMusic:y64", "Song y64", "Artist y64", 26, "2026-07-15T16:00:00Z"], ["youtubeMusic:y65", "Song y65", "Artist y65", 25, "2026-07-13T16:00:00Z"],
+        ["youtubeMusic:y66", "Song y66", "Artist y66", 24, "2026-07-11T16:00:00Z"], ["youtubeMusic:y67", "Song y67", "Artist y67", 23, "2026-07-09T16:00:00Z"], ["youtubeMusic:y68", "Song y68", "Artist y68", 22, "2026-07-07T16:00:00Z"],
+        ["youtubeMusic:y69", "Song y69", "Artist y69", 21, "2026-07-05T16:00:00Z"], ["spotify:s0", "Song s0", "Artist s0", 12, "2026-11-19T17:00:00Z"], ["spotify:s1", "Song s1", "Artist s1", 11, "2026-11-17T17:00:00Z"],
+        ["spotify:s2", "Song s2", "Artist s2", 10, "2026-11-15T17:00:00Z"], ["spotify:s3", "Song s3", "Artist s3", 9, "2026-11-13T17:00:00Z"], ["spotify:s4", "Song s4", "Artist s4", 8, "2026-11-11T17:00:00Z"],
+        ["spotify:s5", "Song s5", "Artist s5", 7, "2026-11-09T17:00:00Z"], ["spotify:s6", "Song s6", "Artist s6", 6, "2026-11-07T17:00:00Z"], ["spotify:s7", "Song s7", "Artist s7", 5, "2026-11-05T17:00:00Z"],
+        ["spotify:s8", "Song s8", "Artist s8", 4, "2026-11-03T17:00:00Z"], ["spotify:s9", "Song s9", "Artist s9", 3, "2026-11-01T17:00:00Z"], ["spotify:s10", "Song s10", "Artist s10", 2, "2026-10-30T17:00:00Z"],
+        ["spotify:s11", "Song s11", "Artist s11", 1, "2026-10-28T17:00:00Z"], ["spotify:s12", "Song s12", "Artist s12", 1, "2026-10-26T17:00:00Z"], ["spotify:s13", "Song s13", "Artist s13", 1, "2026-10-24T16:00:00Z"],
+        ["spotify:s14", "Song s14", "Artist s14", 1, "2026-10-22T16:00:00Z"], ["spotify:s15", "Song s15", "Artist s15", 1, "2026-10-20T16:00:00Z"], ["spotify:s16", "Song s16", "Artist s16", 1, "2026-10-18T16:00:00Z"],
+        ["spotify:s17", "Song s17", "Artist s17", 1, "2026-10-16T16:00:00Z"], ["spotify:s18", "Song s18", "Artist s18", 1, "2026-10-14T16:00:00Z"], ["spotify:s19", "Song s19", "Artist s19", 1, "2026-10-12T16:00:00Z"],
+        ["spotify:s20", "Song s20", "Artist s20", 1, "2026-10-10T16:00:00Z"], ["spotify:s21", "Song s21", "Artist s21", 1, "2026-10-08T16:00:00Z"], ["spotify:s22", "Song s22", "Artist s22", 1, "2026-10-06T16:00:00Z"],
+        ["spotify:s23", "Song s23", "Artist s23", 1, "2026-10-04T16:00:00Z"], ["spotify:s24", "Song s24", "Artist s24", 1, "2026-10-02T16:00:00Z"], ["spotify:s25", "Song s25", "Artist s25", 1, "2026-09-30T16:00:00Z"],
+        ["spotify:s26", "Song s26", "Artist s26", 1, "2026-09-28T16:00:00Z"], ["spotify:s27", "Song s27", "Artist s27", 1, "2026-09-26T16:00:00Z"], ["spotify:s28", "Song s28", "Artist s28", 1, "2026-09-24T16:00:00Z"],
+        ["spotify:s29", "Song s29", "Artist s29", 1, "2026-09-22T16:00:00Z"], ["soundcloud:c0", "Song c0", "Artist c0", 3, "2026-11-20T17:00:00Z"], ["soundcloud:c1", "Song c1", "Artist c1", 2, "2026-11-18T17:00:00Z"],
+        ["soundcloud:c2", "Song c2", "Artist c2", 1, "2026-11-16T17:00:00Z"], ["soundcloud:c3", "Song c3", "Artist c3", 1, "2026-11-14T17:00:00Z"], ["soundcloud:c4", "Song c4", "Artist c4", 1, "2026-11-12T17:00:00Z"]
+      ],
+      "mix": ["youtubeMusic:y0", "youtubeMusic:y1", "spotify:s0", "youtubeMusic:y2", "youtubeMusic:y3", "youtubeMusic:y4", "spotify:s1", "youtubeMusic:y5", "youtubeMusic:y6", "youtubeMusic:y7", "spotify:s2", "youtubeMusic:y8", "soundcloud:c0", "youtubeMusic:y9", "youtubeMusic:y10", "youtubeMusic:y11", "spotify:s3", "youtubeMusic:y12", "youtubeMusic:y13", "youtubeMusic:y14", "spotify:s4", "youtubeMusic:y15", "youtubeMusic:y16", "youtubeMusic:y17", "youtubeMusic:y18", "spotify:s5", "youtubeMusic:y19", "youtubeMusic:y20", "youtubeMusic:y21", "spotify:s6", "youtubeMusic:y22", "youtubeMusic:y23", "youtubeMusic:y24", "spotify:s7", "youtubeMusic:y25", "youtubeMusic:y26", "youtubeMusic:y27", "soundcloud:c1", "youtubeMusic:y28", "spotify:s8", "youtubeMusic:y29", "youtubeMusic:y30", "youtubeMusic:y31", "spotify:s9", "youtubeMusic:y32", "youtubeMusic:y33", "youtubeMusic:y34", "spotify:s10", "youtubeMusic:y35", "youtubeMusic:y36"]
+    },
+    {
+      "name": "Songs heard once have no share, they only fill up", "year": 2026, "zone": "Europe/Berlin", "services": ["youtubeMusic", "spotify", "soundcloud"], "blocked": [],
+      "songs": [
+        ["youtubeMusic:y0", "Song y0", "Artist y0", 80, "2026-11-20T17:00:00Z"], ["youtubeMusic:y1", "Song y1", "Artist y1", 79, "2026-11-18T17:00:00Z"], ["youtubeMusic:y2", "Song y2", "Artist y2", 78, "2026-11-16T17:00:00Z"],
+        ["youtubeMusic:y3", "Song y3", "Artist y3", 77, "2026-11-14T17:00:00Z"], ["youtubeMusic:y4", "Song y4", "Artist y4", 76, "2026-11-12T17:00:00Z"], ["youtubeMusic:y5", "Song y5", "Artist y5", 75, "2026-11-10T17:00:00Z"],
+        ["youtubeMusic:y6", "Song y6", "Artist y6", 74, "2026-11-08T17:00:00Z"], ["youtubeMusic:y7", "Song y7", "Artist y7", 73, "2026-11-06T17:00:00Z"], ["youtubeMusic:y8", "Song y8", "Artist y8", 72, "2026-11-04T17:00:00Z"],
+        ["youtubeMusic:y9", "Song y9", "Artist y9", 71, "2026-11-02T17:00:00Z"], ["youtubeMusic:y10", "Song y10", "Artist y10", 70, "2026-10-31T17:00:00Z"], ["youtubeMusic:y11", "Song y11", "Artist y11", 69, "2026-10-29T17:00:00Z"],
+        ["youtubeMusic:y12", "Song y12", "Artist y12", 68, "2026-10-27T17:00:00Z"], ["youtubeMusic:y13", "Song y13", "Artist y13", 67, "2026-10-25T17:00:00Z"], ["youtubeMusic:y14", "Song y14", "Artist y14", 66, "2026-10-23T16:00:00Z"],
+        ["youtubeMusic:y15", "Song y15", "Artist y15", 65, "2026-10-21T16:00:00Z"], ["youtubeMusic:y16", "Song y16", "Artist y16", 64, "2026-10-19T16:00:00Z"], ["youtubeMusic:y17", "Song y17", "Artist y17", 63, "2026-10-17T16:00:00Z"],
+        ["youtubeMusic:y18", "Song y18", "Artist y18", 62, "2026-10-15T16:00:00Z"], ["youtubeMusic:y19", "Song y19", "Artist y19", 61, "2026-10-13T16:00:00Z"], ["youtubeMusic:y20", "Song y20", "Artist y20", 60, "2026-10-11T16:00:00Z"],
+        ["youtubeMusic:y21", "Song y21", "Artist y21", 59, "2026-10-09T16:00:00Z"], ["youtubeMusic:y22", "Song y22", "Artist y22", 58, "2026-10-07T16:00:00Z"], ["youtubeMusic:y23", "Song y23", "Artist y23", 57, "2026-10-05T16:00:00Z"],
+        ["youtubeMusic:y24", "Song y24", "Artist y24", 56, "2026-10-03T16:00:00Z"], ["youtubeMusic:y25", "Song y25", "Artist y25", 55, "2026-10-01T16:00:00Z"], ["youtubeMusic:y26", "Song y26", "Artist y26", 54, "2026-09-29T16:00:00Z"],
+        ["youtubeMusic:y27", "Song y27", "Artist y27", 53, "2026-09-27T16:00:00Z"], ["youtubeMusic:y28", "Song y28", "Artist y28", 52, "2026-09-25T16:00:00Z"], ["youtubeMusic:y29", "Song y29", "Artist y29", 51, "2026-09-23T16:00:00Z"],
+        ["youtubeMusic:y30", "Song y30", "Artist y30", 50, "2026-09-21T16:00:00Z"], ["youtubeMusic:y31", "Song y31", "Artist y31", 49, "2026-09-19T16:00:00Z"], ["youtubeMusic:y32", "Song y32", "Artist y32", 48, "2026-09-17T16:00:00Z"],
+        ["youtubeMusic:y33", "Song y33", "Artist y33", 47, "2026-09-15T16:00:00Z"], ["youtubeMusic:y34", "Song y34", "Artist y34", 46, "2026-09-13T16:00:00Z"], ["youtubeMusic:y35", "Song y35", "Artist y35", 45, "2026-09-11T16:00:00Z"],
+        ["youtubeMusic:y36", "Song y36", "Artist y36", 44, "2026-09-09T16:00:00Z"], ["youtubeMusic:y37", "Song y37", "Artist y37", 43, "2026-09-07T16:00:00Z"], ["youtubeMusic:y38", "Song y38", "Artist y38", 42, "2026-09-05T16:00:00Z"],
+        ["youtubeMusic:y39", "Song y39", "Artist y39", 41, "2026-09-03T16:00:00Z"], ["youtubeMusic:y40", "Song y40", "Artist y40", 40, "2026-09-01T16:00:00Z"], ["youtubeMusic:y41", "Song y41", "Artist y41", 39, "2026-08-30T16:00:00Z"],
+        ["youtubeMusic:y42", "Song y42", "Artist y42", 38, "2026-08-28T16:00:00Z"], ["youtubeMusic:y43", "Song y43", "Artist y43", 37, "2026-08-26T16:00:00Z"], ["youtubeMusic:y44", "Song y44", "Artist y44", 36, "2026-08-24T16:00:00Z"],
+        ["youtubeMusic:y45", "Song y45", "Artist y45", 35, "2026-08-22T16:00:00Z"], ["youtubeMusic:y46", "Song y46", "Artist y46", 34, "2026-08-20T16:00:00Z"], ["youtubeMusic:y47", "Song y47", "Artist y47", 33, "2026-08-18T16:00:00Z"],
+        ["youtubeMusic:y48", "Song y48", "Artist y48", 32, "2026-08-16T16:00:00Z"], ["youtubeMusic:y49", "Song y49", "Artist y49", 31, "2026-08-14T16:00:00Z"], ["youtubeMusic:y50", "Song y50", "Artist y50", 30, "2026-08-12T16:00:00Z"],
+        ["youtubeMusic:y51", "Song y51", "Artist y51", 29, "2026-08-10T16:00:00Z"], ["youtubeMusic:y52", "Song y52", "Artist y52", 28, "2026-08-08T16:00:00Z"], ["youtubeMusic:y53", "Song y53", "Artist y53", 27, "2026-08-06T16:00:00Z"],
+        ["youtubeMusic:y54", "Song y54", "Artist y54", 26, "2026-08-04T16:00:00Z"], ["youtubeMusic:y55", "Song y55", "Artist y55", 25, "2026-08-02T16:00:00Z"], ["youtubeMusic:y56", "Song y56", "Artist y56", 24, "2026-07-31T16:00:00Z"],
+        ["youtubeMusic:y57", "Song y57", "Artist y57", 23, "2026-07-29T16:00:00Z"], ["youtubeMusic:y58", "Song y58", "Artist y58", 22, "2026-07-27T16:00:00Z"], ["youtubeMusic:y59", "Song y59", "Artist y59", 21, "2026-07-25T16:00:00Z"],
+        ["spotify:s0", "Song s0", "Artist s0", 1, "2026-11-20T17:00:00Z"], ["spotify:s1", "Song s1", "Artist s1", 1, "2026-11-18T17:00:00Z"], ["spotify:s2", "Song s2", "Artist s2", 1, "2026-11-16T17:00:00Z"],
+        ["spotify:s3", "Song s3", "Artist s3", 1, "2026-11-14T17:00:00Z"], ["spotify:s4", "Song s4", "Artist s4", 1, "2026-11-12T17:00:00Z"], ["spotify:s5", "Song s5", "Artist s5", 1, "2026-11-10T17:00:00Z"],
+        ["spotify:s6", "Song s6", "Artist s6", 1, "2026-11-08T17:00:00Z"], ["spotify:s7", "Song s7", "Artist s7", 1, "2026-11-06T17:00:00Z"], ["spotify:s8", "Song s8", "Artist s8", 1, "2026-11-04T17:00:00Z"],
+        ["spotify:s9", "Song s9", "Artist s9", 1, "2026-11-02T17:00:00Z"], ["spotify:s10", "Song s10", "Artist s10", 1, "2026-10-31T17:00:00Z"], ["spotify:s11", "Song s11", "Artist s11", 1, "2026-10-29T17:00:00Z"],
+        ["spotify:s12", "Song s12", "Artist s12", 1, "2026-10-27T17:00:00Z"], ["spotify:s13", "Song s13", "Artist s13", 1, "2026-10-25T17:00:00Z"], ["spotify:s14", "Song s14", "Artist s14", 1, "2026-10-23T16:00:00Z"],
+        ["spotify:s15", "Song s15", "Artist s15", 1, "2026-10-21T16:00:00Z"], ["spotify:s16", "Song s16", "Artist s16", 1, "2026-10-19T16:00:00Z"], ["spotify:s17", "Song s17", "Artist s17", 1, "2026-10-17T16:00:00Z"],
+        ["spotify:s18", "Song s18", "Artist s18", 1, "2026-10-15T16:00:00Z"], ["spotify:s19", "Song s19", "Artist s19", 1, "2026-10-13T16:00:00Z"]
+      ],
+      "mix": ["youtubeMusic:y0", "youtubeMusic:y1", "youtubeMusic:y2", "youtubeMusic:y3", "youtubeMusic:y4", "youtubeMusic:y5", "youtubeMusic:y6", "youtubeMusic:y7", "youtubeMusic:y8", "youtubeMusic:y9", "youtubeMusic:y10", "youtubeMusic:y11", "youtubeMusic:y12", "youtubeMusic:y13", "youtubeMusic:y14", "youtubeMusic:y15", "youtubeMusic:y16", "youtubeMusic:y17", "youtubeMusic:y18", "youtubeMusic:y19", "youtubeMusic:y20", "youtubeMusic:y21", "youtubeMusic:y22", "youtubeMusic:y23", "youtubeMusic:y24", "youtubeMusic:y25", "youtubeMusic:y26", "youtubeMusic:y27", "youtubeMusic:y28", "youtubeMusic:y29", "youtubeMusic:y30", "youtubeMusic:y31", "youtubeMusic:y32", "youtubeMusic:y33", "youtubeMusic:y34", "youtubeMusic:y35", "youtubeMusic:y36", "youtubeMusic:y37", "youtubeMusic:y38", "youtubeMusic:y39", "youtubeMusic:y40", "youtubeMusic:y41", "youtubeMusic:y42", "youtubeMusic:y43", "youtubeMusic:y44", "youtubeMusic:y45", "youtubeMusic:y46", "youtubeMusic:y47", "youtubeMusic:y48", "youtubeMusic:y49"]
+    },
+    {
+      "name": "With little heard, songs heard once are in it", "year": 2026, "zone": "Europe/Berlin", "services": ["youtubeMusic", "spotify", "soundcloud"], "blocked": [],
+      "songs": [
+        ["youtubeMusic:y0", "Song y0", "Artist y0", 3, "2026-11-20T17:00:00Z"], ["youtubeMusic:y1", "Song y1", "Artist y1", 2, "2026-11-18T17:00:00Z"], ["youtubeMusic:y2", "Song y2", "Artist y2", 1, "2026-11-16T17:00:00Z"],
+        ["youtubeMusic:y3", "Song y3", "Artist y3", 1, "2026-11-14T17:00:00Z"], ["youtubeMusic:y4", "Song y4", "Artist y4", 1, "2026-11-12T17:00:00Z"], ["youtubeMusic:y5", "Song y5", "Artist y5", 1, "2026-11-10T17:00:00Z"],
+        ["youtubeMusic:y6", "Song y6", "Artist y6", 1, "2026-11-08T17:00:00Z"], ["youtubeMusic:y7", "Song y7", "Artist y7", 1, "2026-11-06T17:00:00Z"], ["spotify:s0", "Song s0", "Artist s0", 1, "2026-11-19T17:00:00Z"],
+        ["spotify:s1", "Song s1", "Artist s1", 1, "2026-11-17T17:00:00Z"], ["spotify:s2", "Song s2", "Artist s2", 1, "2026-11-15T17:00:00Z"], ["spotify:s3", "Song s3", "Artist s3", 1, "2026-11-13T17:00:00Z"]
+      ],
+      "mix": ["youtubeMusic:y0", "spotify:s0", "youtubeMusic:y1", "youtubeMusic:y2", "spotify:s1", "youtubeMusic:y3", "youtubeMusic:y4", "spotify:s2", "youtubeMusic:y5", "youtubeMusic:y6", "spotify:s3", "youtubeMusic:y7"]
+    },
+    {
+      "name": "One service alone, four songs of an artist, never one after the other", "year": 2026, "zone": "Europe/Berlin", "services": ["youtubeMusic", "spotify", "soundcloud"], "blocked": [],
+      "songs": [
+        ["youtubeMusic:y0", "Song y0", "Artist y0", 95, "2026-11-20T17:00:00Z"], ["youtubeMusic:y1", "Song y1", "Artist y0", 94, "2026-11-18T17:00:00Z"], ["youtubeMusic:y2", "Song y2", "Artist y0", 93, "2026-11-16T17:00:00Z"],
+        ["youtubeMusic:y3", "Song y3", "Artist y0", 92, "2026-11-14T17:00:00Z"], ["youtubeMusic:y4", "Song y4", "Artist y0", 91, "2026-11-12T17:00:00Z"], ["youtubeMusic:y5", "Song y5", "Artist y0", 90, "2026-11-10T17:00:00Z"],
+        ["youtubeMusic:y6", "Song y6", "Artist y1", 89, "2026-11-08T17:00:00Z"], ["youtubeMusic:y7", "Song y7", "Artist y1", 88, "2026-11-06T17:00:00Z"], ["youtubeMusic:y8", "Song y8", "Artist y1", 87, "2026-11-04T17:00:00Z"],
+        ["youtubeMusic:y9", "Song y9", "Artist y1", 86, "2026-11-02T17:00:00Z"], ["youtubeMusic:y10", "Song y10", "Artist y1", 85, "2026-10-31T17:00:00Z"], ["youtubeMusic:y11", "Song y11", "Artist y1", 84, "2026-10-29T17:00:00Z"],
+        ["youtubeMusic:y12", "Song y12", "Artist y2", 83, "2026-10-27T17:00:00Z"], ["youtubeMusic:y13", "Song y13", "Artist y2", 82, "2026-10-25T17:00:00Z"], ["youtubeMusic:y14", "Song y14", "Artist y2", 81, "2026-10-23T16:00:00Z"],
+        ["youtubeMusic:y15", "Song y15", "Artist y2", 80, "2026-10-21T16:00:00Z"], ["youtubeMusic:y16", "Song y16", "Artist y2", 79, "2026-10-19T16:00:00Z"], ["youtubeMusic:y17", "Song y17", "Artist y2", 78, "2026-10-17T16:00:00Z"],
+        ["youtubeMusic:y18", "Song y18", "Artist y3", 77, "2026-10-15T16:00:00Z"], ["youtubeMusic:y19", "Song y19", "Artist y3", 76, "2026-10-13T16:00:00Z"], ["youtubeMusic:y20", "Song y20", "Artist y3", 75, "2026-10-11T16:00:00Z"],
+        ["youtubeMusic:y21", "Song y21", "Artist y3", 74, "2026-10-09T16:00:00Z"], ["youtubeMusic:y22", "Song y22", "Artist y3", 73, "2026-10-07T16:00:00Z"], ["youtubeMusic:y23", "Song y23", "Artist y3", 72, "2026-10-05T16:00:00Z"],
+        ["youtubeMusic:y24", "Song y24", "Artist y4", 71, "2026-10-03T16:00:00Z"], ["youtubeMusic:y25", "Song y25", "Artist y4", 70, "2026-10-01T16:00:00Z"], ["youtubeMusic:y26", "Song y26", "Artist y4", 69, "2026-09-29T16:00:00Z"],
+        ["youtubeMusic:y27", "Song y27", "Artist y4", 68, "2026-09-27T16:00:00Z"], ["youtubeMusic:y28", "Song y28", "Artist y4", 67, "2026-09-25T16:00:00Z"], ["youtubeMusic:y29", "Song y29", "Artist y4", 66, "2026-09-23T16:00:00Z"],
+        ["youtubeMusic:y30", "Song y30", "Artist y5", 65, "2026-09-21T16:00:00Z"], ["youtubeMusic:y31", "Song y31", "Artist y5", 64, "2026-09-19T16:00:00Z"], ["youtubeMusic:y32", "Song y32", "Artist y5", 63, "2026-09-17T16:00:00Z"],
+        ["youtubeMusic:y33", "Song y33", "Artist y5", 62, "2026-09-15T16:00:00Z"], ["youtubeMusic:y34", "Song y34", "Artist y5", 61, "2026-09-13T16:00:00Z"], ["youtubeMusic:y35", "Song y35", "Artist y5", 60, "2026-09-11T16:00:00Z"],
+        ["youtubeMusic:y36", "Song y36", "Artist y6", 59, "2026-09-09T16:00:00Z"], ["youtubeMusic:y37", "Song y37", "Artist y6", 58, "2026-09-07T16:00:00Z"], ["youtubeMusic:y38", "Song y38", "Artist y6", 57, "2026-09-05T16:00:00Z"],
+        ["youtubeMusic:y39", "Song y39", "Artist y6", 56, "2026-09-03T16:00:00Z"], ["youtubeMusic:y40", "Song y40", "Artist y6", 55, "2026-09-01T16:00:00Z"], ["youtubeMusic:y41", "Song y41", "Artist y6", 54, "2026-08-30T16:00:00Z"],
+        ["youtubeMusic:y42", "Song y42", "Artist y7", 53, "2026-08-28T16:00:00Z"], ["youtubeMusic:y43", "Song y43", "Artist y7", 52, "2026-08-26T16:00:00Z"], ["youtubeMusic:y44", "Song y44", "Artist y7", 51, "2026-08-24T16:00:00Z"],
+        ["youtubeMusic:y45", "Song y45", "Artist y7", 50, "2026-08-22T16:00:00Z"], ["youtubeMusic:y46", "Song y46", "Artist y7", 49, "2026-08-20T16:00:00Z"], ["youtubeMusic:y47", "Song y47", "Artist y7", 48, "2026-08-18T16:00:00Z"],
+        ["youtubeMusic:y48", "Song y48", "Artist y8", 47, "2026-08-16T16:00:00Z"], ["youtubeMusic:y49", "Song y49", "Artist y8", 46, "2026-08-14T16:00:00Z"], ["youtubeMusic:y50", "Song y50", "Artist y8", 45, "2026-08-12T16:00:00Z"],
+        ["youtubeMusic:y51", "Song y51", "Artist y8", 44, "2026-08-10T16:00:00Z"], ["youtubeMusic:y52", "Song y52", "Artist y8", 43, "2026-08-08T16:00:00Z"], ["youtubeMusic:y53", "Song y53", "Artist y8", 42, "2026-08-06T16:00:00Z"],
+        ["youtubeMusic:y54", "Song y54", "Artist y9", 41, "2026-08-04T16:00:00Z"], ["youtubeMusic:y55", "Song y55", "Artist y9", 40, "2026-08-02T16:00:00Z"], ["youtubeMusic:y56", "Song y56", "Artist y9", 39, "2026-07-31T16:00:00Z"],
+        ["youtubeMusic:y57", "Song y57", "Artist y9", 38, "2026-07-29T16:00:00Z"], ["youtubeMusic:y58", "Song y58", "Artist y9", 37, "2026-07-27T16:00:00Z"], ["youtubeMusic:y59", "Song y59", "Artist y9", 36, "2026-07-25T16:00:00Z"],
+        ["youtubeMusic:y60", "Song y60", "Artist y10", 35, "2026-07-23T16:00:00Z"], ["youtubeMusic:y61", "Song y61", "Artist y10", 34, "2026-07-21T16:00:00Z"], ["youtubeMusic:y62", "Song y62", "Artist y10", 33, "2026-07-19T16:00:00Z"],
+        ["youtubeMusic:y63", "Song y63", "Artist y10", 32, "2026-07-17T16:00:00Z"], ["youtubeMusic:y64", "Song y64", "Artist y10", 31, "2026-07-15T16:00:00Z"], ["youtubeMusic:y65", "Song y65", "Artist y10", 30, "2026-07-13T16:00:00Z"],
+        ["youtubeMusic:y66", "Song y66", "Artist y11", 29, "2026-07-11T16:00:00Z"], ["youtubeMusic:y67", "Song y67", "Artist y11", 28, "2026-07-09T16:00:00Z"], ["youtubeMusic:y68", "Song y68", "Artist y11", 27, "2026-07-07T16:00:00Z"],
+        ["youtubeMusic:y69", "Song y69", "Artist y11", 26, "2026-07-05T16:00:00Z"], ["youtubeMusic:y70", "Song y70", "Artist y11", 25, "2026-07-03T16:00:00Z"], ["youtubeMusic:y71", "Song y71", "Artist y11", 24, "2026-07-01T16:00:00Z"],
+        ["youtubeMusic:y72", "Song y72", "Artist y12", 23, "2026-06-29T16:00:00Z"], ["youtubeMusic:y73", "Song y73", "Artist y12", 22, "2026-06-27T16:00:00Z"], ["youtubeMusic:y74", "Song y74", "Artist y12", 21, "2026-06-25T16:00:00Z"],
+        ["youtubeMusic:y75", "Song y75", "Artist y12", 20, "2026-06-23T16:00:00Z"], ["youtubeMusic:y76", "Song y76", "Artist y12", 19, "2026-06-21T16:00:00Z"], ["youtubeMusic:y77", "Song y77", "Artist y12", 18, "2026-06-19T16:00:00Z"],
+        ["youtubeMusic:y78", "Song y78", "Artist y13", 17, "2026-06-17T16:00:00Z"], ["youtubeMusic:y79", "Song y79", "Artist y13", 16, "2026-06-15T16:00:00Z"], ["youtubeMusic:y80", "Song y80", "Artist y13", 15, "2026-06-13T16:00:00Z"],
+        ["youtubeMusic:y81", "Song y81", "Artist y13", 14, "2026-06-11T16:00:00Z"], ["youtubeMusic:y82", "Song y82", "Artist y13", 13, "2026-06-09T16:00:00Z"], ["youtubeMusic:y83", "Song y83", "Artist y13", 12, "2026-06-07T16:00:00Z"],
+        ["youtubeMusic:y84", "Song y84", "Artist y14", 11, "2026-06-05T16:00:00Z"], ["youtubeMusic:y85", "Song y85", "Artist y14", 10, "2026-06-03T16:00:00Z"], ["youtubeMusic:y86", "Song y86", "Artist y14", 9, "2026-06-01T16:00:00Z"],
+        ["youtubeMusic:y87", "Song y87", "Artist y14", 8, "2026-05-30T16:00:00Z"], ["youtubeMusic:y88", "Song y88", "Artist y14", 7, "2026-05-28T16:00:00Z"], ["youtubeMusic:y89", "Song y89", "Artist y14", 6, "2026-05-26T16:00:00Z"]
+      ],
+      "mix": ["youtubeMusic:y0", "youtubeMusic:y6", "youtubeMusic:y1", "youtubeMusic:y7", "youtubeMusic:y2", "youtubeMusic:y8", "youtubeMusic:y3", "youtubeMusic:y9", "youtubeMusic:y12", "youtubeMusic:y18", "youtubeMusic:y13", "youtubeMusic:y19", "youtubeMusic:y14", "youtubeMusic:y20", "youtubeMusic:y15", "youtubeMusic:y21", "youtubeMusic:y24", "youtubeMusic:y30", "youtubeMusic:y25", "youtubeMusic:y31", "youtubeMusic:y26", "youtubeMusic:y32", "youtubeMusic:y27", "youtubeMusic:y33", "youtubeMusic:y36", "youtubeMusic:y42", "youtubeMusic:y37", "youtubeMusic:y43", "youtubeMusic:y38", "youtubeMusic:y44", "youtubeMusic:y39", "youtubeMusic:y45", "youtubeMusic:y48", "youtubeMusic:y54", "youtubeMusic:y49", "youtubeMusic:y55", "youtubeMusic:y50", "youtubeMusic:y56", "youtubeMusic:y51", "youtubeMusic:y57", "youtubeMusic:y60", "youtubeMusic:y66", "youtubeMusic:y61", "youtubeMusic:y67", "youtubeMusic:y62", "youtubeMusic:y68", "youtubeMusic:y63", "youtubeMusic:y69", "youtubeMusic:y72", "youtubeMusic:y73"]
+    },
+    {
+      "name": "More than four of an artist when there is nothing else", "year": 2026, "zone": "Europe/Berlin", "services": ["youtubeMusic", "spotify", "soundcloud"], "blocked": [],
+      "songs": [
+        ["youtubeMusic:y0", "Song y0", "Artist y0", 20, "2026-11-20T17:00:00Z"], ["youtubeMusic:y1", "Song y1", "Artist y0", 19, "2026-11-18T17:00:00Z"], ["youtubeMusic:y2", "Song y2", "Artist y0", 18, "2026-11-16T17:00:00Z"],
+        ["youtubeMusic:y3", "Song y3", "Artist y0", 17, "2026-11-14T17:00:00Z"], ["youtubeMusic:y4", "Song y4", "Artist y0", 16, "2026-11-12T17:00:00Z"], ["youtubeMusic:y5", "Song y5", "Artist y0", 15, "2026-11-10T17:00:00Z"],
+        ["youtubeMusic:y6", "Song y6", "Artist y0", 14, "2026-11-08T17:00:00Z"], ["youtubeMusic:y7", "Song y7", "Artist y1", 13, "2026-11-06T17:00:00Z"], ["youtubeMusic:y8", "Song y8", "Artist y1", 12, "2026-11-04T17:00:00Z"],
+        ["youtubeMusic:y9", "Song y9", "Artist y1", 11, "2026-11-02T17:00:00Z"], ["youtubeMusic:y10", "Song y10", "Artist y1", 10, "2026-10-31T17:00:00Z"], ["youtubeMusic:y11", "Song y11", "Artist y1", 9, "2026-10-29T17:00:00Z"],
+        ["youtubeMusic:y12", "Song y12", "Artist y1", 8, "2026-10-27T17:00:00Z"], ["youtubeMusic:y13", "Song y13", "Artist y1", 7, "2026-10-25T17:00:00Z"]
+      ],
+      "mix": ["youtubeMusic:y0", "youtubeMusic:y7", "youtubeMusic:y1", "youtubeMusic:y8", "youtubeMusic:y2", "youtubeMusic:y9", "youtubeMusic:y3", "youtubeMusic:y10", "youtubeMusic:y4", "youtubeMusic:y11", "youtubeMusic:y5", "youtubeMusic:y12", "youtubeMusic:y6", "youtubeMusic:y13"]
+    },
+    {
+      "name": "A song of two services is one song, the copy heard more", "year": 2026, "zone": "Europe/Berlin", "services": ["youtubeMusic", "spotify", "soundcloud"], "blocked": [],
+      "songs": [
+        ["youtubeMusic:y0", "Song y0", "Artist y0", 9, "2026-11-20T17:00:00Z"], ["youtubeMusic:y1", "Song y1", "Artist y1", 8, "2026-11-18T17:00:00Z"], ["youtubeMusic:y2", "Song y2", "Artist y2", 7, "2026-11-16T17:00:00Z"],
+        ["youtubeMusic:y3", "Song y3", "Artist y3", 6, "2026-11-14T17:00:00Z"], ["youtubeMusic:y4", "Song y4", "Artist y4", 5, "2026-11-12T17:00:00Z"], ["youtubeMusic:y5", "Song y5", "Artist y5", 4, "2026-11-10T17:00:00Z"],
+        ["youtubeMusic:y6", "Song y6", "Artist y6", 3, "2026-11-08T17:00:00Z"], ["youtubeMusic:y7", "Song y7", "Artist y7", 2, "2026-11-06T17:00:00Z"], ["youtubeMusic:y8", "Song y8", "Artist y8", 1, "2026-11-04T17:00:00Z"],
+        ["youtubeMusic:y9", "Song y9", "Artist y9", 1, "2026-11-02T17:00:00Z"], ["youtubeMusic:y10", "Song y10", "Artist y10", 1, "2026-10-31T17:00:00Z"], ["youtubeMusic:y11", "Song y11", "Artist y11", 1, "2026-10-29T17:00:00Z"],
+        ["spotify:twin", "Song y3", "Artist y3", 9, "2026-11-20T17:00:00Z"], ["soundcloud:twin", "Song y0", "Artist y0", 2, "2026-11-20T17:00:00Z"]
+      ],
+      "mix": ["youtubeMusic:y0", "youtubeMusic:y1", "youtubeMusic:y2", "youtubeMusic:y4", "youtubeMusic:y5", "spotify:twin", "youtubeMusic:y6", "youtubeMusic:y7", "youtubeMusic:y8", "youtubeMusic:y9", "youtubeMusic:y10", "youtubeMusic:y11"]
+    },
+    {
+      "name": "A hidden service and a blocked song stay out", "year": 2026, "zone": "Europe/Berlin", "services": ["youtubeMusic", "soundcloud"], "blocked": ["Song y1"],
+      "songs": [
+        ["youtubeMusic:y0", "Song y0", "Artist y0", 9, "2026-11-20T17:00:00Z"], ["youtubeMusic:y1", "Song y1", "Artist y1", 8, "2026-11-18T17:00:00Z"], ["youtubeMusic:y2", "Song y2", "Artist y2", 7, "2026-11-16T17:00:00Z"],
+        ["youtubeMusic:y3", "Song y3", "Artist y3", 6, "2026-11-14T17:00:00Z"], ["youtubeMusic:y4", "Song y4", "Artist y4", 5, "2026-11-12T17:00:00Z"], ["youtubeMusic:y5", "Song y5", "Artist y5", 4, "2026-11-10T17:00:00Z"],
+        ["youtubeMusic:y6", "Song y6", "Artist y6", 3, "2026-11-08T17:00:00Z"], ["youtubeMusic:y7", "Song y7", "Artist y7", 2, "2026-11-06T17:00:00Z"], ["youtubeMusic:y8", "Song y8", "Artist y8", 1, "2026-11-04T17:00:00Z"],
+        ["youtubeMusic:y9", "Song y9", "Artist y9", 1, "2026-11-02T17:00:00Z"], ["youtubeMusic:y10", "Song y10", "Artist y10", 1, "2026-10-31T17:00:00Z"], ["youtubeMusic:y11", "Song y11", "Artist y11", 1, "2026-10-29T17:00:00Z"],
+        ["spotify:s0", "Song s0", "Artist s0", 30, "2026-11-20T17:00:00Z"], ["spotify:s1", "Song s1", "Artist s1", 29, "2026-11-18T17:00:00Z"], ["spotify:s2", "Song s2", "Artist s2", 28, "2026-11-16T17:00:00Z"],
+        ["spotify:s3", "Song s3", "Artist s3", 27, "2026-11-14T17:00:00Z"], ["spotify:s4", "Song s4", "Artist s4", 26, "2026-11-12T17:00:00Z"], ["spotify:s5", "Song s5", "Artist s5", 25, "2026-11-10T17:00:00Z"],
+        ["spotify:s6", "Song s6", "Artist s6", 24, "2026-11-08T17:00:00Z"], ["spotify:s7", "Song s7", "Artist s7", 23, "2026-11-06T17:00:00Z"], ["spotify:s8", "Song s8", "Artist s8", 22, "2026-11-04T17:00:00Z"],
+        ["soundcloud:c0", "Song c0", "Artist c0", 4, "2026-11-20T17:00:00Z"], ["soundcloud:c1", "Song c1", "Artist c1", 3, "2026-11-18T17:00:00Z"], ["soundcloud:c2", "Song c2", "Artist c2", 2, "2026-11-16T17:00:00Z"]
+      ],
+      "mix": ["youtubeMusic:y0", "youtubeMusic:y2", "soundcloud:c0", "youtubeMusic:y3", "youtubeMusic:y4", "youtubeMusic:y5", "soundcloud:c1", "youtubeMusic:y6", "youtubeMusic:y7", "youtubeMusic:y8", "youtubeMusic:y9", "soundcloud:c2", "youtubeMusic:y10", "youtubeMusic:y11"]
+    },
+    {
+      "name": "Only the plays of that year, in the listener's zone", "year": 2026, "zone": "Europe/Berlin", "services": ["youtubeMusic", "spotify", "soundcloud"], "blocked": [],
+      "songs": [
+        ["youtubeMusic:y0", "Song y0", "Artist y0", 6, "2026-11-20T17:00:00Z"], ["youtubeMusic:y1", "Song y1", "Artist y1", 5, "2026-11-18T17:00:00Z"], ["youtubeMusic:y2", "Song y2", "Artist y2", 4, "2026-11-16T17:00:00Z"],
+        ["youtubeMusic:y3", "Song y3", "Artist y3", 3, "2026-11-14T17:00:00Z"], ["youtubeMusic:y4", "Song y4", "Artist y4", 2, "2026-11-12T17:00:00Z"], ["youtubeMusic:y5", "Song y5", "Artist y5", 1, "2026-11-10T17:00:00Z"],
+        ["youtubeMusic:y6", "Song y6", "Artist y6", 1, "2026-11-08T17:00:00Z"], ["youtubeMusic:y7", "Song y7", "Artist y7", 1, "2026-11-06T17:00:00Z"], ["youtubeMusic:y8", "Song y8", "Artist y8", 1, "2026-11-04T17:00:00Z"],
+        ["youtubeMusic:y9", "Song y9", "Artist y9", 1, "2026-11-02T17:00:00Z"], ["youtubeMusic:y10", "Song y10", "Artist y10", 1, "2026-10-31T17:00:00Z"], ["spotify:old", "Song old", "Artist old", 9, "2025-12-31T22:59:59Z"],
+        ["spotify:first", "Song first", "Artist first", 2, "2026-01-01T00:30:00Z"], ["spotify:late", "Song late", "Artist late", 5, "2026-12-31T23:30:00Z"]
+      ],
+      "mix": ["youtubeMusic:y0", "youtubeMusic:y1", "youtubeMusic:y2", "spotify:late", "youtubeMusic:y3", "youtubeMusic:y4", "youtubeMusic:y5", "youtubeMusic:y6", "youtubeMusic:y7", "spotify:first", "youtubeMusic:y8", "youtubeMusic:y9", "youtubeMusic:y10"]
+    },
+    {
+      "name": "The listener's own files are in it like a service", "year": 2026, "zone": "Europe/Berlin", "services": ["youtubeMusic", "spotify", "soundcloud", "local"], "blocked": [],
+      "songs": [
+        ["youtubeMusic:y0", "Song y0", "Artist y0", 80, "2026-11-20T17:00:00Z"], ["youtubeMusic:y1", "Song y1", "Artist y1", 79, "2026-11-18T17:00:00Z"], ["youtubeMusic:y2", "Song y2", "Artist y2", 78, "2026-11-16T17:00:00Z"],
+        ["youtubeMusic:y3", "Song y3", "Artist y3", 77, "2026-11-14T17:00:00Z"], ["youtubeMusic:y4", "Song y4", "Artist y4", 76, "2026-11-12T17:00:00Z"], ["youtubeMusic:y5", "Song y5", "Artist y5", 75, "2026-11-10T17:00:00Z"],
+        ["youtubeMusic:y6", "Song y6", "Artist y6", 74, "2026-11-08T17:00:00Z"], ["youtubeMusic:y7", "Song y7", "Artist y7", 73, "2026-11-06T17:00:00Z"], ["youtubeMusic:y8", "Song y8", "Artist y8", 72, "2026-11-04T17:00:00Z"],
+        ["youtubeMusic:y9", "Song y9", "Artist y9", 71, "2026-11-02T17:00:00Z"], ["youtubeMusic:y10", "Song y10", "Artist y10", 70, "2026-10-31T17:00:00Z"], ["youtubeMusic:y11", "Song y11", "Artist y11", 69, "2026-10-29T17:00:00Z"],
+        ["youtubeMusic:y12", "Song y12", "Artist y12", 68, "2026-10-27T17:00:00Z"], ["youtubeMusic:y13", "Song y13", "Artist y13", 67, "2026-10-25T17:00:00Z"], ["youtubeMusic:y14", "Song y14", "Artist y14", 66, "2026-10-23T16:00:00Z"],
+        ["youtubeMusic:y15", "Song y15", "Artist y15", 65, "2026-10-21T16:00:00Z"], ["youtubeMusic:y16", "Song y16", "Artist y16", 64, "2026-10-19T16:00:00Z"], ["youtubeMusic:y17", "Song y17", "Artist y17", 63, "2026-10-17T16:00:00Z"],
+        ["youtubeMusic:y18", "Song y18", "Artist y18", 62, "2026-10-15T16:00:00Z"], ["youtubeMusic:y19", "Song y19", "Artist y19", 61, "2026-10-13T16:00:00Z"], ["youtubeMusic:y20", "Song y20", "Artist y20", 60, "2026-10-11T16:00:00Z"],
+        ["youtubeMusic:y21", "Song y21", "Artist y21", 59, "2026-10-09T16:00:00Z"], ["youtubeMusic:y22", "Song y22", "Artist y22", 58, "2026-10-07T16:00:00Z"], ["youtubeMusic:y23", "Song y23", "Artist y23", 57, "2026-10-05T16:00:00Z"],
+        ["youtubeMusic:y24", "Song y24", "Artist y24", 56, "2026-10-03T16:00:00Z"], ["youtubeMusic:y25", "Song y25", "Artist y25", 55, "2026-10-01T16:00:00Z"], ["youtubeMusic:y26", "Song y26", "Artist y26", 54, "2026-09-29T16:00:00Z"],
+        ["youtubeMusic:y27", "Song y27", "Artist y27", 53, "2026-09-27T16:00:00Z"], ["youtubeMusic:y28", "Song y28", "Artist y28", 52, "2026-09-25T16:00:00Z"], ["youtubeMusic:y29", "Song y29", "Artist y29", 51, "2026-09-23T16:00:00Z"],
+        ["youtubeMusic:y30", "Song y30", "Artist y30", 50, "2026-09-21T16:00:00Z"], ["youtubeMusic:y31", "Song y31", "Artist y31", 49, "2026-09-19T16:00:00Z"], ["youtubeMusic:y32", "Song y32", "Artist y32", 48, "2026-09-17T16:00:00Z"],
+        ["youtubeMusic:y33", "Song y33", "Artist y33", 47, "2026-09-15T16:00:00Z"], ["youtubeMusic:y34", "Song y34", "Artist y34", 46, "2026-09-13T16:00:00Z"], ["youtubeMusic:y35", "Song y35", "Artist y35", 45, "2026-09-11T16:00:00Z"],
+        ["youtubeMusic:y36", "Song y36", "Artist y36", 44, "2026-09-09T16:00:00Z"], ["youtubeMusic:y37", "Song y37", "Artist y37", 43, "2026-09-07T16:00:00Z"], ["youtubeMusic:y38", "Song y38", "Artist y38", 42, "2026-09-05T16:00:00Z"],
+        ["youtubeMusic:y39", "Song y39", "Artist y39", 41, "2026-09-03T16:00:00Z"], ["youtubeMusic:y40", "Song y40", "Artist y40", 40, "2026-09-01T16:00:00Z"], ["youtubeMusic:y41", "Song y41", "Artist y41", 39, "2026-08-30T16:00:00Z"],
+        ["youtubeMusic:y42", "Song y42", "Artist y42", 38, "2026-08-28T16:00:00Z"], ["youtubeMusic:y43", "Song y43", "Artist y43", 37, "2026-08-26T16:00:00Z"], ["youtubeMusic:y44", "Song y44", "Artist y44", 36, "2026-08-24T16:00:00Z"],
+        ["youtubeMusic:y45", "Song y45", "Artist y45", 35, "2026-08-22T16:00:00Z"], ["youtubeMusic:y46", "Song y46", "Artist y46", 34, "2026-08-20T16:00:00Z"], ["youtubeMusic:y47", "Song y47", "Artist y47", 33, "2026-08-18T16:00:00Z"],
+        ["youtubeMusic:y48", "Song y48", "Artist y48", 32, "2026-08-16T16:00:00Z"], ["youtubeMusic:y49", "Song y49", "Artist y49", 31, "2026-08-14T16:00:00Z"], ["youtubeMusic:y50", "Song y50", "Artist y50", 30, "2026-08-12T16:00:00Z"],
+        ["youtubeMusic:y51", "Song y51", "Artist y51", 29, "2026-08-10T16:00:00Z"], ["youtubeMusic:y52", "Song y52", "Artist y52", 28, "2026-08-08T16:00:00Z"], ["youtubeMusic:y53", "Song y53", "Artist y53", 27, "2026-08-06T16:00:00Z"],
+        ["youtubeMusic:y54", "Song y54", "Artist y54", 26, "2026-08-04T16:00:00Z"], ["youtubeMusic:y55", "Song y55", "Artist y55", 25, "2026-08-02T16:00:00Z"], ["youtubeMusic:y56", "Song y56", "Artist y56", 24, "2026-07-31T16:00:00Z"],
+        ["youtubeMusic:y57", "Song y57", "Artist y57", 23, "2026-07-29T16:00:00Z"], ["youtubeMusic:y58", "Song y58", "Artist y58", 22, "2026-07-27T16:00:00Z"], ["youtubeMusic:y59", "Song y59", "Artist y59", 21, "2026-07-25T16:00:00Z"],
+        ["local:f0", "Song f0", "Artist f0", 9, "2026-11-19T17:00:00Z"], ["local:f1", "Song f1", "Artist f1", 8, "2026-11-17T17:00:00Z"], ["local:f2", "Song f2", "Artist f2", 7, "2026-11-15T17:00:00Z"],
+        ["local:f3", "Song f3", "Artist f3", 6, "2026-11-13T17:00:00Z"], ["local:f4", "Song f4", "Artist f4", 5, "2026-11-11T17:00:00Z"], ["local:f5", "Song f5", "Artist f5", 4, "2026-11-09T17:00:00Z"],
+        ["local:f6", "Song f6", "Artist f6", 3, "2026-11-07T17:00:00Z"], ["local:f7", "Song f7", "Artist f7", 2, "2026-11-05T17:00:00Z"], ["local:f8", "Song f8", "Artist f8", 1, "2026-11-03T17:00:00Z"],
+        ["local:f9", "Song f9", "Artist f9", 1, "2026-11-01T17:00:00Z"], ["local:f10", "Song f10", "Artist f10", 1, "2026-10-30T17:00:00Z"], ["local:f11", "Song f11", "Artist f11", 1, "2026-10-28T17:00:00Z"],
+        ["local:f12", "Song f12", "Artist f12", 1, "2026-10-26T17:00:00Z"], ["local:f13", "Song f13", "Artist f13", 1, "2026-10-24T16:00:00Z"], ["local:f14", "Song f14", "Artist f14", 1, "2026-10-22T16:00:00Z"],
+        ["local:f15", "Song f15", "Artist f15", 1, "2026-10-20T16:00:00Z"], ["local:f16", "Song f16", "Artist f16", 1, "2026-10-18T16:00:00Z"], ["local:f17", "Song f17", "Artist f17", 1, "2026-10-16T16:00:00Z"],
+        ["local:f18", "Song f18", "Artist f18", 1, "2026-10-14T16:00:00Z"], ["local:f19", "Song f19", "Artist f19", 1, "2026-10-12T16:00:00Z"]
+      ],
+      "mix": ["youtubeMusic:y0", "youtubeMusic:y1", "youtubeMusic:y2", "local:f0", "youtubeMusic:y3", "youtubeMusic:y4", "youtubeMusic:y5", "youtubeMusic:y6", "youtubeMusic:y7", "local:f1", "youtubeMusic:y8", "youtubeMusic:y9", "youtubeMusic:y10", "youtubeMusic:y11", "youtubeMusic:y12", "local:f2", "youtubeMusic:y13", "youtubeMusic:y14", "youtubeMusic:y15", "youtubeMusic:y16", "youtubeMusic:y17", "local:f3", "youtubeMusic:y18", "youtubeMusic:y19", "youtubeMusic:y20", "youtubeMusic:y21", "youtubeMusic:y22", "youtubeMusic:y23", "local:f4", "youtubeMusic:y24", "youtubeMusic:y25", "youtubeMusic:y26", "youtubeMusic:y27", "youtubeMusic:y28", "local:f5", "youtubeMusic:y29", "youtubeMusic:y30", "youtubeMusic:y31", "youtubeMusic:y32", "youtubeMusic:y33", "local:f6", "youtubeMusic:y34", "youtubeMusic:y35", "youtubeMusic:y36", "youtubeMusic:y37", "youtubeMusic:y38", "local:f7", "youtubeMusic:y39", "youtubeMusic:y40", "youtubeMusic:y41"]
+    },
+    {
+      "name": "Titles of signs alone are songs of their own", "year": 2026, "zone": "Europe/Berlin", "services": ["youtubeMusic", "spotify", "soundcloud"], "blocked": [],
+      "songs": [
+        ["youtubeMusic:y0", "Song y0", "Artist y0", 8, "2026-11-20T17:00:00Z"], ["youtubeMusic:y1", "Song y1", "Artist y1", 7, "2026-11-18T17:00:00Z"], ["youtubeMusic:y2", "Song y2", "Artist y2", 6, "2026-11-16T17:00:00Z"],
+        ["youtubeMusic:y3", "Song y3", "Artist y3", 5, "2026-11-14T17:00:00Z"], ["youtubeMusic:y4", "Song y4", "Artist y4", 4, "2026-11-12T17:00:00Z"], ["youtubeMusic:y5", "Song y5", "Artist y5", 3, "2026-11-10T17:00:00Z"],
+        ["youtubeMusic:y6", "Song y6", "Artist y6", 2, "2026-11-08T17:00:00Z"], ["youtubeMusic:y7", "Song y7", "Artist y7", 1, "2026-11-06T17:00:00Z"], ["youtubeMusic:y8", "Song y8", "Artist y8", 1, "2026-11-04T17:00:00Z"],
+        ["youtubeMusic:y9", "Song y9", "Artist y9", 1, "2026-11-02T17:00:00Z"], ["spotify:a", "÷", "Artist s", 30, "2026-11-20T17:00:00Z"], ["spotify:b", "+", "Artist s", 20, "2026-11-19T17:00:00Z"],
+        ["spotify:c", "…", "Artist s", 10, "2026-11-17T17:00:00Z"]
+      ],
+      "mix": ["youtubeMusic:y0", "youtubeMusic:y1", "spotify:a", "youtubeMusic:y2", "youtubeMusic:y3", "youtubeMusic:y4", "spotify:b", "youtubeMusic:y5", "youtubeMusic:y6", "youtubeMusic:y7", "spotify:c", "youtubeMusic:y8", "youtubeMusic:y9"]
+    },
+    {
+      "name": "Too few songs make no mix", "year": 2026, "zone": "Europe/Berlin", "services": ["youtubeMusic", "spotify", "soundcloud"], "blocked": [],
+      "songs": [
+        ["youtubeMusic:y0", "Song y0", "Artist y0", 20, "2026-11-20T17:00:00Z"], ["youtubeMusic:y1", "Song y1", "Artist y1", 19, "2026-11-18T17:00:00Z"], ["youtubeMusic:y2", "Song y2", "Artist y2", 18, "2026-11-16T17:00:00Z"],
+        ["youtubeMusic:y3", "Song y3", "Artist y3", 17, "2026-11-14T17:00:00Z"], ["youtubeMusic:y4", "Song y4", "Artist y4", 16, "2026-11-12T17:00:00Z"], ["youtubeMusic:y5", "Song y5", "Artist y5", 15, "2026-11-10T17:00:00Z"],
+        ["youtubeMusic:y6", "Song y6", "Artist y6", 14, "2026-11-08T17:00:00Z"], ["youtubeMusic:y7", "Song y7", "Artist y7", 13, "2026-11-06T17:00:00Z"], ["youtubeMusic:y8", "Song y8", "Artist y8", 12, "2026-11-04T17:00:00Z"]
+      ],
+      "mix": []
+    }
+  ]
+}

@@ -10,14 +10,20 @@ struct DayMix: Equatable {
     let tracks: [Track]
     /// The ids of the songs new to the listener.
     let fresh: Set<String>
+    /// Set for the mix of a year (`SuggestionCenter.ofYear`).
+    var year: Int?
 
     private static let prefix = "daily:"
+
+    var title: String {
+        year.map { String(localized: "Your \(String($0)) Mix", bundle: .app) } ?? String(localized: "Your Mix", bundle: .app)
+    }
 
     var isToday: Bool { day == DailyMix.day(Date()) }
     func isNew(_ track: Track) -> Bool { fresh.contains(track.id) }
 
     var context: PlaybackContext {
-        PlaybackContext(kind: .other, id: Self.prefix + day, title: String(localized: "Your Mix", bundle: .app))
+        PlaybackContext(kind: .other, id: (year == nil ? Self.prefix : "yearMix:") + day, title: title)
     }
 
     /// The day of a context that is Your Mix.
@@ -54,6 +60,7 @@ extension SuggestionCenter {
         guard dayTask == nil, let model else { return }
         refreshPlaces()
         dayTask = Task { [weak self, weak model] in
+            await self?.lookAtYearMix()
             // First the page, the pictures and the playlists; and another device may have made today's mix already.
             try? await Task.sleep(for: .seconds(model?.options.mock == true ? 1 : 12))
             for _ in 0..<20 where model?.hub?.isPaired == true && model?.hub?.isConnected == false { try? await Task.sleep(for: .seconds(1)) }
@@ -73,6 +80,7 @@ extension SuggestionCenter {
     /// Does what is left to do today.
     func newDay() {
         guard dayTask != nil, isAwake else { return }
+        Task { await lookAtYearMix() }
         Task { await makeMix() }
         Task { await lookForReleases() }
     }
@@ -194,13 +202,18 @@ extension SuggestionCenter {
 
     /// Plays Your Mix, from `song` on when there is one.
     func playMix(from song: Track? = nil, shuffled: Bool? = nil) {
-        guard let model, let mix else { return }
+        if let mix { play(mix, from: song, shuffled: shuffled) }
+    }
+
+    func play(_ mix: DayMix, from song: Track? = nil, shuffled: Bool? = nil) {
+        guard let model else { return }
         model.play(mix.tracks, startAt: song.flatMap { song in mix.tracks.firstIndex { $0.id == song.id } }, shuffled: shuffled, from: mix.context)
     }
 
     /// Your Mix as a Songless playlist of its own, named after its day.
     func keep(_ mix: DayMix) -> Mix? {
         guard let model else { return nil }
+        if mix.year != nil { return model.mixes.create(title: mix.title, tracks: mix.tracks.map(\.chosen)) }
         let name = String(localized: "Your Mix", bundle: .app)
         let day = Self.date(mix.day).map { ", " + $0.formatted(.dateTime.day().month(.wide).locale(AppLanguage.locale)) } ?? ""
         return model.mixes.create(title: name + day, tracks: mix.tracks.map(\.chosen))

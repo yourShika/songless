@@ -38,6 +38,8 @@ public sealed partial class HomeSuggestions : StackPanel
     private bool _wide;
     /// <summary>A shelf's heading stands this far below its top (ShelfHeaderMargin).</summary>
     private const double ShelfHeaderTop = 28;
+    /// <summary>The song shelf beside For You keeps this width; more covers than fit then scroll.</summary>
+    private const double BesideWidth = 320;
 
     public HomeSuggestions()
     {
@@ -51,6 +53,7 @@ public sealed partial class HomeSuggestions : StackPanel
         Children.Add(_top);
         Children.Add(_radar);
         Place();
+        _top.SizeChanged += (_, _) => Fit();
         AutomationProperties.SetAutomationId(this, "HomeSuggestions");
         Loaded += (_, _) =>
         {
@@ -85,6 +88,9 @@ public sealed partial class HomeSuggestions : StackPanel
         Place();
     }
 
+    private void Fit() => _forYou.MaxWidth = _wide && _beside.Child is not null && _top.ActualWidth > 0
+        ? Math.Max(0, _top.ActualWidth - _top.ColumnSpacing - BesideWidth) : double.PositiveInfinity;
+
     /// <summary>Puts the parts in their cells; again when one of them came or went.</summary>
     public void Place()
     {
@@ -98,6 +104,7 @@ public sealed partial class HomeSuggestions : StackPanel
         var places = _places.Children.Count > 0;
         var forYou = _forYou.Children.Count > 0;
         _beside.Visibility = _beside.Child is null ? Visibility.Collapsed : Visibility.Visible;
+        Fit();
         if (!_wide)
         {
             Cell(Recap, 0, 0, 2);
@@ -239,7 +246,9 @@ public sealed partial class HomeSuggestions : StackPanel
         var values = S.Settings.Values;
         var finds = values.Finds ? S.Suggestions.Found : [];
         var yearAgo = Pages.YearAgoPage.Day();
-        if (!values.DailyMix && finds.Count == 0 && yearAgo is null)
+        // With the Recap: in December, and switched off with it.
+        var ofYear = values.HomeStats ? S.Suggestions.OfYear : null;
+        if (!values.DailyMix && finds.Count == 0 && yearAgo is null && ofYear is null)
         {
             Place();
             return;
@@ -247,6 +256,9 @@ public sealed partial class HomeSuggestions : StackPanel
         _forYou.Children.Add(Header(T("For You"), first: _places.Children.Count == 0));
         // A row of covers like Home's other playlists; what the mix holds is on its page.
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16 };
+        if (ofYear is not null)
+            row.Children.Add(Card(ofYear.Tracks, ofYear.Title, Format.SongCount(ofYear.Tracks.Count), SuggestionCenter.YearText(ofYear),
+                () => S.Player.Play(ofYear.Tracks, context: ofYear.Context), () => ShellPage.Current.Navigate("yearmix"), "HomeYearMix"));
         if (values.DailyMix)
         {
             var mix = S.Suggestions.Mix;
@@ -316,7 +328,7 @@ public sealed partial class HomeSuggestions : StackPanel
     {
         var side = (double)Application.Current.Resources["CardArtworkSize"];
         var cover = new Grid { Width = side, Height = side, CornerRadius = new CornerRadius(8) };
-        cover.Children.Add(PageParts.MixCover(new OpenMusic.Core.Library.Mix { Id = Guid.Empty, Title = "", Tracks = [.. songs.Take(12)] }, side));
+        cover.Children.Add(PageParts.MixCover(new OpenMusic.Core.Library.Mix { Id = Guid.Empty, Title = "", Tracks = [.. songs] }, side));
         Button? playButton = null;
         if (play is not null)
         {

@@ -13,6 +13,7 @@ namespace Songless.Mobile.App;
 public sealed partial class SuggestionCenter
 {
     private const string DailyPrefix = "daily:";
+    private const string YearPrefix = "yearMix:";
 
     private readonly SharedCollection<DailyMixRecord> _daily;
     private DispatcherTimer? _day;
@@ -31,8 +32,11 @@ public sealed partial class SuggestionCenter
     /// <param name="Fresh">The ids of the songs new to the listener.</param>
     public sealed record DayMix(string Day, IReadOnlyList<Track> Tracks, IReadOnlySet<string> Fresh)
     {
+        /// <summary>Set for the mix of a year (<see cref="OfYear"/>).</summary>
+        public int? Year { get; init; }
+        public string Title => Year is { } year ? L.F("Your %@ Mix", year.ToString(CultureInfo.InvariantCulture)) : L.T("Your Mix");
         public bool IsToday => Day == DailyMix.Day(DateTimeOffset.Now);
-        public PlaybackContext Context => new(PlaybackContextKind.Other, L.T("Your Mix"), DailyPrefix + Day);
+        public PlaybackContext Context => new(PlaybackContextKind.Other, Title, Year is null ? DailyPrefix + Day : YearPrefix + Day);
         public bool IsNew(Track track) => Fresh.Contains(track.Id);
     }
 
@@ -54,6 +58,7 @@ public sealed partial class SuggestionCenter
     {
         if (_day is not null) return;
         _day = new DispatcherTimer { Interval = TimeSpan.FromMinutes(15) };
+        _ = LookAtYearMixAsync();
         // First the page, the pictures and the playlists.
         await Task.Delay(TimeSpan.FromSeconds(M.IsDemo ? 0.3 : 12));
         NewDay();
@@ -67,6 +72,7 @@ public sealed partial class SuggestionCenter
     public void NewDay()
     {
         if (_day is null || !(Platform.Current.IsInForeground || M.Player.IsPlaying)) return;
+        _ = LookAtYearMixAsync();
         _ = MakeMixAsync();
         _ = LookForReleasesAsync();
     }
@@ -202,6 +208,11 @@ public sealed partial class SuggestionCenter
     public void PlayMix(Track? song = null, bool shuffled = false)
     {
         if (Mix is not { } mix) { M.Show(L.T("There is no mix for today yet"), "music.note.list"); return; }
+        PlayMix(mix, song, shuffled);
+    }
+
+    public void PlayMix(DayMix mix, Track? song = null, bool shuffled = false)
+    {
         var at = song is null ? -1 : mix.Tracks.ToList().FindIndex(t => t.Id == song.Id);
         M.Play(mix.Tracks, mix.Context, at < 0 ? null : at, shuffled ? true : null);
     }
@@ -209,7 +220,7 @@ public sealed partial class SuggestionCenter
     /// <summary>Your Mix as a Songless playlist of its own, named after its day.</summary>
     public Mix KeepMix(DayMix mix)
     {
-        var name = DateTime.TryParse(mix.Day, CultureInfo.InvariantCulture, out var day) ? $"{L.T("Your Mix")}, {day.ToString("M", L.Culture)}" : L.T("Your Mix");
+        var name = mix.Year is not null ? mix.Title : DateTime.TryParse(mix.Day, CultureInfo.InvariantCulture, out var day) ? $"{L.T("Your Mix")}, {day.ToString("M", L.Culture)}" : L.T("Your Mix");
         return M.Mixes.Create(name, [.. mix.Tracks.Select(t => t.Chosen())]);
     }
 

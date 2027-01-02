@@ -182,6 +182,18 @@ Take("home-suggestions", 0.8, () => shell.Stack.Top.ScrollBy(420));
 shell.Stack.Top.ScrollBy(-5000);
 Take("your-mix", 1.8, () => model.Open(new YourMixPage()));
 shell.Stack.Pop(); Wait(0.8);
+if (only.Count == 0 || only.Any(o => o.StartsWith("year")))
+{
+    // Home in December: the year's Recap and the mix of the year.
+    SuggestionCenter.TestNow = new DateTimeOffset(2026, 12, 7, 12, 0, 0, TimeSpan.Zero);
+    await_(model.Suggestions.LookAtYearMixAsync());
+    Take("year-home", 1.5, () => { window.Content = null; window.Content = shell; });
+    Take("year-tile", 1, () => shell.Stack.Top.ScrollBy(420));
+    shell.Stack.Top.ScrollBy(-5000);
+    Take("year-mix", 1.8, () => model.Open(new YourMixPage(ofYear: true)));
+    shell.Stack.Pop(); Wait(0.8);
+    SuggestionCenter.TestNow = null;
+}
 Take("finds", 1.5, () => model.Open(new FindsPage()));
 shell.Stack.Pop(); Wait(0.8);
 Take("release-radar", 1.5, () => model.Open(new ReleaseRadarPage()));

@@ -1605,6 +1605,9 @@
 "Continue Listening" = "Weiterhören";
 "For You" = "Für dich";
 "Your Mix" = "Dein Mix";
+"Your %@ Mix" = "Dein Mix %@";
+"Your most played songs of the year, from every service." = "Deine meistgehörten Songs des Jahres, von allen Diensten.";
+"The mix of your year comes in December." = "Der Mix deines Jahres kommt im Dezember.";
 "Finds" = "Fundstücke";
 "Release Radar" = "Release-Radar";
 "Suggestions" = "Vorschläge";
@@ -1868,7 +1871,7 @@
 "Your month, day by day" = "Dein Monat, Tag für Tag";
 "Recap on Home" = "Rückblick auf Start";
 "Stats and Recap on Home" = "Statistik und Rückblick auf Start";
-"Home shows this week's minutes, and in December and January the year's Recap. You can close it there." = "Start zeigt deine Minuten dieser Woche und im Dezember und Januar den Rückblick auf das Jahr. Dort kannst du ihn schließen.";
+"Home shows this week's minutes, and in December the year's Recap and a mix of your most played songs. You can close the Recap there." = "Start zeigt deine Minuten dieser Woche und im Dezember den Rückblick auf das Jahr und einen Mix deiner meistgehörten Songs. Den Rückblick kannst du dort schließen.";
 "Nothing played this week yet" = "Diese Woche noch nichts gehört";
 "Hide from Home" = "Auf Start ausblenden";
 "Links for All Services" = "Links für alle Dienste";
@@ -1988,6 +1991,8 @@
 "Same Equalizer on All Devices" = "Gleicher Equalizer auf allen Geräten";
 "What you change here also changes on your other devices that have this switched on, and the other way round. Leave it off if you listen with different headphones or speakers." = "Was du hier änderst, ändert sich auch auf deinen anderen Geräten, auf denen das eingeschaltet ist, und umgekehrt. Lass es aus, wenn du mit verschiedenen Kopfhörern oder Lautsprechern hörst.";
 "Get What’s Saved From Your Devices" = "Gespeichertes von deinen Geräten holen";
+"Other Devices on the Lock Screen" = "Andere Geräte auf dem Sperrbildschirm";
+"While another device plays, its song is on this iPhone's lock screen and in Control Center, with play, skip and seek for that device. Open Songless once while it plays. It uses some battery, and never begins while another app plays here." = "Solange ein anderes Gerät spielt, steht sein Song auf dem Sperrbildschirm dieses iPhones und im Kontrollzentrum, mit Play, Weiter, Zurück und Spulen für das andere Gerät. Öffne dafür Songless einmal, während es spielt. Das braucht etwas Akku und beginnt nie, solange hier eine andere App spielt.";
 "Continue on Every Device" = "Auf jedem Gerät weiterhören";
 "What you heard last on another device is ready here when nothing plays: the same song, place and queue. Play goes on from there." = "Was du zuletzt auf einem anderen Gerät gehört hast, liegt hier bereit, solange nichts läuft: derselbe Song, dieselbe Stelle, dieselbe Warteschlange. Mit Wiedergabe geht es dort weiter.";
 "At home, what is already saved on another device comes from there instead of from the internet: downloads and played songs, lyrics, Canvas clips, playlists and albums. Your other devices get what this iPhone has while Songless is open. Nothing from a Private Session." = "Zu Hause kommt, was auf einem anderen Gerät schon gespeichert ist, von dort statt aus dem Internet: Downloads und gehörte Songs, Songtexte, Canvas-Clips, Playlists und Alben. Deine anderen Geräte bekommen, was dieses iPhone hat, solange Songless offen ist. Nichts aus einer privaten Sitzung.";

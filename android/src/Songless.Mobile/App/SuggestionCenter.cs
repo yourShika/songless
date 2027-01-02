@@ -30,6 +30,7 @@ public sealed partial class SuggestionCenter
         model.Player.IsBlocked = track => Blocks.Blocks(track);
         _daily = model.SharedRecords.Get(SuggestionSpecs.Daily);
         _daily.Changed += _ => DailyChanged?.Invoke();
+        BlocksChanged += () => _ = LookAtYearMixAsync();
         _found = model.SharedRecords.Get(SuggestionSpecs.Find);
         StartFinds();
         StartRadar();

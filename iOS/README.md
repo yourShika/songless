@@ -76,7 +76,7 @@ The hooks it plugs into, without editing the core screens:
 ## System integration
 
 - `AVAudioSession` uses the `.playback` category with `longFormAudio` routing. It is activated when playback starts, so launching Songless doesn't stop other apps' audio. Calls and Siri pause playback, and it resumes when iOS allows. Unplugging headphones or losing AirPods pauses (`OpenMusicCore/System/AudioSession.swift`, `AudioOutputMonitor`).
-- Now Playing info and remote commands come from `OpenMusicCore.NowPlayingCenter`: lock screen, Control Center, AirPods and the Love command.
+- Now Playing info and remote commands come from `OpenMusicCore.NowPlayingCenter`: lock screen, Control Center, AirPods and the Love command. While another device plays, they show its song and control that device (`OpenMusic/Hub/RemoteLockScreen.swift`): silence plays in Songless's session meanwhile, since iOS shows the app that plays. It begins while Songless is open.
 - The queue is saved on every change and when the app goes to the background, then restored paused at launch.
 - Siri finds the app's actions through an index that only Xcode makes; the Linux build takes the checked-in copy from `iOS/AppIntents` ([docs/siri.md](../docs/siri.md#the-index-metadataappintents)).
 - Volume is the system volume (the side buttons, Control Center); Now Playing has no slider of its own. The player itself stays at full volume.

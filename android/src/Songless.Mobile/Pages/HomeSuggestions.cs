@@ -101,12 +101,15 @@ public sealed partial class HomeTop : Decorator
         var about = Model.Settings.DailyMix ? Center.MixText : "";
         var finds = Model.Settings.Finds ? Center.Found : [];
         var yearAgo = YearAgoPage.Day();
-        var shown = $"{Model.Settings.DailyMix}|{mix?.Day}|{about}|{string.Join('|', finds.Select(t => t.Id))}|{yearAgo?.Day}|{yearAgo?.Songs.Count}";
+        // With the Recap: in December, and switched off with it.
+        var ofYear = Model.Settings.HomeStats ? Center.OfYear : null;
+        var shown = $"{string.Join('|', ofYear?.Tracks.Select(t => t.Id) ?? [])}|{Model.Settings.DailyMix}|{mix?.Day}|{about}|{string.Join('|', finds.Select(t => t.Id))}|{yearAgo?.Day}|{yearAgo?.Songs.Count}";
         if (shown == _forYouShown) return;
         _forYouShown = shown;
-        if (!Model.Settings.DailyMix && finds.Count == 0 && yearAgo is null) { Put(_forYou, null); return; }
+        if (!Model.Settings.DailyMix && finds.Count == 0 && yearAgo is null && ofYear is null) { Put(_forYou, null); return; }
         // A row of covers like Home's other playlists; what the mix holds is on its page.
         var tiles = new List<Control>();
+        if (ofYear is not null) tiles.Add(Tile(ofYear.Title, L.F("%lld songs", ofYear.Tracks.Count), ofYear.Tracks, () => Model.Open(new YourMixPage(ofYear: true)), () => Center.PlayMix(ofYear)));
         if (Model.Settings.DailyMix) tiles.Add(Tile(L.T("Your Mix"), MixLine(mix), mix?.Tracks ?? [], () => Model.Open(new YourMixPage()), mix is null ? null : () => Center.PlayMix()));
         if (finds.Count > 0) tiles.Add(Tile(L.T("Finds"), finds.Count == 1 ? L.T("1 song") : L.F("%lld songs", finds.Count), finds, () => Model.Open(new FindsPage()), () => Center.PlayFinds()));
         if (yearAgo is not null) tiles.Add(Tile(L.T("A Year Ago Today"), YearAgoPage.Line(yearAgo), yearAgo.Songs, () => Model.Open(new YearAgoPage()), () => YearAgoPage.Play(yearAgo, 0)));
@@ -125,7 +128,7 @@ public sealed partial class HomeTop : Decorator
     /// card opens the page.</summary>
     private static Control Tile(string title, string line, IReadOnlyList<Track> songs, Action open, Action? play)
     {
-        var cover = MixPage.Cover(new Mix { Id = Guid.Empty, Title = title, Tracks = [.. songs.Take(12)] }, 8);
+        var cover = MixPage.Cover(new Mix { Id = Guid.Empty, Title = title, Tracks = [.. songs] }, 8);
         var top = play is null ? cover : Ui.Layers(cover, new Press
         {
             OnTap = play, Shrink = 0.92, Padding = new Thickness(7),

@@ -48,8 +48,9 @@ internal static class SelfTestData
                 shell.CurrentRecap?.Jump(int.Parse(arg, System.Globalization.CultureInfo.InvariantCulture));
                 return true;
             case "home-recap":
-                // "home-recap 2026-12-07": Home on that day, for its Recap card.
+                // "home-recap 2026-12-07": Home on that day, for its Recap card and the mix of the year.
                 Pages.ShelvesPage.TestNow = DateTimeOffset.Parse(arg, System.Globalization.CultureInfo.InvariantCulture);
+                await services.Suggestions.LookAtYearMixAsync();
                 return true;
             case "recap-close":
                 shell.CloseRecap();

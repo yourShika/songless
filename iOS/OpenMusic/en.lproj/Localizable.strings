@@ -1605,6 +1605,9 @@
 "Continue Listening" = "Continue Listening";
 "For You" = "For You";
 "Your Mix" = "Your Mix";
+"Your %@ Mix" = "Your %@ Mix";
+"Your most played songs of the year, from every service." = "Your most played songs of the year, from every service.";
+"The mix of your year comes in December." = "The mix of your year comes in December.";
 "Finds" = "Finds";
 "Release Radar" = "Release Radar";
 "Suggestions" = "Suggestions";
@@ -1868,7 +1871,7 @@
 "Your month, day by day" = "Your month, day by day";
 "Recap on Home" = "Recap on Home";
 "Stats and Recap on Home" = "Stats and Recap on Home";
-"Home shows this week's minutes, and in December and January the year's Recap. You can close it there." = "Home shows this week's minutes, and in December and January the year's Recap. You can close it there.";
+"Home shows this week's minutes, and in December the year's Recap and a mix of your most played songs. You can close the Recap there." = "Home shows this week's minutes, and in December the year's Recap and a mix of your most played songs. You can close the Recap there.";
 "Nothing played this week yet" = "Nothing played this week yet";
 "Hide from Home" = "Hide from Home";
 "Links for All Services" = "Links for All Services";
@@ -1988,6 +1991,8 @@
 "Same Equalizer on All Devices" = "Same Equalizer on All Devices";
 "What you change here also changes on your other devices that have this switched on, and the other way round. Leave it off if you listen with different headphones or speakers." = "What you change here also changes on your other devices that have this switched on, and the other way round. Leave it off if you listen with different headphones or speakers.";
 "Get What’s Saved From Your Devices" = "Get What’s Saved From Your Devices";
+"Other Devices on the Lock Screen" = "Other Devices on the Lock Screen";
+"While another device plays, its song is on this iPhone's lock screen and in Control Center, with play, skip and seek for that device. Open Songless once while it plays. It uses some battery, and never begins while another app plays here." = "While another device plays, its song is on this iPhone's lock screen and in Control Center, with play, skip and seek for that device. Open Songless once while it plays. It uses some battery, and never begins while another app plays here.";
 "Continue on Every Device" = "Continue on Every Device";
 "What you heard last on another device is ready here when nothing plays: the same song, place and queue. Play goes on from there." = "What you heard last on another device is ready here when nothing plays: the same song, place and queue. Play goes on from there.";
 "At home, what is already saved on another device comes from there instead of from the internet: downloads and played songs, lyrics, Canvas clips, playlists and albums. Your other devices get what this iPhone has while Songless is open. Nothing from a Private Session." = "At home, what is already saved on another device comes from there instead of from the internet: downloads and played songs, lyrics, Canvas clips, playlists and albums. Your other devices get what this iPhone has while Songless is open. Nothing from a Private Session.";

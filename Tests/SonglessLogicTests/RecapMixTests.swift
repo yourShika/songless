@@ -77,13 +77,18 @@ struct RecapMixTests {
         #expect(!mix.songs.contains { $0 == nil })
     }
 
-    @Test func homeOffersTheYearInDecemberAndJanuary() {
+    @Test func homeOffersTheYearInDecemberOnly() {
         let log = log
         let date = { (y: Int, m: Int, d: Int) in self.calendar.date(from: DateComponents(year: y, month: m, day: d, hour: 9))! }
-        #expect(RecapSpan.dueYear(log, closed: [], now: date(2025, 12, 16), zone: zone) == .year(2025))
-        #expect(RecapSpan.dueYear(log, closed: [], now: date(2026, 1, 20), zone: zone) == .year(2025))
-        #expect(RecapSpan.dueYear(log, closed: [], now: date(2026, 2, 1), zone: zone) == nil)
-        #expect(RecapSpan.dueYear(log, closed: [], now: date(2025, 11, 30), zone: zone) == nil)
+        // December from its first second to its last.
+        let december = calendar.date(from: DateComponents(year: 2025, month: 12, day: 1))!
+        let january = calendar.date(from: DateComponents(year: 2026, month: 1, day: 1))!
+        for now in [december, date(2025, 12, 16), january.addingTimeInterval(-1)] {
+            #expect(RecapSpan.dueYear(log, closed: [], now: now, zone: zone) == .year(2025))
+        }
+        for now in [december.addingTimeInterval(-1), january, date(2026, 1, 20)] {
+            #expect(RecapSpan.dueYear(log, closed: [], now: now, zone: zone) == nil)
+        }
         #expect(RecapSpan.dueYear(log, closed: ["2025"], now: date(2025, 12, 16), zone: zone) == nil)
         #expect(RecapSpan.dueYear(Array(log.prefix(9)), closed: [], now: date(2025, 12, 16), zone: zone) == nil)
     }

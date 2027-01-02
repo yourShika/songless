@@ -29,6 +29,8 @@ enum Route: Hashable {
     case stats
     /// Your Mix, Finds and Release Radar (Home).
     case yourMix, finds, releaseRadar
+    /// The mix of the year (Home › For You, in December).
+    case yearMix
     /// A Year Ago Today (Home › For You).
     case yearAgo
     /// A song's other versions, opened from a Songless playlist or not.
@@ -513,6 +515,8 @@ final class AppModel {
         log.merge(player.recentlyPlayed)
         await resumeSessions()
         playerIsReady()
+        // Before the sign-in checks: they ask the services, and one that doesn't answer kept the other devices away.
+        startHub()
         QuickActions.offer()
         // All at once: one slow service doesn't hold up the others.
         let checks = providers.map { provider in Task { await provider.restoreSession() } }
@@ -526,7 +530,6 @@ final class AppModel {
         if !options.isSnapshot, options.selfTest == nil, FirstRun.showAtLaunch(anyServiceSignedIn: providers.contains(where: \.isSignedIn)) {
             firstRun = FirstRunFlow(model: self)
         }
-        startHub()
         startDiscord()
         // URL handlers are in place now: take the links that arrived while sessions were restoring.
         isLaunched = true

@@ -102,13 +102,13 @@ public sealed record RecapSpan(RecapKind Kind, DateOnly First)
         return found;
     }
 
-    /// <summary>The year's Recap Home offers: in December this year's, in January the last one's, until it is closed. Only
-    /// with enough plays in it.</summary>
+    /// <summary>The year's Recap Home offers: this year's in December, until it is closed. Only with enough plays in it.
+    /// (Stats has it all year.)</summary>
     public static RecapSpan? DueYear(IReadOnlyList<PlayLog.Play> plays, IReadOnlyCollection<string> closed, DateTimeOffset now, TimeZoneInfo? zone = null)
     {
         var today = Today(now, zone);
-        if (today.Month is not (12 or 1)) return null;
-        var span = Year(today.Month == 12 ? today.Year : today.Year - 1);
+        if (today.Month != 12) return null;
+        var span = Year(today.Year);
         return !closed.Contains(span.Id) && span.PlayCount(plays, zone) >= span.LeastPlays ? span : null;
     }
 

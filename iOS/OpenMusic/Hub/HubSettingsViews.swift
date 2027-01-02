@@ -16,6 +16,7 @@ struct HubSettingsPage: View {
     @State private var myName = ""
     @AppStorage(SongsFromDevices.key) private var songsFromDevices = true
     @AppStorage(SessionFollows.key) private var sessionFollows = true
+    @AppStorage(RemoteLockScreen.key) private var onLockScreen = true
 
     var body: some View {
         Form {
@@ -62,6 +63,13 @@ struct HubSettingsPage: View {
                         .onChange(of: sessionFollows) { hub.followSession() }
                 } footer: {
                     Text("What you heard last on another device is ready here when nothing plays: the same song, place and queue. Play goes on from there.")
+                        .foregroundStyle(.secondaryText)
+                }
+                Section {
+                    Toggle("Other Devices on the Lock Screen", isOn: $onLockScreen)
+                        .onChange(of: onLockScreen) { hub.lockScreen.refresh() }
+                } footer: {
+                    Text("While another device plays, its song is on this iPhone's lock screen and in Control Center, with play, skip and seek for that device. Open Songless once while it plays. It uses some battery, and never begins while another app plays here.")
                         .foregroundStyle(.secondaryText)
                 }
                 Section {

@@ -44,6 +44,35 @@ public final class NowPlayingCenter {
     /// from the network with its other sizes and new tries. Nil: it is fetched here (audit 2026-12-20, BUG-33).
     public var artworkLoader: (@MainActor (Track) async -> NowPlayingArtworkImage?)?
 
+    /// What another device plays, shown in place of this device's own song, with the buttons sent to `onElsewhereCommand`.
+    /// Only seen while `AudioSessionController.setElsewhere` holds the sound: iOS shows the app that plays.
+    public var elsewhere: Elsewhere? {
+        didSet { if elsewhere != oldValue { publish(includeArtwork: elsewhere?.track.id != oldValue?.track.id) } }
+    }
+    public var onElsewhereCommand: (@MainActor (TransportCommand) -> Void)?
+
+    public struct Elsewhere: Equatable, Sendable {
+        public var track: Track
+        /// The device's name, beside the artist.
+        public var device: String
+        public var isPlaying: Bool
+        public var rate: Double
+        /// Where the song was at `date`.
+        public var position: TimeInterval
+        public var date: Date
+
+        public init(track: Track, device: String, isPlaying: Bool, rate: Double = 1, position: TimeInterval, date: Date = Date()) {
+            (self.track, self.device, self.isPlaying, self.rate, self.position, self.date) = (track, device, isPlaying, rate, position, date)
+        }
+
+        public func elapsed(at now: Date = Date()) -> TimeInterval { position + (isPlaying ? max(0, now.timeIntervalSince(date)) * rate : 0) }
+    }
+
+    public enum TransportCommand: Equatable, Sendable {
+        case play, pause, toggle, next, previous
+        case seek(TimeInterval)
+    }
+
     /// The cover behind an address only this device knows (`OwnCover`): one of the listener's own files. Nil when there is none;
     /// its match's picture then comes from the web.
     public static var localArtwork: (@MainActor (URL) async -> NowPlayingImage?)?
@@ -83,10 +112,24 @@ public final class NowPlayingCenter {
         }
     }
 
+    /// The song shown: the other device's, unless this one plays itself.
+    private var shownElsewhere: Elsewhere? { player?.isPlaying == true ? nil : elsewhere }
+
     private func publish(includeArtwork: Bool) {
+        if let elsewhere = shownElsewhere {
+            var info = Self.makeInfo(track: elsewhere.track, elapsed: elsewhere.elapsed(), duration: elsewhere.track.duration,
+                                     isPlaying: elsewhere.isPlaying, rate: elsewhere.rate, queueIndex: nil, queueCount: 0)
+            info[MPMediaItemPropertyArtist] = [elsewhere.track.artistLine, elsewhere.device].filter { !$0.isEmpty }.joined(separator: " · ")
+            addArtwork(to: &info, for: elsewhere.track, load: includeArtwork)
+            infoCenter.nowPlayingInfo = info
+            setPlaybackState(elsewhere.isPlaying ? .playing : .paused)
+            updateTransportAvailability()
+            return
+        }
         guard let player, let track = player.current else {
             infoCenter.nowPlayingInfo = nil
             setPlaybackState(.stopped)
+            updateTransportAvailability()
             return
         }
         var info = Self.makeInfo(
@@ -104,18 +147,21 @@ public final class NowPlayingCenter {
             info[MPMediaItemPropertyArtist] = line
         }
         if player.isWaitingForConnection { info[MPMediaItemPropertyArtist] = String(localized: "Waiting for connection", bundle: .app) }
-        if let url = track.artwork?.url(minPixels: 600) {
-            if let cached = artworkCache[url] ?? Self.webCover(track, instead: url).flatMap({ artworkCache[$0] }) {
-                info[MPMediaItemPropertyArtwork] = cached
-            } else if includeArtwork || artworkTrackID != track.id {
-                loadArtwork(url, for: track)
-            } else if let existing = infoCenter.nowPlayingInfo?[MPMediaItemPropertyArtwork] {
-                info[MPMediaItemPropertyArtwork] = existing
-            }
-        }
+        addArtwork(to: &info, for: track, load: includeArtwork)
         infoCenter.nowPlayingInfo = info
         setPlaybackState(Self.playbackState(for: player.state))
         updateTransportAvailability()
+    }
+
+    private func addArtwork(to info: inout [String: Any], for track: Track, load: Bool) {
+        guard let url = track.artwork?.url(minPixels: 600) else { return }
+        if let cached = artworkCache[url] ?? Self.webCover(track, instead: url).flatMap({ artworkCache[$0] }) {
+            info[MPMediaItemPropertyArtwork] = cached
+        } else if load || artworkTrackID != track.id {
+            loadArtwork(url, for: track)
+        } else if let existing = infoCenter.nowPlayingInfo?[MPMediaItemPropertyArtwork] {
+            info[MPMediaItemPropertyArtwork] = existing
+        }
     }
 
     /// The `nowPlayingInfo` dictionary for a track, without artwork.
@@ -206,7 +252,7 @@ public final class NowPlayingCenter {
             }
             let artwork = Self.artwork(from: box)
             self.cache(artwork, for: url)
-            guard self.player?.current?.id == trackID, var info = self.infoCenter.nowPlayingInfo else { return }
+            guard (self.shownElsewhere?.track ?? self.player?.current)?.id == trackID, var info = self.infoCenter.nowPlayingInfo else { return }
             info[MPMediaItemPropertyArtwork] = artwork
             self.infoCenter.nowPlayingInfo = info
         }
@@ -259,17 +305,13 @@ public final class NowPlayingCenter {
 
     private func registerCommands() {
         guard commandTargets.isEmpty else { return }
-        add(commandCenter.playCommand, transport: true) { player, _ in player.resume() }
-        add(commandCenter.pauseCommand, transport: true) { player, _ in player.pause() }
-        add(commandCenter.togglePlayPauseCommand, transport: true) { player, _ in player.togglePlayPause() }
-        add(commandCenter.nextTrackCommand, transport: true) { player, _ in player.next() }
-        add(commandCenter.previousTrackCommand, transport: true) { player, _ in player.previous() }
-        add(commandCenter.stopCommand, transport: true) { player, _ in player.pause() }
-        add(commandCenter.changePlaybackPositionCommand, transport: true) { player, position in
-            guard let position else { return }
-            diag("player", String(format: "the lock screen goes to %.1f s", position))
-            player.seek(to: position)
-        }
+        add(commandCenter.playCommand) { _ in .play }
+        add(commandCenter.pauseCommand) { _ in .pause }
+        add(commandCenter.togglePlayPauseCommand) { _ in .toggle }
+        add(commandCenter.nextTrackCommand) { _ in .next }
+        add(commandCenter.previousTrackCommand) { _ in .previous }
+        add(commandCenter.stopCommand) { _ in .pause }
+        add(commandCenter.changePlaybackPositionCommand) { $0.map { .seek($0) } }
         add(commandCenter.likeCommand) { [weak self] player, _ in
             if let track = player.current { self?.onLike?(track) }
         }
@@ -282,10 +324,32 @@ public final class NowPlayingCenter {
         updateTransportAvailability()
     }
 
-    private func add(_ command: MPRemoteCommand, transport: Bool = false, _ action: @escaping @MainActor (PlayerController, TimeInterval?) -> Void) {
+    private func add(_ command: MPRemoteCommand, _ asks: @escaping @MainActor (TimeInterval?) -> TransportCommand?) {
+        add(command) { [weak self] _, position in
+            guard let self, let asked = asks(position) else { return }
+            if shownElsewhere != nil { onElsewhereCommand?(asked) } else { runHere(asked) }
+        }
+    }
+
+    /// Runs a command on this device's own player.
+    public func runHere(_ command: TransportCommand) {
+        guard let player else { return }
+        willRunTransportCommand?()
+        switch command {
+        case .play: player.resume()
+        case .pause: player.pause()
+        case .toggle: player.togglePlayPause()
+        case .next: player.next()
+        case .previous: player.previous()
+        case .seek(let position):
+            diag("player", String(format: "the lock screen goes to %.1f s", position))
+            player.seek(to: position)
+        }
+    }
+
+    private func add(_ command: MPRemoteCommand, _ action: @escaping @MainActor (PlayerController, TimeInterval?) -> Void) {
         let run: @MainActor @Sendable (TimeInterval?) -> Bool = { [weak self] position in
             guard let self, let player = self.player else { return false }
-            if transport { self.willRunTransportCommand?() }
             action(player, position)
             return true
         }
@@ -295,16 +359,19 @@ public final class NowPlayingCenter {
     }
 
     private func updateFeedbackCommands() {
-        commandCenter.likeCommand.isEnabled = onLike != nil
-        commandCenter.dislikeCommand.isEnabled = onDislike != nil
+        // They mean this device's song.
+        commandCenter.likeCommand.isEnabled = onLike != nil && shownElsewhere == nil
+        commandCenter.dislikeCommand.isEnabled = onDislike != nil && shownElsewhere == nil
     }
 
     private func updateTransportAvailability() {
         guard let player, !commandTargets.isEmpty else { return }
-        let hasTrack = player.current != nil
+        let elsewhere = shownElsewhere
+        let hasTrack = elsewhere != nil || player.current != nil
         commandCenter.nextTrackCommand.isEnabled = hasTrack
         commandCenter.previousTrackCommand.isEnabled = hasTrack
-        commandCenter.changePlaybackPositionCommand.isEnabled = hasTrack && player.duration != nil
+        commandCenter.changePlaybackPositionCommand.isEnabled = hasTrack && (elsewhere.map { $0.track.duration } ?? player.duration) != nil
+        updateFeedbackCommands()
     }
 }
 

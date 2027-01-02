@@ -38,6 +38,12 @@ public final class AudioSessionController {
     private var keepAlive: AVAudioPlayer?
     /// Plays silence while the next sound is still to come (see `updateWaiting`).
     private var waiting: AVAudioPlayer?
+    /// Plays silence while another device's song is on the lock screen (see `updateElsewhere`).
+    private var elsewhereSilence: AVAudioPlayer?
+    private var elsewhere = Elsewhere.off
+    /// Another app took the sound: it stays with it until iOS gives it back or Songless is opened again.
+    private var elsewhereWaits = false
+    private var elsewhereByButton = false
     /// Starts it when a song takes long to load (`SilentGap.patience`).
     private var waitingSoon: Task<Void, Never>?
 
@@ -53,6 +59,8 @@ public final class AudioSessionController {
             guard isPreviewing != oldValue else { return }
             if isPreviewing { activate() }
             update()
+            // The other device's song comes back to the lock screen.
+            if !isPreviewing { onElsewhereChange?() }
         }
     }
 
@@ -134,6 +142,7 @@ public final class AudioSessionController {
         hookedEngines = [:]
         cancelDeactivation()
         stopWaiting()
+        stopElsewhere()
     }
 
     private func configure() {
@@ -153,6 +162,8 @@ public final class AudioSessionController {
             isActive = true
             activationRefused = false
             policy.sessionActivated()
+            // Songless has the sound again: the other device may be shown too.
+            elsewhereWaits = false
             lastError = nil
         } catch {
             activationRefused = true
@@ -222,7 +233,11 @@ public final class AudioSessionController {
 
     private func update() {
         guard let player else { return }
-        if updateKeepAlive() { return stopWaiting() }
+        if updateKeepAlive() {
+            stopElsewhere()
+            return stopWaiting()
+        }
+        if updateElsewhere() { return stopWaiting() }
         updateWaiting()
         switch sessionAction(player) {
         case .activate: activate()
@@ -275,6 +290,77 @@ public final class AudioSessionController {
         guard backgroundTask != .invalid else { return }
         UIApplication.shared.endBackgroundTask(backgroundTask)
         backgroundTask = .invalid
+    }
+
+    // MARK: Another device's song on the lock screen
+
+    public enum Elsewhere: Equatable, Sendable { case off, paused, playing }
+
+    /// The lock screen's player belongs to the app that plays, and only such an app runs on in the background. So while
+    /// another of the listener's devices plays and this one doesn't, Songless plays silence in its usual session: the lock
+    /// screen shows that device's song (`NowPlayingCenter.elsewhere`), and its buttons reach Songless. Paused there, the
+    /// silence pauses too, or the button would go on saying Pause; iOS then lets the app sleep and wakes it for a button.
+    /// It never takes the sound from another app, unless the listener pressed Play there (`byButton`).
+    public func setElsewhere(_ mode: Elsewhere, byButton: Bool = false) {
+        guard mode != .off || elsewhere != .off else { return }
+        elsewhere = mode
+        elsewhereByButton = byButton
+        update()
+        elsewhereByButton = false
+    }
+
+    /// Songless is in front: it may have the sound again.
+    public func elsewhereMayStart() { elsewhereWaits = false }
+
+    /// The lock screen's player is Songless's for the other device, playing or paused.
+    public var showsElsewhere: Bool { elsewhereSilence != nil }
+    /// A call or another app has the sound meanwhile.
+    public var elsewhereIsInterrupted: Bool { elsewhere != .off && elsewhereWaits }
+    /// Songless runs on in the background for it.
+    public var playsForElsewhere: Bool { elsewhereSilence?.isPlaying == true }
+    /// It began or ended otherwise than by `setElsewhere`: a call, another app, playback here.
+    public var onElsewhereChange: (@MainActor () -> Void)?
+
+    /// Returns true while it holds the session (the usual rules are on hold).
+    private func updateElsewhere() -> Bool {
+        guard let player, elsewhere != .off, !elsewhereWaits, !player.isPlaying, !isPreviewing else {
+            stopElsewhere()
+            return false
+        }
+        if elsewhere == .paused {
+            elsewhereSilence?.pause()
+            if elsewhereSilence != nil { cancelDeactivation() }
+            return elsewhereSilence != nil
+        }
+        if playsForElsewhere, isActive { return true }
+        // Also after a pause there: another app may have begun while this one slept.
+        if !playsForElsewhere, !elsewhereByButton, session.isOtherAudioPlaying {
+            stopElsewhere()
+            return false
+        }
+        let refused = activationRefused
+        activate()
+        guard isActive, let silence = elsewhereSilence ?? (try? AVAudioPlayer(data: Self.silentWAV)) else {
+            // Nothing of this device's own was to be heard.
+            activationRefused = refused
+            stopElsewhere()
+            return false
+        }
+        silence.numberOfLoops = -1
+        guard silence.play() else {
+            stopElsewhere()
+            return false
+        }
+        if elsewhereSilence == nil { diag("hub", "another device's song is on the lock screen") }
+        elsewhereSilence = silence
+        return true
+    }
+
+    private func stopElsewhere() {
+        guard elsewhereSilence != nil else { return }
+        elsewhereSilence?.stop()
+        elsewhereSilence = nil
+        diag("hub", "the lock screen is this iPhone's own again")
     }
 
     // MARK: Keeping awake during Spotify playback
@@ -406,6 +492,14 @@ public final class AudioSessionController {
                 dropKeepAlive()
                 configure()
             }
+            // Asleep while it was paused there: nobody took the sound, and the next button goes on with it.
+            if elsewhere != .off, reason != .appWasSuspended {
+                let onlySilence = elsewhereSilence != nil && !player.isPlaying
+                elsewhereWaits = true
+                stopElsewhere()
+                // Nothing of this device's own was heard: there is nothing to go on with, and iOS may never tell its end.
+                if onlySilence { break }
+            }
             // AVPlayer may have paused by itself for the interruption before this arrived (audit 2026-12-20, BUG-21).
             let pausedItself = isLocal && (currentEngine as? AVPlaybackEngine)?.pausedByItself == true
             if policy.interruptionBegan(isPlayingLocally: player.isPlaying && isLocal, pausedItself: pausedItself,
@@ -415,6 +509,7 @@ public final class AudioSessionController {
                 pausingForInterruption = false
             }
         case .ended:
+            if options.contains(.shouldResume) { elsewhereWaits = false }
             if policy.interruptionEnded(shouldResume: options.contains(.shouldResume)) {
                 // In a group the others paused meanwhile nothing starts here: the session isn't needed.
                 if player.isGroupPaused { update() } else { activate() }
@@ -425,6 +520,7 @@ public final class AudioSessionController {
         @unknown default:
             break
         }
+        if elsewhere != .off { onElsewhereChange?() }
     }
 
     /// The media server restarted: every audio object is gone. Configure from scratch and rebuild the players.
@@ -432,6 +528,7 @@ public final class AudioSessionController {
         isActive = false
         cancelDeactivation()
         dropKeepAlive()
+        elsewhereSilence = nil
         configure()
         let resume = policy.resumeAfterMediaReset
         let current = currentEngine
@@ -439,7 +536,7 @@ public final class AudioSessionController {
         for engine in localEngines {
             engine.rebuildPlayers(playing: resume && engine === current)
         }
-        if !isLocal { update() }
+        if !isLocal || elsewhere != .off { update() }
     }
 }
 #endif

@@ -48,7 +48,7 @@ public sealed class StatsPage : Page
         Body.Children.Add(Foot(L.T("Count what you played on Spotify and YouTube Music before Songless too.")));
         var toggle = new Toggle(Model.Settings.HomeStats) { Changed = on => { Model.Settings.HomeStats = on; Model.Settings.Save(); } };
         Body.Children.Add(Card(new Press { Shrink = 1, Dim = 1, Height = 54, OnTap = toggle.Flip, Child = Ui.Row(12, Ui.Text(L.T("Stats and Recap on Home"), lines: 2).Grow(), toggle).PadX(16) }));
-        Body.Children.Add(Foot(L.T("Home shows this week's minutes, and in December and January the year's Recap. You can close it there.")));
+        Body.Children.Add(Foot(L.T("Home shows this week's minutes, and in December the year's Recap and a mix of your most played songs. You can close the Recap there.")));
     }
 
     private static Control Card(Control row) => new Border { Background = Look.Fill, CornerRadius = new CornerRadius(20), ClipToBounds = true, Child = row }.PadX(Ui.Gutter);

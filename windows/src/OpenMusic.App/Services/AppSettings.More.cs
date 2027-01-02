@@ -9,7 +9,7 @@ public sealed partial class AppSettings
 {
     public sealed partial class Data
     {
-        /// <summary>Home shows the year's Recap in December and January (the iPhone: Stats too).</summary>
+        /// <summary>Home shows the year's Recap in December (the iPhone: Stats too).</summary>
         [JsonPropertyName("homeStats")] public bool HomeStats { get; set; } = true;
         /// <summary>The Recaps closed on Home (<see cref="OpenMusic.Core.Library.RecapSpan.Id"/>), the last few.</summary>
         [JsonPropertyName("recapsClosed")] public List<string> RecapsClosed { get; set; } = [];
