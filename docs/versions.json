@@ -5758,5 +5758,29 @@
   "kind": "fix",
   "commit": "",
   "text": "Lyrics glide on to the next line without standing still and jumping"
+ },
+ {
+  "app": "ios",
+  "version": "1.189.00",
+  "date": "2027-01-02",
+  "kind": "feature",
+  "commit": "",
+  "text": "What another of your devices plays is on the iPhone's lock screen, with play, skip and seek for it; the hub connects as soon as Songless opens; in December a mix of your most played songs of the year, and the Recap on Home in December only"
+ },
+ {
+  "app": "windows",
+  "version": "1.181.00",
+  "date": "2027-01-02",
+  "kind": "feature",
+  "commit": "",
+  "text": "In December a mix of your most played songs of the year, from every service, and the Recap on Home in December only"
+ },
+ {
+  "app": "android",
+  "version": "1.55.00",
+  "date": "2027-01-02",
+  "kind": "feature",
+  "commit": "",
+  "text": "In December a mix of your most played songs of the year, from every service, and the Recap on Home in December only"
  }
 ]
