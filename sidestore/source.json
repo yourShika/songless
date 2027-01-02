@@ -25,6 +25,19 @@
       ],
       "versions": [
         {
+          "version": "1.189.00",
+          "buildVersion": "218",
+          "date": "2027-01-02",
+          "downloadURL": "https://github.com/yourShika/songless/releases/download/ios-v1.189.00/Songless-1.189.00.ipa",
+          "size": 14283771,
+          "minOSVersion": "26.0",
+          "localizedDescription": "What your PC plays is on the iPhone's lock screen, and you control it there. Goes with Songless for Windows 1.181.00 and Android 1.55.00.\n\n• While another of your devices plays, its song is in the lock screen's player and in Control Center, with play, pause, next, previous and seeking for that device. Open Songless once while it plays. Turn it off under Settings › Devices & Hub\n• Songless connects to the hub as soon as it opens, without a visit to Settings\n• In December, Home has a mix of your most played songs of the year, from every service\n• The year's Recap card is on Home in December only. The Recap stays in Stats\n• The lock screen player uses some battery and wasn't tested on a real iPhone before this release",
+          "songlessNotes": {
+            "de": "Was dein PC spielt, steht auf dem Sperrbildschirm des iPhones, und du steuerst es dort. Passt zu Songless für Windows 1.181.00 und Android 1.55.00.\n\n• Spielt ein anderes deiner Geräte, steht sein Song im Player auf dem Sperrbildschirm und im Kontrollzentrum, mit Play, Pause, Weiter, Zurück und Spulen für dieses Gerät. Öffne Songless dafür einmal, während es spielt. Abschalten kannst du es unter Einstellungen › Geräte & Hub\n• Songless verbindet sich mit dem Hub, sobald es aufgeht, ohne Umweg über die Einstellungen\n• Im Dezember hat Start einen Mix deiner meistgehörten Songs des Jahres, von allen Diensten\n• Die Karte mit dem Jahresrückblick steht nur noch im Dezember auf Start. Der Rückblick bleibt in der Statistik\n• Der Player auf dem Sperrbildschirm braucht etwas Akku und wurde vor dieser Version nicht auf einem echten iPhone getestet",
+            "pl": "To, co gra komputer, jest na ekranie blokady iPhone'a i tam tym sterujesz. Pasuje do Songless dla Windows 1.181.00 i Androida 1.55.00.\n\n• Gdy gra inne z twoich urządzeń, jego utwór jest w odtwarzaczu na ekranie blokady i w Centrum sterowania, z odtwarzaniem, pauzą, następnym, poprzednim i przewijaniem dla tego urządzenia. Otwórz wtedy raz Songless. Wyłączysz to w Ustawieniach › Urządzenia i hub\n• Songless łączy się z hubem od razu po otwarciu, bez wchodzenia w ustawienia\n• W grudniu Główna ma miks najczęściej słuchanych utworów roku, ze wszystkich serwisów\n• Karta podsumowania roku jest na Głównej tylko w grudniu. Samo podsumowanie zostaje w statystykach\n• Odtwarzacz na ekranie blokady zużywa trochę baterii i przed tą wersją nie był testowany na prawdziwym iPhonie"
+          }
+        },
+        {
           "version": "1.188.02",
           "buildVersion": "217",
           "date": "2026-12-31",
